@@ -45,6 +45,7 @@ import com.fitotv.ui.components.Ico
 import com.fitotv.ui.components.Icons
 import com.fitotv.ui.components.Pill
 import com.fitotv.ui.components.PrimaryButton
+import com.fitotv.ui.components.SecondaryButton
 import com.fitotv.ui.components.Spinner
 import com.fitotv.ui.components.TabChips
 import com.fitotv.ui.components.TvTextField
@@ -60,6 +61,9 @@ private sealed interface AddStatus {
     data class Done(val name: String, val count: Int) : AddStatus
     data class Failed(val message: String) : AddStatus
 }
+
+/** Lista de ejemplo con películas libres (Blender) y señales de prueba públicas. Ver demo/LEEME.md. */
+const val DEMO_LIST = "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/main/demo/fitotv-demo.m3u"
 
 @Composable
 fun AddListScreen(vm: AppViewModel, s: Screen.AddList) {
@@ -233,9 +237,22 @@ fun AddListScreen(vm: AppViewModel, s: Screen.AddList) {
                     })
                 }
             }
-            if (s.firstTime) {
-                Gap(h = 18.dp)
-                T("Después puedes agregar más listas desde Ajustes.", size = 16.sp, color = Fc.Muted)
+            if (editing == null) {
+                Gap(h = 16.dp)
+                // Para conocer FitoTV sin proveedor (y para quien revisa la app en las tiendas).
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SecondaryButton(
+                        "Probar con una lista de ejemplo",
+                        icon = Icons.PLAY,
+                        height = 48.dp,
+                        onClick = { submit(PairedList("Lista de ejemplo", ListKind.URL, url = DEMO_LIST)) },
+                    )
+                    T(
+                        if (s.firstTime) "¿Aún no tienes lista? Trae películas libres para conocer FitoTV. Después agregas la tuya desde Ajustes."
+                        else "Películas libres para conocer FitoTV.",
+                        size = 16.sp, color = Fc.Muted, maxLines = 2,
+                    )
+                }
             }
         }
 

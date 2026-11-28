@@ -62,7 +62,7 @@ jobs:
           profile: tv_1080p
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: if [ "${GITHUB_REF_NAME#prueba-audio}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/sonido.sh; elif [ "${GITHUB_REF_NAME#prueba-funciones}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/funciones.sh; else bash .github/scripts/recorrido.sh && bash .github/scripts/sonido.sh && bash .github/scripts/funciones.sh && bash .github/scripts/lista-grande.sh; fi
+          script: if [ "${GITHUB_REF_NAME#prueba-audio}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/sonido.sh; elif [ "${GITHUB_REF_NAME#prueba-funciones}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/funciones.sh; elif [ "${GITHUB_REF_NAME#prueba-tienda}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/tienda.sh; else bash .github/scripts/recorrido.sh && bash .github/scripts/sonido.sh && bash .github/scripts/funciones.sh && bash .github/scripts/lista-grande.sh; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
