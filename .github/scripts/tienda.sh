@@ -27,7 +27,9 @@ rail() {
 }
 
 note "--- La lista de ejemplo y sus videos responden:"
-for u in $(grep -v '^#' demo/fitotv-demo.m3u) https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/main/demo/fitotv-demo.m3u; do
+DEMO=https://adolfomendozam.github.io/fitotv/demo/lista.m3u
+note "$(curl -s -o /tmp/demo.m3u -m 20 -w '%{http_code}' "$DEMO") $DEMO ($(grep -c '^#EXTINF' /tmp/demo.m3u 2>/dev/null) entradas)"
+for u in $(grep -v '^#' /tmp/demo.m3u 2>/dev/null | sort -u); do
   note "$(curl -s -o /dev/null -m 20 -r 0-2000 -w '%{http_code}' "$u") $u"
 done
 

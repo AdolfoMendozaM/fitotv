@@ -62,8 +62,11 @@ private sealed interface AddStatus {
     data class Failed(val message: String) : AddStatus
 }
 
-/** Lista de ejemplo con películas libres (Blender) y señales de prueba públicas. Ver demo/LEEME.md. */
-const val DEMO_LIST = "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/main/demo/fitotv-demo.m3u"
+/**
+ * Lista de ejemplo: canales inventados con su guía, películas y series, con videos de prueba
+ * públicos (películas abiertas de Blender). La arma .github/tienda/demo.py y se publica con la web.
+ */
+const val DEMO_LIST = "https://adolfomendozam.github.io/fitotv/demo/lista.m3u"
 
 @Composable
 fun AddListScreen(vm: AppViewModel, s: Screen.AddList) {
@@ -248,8 +251,8 @@ fun AddListScreen(vm: AppViewModel, s: Screen.AddList) {
                         onClick = { submit(PairedList("Lista de ejemplo", ListKind.URL, url = DEMO_LIST)) },
                     )
                     T(
-                        if (s.firstTime) "¿Aún no tienes lista? Trae películas libres para conocer FitoTV. Después agregas la tuya desde Ajustes."
-                        else "Películas libres para conocer FitoTV.",
+                        if (s.firstTime) "¿Aún no tienes lista? Trae canales, películas y series de muestra. Después agregas la tuya desde Ajustes."
+                        else "Canales, películas y series de muestra para conocer FitoTV.",
                         size = 16.sp, color = Fc.Muted, maxLines = 2,
                     )
                 }
