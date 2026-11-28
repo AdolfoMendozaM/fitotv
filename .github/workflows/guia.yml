@@ -1,0 +1,67 @@
+name: Guía FitoTV
+
+# Guía propia para los canales que las guías públicas no traen (sobre todo Perú, Chile,
+# Argentina y Colombia). Se arma una vez al día con el programa de iptv-org y se publica en
+# la rama "guia"; la app la baja de ahí.
+on:
+  schedule:
+    - cron: "41 8 * * *"
+  workflow_dispatch:
+  push:
+    branches: [guia-prueba*]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: guia-fitotv
+  cancel-in-progress: false
+
+jobs:
+  armar:
+    name: Armar la guía
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: fitotv
+      - uses: actions/checkout@v4
+        with:
+          repository: iptv-org/epg
+          path: epg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar el programa de guías
+        working-directory: epg
+        run: npm ci --no-audit --no-fund --loglevel=error
+      - name: Canales
+        run: python3 fitotv/.github/scripts/guia_canales.py epg epg/fitotv.channels.xml
+      - name: Bajar la programación
+        working-directory: epg
+        run: |
+          set +e
+          start=$(date +%s)
+          npm run grab --- --channels=fitotv.channels.xml --output=fitotv.xml --days=2 --maxConnections=8 --timeout=20000 2>&1 | tail -n 40
+          echo "tardó $(( $(date +%s) - start )) s"
+          ls -la fitotv.xml || true
+      - name: Publicar en la rama "guia"
+        run: |
+          mkdir -p salida
+          if [ ! -s epg/fitotv.xml ]; then echo "no se armó la guía"; exit 1; fi
+          python3 - <<'PY'
+          import re
+          t = open("epg/fitotv.xml", encoding="utf-8").read()
+          print("canales:", len(re.findall(r"<channel ", t)), "programas:", len(re.findall(r"<programme ", t)))
+          PY
+          gzip -9 -c epg/fitotv.xml > salida/fitotv.xml.gz
+          ls -la salida
+          cd salida
+          git init -q
+          git config user.name "FitoTV"
+          git config user.email "fitotv@users.noreply.github.com"
+          git checkout -q -b guia
+          git add -A
+          git commit -q -m "Guía $(date -u +%Y-%m-%d)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" guia

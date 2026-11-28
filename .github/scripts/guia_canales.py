@@ -1,0 +1,37 @@
+"""
+Arma la lista de canales para la guía propia de FitoTV con los canales que mi.tv publica de
+Latinoamérica (los que las guías públicas casi no traen: Perú, Chile, Argentina, Colombia…).
+Uso: python3 guia_canales.py <carpeta de iptv-org/epg> <salida.channels.xml>
+"""
+import re
+import sys
+
+root, out = sys.argv[1], sys.argv[2]
+countries = ["pe", "cl", "ar", "co", "mx", "sv", "gt", "hn", "py"]
+seen = set()
+lines = []
+for c in countries:
+    path = f"{root}/sites/mi.tv/mi.tv_{c}.channels.xml"
+    try:
+        txt = open(path, encoding="utf-8").read()
+    except FileNotFoundError:
+        print("no está", path)
+        continue
+    for m in re.finditer(r"<channel [^>]*>[^<]*</channel>", txt):
+        ch = m.group(0)
+        site_id = re.search(r'site_id="([^"]*)"', ch).group(1)
+        xid = re.search(r'xmltv_id="([^"]*)"', ch)
+        xid = xid.group(1) if xid else ""
+        if not xid:
+            # Sin id de iptv-org: uno propio con el país al final para saber de dónde es.
+            slug = re.sub(r"[^A-Za-z0-9]", "", site_id.split("#", 1)[-1].title())
+            xid = f"{slug}.{c}@mitv"
+            ch = re.sub(r'xmltv_id="[^"]*"', f'xmltv_id="{xid}"', ch) if 'xmltv_id=' in ch else ch.replace("<channel ", f'<channel xmltv_id="{xid}" ', 1)
+        key = (site_id, xid)
+        if key in seen:
+            continue
+        seen.add(key)
+        lines.append("  " + ch)
+with open(out, "w", encoding="utf-8") as f:
+    f.write('<?xml version="1.0" encoding="UTF-8"?>\n<channels>\n' + "\n".join(lines) + "\n</channels>\n")
+print(len(lines), "canales")
