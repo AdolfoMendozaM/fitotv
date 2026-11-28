@@ -297,11 +297,11 @@ private class AudioLog(private val channel: () -> String) : AnalyticsListener {
 /** Superficie de video sin controles (los controles los dibuja FitoTV). */
 @OptIn(UnstableApi::class)
 @Composable
-fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolean = false) {
+fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolean = false, onView: ((PlayerView) -> Unit)? = null) {
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            PlayerView(ctx).apply {
+            PlayerView(ctx).also { onView?.invoke(it) }.apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 useController = false
                 setShutterBackgroundColor(Color.TRANSPARENT)
@@ -322,10 +322,11 @@ fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolea
  * no responde) se ve el logo del canal en lugar de un cuadro negro.
  */
 @Composable
-fun LivePreview(channel: Channel?, modifier: Modifier = Modifier) {
+fun LivePreview(channel: Channel?, modifier: Modifier = Modifier, muted: Boolean = false, quietLoading: Boolean = false) {
     val context = LocalContext.current
-    val player = remember { FitoPlayer(context, muted = false, preview = true) }
+    val player = remember { FitoPlayer(context, muted = muted, preview = true) }
     var state by remember { mutableIntStateOf(0) } // 0 cargando, 1 se ve, 2 no responde
+    var view by remember { androidx.compose.runtime.mutableStateOf<PlayerView?>(null) }
     var retries by remember { mutableIntStateOf(0) }
     var retryKey by remember { mutableIntStateOf(0) }
     DisposableEffect(Unit) {
@@ -363,21 +364,120 @@ fun LivePreview(channel: Channel?, modifier: Modifier = Modifier) {
         delay(2_000)
         player.play(channel)
     }
+    // Guarda cómo se ve el canal para los cuadros de "Viste hace poco".
+    LaunchedEffect(channel?.id, state) {
+        if (state != 1 || channel == null) return@LaunchedEffect
+        delay(4_000)
+        Frames.capture(view, context, channel.id)
+    }
     Box(modifier) {
-        VideoSurface(player, Modifier.fillMaxSize(), zoom = true)
+        VideoSurface(player, Modifier.fillMaxSize(), zoom = true, onView = { view = it })
         if (channel != null && state != 1) {
+            val still = remember(channel.id) { Frames.file(context, channel.id).takeIf { it.exists() } }
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Fc.S3),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
-                    Spacer(Modifier.height(12.dp))
-                    T(if (state == 2) "Sin vista previa por ahora" else "Cargando vista previa…", size = 14.sp, color = Fc.Muted)
+                if (still != null) {
+                    // Mientras conecta se ve la última imagen que viste de este canal.
+                    coil.compose.AsyncImage(
+                        model = Frames.request(context, still),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
+                        if (!quietLoading) {
+                            Spacer(Modifier.height(12.dp))
+                            T(if (state == 2) "Sin señal por ahora" else "Conectando…", size = 14.sp, color = Fc.Muted)
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * La última imagen que viste de cada canal, chiquita (384 × 216), para los cuadros de
+ * "Viste hace poco": así se ve qué estaban pasando sin abrir varios canales a la vez (muchos
+ * proveedores solo dejan 1 o 2 pantallas).
+ */
+object Frames {
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    private fun dir(ctx: Context): java.io.File = java.io.File(ctx.cacheDir, "cuadros").apply { mkdirs() }
+
+    fun file(ctx: Context, channelId: String): java.io.File =
+        java.io.File(dir(ctx), "%08x.jpg".format(channelId.hashCode()))
+
+    fun forget(ctx: Context, channelId: String) {
+        file(ctx, channelId).delete()
+    }
+
+    /** Para que la imagen se vuelva a leer cuando cambia (la clave lleva la hora del archivo). */
+    fun request(ctx: Context, f: java.io.File): coil.request.ImageRequest =
+        coil.request.ImageRequest.Builder(ctx)
+            .data(f)
+            .memoryCacheKey(f.path + ":" + f.lastModified())
+            .diskCachePolicy(coil.request.CachePolicy.DISABLED)
+            .crossfade(true)
+            .build()
+
+    fun capture(view: PlayerView?, ctx: Context, channelId: String) {
+        val surface = view?.videoSurfaceView ?: return
+        val w = 384
+        val h = 216
+        try {
+            when (surface) {
+                is android.view.TextureView -> surface.getBitmap(w, h)?.let { save(ctx, channelId, it) }
+                is android.view.SurfaceView -> {
+                    if (android.os.Build.VERSION.SDK_INT < 24) return
+                    if (surface.width <= 0 || surface.holder.surface?.isValid != true) return
+                    val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    android.view.PixelCopy.request(surface, bmp, { r ->
+                        if (r == android.view.PixelCopy.SUCCESS) save(ctx, channelId, bmp)
+                    }, Handler(android.os.Looper.getMainLooper()))
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("FitoFrames", "no se pudo guardar la imagen: ${e.message}")
+        }
+    }
+
+    private fun save(ctx: Context, channelId: String, bmp: android.graphics.Bitmap) {
+        writer.execute {
+            if (isDark(bmp)) return@execute
+            try {
+                val f = file(ctx, channelId)
+                val tmp = java.io.File(f.path + ".tmp")
+                tmp.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 78, it) }
+                tmp.renameTo(f)
+            } catch (e: Exception) {
+                Log.w("FitoFrames", "no se pudo escribir: ${e.message}")
+            }
+        }
+    }
+
+    /** Una imagen casi negra (cambio de canal, cortinilla) no sirve: se queda la anterior. */
+    private fun isDark(b: android.graphics.Bitmap): Boolean {
+        var sum = 0L
+        var n = 0
+        var y = 8
+        while (y < b.height) {
+            var x = 8
+            while (x < b.width) {
+                val c = b.getPixel(x, y)
+                sum += ((c shr 16) and 0xff) + ((c shr 8) and 0xff) + (c and 0xff)
+                n += 3
+                x += 24
+            }
+            y += 24
+        }
+        return n == 0 || sum / n < 14
     }
 }

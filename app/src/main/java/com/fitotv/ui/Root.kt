@@ -1,7 +1,7 @@
 package com.fitotv.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +37,26 @@ fun Root(vm: AppViewModel) {
     Box(Modifier.fillMaxSize()) {
         // Cada pantalla guarda su desplazamiento: al regresar de un canal o una película queda igual.
         val saved = rememberSaveableStateHolder()
-        Crossfade(targetState = vm.screen, animationSpec = tween(220), label = "pantallas") { s ->
+        val motion = com.fitotv.ui.components.LocalMotion.current
+        androidx.compose.animation.AnimatedContent(
+            targetState = vm.screen,
+            contentKey = { screenKey(it) },
+            transitionSpec = {
+                val ms = if (motion) 1 else 0
+                when {
+                    // Abrir un canal o una película: la imagen crece hasta llenar la pantalla.
+                    targetState is Screen.Player && initialState !is Screen.Player ->
+                        (androidx.compose.animation.fadeIn(tween(260 * ms)) + androidx.compose.animation.scaleIn(tween(360 * ms, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.86f))
+                            .togetherWith(androidx.compose.animation.fadeOut(tween(200 * ms)))
+                    // Regresar: el video se encoge un poco mientras aparece la pantalla de antes.
+                    initialState is Screen.Player && targetState !is Screen.Player ->
+                        androidx.compose.animation.fadeIn(tween(260 * ms))
+                            .togetherWith(androidx.compose.animation.fadeOut(tween(220 * ms)) + androidx.compose.animation.scaleOut(tween(300 * ms), targetScale = 0.92f))
+                    else -> androidx.compose.animation.fadeIn(tween(220 * ms)).togetherWith(androidx.compose.animation.fadeOut(tween(160 * ms)))
+                }
+            },
+            label = "pantallas",
+        ) { s ->
             saved.SaveableStateProvider(screenKey(s)) {
             when (s) {
                 Screen.Splash -> SplashScreen(vm)
@@ -47,6 +66,8 @@ fun Root(vm: AppViewModel) {
                 Screen.Profiles -> ProfilesScreen(vm)
                 Screen.Hola -> HolaScreen(vm)
                 Screen.Home -> HomeScreen(vm)
+                Screen.Tv -> com.fitotv.ui.screens.TvScreen(vm)
+                Screen.Recents -> com.fitotv.ui.screens.RecentsScreen(vm)
                 Screen.Guide -> GuideScreen(vm)
                 Screen.Lists -> ListsScreen(vm)
                 Screen.Groups -> GroupsScreen(vm)
@@ -62,7 +83,7 @@ fun Root(vm: AppViewModel) {
         ToastHost(vm.toast, onDone = { vm.toast = null })
         // Versión nueva: ventana emergente en las pantallas principales, nunca encima de un canal.
         val main = when (vm.screen) {
-            Screen.Home, Screen.Guide, Screen.Lists, Screen.Groups, Screen.Search, Screen.Settings, is Screen.Catalog, is Screen.Series -> true
+            Screen.Home, Screen.Tv, Screen.Recents, Screen.Guide, Screen.Lists, Screen.Groups, Screen.Search, Screen.Settings, is Screen.Catalog, is Screen.Series -> true
             else -> false
         }
         if (vm.updatePrompt && vm.update != null && main && !vm.revealing) UpdateDialog(vm)

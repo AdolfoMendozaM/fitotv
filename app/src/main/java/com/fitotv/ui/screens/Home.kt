@@ -1,15 +1,13 @@
 package com.fitotv.ui.screens
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,29 +16,36 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.fitotv.data.AppData
 import com.fitotv.data.Channel
 import com.fitotv.data.ContentKind
 import com.fitotv.data.Playlist
 import com.fitotv.data.RecentItem
+import com.fitotv.player.Frames
 import com.fitotv.player.LivePreview
 import com.fitotv.ui.AppViewModel
+import com.fitotv.ui.Library
 import com.fitotv.ui.Screen
 import com.fitotv.ui.components.ChannelLogo
 import com.fitotv.ui.components.EmptyState
@@ -49,23 +54,21 @@ import com.fitotv.ui.components.Gap
 import com.fitotv.ui.components.Ico
 import com.fitotv.ui.components.Icons
 import com.fitotv.ui.components.MainScaffold
-import com.fitotv.ui.components.Pill
 import com.fitotv.ui.components.PrimaryButton
 import com.fitotv.ui.components.ProgressBar
-import com.fitotv.ui.components.RoundIconButton
-import com.fitotv.ui.components.SectionTitle
 import com.fitotv.ui.components.Spinner
 import com.fitotv.ui.components.Tab
 import com.fitotv.ui.rememberEntryFocus
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** Lo que se ve arriba: el elemento enfocado y su vista previa. */
-sealed interface HeroItem {
-    data class Vod(val ch: Channel, val recent: RecentItem?) : HeroItem
-    data class Live(val ch: Channel) : HeroItem
-}
-
+/**
+ * Inicio: arriba "Viste hace poco" (tu último canal en grande y en vivo, y tres más del mismo
+ * estilo con la última imagen que viste), luego lo que dejaste a medias y lo recién añadido.
+ */
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
@@ -86,311 +89,355 @@ fun HomeScreen(vm: AppViewModel) {
                 "Cambiar de lista",
                 { vm.go(Screen.Lists) },
             )
-            else -> HomeContent(vm, list, profile?.name ?: "", d)
+            else -> HomeContent(vm, list, d)
         }
     }
 }
 
-@Composable
-private fun HomeContent(vm: AppViewModel, list: Playlist, name: String, d: AppData) {
-    val vodRecents = remember(d, vm.byId) { vm.recents(kindLive = false) }
-    val liveRecents = remember(d, vm.byId) { vm.recents(kindLive = true) }
-    val group = vm.selectedGroup
-    val gridChannels = remember(vm.channels, group, d) { vm.channelsOf(group) }
-    val rows = remember(gridChannels) { gridChannels.chunked(5) }
-    val favorites = remember(d) { vm.profileData(d).favorites.toHashSet() }
-    val groupTitle = if (group == AppViewModel.FAVORITES) "Favoritos" else group ?: "Canales"
+private val dayFmt = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "MX"))
+private val shortDay = SimpleDateFormat("d MMM", Locale("es", "MX"))
 
-    val fallback: HeroItem? = vodRecents.firstOrNull()?.let { HeroItem.Vod(it.first, it.second) }
-        ?: liveRecents.firstOrNull()?.let { HeroItem.Live(it.first) }
-        ?: gridChannels.firstOrNull()?.let { HeroItem.Live(it) }
-    var hero by remember(list.id) { mutableStateOf<HeroItem?>(null) }
-    var compact by remember { mutableStateOf(false) }
-    val shown = hero ?: fallback
+/** "Añadida hoy", "Añadida ayer", "Hace 3 días", "Añadida el 12 nov". */
+private fun addedLabel(at: Long, now: Long): String {
+    val days = ((startOfDay(now) - startOfDay(at)) / 86_400_000L).toInt()
+    return when {
+        days <= 0 -> "Añadida hoy"
+        days == 1 -> "Añadida ayer"
+        days < 7 -> "Hace $days días"
+        else -> "Añadida el ${shortDay.format(Date(at)).replace(".", "")}"
+    }
+}
+
+fun startOfDay(t: Long): Long {
+    val c = java.util.Calendar.getInstance()
+    c.timeInMillis = t
+    c.set(java.util.Calendar.HOUR_OF_DAY, 0)
+    c.set(java.util.Calendar.MINUTE, 0)
+    c.set(java.util.Calendar.SECOND, 0)
+    c.set(java.util.Calendar.MILLISECOND, 0)
+    return c.timeInMillis
+}
+
+/**
+ * Lo recién añadido de verdad: con la fecha que da el proveedor; si no la da pero el video tiene
+ * número en el servidor (los proveedores numeran en orden), por ese número. Si no hay ninguna de
+ * las dos cosas, no se muestra la fila (no inventamos un orden).
+ */
+private fun recentlyAdded(items: List<Channel>): List<Channel> {
+    val dated = items.filter { it.added > 0 }
+    if (dated.size >= 4) return dated.sortedByDescending { it.added }.take(20)
+    val numbered = items.filter { Library.recency(it) > 0 }
+    return if (numbered.size >= 4) numbered.take(20) else emptyList()
+}
+
+@Composable
+private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
+    val liveRecents = remember(d, vm.byId) { vm.recents(kindLive = true).take(4) }
+    val vodRecents = remember(d, vm.byId) { vm.recents(kindLive = false) }
+    val newMovies = remember(vm.lib) { recentlyAdded(vm.lib.movies.items) }
+    val newShows = remember(vm.lib) { recentlyAdded(vm.lib.shows.items) }
+    val recentMap = remember(d) { vm.profileData(d).recents.associateBy { it.channelId } }
     val ef = rememberEntryFocus(vm, "home", list.id)
-    val firstSection = when {
-        vodRecents.isNotEmpty() -> 0
-        liveRecents.isNotEmpty() -> 1
-        else -> 3
+    val now = rememberNow()
+
+    fun openVod(ch: Channel, key: String) {
+        vm.markReturn("home", key)
+        if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.play(ch, listOf(ch))
     }
 
-    fun playLive(ch: Channel, zap: List<Channel>) = vm.play(ch, if (zap.any { it.id == ch.id }) zap else listOf(ch))
-
-    Column(
+    LazyColumn(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 56.dp)
+            .padding(horizontal = 56.dp),
+        contentPadding = PaddingValues(top = 30.dp, bottom = 56.dp),
+        verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
-        Gap(h = 36.dp)
-        Hero(
-            vm = vm,
-            item = shown,
-            compact = compact,
-            list = list,
-            groupTitle = groupTitle,
-            groupCount = gridChannels.size,
-            onPlay = { item ->
-                when (item) {
-                    is HeroItem.Vod -> vm.play(item.ch, listOf(item.ch))
-                    is HeroItem.Live -> playLive(item.ch, gridChannels)
+        item(key = "barra") { TopBar(vm, list, now) }
+        item(key = "recientes") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                T("Viste hace poco", size = 24.sp, display = true)
+                if (liveRecents.isEmpty()) {
+                    StartBlock(onGo = { vm.openTab(Screen.Tv) }, fr = ef.first)
+                } else {
+                    RecentsBlock(vm, liveRecents, now, ef)
                 }
-            },
-            onRestart = { item -> vm.play(item.ch, listOf(item.ch), fromStart = true) },
-        )
-        Gap(h = 20.dp)
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 48.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
-        ) {
-            if (vodRecents.isNotEmpty()) {
-                item(key = "vod") {
-                    Column(Modifier.padding(bottom = 18.dp)) {
-                        SectionTitle("Sigue viendo", "Películas y series que dejaste a medias")
-                        Gap(h = 16.dp)
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        ) {
-                            itemsIndexed(vodRecents, key = { _, p -> "v" + p.first.id }) { i, (ch, r) ->
-                                VodCard(
-                                    ch, r,
-                                    onClick = {
-                                        vm.markReturn("home", "v:" + ch.id)
-                                        vm.play(ch, listOf(ch))
-                                    },
-                                    onFocus = { hero = HeroItem.Vod(ch, r); compact = false },
-                                    focusRequester = ef.of("v:" + ch.id, i == 0 && firstSection == 0),
-                                    width = 230.dp,
-                                )
-                            }
-                            item(key = "todo") {
-                                FocusBox(
-                                    onClick = { vm.openTab(Screen.Catalog(ContentKind.MOVIE)) },
-                                    onFocus = { compact = false },
-                                    modifier = Modifier.size(200.dp, 150.dp),
-                                    bg = Color.Transparent,
-                                    focusedBg = Fc.S2,
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .fillMaxSize()
-                                            .border(2.dp, Fc.Line3, RoundedCornerShape(16.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Ico(Icons.FILM, 28.dp, Fc.Num)
-                                            T("Ver todo", size = 15.sp, weight = FontWeight.SemiBold)
-                                            T("Películas y series", size = 13.sp, color = Fc.Muted)
-                                        }
-                                    }
-                                }
-                            }
+            }
+        }
+        if (vodRecents.isNotEmpty()) {
+            item(key = "sigue") {
+                PosterLine("Sigue viendo") {
+                    itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { _, (ch, r) ->
+                        HomePoster(ch, remaining(r), vodFraction(r), ef.of("c:" + ch.id, false)) { openVod(ch, "c:" + ch.id) }
+                    }
+                }
+            }
+        }
+        if (newMovies.isNotEmpty()) {
+            item(key = "pelis") {
+                PosterLine("Películas recién añadidas") {
+                    itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { _, ch ->
+                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added, now) else ch.group, recentMap[ch.id]?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false)) {
+                            openVod(ch, "m:" + ch.id)
                         }
                     }
                 }
             }
-            if (liveRecents.isNotEmpty()) {
-                item(key = "live") {
-                    Column(Modifier.padding(bottom = 18.dp)) {
-                        SectionTitle("Viste hace poco", "Los últimos canales que abriste")
-                        Gap(h = 16.dp)
-                        val zap = liveRecents.map { it.first }
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                        ) {
-                            itemsIndexed(liveRecents, key = { _, p -> "l" + p.first.id }) { i, (ch, r) ->
-                                RecentChannelCard(
-                                    ch, vm.epgFor(ch).first, r.at,
-                                    onClick = {
-                                        vm.markReturn("home", "l:" + ch.id)
-                                        playLive(ch, zap)
-                                    },
-                                    onFocus = { hero = HeroItem.Live(ch); compact = false },
-                                    focusRequester = ef.of("l:" + ch.id, i == 0 && firstSection == 1),
-                                )
-                            }
+        }
+        if (newShows.isNotEmpty()) {
+            item(key = "series") {
+                PosterLine("Series recién añadidas") {
+                    itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { _, ch ->
+                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added, now) else ch.group, 0f, ef.of("s:" + ch.id, false)) {
+                            openVod(ch, "s:" + ch.id)
                         }
                     }
-                }
-            }
-            item(key = "gridtitle") {
-                SectionTitle(groupTitle, if (gridChannels.size == 1) "1 canal" else "${gridChannels.size} canales")
-            }
-            items(rows.size, key = { "row$it" }) { r ->
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
-                ) {
-                    rows[r].forEachIndexed { i, ch ->
-                        ChannelCard(
-                            ch,
-                            vm.epgFor(ch).first,
-                            onClick = {
-                                vm.markReturn("home", "g:" + ch.id)
-                                playLive(ch, gridChannels)
-                            },
-                            // Sin recientes arriba, la primera fila de canales aún cabe con todo el encabezado.
-                            onFocus = { hero = HeroItem.Live(ch); compact = r >= 1 || firstSection != 3 },
-                            showGroup = false,
-                            modifier = Modifier.weight(1f),
-                            favorite = ch.id in favorites,
-                            focusRequester = ef.of("g:" + ch.id, r == 0 && i == 0 && firstSection == 3),
-                        )
-                    }
-                    repeat(5 - rows[r].size) { Box(Modifier.weight(1f)) }
                 }
             }
         }
     }
 }
 
-/** Botón redondo de arriba: la lista que ves o el grupo de canales, con su flechita para cambiar. */
+/** La lista (sin moverla de lugar) y, a la derecha, la fecha y la hora. */
 @Composable
-private fun PickerPill(letter: String?, icon: String?, title: String, sub: String, onClick: () -> Unit) {
-    FocusBox(
-        onClick = onClick,
-        modifier = Modifier.height(42.dp),
-        shape = RoundedCornerShape(21.dp),
-        radius = 21.dp,
-    ) {
-        Row(
-            Modifier
-                .height(42.dp)
-                .padding(start = 7.dp, end = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Box(
-                Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(if (letter != null) Fc.Menta else Fc.S3),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (letter != null) T(letter, size = 14.sp, color = Fc.Noche, weight = FontWeight.Bold)
-                else if (icon != null) Ico(icon, 17.dp, Fc.Text)
-            }
-            T(title, size = 15.sp, weight = FontWeight.SemiBold)
-            T(sub, size = 15.sp, color = Fc.Muted)
-            Ico(Icons.CHEVRON_DOWN, 18.dp, Fc.Muted, stroke = 2.2f)
-        }
+private fun TopBar(vm: AppViewModel, list: Playlist, now: Long) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        ListPill(list.name, "${vm.lib.live.size} canales") { vm.go(Screen.Lists) }
+        Box(Modifier.weight(1f))
+        T(dayFmt.format(Date(now)).replaceFirstChar { it.uppercase() }, size = 15.sp, color = Fc.Muted)
+        Gap(w = 12.dp)
+        T(hhmm(now), size = 28.sp, display = true)
     }
 }
 
+/** Sin canales vistos todavía: una invitación a TV en lugar de un hueco. */
 @Composable
-private fun Hero(
-    vm: AppViewModel,
-    item: HeroItem?,
-    compact: Boolean,
-    list: Playlist,
-    groupTitle: String,
-    groupCount: Int,
-    onPlay: (HeroItem) -> Unit,
-    onRestart: (HeroItem.Vod) -> Unit,
-) {
-    val h by animateDpAsState(if (compact) 186.dp else 232.dp, tween(420), label = "alto")
-    val pw by animateDpAsState(if (compact) 320.dp else 391.dp, tween(420), label = "ancho")
+private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(h),
-        horizontalArrangement = Arrangement.spacedBy(40.dp),
+            .height(150.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Fc.S1)
+            .border(1.dp, Fc.Line2, RoundedCornerShape(22.dp))
+            .padding(horizontal = 32.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            // La lista y el grupo, uno junto al otro: con OK se cambian.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PickerPill(list.name.take(1).uppercase(), null, list.name, "${vm.lib.live.size} canales") { vm.go(Screen.Lists) }
-                PickerPill(null, if (vm.selectedGroup == AppViewModel.FAVORITES) Icons.STAR else groupIcon(groupTitle), groupTitle, "$groupCount") { vm.go(Screen.Groups) }
-            }
-            Gap(h = if (compact) 14.dp else 18.dp)
-            when (item) {
-                is HeroItem.Vod -> {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pill(typeLabel(item.ch.kind))
-                        T(item.ch.group, size = 16.sp, color = Fc.Muted2)
-                    }
-                    Gap(h = 8.dp)
-                    T(item.ch.name, size = 36.sp, display = true, letterSpacing = (-0.5).sp)
-                    Gap(h = 8.dp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ProgressBar(vodFraction(item.recent), 140.dp)
-                        T(remaining(item.recent).replaceFirstChar { it.lowercase() }, size = 15.sp, color = Fc.Muted)
-                    }
-                }
-                is HeroItem.Live -> {
-                    val (now, next) = vm.epgFor(item.ch)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (item.ch.num > 0) T(item.ch.num.toString(), size = 30.sp, display = true, color = Fc.Num)
-                        ChannelLogo(item.ch.name, item.ch.logo, width = 60.dp, height = 36.dp, corner = 9.dp, fontSize = 11f)
-                        T(item.ch.name, size = 18.sp, weight = FontWeight.SemiBold)
-                    }
-                    Gap(h = 8.dp)
-                    T(now?.title ?: "En vivo", size = 36.sp, display = true, letterSpacing = (-0.5).sp)
-                    Gap(h = 8.dp)
-                    if (now != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            T("Ahora, ${hhmm(now.start)} a ${hhmm(now.stop)}", size = 15.sp)
-                            ProgressBar(progressOf(now), 140.dp)
-                            T(minutesLeft(now), size = 15.sp, color = Fc.Muted)
-                        }
-                        if (!compact && next != null) {
-                            Gap(h = 4.dp)
-                            T("Después, ${next.title} a las ${hhmm(next.start)}", size = 15.sp, color = Fc.Muted)
-                        }
-                    } else {
-                        T("Sin información de la guía para este canal", size = 15.sp, color = Fc.Muted)
-                    }
-                }
-                null -> Unit
-            }
+        Box(Modifier.size(64.dp).clip(CircleShape).background(Fc.S3), contentAlignment = Alignment.Center) {
+            Ico(Icons.CONTROL, 30.dp, Fc.Num)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            T("Aquí van a aparecer los canales que veas", size = 20.sp, weight = FontWeight.SemiBold)
+            T("Con lo que están pasando ahora, para regresar con un solo botón.", size = 15.sp, color = Fc.Muted)
+        }
+        PrimaryButton("Ver canales", onClick = onGo, icon = Icons.PLAY, height = 48.dp, focusRequester = fr)
+    }
+}
 
-            if (!compact && item != null) {
-                Box(Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    when (item) {
-                        is HeroItem.Vod -> {
-                            PrimaryButton("Continuar", onClick = { onPlay(item) }, icon = Icons.PLAY, height = 48.dp)
-                            RoundIconButton(Icons.RESTART, onClick = { onRestart(item) }, size = 48.dp)
-                        }
-                        is HeroItem.Live -> {
-                            PrimaryButton("Ver ahora", onClick = { onPlay(item) }, icon = Icons.PLAY, height = 48.dp)
-                            val fav = vm.isFavorite(item.ch.id)
-                            RoundIconButton(Icons.STAR, onClick = { vm.toggleFavorite(item.ch.id) }, size = 48.dp, fill = fav, tint = if (fav) Fc.Menta else Fc.Text)
-                            RoundIconButton(Icons.GUIDE, onClick = { vm.openTab(Screen.Guide) }, size = 48.dp)
-                        }
+/**
+ * Tu último canal en grande y en vivo; a la derecha, tres más del mismo estilo y del mismo alto
+ * en total. El cuadro enfocado es el que se ve en vivo (uno a la vez, para no ocupar más
+ * pantallas de tu cuenta); los demás muestran la última imagen que viste.
+ */
+@Composable
+private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentItem>>, now: Long, ef: com.fitotv.ui.EntryFocus) {
+    var liveIdx by remember(recents.firstOrNull()?.first?.id) { mutableIntStateOf(0) }
+    val zap = recents.map { it.first }
+    fun play(i: Int) {
+        val ch = recents[i].first
+        vm.markReturn("home", "t:" + ch.id)
+        vm.play(ch, zap)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 16.dp
+        val bigW = (maxWidth - gap) * (804f / 1056f)
+        val bigH = bigW * (9f / 16f)
+        val smallW = maxWidth - gap - bigW
+        val smallH = (bigH - gap * 2) / 3
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            val (ch0, r0) = recents[0]
+            RecentTile(
+                vm, ch0, r0, now, big = true, live = liveIdx == 0,
+                modifier = Modifier.size(bigW, bigH),
+                fr = ef.of("t:" + ch0.id, true),
+                onFocus = { liveIdx = 0 },
+                onClick = { play(0) },
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                for (i in 1 until 4) {
+                    val pair = recents.getOrNull(i)
+                    if (pair == null) {
+                        if (i == recents.size) {
+                            MoreTile(Modifier.size(smallW, smallH)) { vm.openTab(Screen.Tv) }
+                        } else Box(Modifier.size(smallW, smallH))
+                    } else {
+                        val (ch, r) = pair
+                        RecentTile(
+                            vm, ch, r, now, big = false, live = liveIdx == i,
+                            modifier = Modifier.size(smallW, smallH),
+                            fr = ef.of("t:" + ch.id, false),
+                            onFocus = { liveIdx = i },
+                            onClick = { play(i) },
+                        )
                     }
                 }
             }
         }
+    }
+}
 
+private val shade = Brush.verticalGradient(listOf(Color(0x00060C28), Color(0x99060C28), Color(0xEB060C28)))
+
+@Composable
+private fun RecentTile(
+    vm: AppViewModel,
+    ch: Channel,
+    r: RecentItem,
+    now: Long,
+    big: Boolean,
+    live: Boolean,
+    modifier: Modifier,
+    fr: FocusRequester?,
+    onFocus: () -> Unit,
+    onClick: () -> Unit,
+) {
+    val context = LocalContext.current
+    val (cur, _) = vm.epgFor(ch)
+    val corner = if (big) 22.dp else 16.dp
+    FocusBox(
+        onClick = onClick,
+        onFocus = onFocus,
+        focusRequester = fr,
+        modifier = modifier,
+        shape = RoundedCornerShape(corner),
+        radius = corner,
+        bg = Fc.S3,
+        focusedBg = Fc.S3,
+        zoom = if (big) 1.015f else 1.05f,
+    ) {
+        if (live) {
+            LivePreview(ch, Modifier.fillMaxSize(), quietLoading = !big)
+        } else {
+            val still = remember(ch.id, live) { Frames.file(context, ch.id).takeIf { it.exists() } }
+            if (still != null) {
+                AsyncImage(
+                    model = Frames.request(context, still),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
+                    ChannelLogo(ch.name, ch.logo, width = if (big) 160.dp else 72.dp, height = if (big) 96.dp else 44.dp, corner = 12.dp, fontSize = if (big) 26f else 13f)
+                }
+            }
+        }
         Box(
             Modifier
-                .width(pw)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(20.dp))
-                .background(Fc.S3)
-        ) {
-            LivePreview((item as? HeroItem.Live)?.ch, Modifier.fillMaxSize())
-            if (item is HeroItem.Vod) PosterArt(item.ch, Modifier.fillMaxSize(), fontSize = 56f)
-            Row(
-                Modifier
-                    .padding(14.dp)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xD90A1747))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Ico(if (item is HeroItem.Vod) Icons.FILM else Icons.SOUND, 16.dp, Fc.Text)
-                T(if (item is HeroItem.Vod) typeLabel(item.ch.kind) else "Vista previa", size = 14.sp, weight = FontWeight.SemiBold)
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .height(if (big) 230.dp else 96.dp)
+                .background(shade)
+        )
+        // Arriba: en vivo (el que se está viendo) y cuándo lo viste.
+        if (live) {
+            Chip(Modifier.align(Alignment.TopStart).padding(if (big) 16.dp else 10.dp), big) {
+                Box(Modifier.size(if (big) 8.dp else 6.dp).clip(CircleShape).background(Fc.Menta))
+                T("En vivo", size = if (big) 14.sp else 11.sp, weight = FontWeight.Bold)
             }
         }
+        Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
+            T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFDCE4FF))
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(start = if (big) 24.dp else 14.dp, end = if (big) 24.dp else 14.dp, bottom = if (big) 20.dp else 11.dp),
+            verticalArrangement = Arrangement.spacedBy(if (big) 6.dp else 4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (big) 10.dp else 8.dp)) {
+                ChannelLogo(ch.name, ch.logo, width = if (big) 48.dp else 34.dp, height = if (big) 30.dp else 22.dp, corner = if (big) 8.dp else 6.dp, fontSize = if (big) 11f else 9f)
+                T(if (big && ch.num > 0) "${ch.num} · ${ch.name}" else ch.name, size = if (big) 16.sp else 13.sp, weight = FontWeight.Bold)
+            }
+            if (cur != null) {
+                T(cur.title, size = if (big) 36.sp else 18.sp, display = true, letterSpacing = if (big) (-0.4).sp else 0.sp)
+                if (big) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 14.sp, color = Color(0xFFDCE4FF))
+                        ProgressBar(progressOf(cur, now), 140.dp, 5.dp, track = Color(0x47F5F7FF))
+                        T(minutesLeft(cur, now), size = 14.sp, color = Color(0xFFDCE4FF))
+                    }
+                } else {
+                    ProgressBar(progressOf(cur, now), 150.dp, 4.dp, track = Color(0x47F5F7FF))
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
+                    T("En vivo", size = if (big) 20.sp else 14.sp, weight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Unit) {
+    Row(
+        modifier
+            .height(if (big) 30.dp else 24.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(Color(0x9E060C28))
+            .padding(horizontal = if (big) 13.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+    ) { content() }
+}
+
+/** Cuando viste menos de cuatro canales, el hueco lleva a TV. */
+@Composable
+private fun MoreTile(modifier: Modifier, onClick: () -> Unit) {
+    FocusBox(onClick = onClick, modifier = modifier, bg = Color.Transparent, focusedBg = Fc.S2, shape = RoundedCornerShape(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().border(2.dp, Fc.Line3, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Ico(Icons.CONTROL, 22.dp, Fc.Num)
+                T("Todos los canales", size = 15.sp, weight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterLine(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        T(title, size = 24.sp, display = true)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            contentPadding = PaddingValues(start = 6.dp, top = 8.dp, end = 56.dp, bottom = 8.dp),
+            content = content,
+        )
+    }
+}
+
+/** Portada que se levanta un poco al enfocarla; abajo el nombre y cuándo llegó (o cuánto falta). */
+@Composable
+private fun HomePoster(ch: Channel, caption: String, progress: Float, fr: FocusRequester?, onClick: () -> Unit) {
+    Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FocusBox(onClick = onClick, focusRequester = fr, modifier = Modifier.size(150.dp, 225.dp), radius = 16.dp, shape = RoundedCornerShape(16.dp), zoom = 1.06f) {
+            PosterArt(ch, Modifier.fillMaxSize(), fontSize = 30f)
+            if (progress > 0f) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .background(Color(0xB30A1747))
+                ) {
+                    Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
+                }
+            }
+        }
+        T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
+        T(caption, size = 13.sp, color = Fc.Dim)
     }
 }

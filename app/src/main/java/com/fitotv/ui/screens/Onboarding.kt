@@ -307,7 +307,7 @@ private data class Step(val title: String, val text: String)
 private val steps = listOf(
     Step("Trae tus listas", "Agrega las listas que ya tienes: con un enlace, un archivo o el usuario y contraseña que te dio tu proveedor."),
     Step("Un perfil para cada quien", "Cada quien con su avatar, sus listas y sus favoritos. Los peques pueden tener un perfil solo con canales infantiles."),
-    Step("Cambia de canal como siempre", "Muévete por grupos con el control, ve una vista previa al pasar por un canal y revisa qué sigue en la guía."),
+    Step("Cambia de canal como siempre", "Muévete por grupos con el control, ve qué pasan ahora y qué sigue, y con ◀ regresa a los canales que viste antes."),
 )
 
 @Composable

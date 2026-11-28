@@ -41,6 +41,10 @@ sealed interface Screen {
     data object Profiles : Screen
     data object Hola : Screen
     data object Home : Screen
+    /** Canales en vivo con "Ahora" y "Después" (lo que antes era Inicio). */
+    data object Tv : Screen
+    /** Canales que viste, de hoy, de ayer y de antes. */
+    data object Recents : Screen
     data object Guide : Screen
     data object Lists : Screen
     data object Groups : Screen
@@ -85,6 +89,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stack.add(Screen.Home)
         if (s != Screen.Home) stack.add(s)
     }
+
+    /** Sección del menú lateral que se vio al último (para que el fondo azul se deslice desde ahí). */
+    var railTab: com.fitotv.ui.components.Tab? = null
 
     /** Pantalla de carga: se muestra encima mientras se abre la siguiente. */
     var revealing by mutableStateOf(false)
@@ -503,6 +510,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { it.copy(settings = it.settings.copy(onboarded = true)) }
     }
 
+    fun setAnimations(on: Boolean) {
+        store.update { it.copy(settings = it.settings.copy(animations = on)) }
+    }
+
     fun setSound(on: Boolean) {
         sounds.enabled = on
         store.update { it.copy(settings = it.settings.copy(sound = on)) }
@@ -606,6 +617,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             .take(12)
             .toList()
+    }
+
+    /** Todos los canales que viste en esta lista, del más reciente al más viejo. */
+    fun liveHistory(limit: Int = 40): List<Pair<Channel, RecentItem>> {
+        val list = activeList() ?: return emptyList()
+        return profileData().recents.asSequence()
+            .filter { it.listId == list.id && it.kind == ContentKind.LIVE }
+            .mapNotNull { r -> lib.byId[r.channelId]?.let { it to r } }
+            .take(limit)
+            .toList()
+    }
+
+    /** Quita un canal de "Viste hace poco" y de Recientes. */
+    fun removeRecent(channelId: String) {
+        val list = activeList() ?: return
+        updateProfileData { pd -> pd.copy(recents = pd.recents.filterNot { it.channelId == channelId && it.listId == list.id }) }
+        com.fitotv.player.Frames.forget(getApplication(), channelId)
     }
 
     fun isFavorite(channelId: String): Boolean = channelId in profileData().favorites

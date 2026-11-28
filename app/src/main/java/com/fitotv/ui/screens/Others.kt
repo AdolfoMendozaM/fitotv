@@ -1,6 +1,7 @@
 package com.fitotv.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -311,6 +312,10 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
         if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.play(ch, listOf(ch))
     }
 
+    // Si cambiaste a una lista sin películas (o series), no te deja en una pantalla vacía.
+    LaunchedEffect(all.isEmpty(), vm.loading, vm.lib) {
+        if (all.isEmpty() && !vm.loading && vm.lib.all.isNotEmpty()) vm.openTab(Screen.Home)
+    }
     MainScaffold(vm, tab) {
         if (all.isEmpty()) {
             EmptyState(
@@ -520,8 +525,14 @@ fun SearchScreen(vm: AppViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 TvTextField(query, { query = it }, "Canal, película o serie", width = 520.dp, focusRequester = ef.first)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    searchKinds.forEachIndexed { i, (label, _) ->
-                        CatChip(label, i == kindIdx) { kindIdx = i }
+                    searchKinds.forEachIndexed { i, (label, k) ->
+                        // Si la lista no trae películas o series, ese filtro no aparece.
+                        val has = when (k) {
+                            ContentKind.MOVIE -> vm.lib.movies.items.isNotEmpty()
+                            ContentKind.SERIES -> vm.lib.shows.items.isNotEmpty()
+                            else -> true
+                        }
+                        if (has || i == kindIdx) CatChip(label, i == kindIdx) { kindIdx = i }
                     }
                 }
             }
@@ -599,7 +610,8 @@ fun SettingsScreen(vm: AppViewModel) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(start = 64.dp, top = 48.dp, end = 64.dp),
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(start = 64.dp, top = 48.dp, end = 64.dp, bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             T("Ajustes", size = 46.sp, display = true, letterSpacing = (-1).sp)
@@ -625,6 +637,9 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             SettingRow("Sonidos", "Los sonidos de marimba al moverte y al abrir FitoTV", focusRequester = if (upd == null) firstFr else null, onClick = { vm.setSound(!d.settings.sound) }) {
                 Switch(d.settings.sound)
+            }
+            SettingRow("Animaciones", "Movimientos suaves al cambiar de sección y abrir canales. Apágalas si tu tele es lenta", onClick = { vm.setAnimations(!d.settings.animations) }) {
+                Switch(d.settings.animations)
             }
             SettingRow("Mis listas", "${vm.listsOf(d).size} de ${profile?.name ?: "este perfil"}", onClick = { vm.go(Screen.Lists) }) {
                 T("Abrir", size = 16.sp, color = Fc.Muted)

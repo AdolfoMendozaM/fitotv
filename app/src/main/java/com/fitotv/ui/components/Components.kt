@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -66,6 +67,13 @@ import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
 
 val LocalSounds = staticCompositionLocalOf<Sounds?> { null }
+
+/** Animaciones encendidas (se apagan en Ajustes para teles lentas o para quien no las quiera). */
+val LocalMotion = androidx.compose.runtime.compositionLocalOf { true }
+
+/** Duración de una animación: la que se pide si están encendidas, o nada si están apagadas. */
+@Composable
+fun motionMs(ms: Int): Int = if (LocalMotion.current) ms else 0
 
 /** Íconos de línea en una cuadrícula de 24, los mismos del diseño. */
 object Icons {
@@ -106,6 +114,13 @@ object Icons {
     const val PIN = "M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11zM12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"
     const val CLOCK = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2"
     const val BOOK = "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16"
+    /** TV en vivo: control remoto. */
+    const val CONTROL = "M11 2.5h2a3 3 0 0 1 3 3v13a3 3 0 0 1-3 3h-2a3 3 0 0 1-3-3v-13a3 3 0 0 1 3-3zM12 5.4a1.6 1.6 0 1 0 0 3.2a1.6 1.6 0 1 0 0-3.2zM10.5 12h3M10.5 15h3M10.5 18h3"
+    /** Películas: claqueta. */
+    const val CLAP = "M4 10h16v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10l-.7-3.3 15.6-3.3.7 3.3zM8.4 5.8l2.4 3M13.4 4.8l2.4 3"
+    /** Series: temporadas (una pantalla con otras detrás). */
+    const val SEASONS = "M9.5 3h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2zM4 7.5V19a2 2 0 0 0 2 2h11"
+    const val SEASONS_PLAY = "M12.3 7.3v5.4l4.4-2.7z"
 }
 
 @Composable
@@ -118,6 +133,11 @@ fun Ico(path: String, size: Dp = 24.dp, color: Color = Fc.Text, stroke: Float = 
         }
     }
 }
+
+/** Crece desde el centro (para el foco que agranda tarjetas). */
+fun Modifier.zoomScale(f: Float): Modifier = this.then(
+    Modifier.graphicsLayer { scaleX = f; scaleY = f }
+)
 
 /**
  * Todo lo que se puede enfocar con el control: tarjetas, botones y renglones.
@@ -140,13 +160,24 @@ fun FocusBox(
     onFocusChange: ((Boolean) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     contentAlignment: Alignment = Alignment.TopStart,
+    /** Cuánto crece al enfocarlo (1 = nada); con las animaciones apagadas no crece. */
+    zoom: Float = 1f,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val sounds = LocalSounds.current
     val interaction = remember { MutableInteractionSource() }
+    val motion = LocalMotion.current
+    val grow = if (zoom != 1f && motion) {
+        androidx.compose.animation.core.animateFloatAsState(
+            if (focused) zoom else 1f,
+            androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            label = "zoom",
+        ).value
+    } else 1f
     Box(
         modifier
+            .then(if (grow != 1f) Modifier.zoomScale(grow) else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 if (it.isFocused && !focused) {

@@ -138,6 +138,8 @@ data class Settings(
     /** Idioma de audio y de subtítulos que elegiste la última vez (código como "spa" o "es"; "off" sin subtítulos). */
     val audioLang: String = "",
     val subLang: String = "",
+    /** Animaciones de la interfaz (se pueden apagar en teles lentas). */
+    val animations: Boolean = true,
 )
 
 @Serializable

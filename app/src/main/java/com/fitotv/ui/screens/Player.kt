@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -95,6 +96,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val isVod = current?.kind != null && current?.kind != ContentKind.LIVE
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
     var panel by remember { mutableStateOf(false) }
+    /** Panel de "Canales anteriores" (◀ mientras ves un canal). */
+    var prevPanel by remember { mutableStateOf(false) }
+    var playerView by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
     var attempts by remember { mutableIntStateOf(0) }
     val audioOpts = remember(tracks) { trackOptions(tracks, C.TRACK_TYPE_AUDIO) }
     val textOpts = remember(tracks) { trackOptions(tracks, C.TRACK_TYPE_TEXT) }
@@ -143,7 +147,14 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         if (dur > 0 && pos > 5_000) vm.recordRecent(ch, pos, dur)
     }
 
+    /** Guarda cómo se ve el canal ahora, para su cuadro en "Viste hace poco". */
+    fun snapshot() {
+        val ch = current ?: return
+        if (ch.kind == ContentKind.LIVE && playing) com.fitotv.player.Frames.capture(playerView, context, ch.id)
+    }
+
     fun exit() {
+        snapshot()
         saveProgress()
         vm.back()
     }
@@ -158,6 +169,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (pool.size < 2) return
         val idx = pool.indexOfFirst { it.id == ch.id }.coerceAtLeast(0)
+        snapshot()
         current = pool[(idx + delta + pool.size) % pool.size]
         vm.sounds.play(Sfx.TICK)
     }
@@ -226,6 +238,17 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         bumpInfo()
     }
 
+    // Mientras ves un canal se guarda de vez en cuando cómo se ve (para "Viste hace poco").
+    LaunchedEffect(current?.id, playing) {
+        val ch = current ?: return@LaunchedEffect
+        if (ch.kind != ContentKind.LIVE || !playing) return@LaunchedEffect
+        delay(6_000)
+        while (true) {
+            com.fitotv.player.Frames.capture(playerView, context, ch.id)
+            delay(60_000)
+        }
+    }
+
     // La barra de información se esconde sola (en canales) para no tapar.
     LaunchedEffect(showInfo, infoKey, playing) {
         if (showInfo && (!isVod || playing)) {
@@ -284,6 +307,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
 
     BackHandler {
         when {
+            prevPanel -> {
+                prevPanel = false
+                runCatching { fr.requestFocus() }
+            }
             panel -> {
                 panel = false
                 runCatching { fr.requestFocus() }
@@ -304,6 +331,20 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 val code = e.nativeKeyEvent.keyCode
                 // Con el panel de idioma abierto, las flechas y OK son del panel; Atrás lo cierra
                 // (se atiende aquí, al soltar la tecla, para que el primer Atrás no se pierda).
+                if (prevPanel) {
+                    // Atrás se atiende al soltar la tecla (para que no se pierda); ◀ y ▶ al apretarla,
+                    // así el ◀ que abrió el panel no lo vuelve a cerrar al soltarse.
+                    val close = when (code) {
+                        AndroidKey.KEYCODE_BACK, AndroidKey.KEYCODE_ESCAPE -> e.type == KeyEventType.KeyUp
+                        AndroidKey.KEYCODE_DPAD_RIGHT, AndroidKey.KEYCODE_DPAD_LEFT -> e.type == KeyEventType.KeyDown
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    if (close) {
+                        prevPanel = false
+                        runCatching { fr.requestFocus() }
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (panel) {
                     if (code == AndroidKey.KEYCODE_BACK || code == AndroidKey.KEYCODE_ESCAPE) {
                         if (e.type == KeyEventType.KeyUp) {
@@ -361,15 +402,19 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         true
                     }
                     !isVod && code == AndroidKey.KEYCODE_DPAD_LEFT -> {
-                        exit()
-                        vm.openTab(Screen.Guide)
+                        // Canales anteriores: los últimos que viste, para regresar rápido.
+                        if (vm.liveHistory(8).any { it.first.id != current?.id }) {
+                            snapshot()
+                            prevPanel = true
+                            showInfo = false
+                        } else bumpInfo()
                         true
                     }
                     else -> false
                 }
             }
     ) {
-        VideoSurface(player, Modifier.fillMaxSize())
+        VideoSurface(player, Modifier.fillMaxSize(), onView = { playerView = it })
 
         if (buffering && error == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(56.dp) }
@@ -397,12 +442,23 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         }
 
         val ch = current
-        AnimatedVisibility(visible = !panel && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = !panel && !prevPanel && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null, enter = fadeIn(), exit = fadeOut()) {
             if (ch != null) {
                 if (isVod) VodBanner(ch, position, duration, playing, hasOptions)
                 else LiveBanner(vm, ch, vm.profile(d)?.avatar, vm.profile(d)?.name ?: "", vm.activeList(d)?.name ?: "", hasOptions)
             }
         }
+
+        PreviousPanel(
+            visible = prevPanel,
+            items = remember(prevPanel, current?.id) { if (prevPanel) vm.liveHistory(9).filter { it.first.id != current?.id }.take(7) else emptyList() },
+            vm = vm,
+            onPick = { ch ->
+                prevPanel = false
+                runCatching { fr.requestFocus() }
+                if (ch.id != current?.id) current = ch
+            },
+        )
 
         if (panel) {
             TracksPanel(
@@ -548,7 +604,7 @@ private fun LiveBanner(vm: AppViewModel, ch: Channel, avatar: String?, profileNa
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Keycap(icon = Icons.BACK)
-                                T("Guía", size = 15.sp, color = Fc.Muted2)
+                                T("Canales anteriores", size = 15.sp, color = Fc.Muted2)
                             }
                             if (hasOptions) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -750,3 +806,126 @@ private fun TrackRow(label: String, selected: Boolean, fr: FocusRequester?, onCl
         }
     }
 }
+
+
+/**
+ * Canales anteriores: entra desde la izquierda sobre el video y los canales aparecen uno tras
+ * otro. El primero es el anterior, para regresar con un solo botón. OK cambia; Atrás cierra.
+ */
+@Composable
+private fun PreviousPanel(
+    visible: Boolean,
+    items: List<Pair<Channel, com.fitotv.data.RecentItem>>,
+    vm: AppViewModel,
+    onPick: (Channel) -> Unit,
+) {
+    val motion = com.fitotv.ui.components.LocalMotion.current
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible && items.isNotEmpty(),
+        enter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(if (motion) 340 else 0)) { -it } +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (motion) 200 else 0)),
+        exit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(if (motion) 240 else 0)) { -it } +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (motion) 200 else 0)),
+    ) {
+        val first = remember { FocusRequester() }
+        var shown by remember { mutableIntStateOf(if (motion) 0 else items.size) }
+        LaunchedEffect(Unit) {
+            // Uno tras otro (cada 60 ms) para que se note de dónde salen.
+            while (shown < items.size) {
+                delay(60)
+                shown += 1
+            }
+        }
+        LaunchedEffect(Unit) {
+            delay(80)
+            runCatching { first.requestFocus() }
+        }
+        val now = System.currentTimeMillis()
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .width(640.dp)
+                    .fillMaxHeight()
+                    .background(Brush.horizontalGradient(listOf(Color(0xF708123C), Color(0xF208123C), Color(0x0008123C))))
+            )
+            Column(
+                Modifier
+                    .width(480.dp)
+                    .fillMaxHeight()
+                    .padding(start = 56.dp, end = 24.dp, top = 48.dp, bottom = 36.dp),
+            ) {
+                T("Canales anteriores", size = 32.sp, display = true)
+                Gap(h = 4.dp)
+                T("Los últimos que viste", size = 15.sp, color = Fc.Muted)
+                Gap(h = 20.dp)
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
+                    items(items.size, key = { items[it].first.id }) { i ->
+                        val (ch, r) = items[i]
+                        val (cur, _) = vm.epgFor(ch)
+                        val visibleNow = i < shown
+                        val a by androidx.compose.animation.core.animateFloatAsState(if (visibleNow) 1f else 0f, androidx.compose.animation.core.tween(if (motion) 240 else 0), label = "aparece")
+                        FocusBox(
+                            onClick = { onPick(ch) },
+                            focusRequester = if (i == 0) first else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(72.dp)
+                                .fadeSlide(a),
+                            shape = RoundedCornerShape(14.dp),
+                            radius = 14.dp,
+                            bg = Color.Transparent,
+                            focusedBg = Fc.Azul,
+                        ) { f ->
+                            Row(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(start = 12.dp, end = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                ChannelLogo(ch.name, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        T(ch.name, size = 17.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                                        if (i == 0) {
+                                            Box(
+                                                Modifier
+                                                    .height(22.dp)
+                                                    .clip(RoundedCornerShape(11.dp))
+                                                    .background(if (f) Color.White else Color(0xFF1F3378))
+                                                    .padding(horizontal = 9.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) { T("Anterior", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Azul else Fc.Menta) }
+                                        }
+                                    }
+                                    if (cur != null) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                            ProgressBar(progressOf(cur, now), 44.dp, 4.dp, track = if (f) Color(0xFF5B7BF0) else Fc.Track)
+                                            T("Ahora: ${cur.title}", size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted2)
+                                        }
+                                    } else {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
+                                            T("En vivo", size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted2)
+                                        }
+                                    }
+                                }
+                                T(visitedShort(r.at, now), size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Dim)
+                            }
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Keycap(label = "OK")
+                    T("Cambiar", size = 15.sp, color = Fc.Muted2)
+                    Gap(w = 12.dp)
+                    Keycap(label = "Atrás")
+                    T("Cerrar", size = 15.sp, color = Fc.Muted2)
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.fadeSlide(a: Float): Modifier = this.then(Modifier.graphicsLayer { alpha = a; translationX = (1f - a) * -24f })

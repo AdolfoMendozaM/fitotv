@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -39,7 +41,12 @@ class MainActivity : ComponentActivity() {
                 // una tele de 720p, de 1080p o de 4K.
                 val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val design = Density(density = widthPx / 1280f, fontScale = 1f)
-                CompositionLocalProvider(LocalDensity provides design, LocalSounds provides vm.sounds) {
+                val settings by vm.data.collectAsState()
+                CompositionLocalProvider(
+                    LocalDensity provides design,
+                    LocalSounds provides vm.sounds,
+                    com.fitotv.ui.components.LocalMotion provides settings.settings.animations,
+                ) {
                     Root(vm)
                 }
             }
