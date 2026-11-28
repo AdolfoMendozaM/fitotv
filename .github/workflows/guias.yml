@@ -1,0 +1,35 @@
+name: Medir guías públicas
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [guias-*]
+
+permissions:
+  contents: write
+
+jobs:
+  medir:
+    name: Cobertura de guías
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Medir
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/guias.py
+
+      - name: Guardar el reporte en la rama "guias-resultado"
+        if: always()
+        run: |
+          mkdir -p guias
+          cd guias
+          git init -q
+          git config user.name "FitoTV"
+          git config user.email "fitotv@users.noreply.github.com"
+          git checkout -q -b guias-resultado
+          git add -A
+          git commit -q -m "Reporte de guías ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" guias-resultado
