@@ -81,7 +81,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val d by vm.data.collectAsState()
     val zap = remember(s) { s.zap.mapNotNull { vm.channel(it) } }
     var current by remember(s) { mutableStateOf(vm.channel(s.channelId)) }
-    val player = remember { FitoPlayer(context, muted = false) }
+    // Si venía de la pantalla de la película (ya se veía de fondo), es el mismo reproductor: sigue donde iba.
+    val handed = remember { com.fitotv.player.PlayerHandoff.take(s.channelId) }
+    val player = remember { handed ?: FitoPlayer(context, muted = false) }
+    var useHanded by remember { mutableStateOf(handed != null) }
     var showInfo by remember { mutableStateOf(true) }
     var infoKey by remember { mutableIntStateOf(0) }
     var buffering by remember { mutableStateOf(true) }
@@ -232,6 +235,16 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         retryAt = 0L
         tracks = Tracks.EMPTY
         buffering = true
+        if (useHanded && ch.id == s.channelId) {
+            useHanded = false
+            android.util.Log.i("FitoDetalle", "sigue en ${player.exo.currentPosition / 1000} s (sin empezar de nuevo)")
+            buffering = player.exo.playbackState == Player.STATE_BUFFERING
+            playing = player.exo.isPlaying
+            tracks = player.exo.currentTracks
+            player.exo.playWhenReady = true
+            bumpInfo()
+            return@LaunchedEffect
+        }
         val start = if (ch.id == s.channelId) s.resumeMs else 0L
         player.play(ch, if (start > 30_000) start - 3_000 else 0L)
         if (ch.kind == ContentKind.LIVE) vm.recordRecent(ch)

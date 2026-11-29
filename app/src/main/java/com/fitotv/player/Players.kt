@@ -590,7 +590,8 @@ object TrailerHost {
     private val html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
-        #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}#p{width:100%;height:100%}</style>
+        #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
+        #p{position:absolute;left:-20%;top:-20%;width:140%;height:140%;pointer-events:none}</style>
         </head><body><div id="w"><div id="p"></div></div>
         <script>
         var P=null,R=false;
@@ -650,6 +651,9 @@ object TrailerHost {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
+        // Con el reproductor de computadora no salen los botones grandes del de celular; y como el
+        // video va más grande que el cuadro, el título de arriba y el logo de abajo quedan fuera.
+        settings.userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
                 if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && !m.message().contains("Permissions-Policy")) {
@@ -697,7 +701,6 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
             override fun playing() {
                 if (!isPlaying) Log.i("FitoTrailer", "se ve: $videoId")
                 isPlaying = true
-                onShown(true)
             }
 
             override fun ended() = onShown(false)
@@ -723,10 +726,39 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
         delay(8_000)
         if (!isPlaying && !isFailed) listener.failed("tardó")
     }
+    // Un instante después de arrancar (lo que tarda YouTube en quitar su aviso de inicio).
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        delay(600)
+        if (!isFailed) onShown(true)
+    }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
             TrailerHost.obtain(ctx).also { w -> (w.parent as? ViewGroup)?.removeView(w) }
         },
     )
+}
+
+/**
+ * La película que ya se ve de fondo en su pantalla pasa tal cual al reproductor en grande:
+ * así "Continuar" sigue justo donde iba, sin volver a cargar ni empezar de nuevo.
+ */
+object PlayerHandoff {
+    private var player: FitoPlayer? = null
+    private var channelId: String? = null
+
+    fun give(p: FitoPlayer, id: String) {
+        player?.takeIf { it !== p }?.release()
+        player = p
+        channelId = id
+    }
+
+    fun take(id: String): FitoPlayer? {
+        if (channelId != id) return null
+        return player.also {
+            player = null
+            channelId = null
+        }
+    }
 }

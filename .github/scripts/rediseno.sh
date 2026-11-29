@@ -187,10 +187,13 @@ key KEYCODE_DPAD_LEFT; sleep 3
 wait $REC
 adb pull /sdcard/fila.mp4 "$OUT/fila.mp4" >/dev/null 2>&1 || note "Sin video de la fila"
 note "Tráilers: $(adb logcat -d | grep FitoTrailer | sed -E 's/^.*FitoTrailer *: //' | tail -20 | tr '\n' '|')"
-# Ver un poco una película para que salga en "Sigue viendo".
-key KEYCODE_DPAD_CENTER; sleep 14
-key KEYCODE_BACK; sleep 2
-if screen_has "Seguir"; then key KEYCODE_BACK; sleep 2; fi
+# La pantalla de la película: empieza sola de fondo; "Reproducir" sigue en grande sin empezar de nuevo.
+key KEYCODE_DPAD_CENTER; sleep 7; shot R30d-detalle-pelicula
+note "Detalle de película: $(texts)"
+key KEYCODE_DPAD_CENTER; sleep 9; shot R30e-en-grande
+key KEYCODE_BACK; sleep 5; shot R30f-detalle-al-regresar
+note "Detalle al regresar: $(texts)"
+key KEYCODE_BACK; sleep 3
 sleep 2; shot R30b-peliculas-sigue-viendo
 note "Películas con Sigue viendo: $(texts)"
 for i in 1 2 3; do key KEYCODE_DPAD_UP; done; sleep 2; shot R30b2-peliculas-sigue-viendo-arriba
@@ -198,6 +201,10 @@ rail 1; sleep 5
 for i in 1 2 3 4; do key KEYCODE_DPAD_DOWN; done; sleep 2; shot R30c-inicio-sigue-viendo
 note "Inicio con Sigue viendo: $(texts)"
 rail 5; sleep 4; shot R31-series
+key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_CENTER; sleep 8; shot R31a-detalle-serie
+note "Detalle de serie: $(texts)"
+for i in 1 2; do key KEYCODE_DPAD_DOWN; done; sleep 2; shot R31b-detalle-serie-capitulos
+key KEYCODE_BACK; sleep 3
 
 # ---------------------------------------------------------------- Ajustes: animaciones
 for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_LEFT; done
@@ -218,7 +225,7 @@ key KEYCODE_DPAD_DOWN; sleep 3; shot R36-inicio-sigue-viendo-foco
 note "Inicio, Sigue viendo: $(texts)"
 
 adb logcat -d > "$OUT/logcat-rediseno.txt"
-grep -E "FitoEPG|FitoFrames|FitoTrailer" "$OUT/logcat-rediseno.txt" | sed -E 's/^.*(FitoEPG|FitoFrames) *: //' | awk '!seen[$0]++' >> "$F"
+grep -E "FitoEPG|FitoFrames|FitoTrailer|FitoDetalle" "$OUT/logcat-rediseno.txt" | sed -E 's/^.*(FitoEPG|FitoFrames) *: //' | awk '!seen[$0]++' >> "$F"
 if grep -q "FATAL EXCEPTION" "$OUT/logcat-rediseno.txt"; then
   note "LA APP SE CERRÓ"
   grep -A 30 "FATAL EXCEPTION" "$OUT/logcat-rediseno.txt" | head -60 >> "$F"

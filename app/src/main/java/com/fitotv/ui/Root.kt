@@ -73,7 +73,8 @@ fun Root(vm: AppViewModel) {
                 Screen.Groups -> GroupsScreen(vm)
                 is Screen.Catalog -> CatalogScreen(vm, s)
                 Screen.Search -> SearchScreen(vm)
-                is Screen.Series -> com.fitotv.ui.screens.SeriesScreen(vm, s)
+                is Screen.Series -> com.fitotv.ui.screens.DetailScreen(vm, s.showId)
+                is Screen.Movie -> com.fitotv.ui.screens.DetailScreen(vm, s.movieId)
                 Screen.Settings -> SettingsScreen(vm)
                 is Screen.Player -> PlayerScreen(vm, s)
             }
@@ -83,7 +84,7 @@ fun Root(vm: AppViewModel) {
         ToastHost(vm.toast, onDone = { vm.toast = null })
         // Versión nueva: ventana emergente en las pantallas principales, nunca encima de un canal.
         val main = when (vm.screen) {
-            Screen.Home, Screen.Tv, Screen.Recents, Screen.Guide, Screen.Lists, Screen.Groups, Screen.Search, Screen.Settings, is Screen.Catalog, is Screen.Series -> true
+            Screen.Home, Screen.Tv, Screen.Recents, Screen.Guide, Screen.Lists, Screen.Groups, Screen.Search, Screen.Settings, is Screen.Catalog, is Screen.Series, is Screen.Movie -> true
             else -> false
         }
         if (vm.updatePrompt && vm.update != null && main && !vm.revealing) UpdateDialog(vm)
@@ -93,6 +94,7 @@ fun Root(vm: AppViewModel) {
 fun screenKey(s: Screen): String = when (s) {
     is Screen.Catalog -> "catalog-${s.kind}"
     is Screen.Series -> "series-${s.showId}"
+    is Screen.Movie -> "movie-${s.movieId}"
     is Screen.Player -> "player"
     is Screen.CreateProfile -> "profile-${s.editId}"
     is Screen.AddList -> "addlist-${s.editId}"

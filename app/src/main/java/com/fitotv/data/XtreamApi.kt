@@ -258,6 +258,8 @@ object XtreamApi {
                 seasons = seasons.size,
                 previewUrl = seasons.firstOrNull()?.episodes?.firstOrNull()?.url.orEmpty(),
                 trailer = info?.let { trailerOf(it) }.orEmpty(),
+                cast = info?.let { castOf(it) }.orEmpty(),
+                director = info?.str("director").orEmpty().trim(),
             ),
         )
     }
@@ -286,6 +288,8 @@ object XtreamApi {
             rating = ratingOf(info),
             previewUrl = movie.url,
             trailer = trailerOf(info),
+            cast = castOf(info),
+            director = info.str("director").trim(),
         )
     }
 
@@ -311,6 +315,10 @@ object XtreamApi {
         }.trim()
         return if (raw.startsWith("http")) raw else ""
     }
+
+    /** Los primeros cuatro del reparto ("cast" o "actors"). */
+    private fun castOf(info: JsonObject): String =
+        info.str("cast").ifBlank { info.str("actors") }.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(4).joinToString(", ")
 
     private fun genreOf(info: JsonObject): String =
         info.str("genre").split(',', '/', '|').firstOrNull()?.trim().orEmpty()

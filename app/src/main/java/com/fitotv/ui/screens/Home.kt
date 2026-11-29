@@ -147,7 +147,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
 
     fun openVod(ch: Channel, key: String) {
         vm.markReturn("home", key)
-        if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.play(ch, listOf(ch))
+        if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.go(Screen.Movie(ch.id))
     }
 
     // Las filas de portadas llegan hasta la orilla al desplazarse; lo demás lleva su margen.
@@ -172,7 +172,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 val rf = rememberRowFocus()
                 PosterLine("Sigue viendo", rf, gap = 18.dp) {
                     itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i)) { openVod(ch, "c:" + ch.id) }
+                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i)) {
+                            // "Sigue viendo" sigue directo, sin pasar por la pantalla de la película.
+                            vm.markReturn("home", "c:" + ch.id)
+                            vm.play(ch, listOf(ch))
+                        }
                     }
                 }
             }

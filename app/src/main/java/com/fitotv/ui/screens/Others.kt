@@ -310,7 +310,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
 
     fun open(ch: Channel, itemKey: String) {
         vm.markReturn(key, itemKey)
-        if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.play(ch, listOf(ch))
+        if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.go(Screen.Movie(ch.id))
     }
 
     // Si cambiaste a una lista sin películas (o series), no te deja en una pantalla vacía.
@@ -358,7 +358,10 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                             val rf = rememberRowFocus()
                             PosterRow("Sigue viendo", null, rf) {
                                 itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i)) { open(ch, "c:" + ch.id) }
+                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i)) {
+                                        vm.markReturn(key, "c:" + ch.id)
+                                        vm.play(ch, listOf(ch))
+                                    }
                                 }
                             }
                         }
@@ -592,7 +595,7 @@ fun SearchScreen(vm: AppViewModel) {
                             itemsIndexed(results, key = { _, c -> c.id }) { _, ch ->
                                 PosterCard(ch, 0f, ef.of(ch.id, false)) {
                                     vm.markReturn("search", ch.id)
-                                    if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.play(ch, listOf(ch))
+                                    if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.go(Screen.Movie(ch.id))
                                 }
                             }
                         }
@@ -613,6 +616,7 @@ fun SearchScreen(vm: AppViewModel) {
                                         when {
                                             ch.isShow -> vm.go(Screen.Series(ch.id))
                                             ch.kind == ContentKind.LIVE -> vm.play(ch, results.filter { it.kind == ContentKind.LIVE })
+                                            ch.kind == ContentKind.MOVIE -> vm.go(Screen.Movie(ch.id))
                                             else -> vm.play(ch, listOf(ch))
                                         }
                                     },

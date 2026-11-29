@@ -51,6 +51,8 @@ sealed interface Screen {
     data class Catalog(val kind: ContentKind) : Screen
     data object Search : Screen
     data class Series(val showId: String) : Screen
+    /** La pantalla de una película (con la película misma de fondo). */
+    data class Movie(val movieId: String) : Screen
     data object Settings : Screen
     data class Player(val channelId: String, val zap: List<String>, val resumeMs: Long = 0) : Screen
 }

@@ -1,0 +1,409 @@
+package com.fitotv.ui.screens
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
+import com.fitotv.data.Channel
+import com.fitotv.data.ContentKind
+import com.fitotv.data.RecentItem
+import com.fitotv.data.SeriesNames
+import com.fitotv.data.XtreamApi
+import com.fitotv.player.FitoPlayer
+import com.fitotv.player.PlayerHandoff
+import com.fitotv.player.VideoSurface
+import com.fitotv.ui.AppViewModel
+import com.fitotv.ui.Screen
+import com.fitotv.ui.components.EmptyState
+import com.fitotv.ui.components.FocusBox
+import com.fitotv.ui.components.Gap
+import com.fitotv.ui.components.Ico
+import com.fitotv.ui.components.Icons
+import com.fitotv.ui.components.LocalMotion
+import com.fitotv.ui.components.Spinner
+import com.fitotv.ui.theme.Fc
+import com.fitotv.ui.theme.T
+import kotlinx.coroutines.delay
+
+private val leftShade = Brush.horizontalGradient(
+    0f to Color(0xFF0A1747),
+    0.3f to Color(0xF00A1747),
+    0.58f to Color(0x8C0A1747),
+    0.85f to Color(0x1A0A1747),
+)
+private val bottomFade = Brush.verticalGradient(0.55f to Color(0x000A1747), 1f to Color(0xFF0A1747))
+
+/**
+ * La pantalla de una película o una serie (como Netflix): al entrar empieza la película misma
+ * de fondo (o el capítulo que toca), con sonido, sin picarle a nada. "Continuar" la pone en
+ * grande y sigue justo donde iba; "Desde el inicio" la empieza de nuevo. Abajo, en películas, más
+ * de su categoría; en series, las temporadas y sus capítulos.
+ */
+@Composable
+fun DetailScreen(vm: AppViewModel, id: String) {
+    val d by vm.data.collectAsState()
+    val item = remember(id, vm.lib) { vm.channel(id) }
+    if (item == null) {
+        Box(Modifier.fillMaxSize().background(Fc.Noche)) {
+            EmptyState("Ya no está en tu lista", "Puede que tu proveedor la haya quitado.", null, null, Icons.FILM)
+        }
+        return
+    }
+    val context = LocalContext.current
+    val motion = LocalMotion.current
+    LaunchedEffect(id) { vm.wantDetails(item) }
+    val det = vm.vodDetails[id]
+    val recents = vm.profileData(d).recents
+    val byId = remember(recents) { recents.associateBy { it.channelId } }
+
+    // Serie: temporadas y capítulos.
+    var info by remember(id) { mutableStateOf<XtreamApi.SeriesInfo?>(null) }
+    var infoError by remember(id) { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    if (item.isShow) {
+        LaunchedEffect(id, attempt) {
+            infoError = false
+            vm.seriesInfo(item).onSuccess { info = it }.onFailure { infoError = true }
+        }
+    }
+    val seasons = info?.seasons.orEmpty()
+    val allEps = remember(info) { seasons.flatMap { it.episodes } }
+
+    // Lo que se ve: la película, o el capítulo que dejaste a medias (si no, el primero).
+    val target: Channel? = remember(item, allEps, recents) {
+        when {
+            !item.isShow -> item
+            allEps.isEmpty() -> null
+            else -> {
+                val last = recents.firstOrNull { r -> allEps.any { it.id == r.channelId } }
+                if (last == null) allEps.first() else {
+                    val i = allEps.indexOfFirst { it.id == last.channelId }
+                    if (vodFraction(last) >= 0.95f) allEps.getOrNull(i + 1) ?: allEps[i] else allEps[i]
+                }
+            }
+        }
+    }
+    val tr: RecentItem? = target?.let { byId[it.id] }
+    val started = tr != null && vodFraction(tr) in 0.01f..0.95f
+    val seasonOf = { ep: Channel -> seasons.firstOrNull { s -> s.episodes.any { it.id == ep.id } } }
+    fun zapFor(ch: Channel): List<Channel> = if (item.isShow) seasonOf(ch)?.episodes ?: listOf(ch) else listOf(ch)
+
+    // La película de fondo (con sonido). Si pasas a verla en grande, el mismo reproductor sigue.
+    val bg = remember { FitoPlayer(context, muted = false) }
+    var handed by remember { mutableStateOf(false) }
+    var firstFrame by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val l = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                firstFrame = true
+            }
+        }
+        bg.exo.addListener(l)
+        onDispose {
+            bg.exo.removeListener(l)
+            if (!handed) bg.release()
+        }
+    }
+    LaunchedEffect(target?.id) {
+        val t = target ?: return@LaunchedEffect
+        firstFrame = false
+        delay(400)
+        val at = if (started) tr!!.positionMs else 0L
+        bg.play(t, if (at > 30_000) at - 3_000 else 0L)
+    }
+
+    fun watch(fromStart: Boolean) {
+        val t = target ?: return
+        if (bg.exo.playbackState != Player.STATE_IDLE) {
+            if (fromStart) bg.exo.seekTo(0)
+            android.util.Log.i("FitoDetalle", "pasa en grande en ${bg.exo.currentPosition / 1000} s")
+            handed = true
+            PlayerHandoff.give(bg, t.id)
+            vm.go(Screen.Player(t.id, zapFor(t).map { it.id }, if (fromStart) 0L else bg.exo.currentPosition))
+        } else {
+            bg.stop()
+            vm.play(t, zapFor(t), fromStart = fromStart)
+        }
+    }
+
+    /** Otro capítulo: se corta el de fondo antes (para no ocupar dos pantallas de la cuenta). */
+    fun playEpisode(ep: Channel, fromStart: Boolean = false) {
+        bg.stop()
+        vm.play(ep, zapFor(ep), fromStart = fromStart)
+    }
+
+    val main = remember { FocusRequester() }
+    LaunchedEffect(target != null) {
+        delay(120)
+        runCatching { main.requestFocus() }
+    }
+
+    Box(Modifier.fillMaxSize().background(Fc.Noche)) {
+        VideoSurface(bg, Modifier.fillMaxSize(), zoom = true)
+        val photo by animateFloatAsState(if (firstFrame) 0f else 1f, tween(if (motion) 700 else 0), label = "foto")
+        WideArt(
+            det?.backdrop?.takeIf { it.isNotEmpty() } ?: item.logo,
+            item.name,
+            Modifier.fillMaxSize().graphicsLayer { alpha = photo },
+            inset = false,
+        )
+        Box(Modifier.fillMaxSize().background(leftShade))
+        Box(Modifier.fillMaxSize().background(bottomFade))
+
+        Column(
+            Modifier
+                .padding(start = 80.dp, top = 34.dp)
+                .width(680.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Ico(Icons.BACK, 16.dp, Fc.Muted, stroke = 2.2f)
+                T(listOf(if (item.isShow) "Series" else "Películas", item.group).filter { it.isNotBlank() }.joinToString(" · "), size = 14.sp, color = Fc.Muted)
+            }
+            T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
+            DetailMeta(item, det, seasons.size)
+            val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }
+            if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFDCE4FF), maxLines = 3, lineHeight = 25.sp)
+            val cast = det?.cast.orEmpty()
+            val director = det?.director.orEmpty()
+            if (cast.isNotBlank() || director.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (cast.isNotBlank()) T("Reparto: $cast", size = 14.5.sp, color = Fc.Muted)
+                    if (director.isNotBlank()) T("Dirección: $director", size = 14.5.sp, color = Fc.Muted)
+                }
+            }
+            Gap(h = 2.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val epLabel = target?.takeIf { item.isShow }?.let { "T${it.season.coerceAtLeast(1)} E${it.episode.coerceAtLeast(1)}" }
+                when {
+                    target == null && item.isShow -> BigButton(if (infoError) "Intentar otra vez" else "Cargando capítulos…", null, Icons.REFRESH, null, true, main) {
+                        if (infoError) attempt += 1
+                    }
+                    started -> BigButton(if (epLabel != null) "Continuar $epLabel" else "Continuar viendo", remaining(tr), Icons.PLAY, vodFraction(tr), true, main) { watch(false) }
+                    else -> BigButton(if (epLabel != null) "Ver $epLabel" else "Reproducir", null, Icons.PLAY, null, true, main) { watch(false) }
+                }
+                if (started) {
+                    if (item.isShow) {
+                        val first = allEps.firstOrNull()
+                        BigButton("Desde el capítulo 1", null, Icons.RESTART, null, false, null) {
+                            if (first != null) playEpisode(first, fromStart = true)
+                        }
+                    } else {
+                        BigButton("Desde el inicio", null, Icons.RESTART, null, false, null) { watch(true) }
+                    }
+                }
+            }
+        }
+
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(bottom = 26.dp),
+        ) {
+            if (item.isShow) {
+                if (seasons.isNotEmpty()) SeasonsRow(vm, item, info!!, byId, target) { ep -> playEpisode(ep) }
+            } else {
+                MoreLikeThis(vm, item) { bg.stop() }
+            }
+        }
+    }
+}
+
+/** ★ 7.4 | 2026 | 1 h 52 min | Comedia (solo lo que haya). */
+@Composable
+private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons: Int) {
+    val parts = ArrayList<String>()
+    if (det != null && det.year.isNotEmpty()) parts.add(det.year)
+    val s = if (seasons > 0) seasons else det?.seasons ?: 0
+    if (item.isShow && s > 0) parts.add(if (s == 1) "1 temporada" else "$s temporadas")
+    if (!item.isShow && det != null) durationText(det.durationMin).takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+    det?.genre?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+    val rating = det?.rating.orEmpty()
+    if (parts.isEmpty() && rating.isEmpty()) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (rating.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Ico(Icons.STAR, 15.dp, Fc.Ambar, fill = true)
+                T(rating, size = 16.sp, weight = FontWeight.Bold, color = Fc.Ambar)
+            }
+        }
+        parts.forEachIndexed { i, p ->
+            if (i > 0 || rating.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF6F7DB8))
+            T(p, size = 16.sp, color = Color(0xFFDCE4FF))
+        }
+    }
+}
+
+/** Botón grande redondo; con [progress], la barrita de lo que llevas. */
+@Composable
+private fun BigButton(label: String, sub: String?, icon: String, progress: Float?, primary: Boolean, fr: FocusRequester?, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = Modifier.height(58.dp),
+        shape = RoundedCornerShape(29.dp),
+        radius = 29.dp,
+        bg = if (primary) Fc.Azul else Color(0xD912235F),
+        focusedBg = Color.White,
+    ) { f ->
+        Row(
+            Modifier
+                .height(58.dp)
+                .padding(start = 20.dp, end = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val fg = if (f) Fc.Noche else Color.White
+            Ico(icon, 22.dp, fg, fill = icon == Icons.PLAY)
+            Column {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    T(label, size = 18.sp, weight = FontWeight.ExtraBold, color = fg)
+                    if (sub != null) T(sub, size = 13.sp, weight = FontWeight.SemiBold, color = fg.copy(alpha = 0.75f), modifier = Modifier.padding(bottom = 1.dp))
+                }
+                if (progress != null) {
+                    Gap(h = 6.dp)
+                    Box(Modifier.width(220.dp).height(4.dp).background(if (f) Color(0xFFC9D3F5) else Color(0x4DF5F7FF), RoundedCornerShape(2.dp))) {
+                        Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(4.dp).background(if (f) Fc.Azul else Fc.Menta, RoundedCornerShape(2.dp)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Más de Comedia": otras de la misma categoría. */
+@Composable
+private fun MoreLikeThis(vm: AppViewModel, item: Channel, beforeOpen: () -> Unit) {
+    val more = remember(item.id, vm.lib) {
+        vm.catalog(ContentKind.MOVIE).byCat[item.group].orEmpty().filter { it.id != item.id }.take(20)
+    }
+    if (more.isEmpty()) return
+    T("Más de ${item.group}", size = 21.sp, display = true, modifier = Modifier.padding(start = 80.dp))
+    Gap(h = 8.dp)
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 80.dp, top = 8.dp, end = 56.dp, bottom = 4.dp),
+    ) {
+        itemsIndexed(more, key = { _, c -> c.id }) { _, m ->
+            FocusBox(
+                onClick = {
+                    beforeOpen()
+                    vm.go(Screen.Movie(m.id))
+                },
+                modifier = Modifier.size(130.dp, 195.dp),
+                radius = 14.dp,
+                shape = RoundedCornerShape(14.dp),
+                zoom = 1.05f,
+            ) {
+                PosterArt(m, Modifier.fillMaxSize(), fontSize = 26f)
+            }
+        }
+    }
+}
+
+/** Las temporadas y, abajo, sus capítulos a lo ancho (lo que ya viste lleva su barrita). */
+@Composable
+private fun SeasonsRow(vm: AppViewModel, show: Channel, info: XtreamApi.SeriesInfo, byId: Map<String, RecentItem>, target: Channel?, onPlay: (Channel) -> Unit) {
+    val start = remember(info, target) { info.seasons.indexOfFirst { s -> s.episodes.any { it.id == target?.id } }.coerceAtLeast(0) }
+    var season by remember(info) { mutableIntStateOf(start) }
+    val current = info.seasons[season.coerceIn(0, info.seasons.lastIndex)]
+    if (info.seasons.size > 1) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 80.dp, end = 56.dp, top = 4.dp, bottom = 4.dp),
+        ) {
+            itemsIndexed(info.seasons, key = { _, s -> s.number }) { idx, s ->
+                val sel = idx == season
+                FocusBox(
+                    onClick = { season = idx },
+                    onFocus = { season = idx },
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    radius = 20.dp,
+                    bg = if (sel) Color.White else Color(0xD912235F),
+                    focusedBg = if (sel) Color.White else Fc.S3,
+                ) {
+                    Box(Modifier.height(40.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                        T(s.name, size = 15.sp, weight = FontWeight.Bold, color = if (sel) Fc.Noche else Fc.Muted2)
+                    }
+                }
+            }
+        }
+        Gap(h = 10.dp)
+    }
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(start = 80.dp, top = 6.dp, end = 56.dp, bottom = 4.dp),
+    ) {
+        itemsIndexed(current.episodes, key = { _, e -> e.id }) { _, ep ->
+            EpisodeCard(ep, byId[ep.id], 232.dp) {
+                vm.markReturn("series-${show.id}", ep.id)
+                onPlay(ep)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeCard(ep: Channel, r: RecentItem?, width: Dp, onClick: () -> Unit) {
+    val title = remember(ep.name) {
+        SeriesNames.parse(ep.name)?.title?.takeIf { it.isNotBlank() } ?: ep.name.takeIf { !it.startsWith(ep.group) } ?: ""
+    }
+    val fraction = vodFraction(r)
+    Column(Modifier.width(width)) {
+        FocusBox(
+            onClick = onClick,
+            modifier = Modifier.size(width, width * (9f / 16f)),
+            radius = 12.dp,
+            shape = RoundedCornerShape(12.dp),
+            zoom = 1.04f,
+        ) {
+            WideArt(ep.logo, ep.name, Modifier.fillMaxSize(), inset = false)
+            if (fraction > 0f) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xBF0A1747))) {
+                    Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Fc.Menta))
+                }
+            }
+        }
+        Gap(h = 9.dp)
+        val n = if (ep.episode > 0) "${ep.episode}. " else ""
+        T(n + title.ifBlank { "Episodio" }, size = 14.sp, weight = FontWeight.Bold)
+        if (fraction >= 0.95f) T("Visto", size = 12.5.sp, color = Fc.Dim)
+        else if (fraction > 0f) T(remaining(r), size = 12.5.sp, color = Fc.Dim)
+    }
+}
