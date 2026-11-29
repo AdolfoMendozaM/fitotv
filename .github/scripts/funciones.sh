@@ -36,7 +36,7 @@ type_in() {
   key KEYCODE_BACK
   sleep 0.6
 }
-rail() { # menú lateral: entra con la izquierda y baja N lugares desde el avatar
+rail() { # menú lateral: entra con la izquierda y baja N lugares desde el avatar (1 Inicio, 2 TV, 3 Recientes, 4 Películas, 5 Series, 6 Buscar)
   for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done
   for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
   for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done
@@ -89,21 +89,21 @@ key KEYCODE_DPAD_CENTER
 sleep 5; shot F10-inicio
 note "Textos de Inicio: $(texts)"
 
-# ---------------------------------------------------------------- 2) Grupos en el selector de arriba
-key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP
-shot F11-arriba-selectores
-key KEYCODE_DPAD_RIGHT; shot F12-selector-grupo
+# ---------------------------------------------------------------- 2) Grupos: botón del grupo en TV y panel a la derecha
+rail 2; sleep 4
+key KEYCODE_DPAD_UP
+shot F12-boton-grupo
 key KEYCODE_DPAD_CENTER; sleep 2; shot F13-grupos
 note "Grupos: $(texts)"
-key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER
-sleep 3; shot F14-inicio-otro-grupo
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
+sleep 3; shot F14-tv-otro-grupo
 
 # ---------------------------------------------------------------- 3) Ver un canal y regresar (recientes)
 for i in 1 2 3 4 5; do key KEYCODE_DPAD_DOWN; done
 key KEYCODE_DPAD_CENTER
 sleep 6; shot F15-canal
 key KEYCODE_BACK
-sleep 3; shot F16-inicio-viste-hace-poco
+sleep 3; shot F16-tv-de-regreso
 note "Textos al regresar: $(texts)"
 
 # ---------------------------------------------------------------- 4) El menú lateral solo con la izquierda
@@ -114,19 +114,19 @@ sleep 1; shot F18-arriba-del-todo
 key KEYCODE_DPAD_LEFT; sleep 1; shot F19-izquierda-al-menu
 key KEYCODE_DPAD_RIGHT; sleep 1; shot F19b-de-regreso
 
-# ---------------------------------------------------------------- 5) Guía (la pública tarda en bajar la primera vez)
+# ---------------------------------------------------------------- 5) Guía (tarda en bajar la primera vez)
 note "Esperando la guía…"
-for i in $(seq 1 24); do
-  if adb logcat -d | grep -q "FitoEPG.*guía pública"; then break; fi
+for i in $(seq 1 36); do
+  if adb logcat -d | grep -q "FitoEPG.*listo:"; then break; fi
   sleep 5
 done
 adb logcat -d | grep "FitoEPG" | tee -a "$F"
-rail 2; sleep 5; shot F20-guia
-note "Guía: $(texts)"
-key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; sleep 2; shot F21-guia-abajo
+rail 2; sleep 5; shot F20-tv-con-guia
+note "TV con guía: $(texts)"
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; sleep 2; shot F21-tv-abajo
 
 # ---------------------------------------------------------------- 6) Películas estilo Netflix
-rail 3; sleep 4; shot F30-peliculas
+rail 4; sleep 4; shot F30-peliculas
 note "Películas: $(texts)"
 key KEYCODE_DPAD_DOWN; sleep 1; shot F31-peliculas-fila
 key KEYCODE_DPAD_CENTER
@@ -141,10 +141,10 @@ key KEYCODE_BACK; sleep 4; shot F35-con-subtitulos
 key KEYCODE_BACK; sleep 3; shot F35b-de-regreso
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done; sleep 1; shot F36-categorias
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 3; shot F37-categoria
-rail 4; sleep 4; shot F38-series
+rail 5; sleep 4; shot F38-series
 
 # ---------------------------------------------------------------- 7) Buscar con filtro
-rail 5; sleep 2
+rail 6; sleep 2
 type_in "hbo"
 sleep 2; shot F40-buscar-todo
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 2; shot F41-buscar-canales

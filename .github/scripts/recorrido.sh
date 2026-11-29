@@ -87,17 +87,17 @@ sleep 4; shot 17-cambio-canal
 key KEYCODE_BACK
 sleep 3; shot 18-inicio-recientes
 
-# Menú lateral: Guía, Ajustes.
+# Menú lateral: TV (canales con ahora y después), Ajustes.
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
 for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_DOWN
 shot 19-menu
 key KEYCODE_DPAD_CENTER
-sleep 4; shot 20-guia
+sleep 4; shot 20-tv
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_DOWN
-sleep 2; shot 20b-guia-abajo
+sleep 2; shot 20b-tv-abajo
 
 # Ajustes (abajo del menú): debe ofrecer la actualización si hay versión más nueva publicada.
 for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_LEFT; done
