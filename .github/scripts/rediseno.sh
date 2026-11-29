@@ -177,7 +177,7 @@ note "Películas: $(texts)"
 sleep 5; shot R30a1-trailer-o-fragmento
 key KEYCODE_DPAD_RIGHT; sleep 9; shot R30a2-la-siguiente
 key KEYCODE_DPAD_RIGHT; sleep 9; shot R30a3-otra-mas
-note "Tráilers: $(adb logcat -d | grep FitoTrailer | sed -E 's/^.*FitoTrailer *: //' | tail -8 | tr '\n' '|')"
+note "Tráilers: $(adb logcat -d | grep FitoTrailer | sed -E 's/^.*FitoTrailer *: //' | tail -20 | tr '\n' '|')"
 # Ver un poco una película para que salga en "Sigue viendo".
 key KEYCODE_DPAD_CENTER; sleep 14
 key KEYCODE_BACK; sleep 2

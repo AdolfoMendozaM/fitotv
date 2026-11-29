@@ -597,8 +597,8 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
           new YT.Player('p',{videoId:'$videoId',width:'100%',height:'100%',
             playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,origin:'$origin'},
             events:{
-              onReady:function(e){e.target.unMute();e.target.setVolume(100);e.target.playVideo();},
-              onStateChange:function(e){if(e.data==1)Fito.playing();if(e.data==0)Fito.ended();},
+              onReady:function(e){Fito.state('listo');e.target.unMute();e.target.setVolume(100);e.target.playVideo();},
+              onStateChange:function(e){Fito.state(String(e.data));if(e.data==1)Fito.playing();if(e.data==0)Fito.ended();},
               onError:function(e){Fito.failed(String(e.data));}
             }});
         }
@@ -618,7 +618,13 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 webChromeClient = object : android.webkit.WebChromeClient() {
-                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean = true
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        // Solo los errores (YouTube escribe mucho aviso sin importancia).
+                        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && !m.message().contains("Permissions-Policy")) {
+                            Log.w("FitoTrailer", m.message().take(200))
+                        }
+                        return true
+                    }
                 }
                 val view = this
                 addJavascriptInterface(object {
@@ -633,6 +639,11 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
                     fun ended() = view.post { onShown(false) }
 
                     @android.webkit.JavascriptInterface
+                    fun state(s: String) {
+                        Log.d("FitoTrailer", "estado $s: $videoId")
+                    }
+
+                    @android.webkit.JavascriptInterface
                     fun failed(code: String) = view.post {
                         Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")
                         if (!isFailed) {
@@ -642,6 +653,7 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
                         }
                     }
                 }, "Fito")
+                Log.d("FitoTrailer", "cargando $videoId")
                 loadDataWithBaseURL("$origin/", html, "text/html", "utf-8", null)
             }
         },
