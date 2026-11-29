@@ -3,7 +3,7 @@ package com.fitotv.data
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Para encontrar un canal en una guía pública por su nombre: "HBO Family SD", "HBO Family HD" y
+ * Para encontrar un canal en una guía por su nombre: "HBO Family SD", "HBO Family HD" y
  * "HBO FAMILY" quedan como "hbo family"; "Warner FHD" y "Warner Channel" como "warner".
  */
 object EpgNames {
@@ -33,5 +33,107 @@ object EpgNames {
     fun mapKey(name: String): String {
         val k = key(name)
         return if (k.isEmpty()) "" else "n:$k"
+    }
+
+    // ----- Búsqueda mejorada (más formas de escribir el mismo canal) -----
+
+    /** País por sus siglas o su nombre (sin acentos). */
+    val countries: Map<String, String> = mapOf(
+        "mx" to "mx", "mex" to "mx", "mexico" to "mx", "pe" to "pe", "peru" to "pe", "cl" to "cl", "chile" to "cl",
+        "ar" to "ar", "arg" to "ar", "argentina" to "ar", "co" to "co", "col" to "co", "colombia" to "co",
+        "ec" to "ec", "ecuador" to "ec", "ve" to "ve", "venezuela" to "ve", "us" to "us", "usa" to "us", "eeuu" to "us",
+        "es" to "es", "esp" to "es", "espana" to "es", "uy" to "uy", "uruguay" to "uy", "py" to "py", "paraguay" to "py",
+        "bo" to "bo", "bolivia" to "bo", "cr" to "cr", "gt" to "gt", "guatemala" to "gt", "hn" to "hn", "honduras" to "hn",
+        "sv" to "sv", "pa" to "pa", "panama" to "pa", "do" to "do", "rd" to "do", "dominicana" to "do", "pr" to "pr",
+        "ni" to "ni", "nicaragua" to "ni",
+    )
+    private val countryNames = "mexico|peru|chile|argentina|colombia|ecuador|venezuela|espana|bolivia|uruguay|paraguay|guatemala|honduras|el salvador|nicaragua|costa rica|panama|puerto rico|republica dominicana|cuba|estados unidos"
+    private val phrases = listOf(
+        Regex("\\b(latin america|america latina|latinoamerica|latam)( (north|south|pacific|andes|atlantic|central|mexico|panregional|norte|sur|pacifico))*\\b"),
+        Regex("\\bpan ?regional\\b"),
+        Regex("\\bde ($countryNames)\\b"),
+        Regex("\\b($countryNames)$"),
+    )
+    private val brackets = Regex("[(\\[][^)\\]]*[)\\]]")
+    private val symbols = Regex("[^a-z0-9+ ]+")
+    private val spaces = Regex("\\s+")
+    private val timeshift = Regex("\\s*\\+\\s*\\d\\b")
+    private val noise2 = noise + countries.keys + setOf(
+        "backup", "alt", "op", "opcion", "opc", "vip", "lq", "hq", "fhd50", "50fps", "60fps", "uhd4k", "hdr",
+        "dolby", "live", "envivo", "vivo", "nacional",
+    )
+    private val articles = setOf("el", "la", "los", "las", "de", "del", "the")
+
+    /** Cambios de nombre conocidos de canales de paga (la guía puede traer el nombre viejo o el nuevo). */
+    private val aliases = mapOf(
+        "warner" to "warner tv", "warner tv" to "warner", "fox" to "star", "fox premium" to "star premium",
+        "universal" to "universal tv", "universal tv" to "universal", "national geographic" to "nat geo",
+        "nat geo" to "national geographic", "natgeo" to "nat geo", "history 2" to "h2", "h2" to "history 2",
+        "azteca 13" to "azteca uno", "azteca uno" to "azteca 13", "forotv" to "foro", "foro" to "forotv",
+        "chilevision" to "chv", "chv" to "chilevision", "discovery" to "discovery channel", "discovery channel" to "discovery",
+        "cnn espanol" to "cnn en espanol", "cnn en espanol" to "cnn espanol", "investigation discovery" to "id",
+        "nu9ve" to "canal 9", "e" to "e entertainment",
+    )
+    private val cache2 = ConcurrentHashMap<String, String>()
+
+    /** Clave mejorada: sin región ("Latin America", "de México"), país, "+1" ni lo que va entre paréntesis. */
+    fun key2(name: String): String = cache2.getOrPut(name) {
+        var n = Fold.fold(NameText.deobfuscate(name)).replace("&", " ")
+        n = n.replace(brackets, " ").replace(symbols, " ").replace(spaces, " ").trim()
+        for (rx in phrases) n = n.replace(rx, " ").trim()
+        n = n.replace(timeshift, " ").replace(spaces, " ").trim()
+        val words = n.split(split).filter { it.isNotEmpty() }
+        var kept = words.filter { it !in noise2 }
+        if (kept.none { w -> w.any { it.isLetter() } }) kept = words.filter { it !in quality && it !in countries }
+        if (kept.none { w -> w.any { it.isLetter() } }) kept = words.filter { it !in quality }
+        if (kept.none { w -> w.any { it.isLetter() } }) "" else kept.joinToString(" ")
+    }
+
+    private fun noArticle(k: String): String {
+        var w = k.split(' ')
+        while (w.size > 1 && w[0] in articles) w = w.drop(1)
+        return w.joinToString(" ")
+    }
+
+    /**
+     * Todas las formas con que se puede buscar un nombre, de la más exacta a la más suelta
+     * (el número es qué tan suelta: 0 igual, 1 sin espacios, 2 sin artículo, 3 por nombre conocido).
+     */
+    fun variants(name: String): List<Pair<String, Int>> {
+        val out = ArrayList<Pair<String, Int>>(5)
+        val k1 = key(name)
+        if (k1.isNotEmpty()) out.add(k1 to 0)
+        val k2 = key2(name)
+        if (k2.isNotEmpty()) {
+            if (k2 != k1) out.add(k2 to 0)
+            out.add(k2.replace(" ", "") to 1)
+            noArticle(k2).takeIf { it != k2 }?.let { out.add(it to 2) }
+            aliases[k2]?.let { out.add(it to 3) }
+        }
+        return out.distinctBy { it.first }
+    }
+
+    /** Un id de guía comparable: "Azteca7.mx@SD", "azteca7.mx" y "Azteca 7.MX" quedan igual. */
+    fun normId(id: String): String = Fold.fold(id.substringBefore('@')).filter { it.isLetterOrDigit() }
+
+    private val idCountry = Regex("\\.([a-z]{2})(?:@|$)")
+
+    /** El país que trae un id de guía ("Latina.pe@SD" → pe). */
+    fun countryOfId(id: String): String? = idCountry.find(id.lowercase())?.groupValues?.get(1)
+
+    private val leadTag = Regex("^\\s*([A-Za-z]{2,6})\\s*[|:│┃»\\-]+")
+
+    /** El país de un canal: por su id, por las siglas al inicio del nombre o por su grupo. */
+    fun countryOf(ch: Channel): String? {
+        countryOfId(ch.tvgId)?.let { if (it in countries.values) return it }
+        leadTag.find(ch.name)?.let { m -> countries[Fold.fold(m.groupValues[1])]?.let { return it } }
+        // En el grupo: el nombre del país ("Perú", "Chile") o sus siglas en mayúsculas ("Deportes PE").
+        for (w in ch.group.split(Regex("[^\\p{L}]+"))) {
+            if (w.isEmpty()) continue
+            val f = Fold.fold(w)
+            val c = countries[f] ?: continue
+            if (f.length > 2 || w == w.uppercase()) return c
+        }
+        return null
     }
 }

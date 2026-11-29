@@ -126,6 +126,7 @@ fun startOfDay(t: Long): Long {
 private fun recentlyAdded(items: List<Channel>): List<Channel> {
     val dated = items.filter { it.added > 0 }
     if (dated.size >= 4) return dated.sortedByDescending { it.added }.take(20)
+    // (la fecha del proveedor viene en segundos)
     val numbered = items.filter { Library.recency(it) > 0 }
     return if (numbered.size >= 4) numbered.take(20) else emptyList()
 }
@@ -176,7 +177,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             item(key = "pelis") {
                 PosterLine("Películas recién añadidas") {
                     itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { _, ch ->
-                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added, now) else ch.group, recentMap[ch.id]?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false)) {
+                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group, recentMap[ch.id]?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false)) {
                             openVod(ch, "m:" + ch.id)
                         }
                     }
@@ -187,7 +188,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             item(key = "series") {
                 PosterLine("Series recién añadidas") {
                     itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { _, ch ->
-                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added, now) else ch.group, 0f, ef.of("s:" + ch.id, false)) {
+                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group, 0f, ef.of("s:" + ch.id, false)) {
                             openVod(ch, "s:" + ch.id)
                         }
                     }

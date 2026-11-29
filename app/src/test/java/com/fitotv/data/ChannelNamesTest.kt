@@ -1,6 +1,7 @@
 package com.fitotv.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChannelNamesTest {
@@ -138,5 +139,33 @@ class ChannelNamesTest {
         assertEquals("canal 5", EpgNames.key("Canal 5 HD"))
         assertEquals("", EpgNames.key("123"))
         assertEquals("cnn espanol", EpgNames.key("CNN en Español"))
+    }
+
+    @Test
+    fun clavesDeGuiaMejoradas() {
+        // Región y país fuera: la misma señal se encuentra aunque la guía la llame distinto.
+        assertEquals("espn", EpgNames.key2("ESPN Latin America South"))
+        assertEquals("discovery", EpgNames.key2("Discovery Channel Latin America"))
+        assertEquals("canal 5", EpgNames.key2("Canal 5 de México (XHGC)"))
+        assertEquals("azteca 7", EpgNames.key2("Azteca 7 (1080p) [Geo-blocked]"))
+        assertEquals("tnt", EpgNames.key2("TNT +1"))
+        assertEquals("24 horas", EpgNames.key2("24 Horas"))
+        // "El Trece" se busca también como "Trece"; "ATV+" igual que "ATV +".
+        val trece = EpgNames.variants("El Trece").map { it.first }
+        assertTrue("trece" in trece)
+        val atv = EpgNames.variants("ATV+").map { it.first }
+        assertTrue(EpgNames.variants("ATV +").map { it.first }.any { it in atv })
+        // Nombres conocidos: Warner Channel también como Warner TV.
+        assertTrue("warner tv" in EpgNames.variants("Warner Channel").map { it.first })
+    }
+
+    @Test
+    fun paisDelCanal() {
+        assertEquals("pe", EpgNames.countryOfId("Latina.pe@SD"))
+        assertEquals("cl", EpgNames.countryOf(Channel("1", 1, "Mega", "u", group = "Chile")))
+        assertEquals("pe", EpgNames.countryOf(Channel("2", 2, "Latina", "u", group = "Deportes PE")))
+        assertEquals("ar", EpgNames.countryOf(Channel("3", 3, "Telefe", "u", tvgId = "Telefe.ar")))
+        assertEquals(null, EpgNames.countryOf(Channel("4", 4, "HBO", "u", group = "Cine Premium")))
+        assertEquals(EpgNames.normId("Azteca7.mx@SD"), EpgNames.normId("azteca7.MX"))
     }
 }

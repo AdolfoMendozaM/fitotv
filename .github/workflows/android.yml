@@ -10,6 +10,8 @@ on:
       - ".github/workflows/hostinger.yml"
       - ".github/workflows/tienda.yml"
       - ".github/workflows/emulador.yml"
+      - ".github/workflows/guias.yml"
+      - ".github/workflows/guia.yml"
       - ".github/tienda/**"
       - ".github/scripts/**"
       - "roku/**"

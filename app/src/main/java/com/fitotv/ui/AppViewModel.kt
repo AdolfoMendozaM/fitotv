@@ -297,14 +297,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ListKind.URL -> com.fitotv.data.XtreamApi.credsFromUrl(list.url)
             else -> null
         }
-        shortEpgCreds = if (creds != null && lib.live.size > 2500) creds else null
+        // Con cualquier cuenta de Xtream se puede pedir la guía de un canal que se quedó sin guía.
+        shortEpgCreds = creds
+        hugeList = creds != null && lib.live.size > 2500
         epgRequested.clear()
+        shortKeys.clear()
     }
 
     // ----- Guía por canal (listas enormes de Xtream) -----
 
     private var shortEpgCreds: com.fitotv.data.XtreamApi.Creds? = null
+    /** Listas enormes: su guía completa no se baja; se pide canal por canal. */
+    private var hugeList = false
     private val epgRequested = HashSet<String>()
+    /** Lo que llegó canal por canal (se conserva cuando se vuelve a bajar la guía completa). */
+    private val shortKeys = HashSet<String>()
 
     /**
      * Con calma para no molestar al proveedor (algunos bloquean un rato a quien pide mucho de golpe):
@@ -325,8 +332,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val creds = shortEpgCreds ?: return
         if (ch.kind != ContentKind.LIVE || ch.tvgId.isBlank()) return
         if (System.currentTimeMillis() < epgPausedUntil) return
+        // En listas normales primero se espera la guía completa; esto es solo para los que faltan.
+        if (!hugeList && (lastEpgAt == 0L || epgRunning)) return
+        if (!com.fitotv.data.EpgRepository.programmesOf(epg, ch).isNullOrEmpty()) return
         val key = ch.tvgId.lowercase()
-        if (epg.containsKey(key) || !epgRequested.add(key)) return
+        if (!epgRequested.add(key)) return
         val sid = ch.url.substringBefore('?').substringAfterLast('/').substringBefore('.')
         if (sid.isEmpty() || !sid.all { it.isDigit() }) return
         viewModelScope.launch {
@@ -348,7 +358,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 kotlinx.coroutines.delay(350)
                 r
             } ?: return@launch
-            if (progs.isNotEmpty() && shortEpgCreds == creds) epg = epg + (key to progs)
+            if (progs.isNotEmpty() && shortEpgCreds == creds) {
+                shortKeys.add(key)
+                epg = epg + (key to progs)
+            }
         }
     }
 
@@ -385,7 +398,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun refreshEpgIfOld(list: Playlist) {
         val fresh = list.epgVersion >= EPG_VERSION && lastEpgAt > 0 && System.currentTimeMillis() - lastEpgAt < 12 * 3600_000L
-        if (fresh && (epg.isNotEmpty() || shortEpgCreds != null)) return
+        if (fresh && (epg.isNotEmpty() || hugeList)) return
         viewModelScope.launch {
             // Que primero se acomode la pantalla.
             kotlinx.coroutines.delay(15_000)
@@ -400,11 +413,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (epgRunning) return
         epgRunning = true
         try {
-            val short = shortEpgCreds != null
-            if (epgRepo.refresh(list, channels, providerGuide = !short)) {
+            if (epgRepo.refresh(list, channels, providerGuide = !hugeList)) {
                 lastEpgAt = System.currentTimeMillis()
                 store.update { d -> d.copy(playlists = d.playlists.map { if (it.id == list.id) it.copy(epgVersion = EPG_VERSION) else it }) }
-                if (activeList()?.id == list.id) epg = if (short) epg + epgRepo.cached(list.id) else epgRepo.cached(list.id)
+                if (activeList()?.id == list.id) {
+                    val fromShort = epg.filterKeys { it in shortKeys }
+                    epg = fromShort + epgRepo.cached(list.id)
+                }
             }
         } finally {
             epgRunning = false
@@ -737,7 +752,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val FAVORITES = "\u0000favoritos"
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
-        const val EPG_VERSION = 2
+        const val EPG_VERSION = 3
 
         fun fold(s: String): String = com.fitotv.data.Fold.fold(s)
 
