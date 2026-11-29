@@ -21,7 +21,11 @@ for i in 0 1 2 3; do
 done
 ls /tmp/pistas
 
-FALSO_PANTALLAS=4 FALSO_MODO=realista FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
+FALSO_PANTALLAS=4 # Película de prueba más larga (el fragmento de la portada abierta empieza a los 2 minutos).
+ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 300 \
+  -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k /tmp/pistas/larga.mkv && mv /tmp/pistas/larga.mkv /tmp/pistas/pista.mkv
+
+FALSO_MODO=realista FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 sleep 1
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
@@ -169,6 +173,11 @@ key KEYCODE_DPAD_DOWN; sleep 3; shot R29-recientes-foco
 rail 4; sleep 4; shot R30-peliculas
 key KEYCODE_DPAD_DOWN; sleep 3; shot R30a-peliculas-portada-abierta
 note "Películas: $(texts)"
+# Tráiler (las películas pares traen uno de YouTube) o, si no hay, un fragmento avanzado.
+sleep 5; shot R30a1-trailer-o-fragmento
+key KEYCODE_DPAD_RIGHT; sleep 9; shot R30a2-la-siguiente
+key KEYCODE_DPAD_RIGHT; sleep 9; shot R30a3-otra-mas
+note "Tráilers: $(adb logcat -d | grep FitoTrailer | sed -E 's/^.*FitoTrailer *: //' | tail -8 | tr '\n' '|')"
 # Ver un poco una película para que salga en "Sigue viendo".
 key KEYCODE_DPAD_CENTER; sleep 14
 key KEYCODE_BACK; sleep 2
@@ -200,7 +209,7 @@ key KEYCODE_DPAD_DOWN; sleep 3; shot R36-inicio-sigue-viendo-foco
 note "Inicio, Sigue viendo: $(texts)"
 
 adb logcat -d > "$OUT/logcat-rediseno.txt"
-grep -E "FitoEPG|FitoFrames" "$OUT/logcat-rediseno.txt" | sed -E 's/^.*(FitoEPG|FitoFrames) *: //' | awk '!seen[$0]++' >> "$F"
+grep -E "FitoEPG|FitoFrames|FitoTrailer" "$OUT/logcat-rediseno.txt" | sed -E 's/^.*(FitoEPG|FitoFrames) *: //' | awk '!seen[$0]++' >> "$F"
 if grep -q "FATAL EXCEPTION" "$OUT/logcat-rediseno.txt"; then
   note "LA APP SE CERRÓ"
   grep -A 30 "FATAL EXCEPTION" "$OUT/logcat-rediseno.txt" | head -60 >> "$F"

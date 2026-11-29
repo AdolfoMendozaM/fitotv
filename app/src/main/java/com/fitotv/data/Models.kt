@@ -99,6 +99,8 @@ data class VodDetails(
     val rating: String = "",
     val seasons: Int = 0,
     val previewUrl: String = "",
+    /** Código del tráiler en YouTube, si el proveedor lo manda. */
+    val trailer: String = "",
 )
 
 /** Lo que dice el proveedor de la cuenta (Xtream). */

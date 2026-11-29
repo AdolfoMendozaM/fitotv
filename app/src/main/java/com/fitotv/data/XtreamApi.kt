@@ -257,6 +257,7 @@ object XtreamApi {
                 rating = info?.let { ratingOf(it) }.orEmpty(),
                 seasons = seasons.size,
                 previewUrl = seasons.firstOrNull()?.episodes?.firstOrNull()?.url.orEmpty(),
+                trailer = info?.let { trailerOf(it) }.orEmpty(),
             ),
         )
     }
@@ -284,7 +285,22 @@ object XtreamApi {
             genre = genreOf(info),
             rating = ratingOf(info),
             previewUrl = movie.url,
+            trailer = trailerOf(info),
         )
+    }
+
+    private val youtubeId = Regex("^[A-Za-z0-9_-]{11}$")
+    private val youtubeUrl = Regex("(?:v=|youtu\\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})")
+
+    /** El código del tráiler en YouTube: viene solo ("dQw4w9WgXcQ") o como enlace. */
+    fun trailerOf(info: JsonObject): String {
+        for (k in listOf("youtube_trailer", "trailer")) {
+            val v = info.str(k).trim()
+            if (v.isEmpty()) continue
+            if (youtubeId.matches(v)) return v
+            youtubeUrl.find(v)?.let { return it.groupValues[1] }
+        }
+        return ""
     }
 
     private fun backdropOf(info: JsonObject): String {

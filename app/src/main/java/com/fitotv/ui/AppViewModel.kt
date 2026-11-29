@@ -532,6 +532,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- Portada abierta: foto horizontal, datos y vista previa -----
 
+    /**
+     * Mientras suena el fragmento de una película o serie (usa una pantalla de la cuenta del
+     * proveedor), el cuadro grande de Inicio se pausa. Los tráilers son de YouTube y no cuentan.
+     */
+    var providerPreview by mutableStateOf(false)
+
     /** Lo que dice el proveedor de cada película o serie (se pide al pasarle encima). */
     val vodDetails = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.VodDetails>()
     private val detailsAsked = HashSet<String>()

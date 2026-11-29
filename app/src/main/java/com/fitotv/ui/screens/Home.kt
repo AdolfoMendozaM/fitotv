@@ -252,10 +252,11 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
 /**
  * Tu último canal en grande y en vivo; a la derecha, tres más del mismo estilo y del mismo alto
  * en total. Siempre son cuatro: si todavía no has visto tantos canales, se completan con tus
- * favoritos (o los primeros de la lista). El grande siempre está en vivo y nunca se pausa: sin
- * sonido, y con sonido cuando lo seleccionas. Los chicos muestran la última imagen que viste y
- * se ponen en vivo (con sonido) solo mientras los tienes seleccionados, si la cuenta deja ver
- * dos pantallas a la vez.
+ * favoritos (o los primeros de la lista). El grande está en vivo aunque bajes a las películas:
+ * sin sonido, y con sonido cuando lo seleccionas. Los chicos muestran el logo del canal y se
+ * ponen en vivo con sonido al seleccionarlos; mientras tanto el grande se pausa (muestra su
+ * logo), así solo hay una señal a la vez y no se ocupa otra pantalla de la cuenta. También se
+ * pausa mientras suena el fragmento de una película (también usa la cuenta del proveedor).
  */
 @Composable
 private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentItem>>, now: Long, ef: com.fitotv.ui.EntryFocus) {
@@ -272,7 +273,6 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
         vm.markReturn("home", "t:" + ch.id)
         vm.play(ch, zap)
     }
-    val limit = remember(vm.data.value) { vm.liveTiles() }
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -286,7 +286,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             val (ch0, r0, fav0) = tiles[0]
             RecentTile(
-                vm, ch0, r0, fav0, now, big = true, live = true, sound = inside && liveIdx == 0, order = 0,
+                vm, ch0, r0, fav0, now, big = true, live = !(inside && liveIdx != 0) && !vm.providerPreview, sound = inside && liveIdx == 0, order = 0,
                 modifier = Modifier.size(bigW, bigH),
                 fr = ef.of("t:" + ch0.id, true),
                 onFocus = { liveIdx = 0 },
@@ -300,7 +300,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
                     } else {
                         val (ch, r, fav) = t
                         RecentTile(
-                            vm, ch, r, fav, now, big = false, live = inside && liveIdx == i && limit >= 2, sound = inside && liveIdx == i, order = 0,
+                            vm, ch, r, fav, now, big = false, live = inside && liveIdx == i, sound = inside && liveIdx == i, order = 0,
                             modifier = Modifier.size(smallW, smallH),
                             fr = ef.of("t:" + ch.id, false),
                             onFocus = { liveIdx = i },
@@ -331,7 +331,6 @@ private fun RecentTile(
     onFocus: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val context = LocalContext.current
     val (cur, _) = vm.epgFor(ch)
     val corner = if (big) 22.dp else 16.dp
     FocusBox(
@@ -348,18 +347,15 @@ private fun RecentTile(
         if (live) {
             LivePreview(ch, Modifier.fillMaxSize(), muted = !sound, quietLoading = !big, small = !big, startDelayMs = order * 700L)
         } else {
-            val still = remember(ch.id, live) { Frames.file(context, ch.id).takeIf { it.exists() } }
-            if (still != null) {
-                AsyncImage(
-                    model = Frames.request(context, still),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(Modifier.fillMaxSize().background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
-                    ChannelLogo(ch.name, ch.logo, width = if (big) 160.dp else 72.dp, height = if (big) 96.dp else 44.dp, corner = 12.dp, fontSize = if (big) 26f else 13f)
-                }
+            // Sin video: el logo del canal (lo que pasa ahora va abajo).
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Fc.tileFor(ch.name))
+                    .padding(bottom = if (big) 90.dp else 52.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ChannelLogo(ch.name, ch.logo, width = if (big) 160.dp else 72.dp, height = if (big) 96.dp else 44.dp, corner = 12.dp, fontSize = if (big) 26f else 13f)
             }
         }
         Box(

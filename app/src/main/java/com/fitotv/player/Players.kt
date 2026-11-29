@@ -495,15 +495,16 @@ object Frames {
 }
 
 /**
- * Vista previa sin sonido de una película o un episodio (la portada abierta). Usa una
- * superficie que respeta las esquinas redondas y recorta el video para llenar el cuadro.
- * [onShown] avisa cuando ya se ve (para desvanecer la foto de encima). Se apaga sola a los
- * dos minutos para no gastar datos si te quedas parado ahí.
+ * Fragmento de una película o un episodio en la portada abierta (cuando no hay tráiler). Usa
+ * una superficie que respeta las esquinas redondas y recorta el video para llenar el cuadro.
+ * [onShown] avisa cuando ya se ve (para desvanecer la foto de encima). Si el proveedor tarda en
+ * soltar la pantalla anterior, lo vuelve a intentar una vez. Se apaga sola a los dos minutos.
  */
 @Composable
-fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Modifier, onShown: (Boolean) -> Unit) {
+fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Modifier, muted: Boolean = false, onShown: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val player = remember { FitoPlayer(context, muted = true, preview = true) }
+    val player = remember { FitoPlayer(context, muted = muted, preview = true) }
+    var retry by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     var texture by remember { androidx.compose.runtime.mutableStateOf<android.view.TextureView?>(null) }
     var size by remember { androidx.compose.runtime.mutableStateOf(androidx.media3.common.VideoSize.UNKNOWN) }
     DisposableEffect(Unit) {
@@ -519,6 +520,7 @@ fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Mo
             override fun onPlayerError(error: PlaybackException) {
                 if (player.recoverAudio(error)) return
                 onShown(false)
+                if (retry < 1) retry += 1
             }
         }
         player.exo.addListener(listener)
@@ -529,7 +531,8 @@ fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Mo
             onShown(false)
         }
     }
-    LaunchedEffect(url) {
+    LaunchedEffect(url, retry) {
+        if (retry > 0) delay(2_000)
         player.play(Channel(id = "vista-previa", num = 0, name = name, url = url, kind = com.fitotv.data.ContentKind.MOVIE), startMs)
         delay(120_000)
         onShown(false)
@@ -560,6 +563,91 @@ fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Mo
                 player.exo.setVideoTextureView(it)
                 texture = it
             }
+        },
+    )
+}
+
+/**
+ * Tráiler de YouTube en la portada abierta, con el reproductor oficial de YouTube (con sonido,
+ * sin controles). [onShown] avisa cuando ya se ve; [onFail] si el tráiler no se puede ver fuera
+ * de YouTube o no arranca en 10 segundos (entonces se usa un fragmento de la película).
+ */
+@android.annotation.SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, onShown: (Boolean) -> Unit, onFail: () -> Unit) {
+    var isPlaying by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var isFailed by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(videoId) {
+        delay(10_000)
+        if (!isPlaying && !isFailed) {
+            isFailed = true
+            onFail()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { onShown(false) } }
+    val origin = "https://adolfomendozam.github.io"
+    val html = """
+        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style>
+        </head><body><div id="p"></div>
+        <script>
+        var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+        function onYouTubeIframeAPIReady(){
+          new YT.Player('p',{videoId:'$videoId',width:'100%',height:'100%',
+            playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,origin:'$origin'},
+            events:{
+              onReady:function(e){e.target.unMute();e.target.setVolume(100);e.target.playVideo();},
+              onStateChange:function(e){if(e.data==1)Fito.playing();if(e.data==0)Fito.ended();},
+              onError:function(e){Fito.failed(String(e.data));}
+            }});
+        }
+        </script></body></html>
+    """.trimIndent()
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            android.webkit.WebView(ctx).apply {
+                isFocusable = false
+                isFocusableInTouchMode = false
+                setBackgroundColor(Color.BLACK)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                webChromeClient = object : android.webkit.WebChromeClient() {
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                        Log.i("FitoTrailer", m.message())
+                        return true
+                    }
+                }
+                val view = this
+                addJavascriptInterface(object {
+                    @android.webkit.JavascriptInterface
+                    fun playing() = view.post {
+                        if (!isPlaying) Log.i("FitoTrailer", "se ve: $videoId")
+                        isPlaying = true
+                        onShown(true)
+                    }
+
+                    @android.webkit.JavascriptInterface
+                    fun ended() = view.post { onShown(false) }
+
+                    @android.webkit.JavascriptInterface
+                    fun failed(code: String) = view.post {
+                        Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")
+                        if (!isFailed) {
+                            isFailed = true
+                            onShown(false)
+                            onFail()
+                        }
+                    }
+                }, "Fito")
+                loadDataWithBaseURL("$origin/", html, "text/html", "utf-8", null)
+            }
+        },
+        onRelease = { w ->
+            w.stopLoading()
+            w.loadUrl("about:blank")
+            w.destroy()
         },
     )
 }

@@ -50,6 +50,7 @@ import coil.compose.AsyncImage
 import com.fitotv.data.Channel
 import com.fitotv.data.ContentKind
 import com.fitotv.data.VodDetails
+import com.fitotv.player.TrailerPreview
 import com.fitotv.player.VodPreview
 import com.fitotv.ui.AppViewModel
 import com.fitotv.ui.components.FocusBox
@@ -183,11 +184,14 @@ private fun MetaLine(ch: Channel, d: VodDetails?) {
 }
 
 /** Desde dónde empieza la vista previa: donde te quedaste o un poco adelante del inicio. */
-private fun previewStart(d: VodDetails?, resumeMs: Long, show: Boolean): Long = when {
-    resumeMs > 60_000L -> resumeMs
-    show -> 120_000L
-    d != null && d.durationMin > 0 -> (d.durationMin * 60_000L * 15 / 100).coerceIn(60_000L, 600_000L)
-    else -> 300_000L
+/**
+ * Cuando no hay tráiler: un fragmento ya avanzado (como un adelanto), a un tercio de la película
+ * más o menos (lejos del inicio y sin llegar al final). En series, del primer episodio.
+ */
+private fun highlightStart(d: VodDetails?, show: Boolean): Long = when {
+    d != null && d.durationMin > 0 && !show -> (d.durationMin * 60_000L * 30 / 100).coerceIn(120_000L, 40 * 60_000L)
+    show -> 6 * 60_000L
+    else -> 12 * 60_000L
 }
 
 /**
@@ -224,6 +228,7 @@ fun OpeningPoster(
     val det = vm.vodDetails[ch.id]
     var playing by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
+    var trailerFailed by remember { mutableStateOf(false) }
     var portrait by remember { mutableStateOf(false) }
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(focused) {
@@ -255,8 +260,18 @@ fun OpeningPoster(
             if (open > 0f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = wide }) {
                     val url = det?.previewUrl.orEmpty()
-                    if (playing && url.isNotEmpty()) {
-                        VodPreview(url, ch.name, previewStart(det, resumeMs, ch.isShow), Modifier.fillMaxSize()) { shown = it }
+                    val trailer = det?.trailer.orEmpty()
+                    if (playing && trailer.isNotEmpty() && !trailerFailed) {
+                        // El tráiler (de YouTube, con sonido).
+                        TrailerPreview(trailer, Modifier.fillMaxSize(), onShown = { shown = it }, onFail = { trailerFailed = true })
+                    } else if (playing && url.isNotEmpty()) {
+                        // Sin tráiler: un fragmento avanzado de la película, con sonido. Mientras
+                        // suena, el cuadro grande de Inicio se pausa (es otra pantalla de la cuenta).
+                        DisposableEffect(Unit) {
+                            vm.providerPreview = true
+                            onDispose { vm.providerPreview = false }
+                        }
+                        VodPreview(url, ch.name, highlightStart(det, ch.isShow), Modifier.fillMaxSize(), muted = false) { shown = it }
                     }
                     WideArt(
                         det?.backdrop?.takeIf { it.isNotEmpty() } ?: ch.logo,
@@ -265,17 +280,6 @@ fun OpeningPoster(
                         onPortrait = { portrait = it },
                     )
                     Box(Modifier.fillMaxSize().background(sideShade))
-                    if (shown) {
-                        Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(12.dp)
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(0x9E060C28)),
-                            contentAlignment = Alignment.Center,
-                        ) { Ico(Icons.MUTE, 16.dp, Color(0xFFDCE4FF)) }
-                    }
                     val inset = portrait && !shown
                     Column(
                         Modifier

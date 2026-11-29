@@ -13,7 +13,7 @@ object DetailsCache {
     private const val WEEK = 7 * 24 * 3600_000L
 
     private fun file(ctx: Context, key: String): File =
-        File(File(ctx.cacheDir, "detalles").apply { mkdirs() }, "%08x.json".format(key.hashCode()))
+        File(File(ctx.cacheDir, "detalles").apply { mkdirs() }, "v2-%08x.json".format(key.hashCode()))
 
     fun load(ctx: Context, key: String): VodDetails? {
         val f = file(ctx, key)
