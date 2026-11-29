@@ -1,0 +1,41 @@
+name: Prueba de guía tvtv.us
+
+# Temporal: revisa que tvtv.us dé la programación de Telemundo Miami (WSCV) antes de
+# sumarlo a la guía diaria.
+on:
+  push:
+    branches: [guiatv-prueba]
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: iptv-org/epg
+          path: epg
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - working-directory: epg
+        run: npm ci --no-audit --no-fund --loglevel=error
+      - working-directory: epg
+        run: |
+          cat > prueba.channels.xml <<'XML'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <channels>
+            <channel site="tvtv.us" site_id="34734" lang="es" xmltv_id="TelemundoMiami.us@tvtv">Telemundo Miami</channel>
+            <channel site="gatotv.com" site_id="telemundo_miami" lang="es" xmltv_id="TelemundoMiami@gatotv">Canal Telemundo (Miami)</channel>
+          </channels>
+          XML
+          export CURR_DATE=$(TZ=America/Mexico_City date +%Y-%m-%d)
+          npm run grab --- --channels=prueba.channels.xml --output=prueba.xml --days=2 --maxConnections=2 --timeout=30000 2>&1 | tail -n 30
+          python3 - <<'PY'
+          import re
+          t = open("prueba.xml", encoding="utf-8").read()
+          for cid in ["TelemundoMiami.us@tvtv", "TelemundoMiami@gatotv"]:
+              ps = re.findall(r'<programme start="([^"]+)" stop="([^"]+)" channel="%s">\s*<title[^>]*>([^<]*)' % re.escape(cid), t)
+              print(cid, len(ps))
+              for p in ps[:8]: print("  ", p)
+          PY
