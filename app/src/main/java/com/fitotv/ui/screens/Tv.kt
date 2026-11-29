@@ -64,7 +64,6 @@ import com.fitotv.ui.components.FocusBox
 import com.fitotv.ui.components.Gap
 import com.fitotv.ui.components.Ico
 import com.fitotv.ui.components.Icons
-import com.fitotv.ui.components.LocalMotion
 import com.fitotv.ui.components.MainScaffold
 import com.fitotv.ui.components.PrimaryButton
 import com.fitotv.ui.components.ProgressBar
@@ -180,7 +179,6 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
 /** Arriba: el canal enfocado, lo que pasa ahora y su video (sin letreros encima). */
 @Composable
 private fun TvHero(vm: AppViewModel, ch: Channel?, list: Playlist, now: Long, onPlay: (Channel) -> Unit) {
-    val motion = LocalMotion.current
     Row(
         Modifier
             .fillMaxWidth()
@@ -196,12 +194,15 @@ private fun TvHero(vm: AppViewModel, ch: Channel?, list: Playlist, now: Long, on
             Gap(h = 16.dp)
             if (ch != null) {
                 val (cur, next) = vm.epgFor(ch)
+                val inMs = motionMs(220)
+                val slideMs = motionMs(260)
+                val outMs = motionMs(120)
                 // El título y los datos cambian con un fundido al moverte de canal.
                 AnimatedContent(
                     targetState = ch.id,
                     transitionSpec = {
-                        (fadeIn(tween(motionMs(220))) + slideInVertically(tween(motionMs(260))) { it / 12 })
-                            .togetherWith(fadeOut(tween(motionMs(120))))
+                        (fadeIn(tween(inMs)) + slideInVertically(tween(slideMs)) { it / 12 })
+                            .togetherWith(fadeOut(tween(outMs)))
                     },
                     label = "canal",
                 ) { _ ->
@@ -250,7 +251,6 @@ private fun TvHero(vm: AppViewModel, ch: Channel?, list: Playlist, now: Long, on
         ) {
             LivePreview(ch, Modifier.fillMaxSize())
         }
-        if (!motion) Unit
     }
 }
 
@@ -395,6 +395,7 @@ fun LiveRow(
  * Panel de grupos que entra desde la derecha (el fondo se oscurece). Favoritos primero, el grupo
  * que ves marcado con "Viendo". Atrás lo cierra.
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun BoxScope.GroupsPanel(vm: AppViewModel, list: Playlist, visible: Boolean, onClose: () -> Unit) {
     BackHandler(enabled = visible) { onClose() }

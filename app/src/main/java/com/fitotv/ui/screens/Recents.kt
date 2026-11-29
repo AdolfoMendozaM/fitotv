@@ -222,9 +222,11 @@ private fun Side(vm: AppViewModel, shown: Pair<Channel, RecentItem>?, now: Long,
         }
         Gap(h = 16.dp)
         val ch = shown?.first ?: return@Column
+        val inMs = motionMs(220)
+        val outMs = motionMs(120)
         AnimatedContent(
             targetState = ch.id,
-            transitionSpec = { fadeIn(tween(motionMs(220))).togetherWith(fadeOut(tween(motionMs(120)))) },
+            transitionSpec = { fadeIn(tween(inMs)).togetherWith(fadeOut(tween(outMs))) },
             label = "lateral",
         ) { _ ->
             val (cur, _) = vm.epgFor(ch)

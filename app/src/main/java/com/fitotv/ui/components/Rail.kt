@@ -90,9 +90,9 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
         vm.railTab = tab
     }
     // La pantalla nueva entra suave desde un lado (solo si vienes de otra sección).
-    val enter = remember { androidx.compose.animation.core.Animatable(if (motion && vm.railTab != tab) 1f else 0f) }
+    val slideIn = remember { androidx.compose.animation.core.Animatable(if (motion && vm.railTab != tab) 1f else 0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (enter.value > 0f) enter.animateTo(0f, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        if (slideIn.value > 0f) slideIn.animateTo(0f, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     Row(
         Modifier
@@ -158,8 +158,8 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                 .weight(1f)
                 .fillMaxHeight()
                 .graphicsLayer {
-                    translationX = enter.value * 28.dp.toPx()
-                    alpha = 1f - enter.value
+                    translationX = slideIn.value * 28.dp.toPx()
+                    alpha = 1f - slideIn.value
                 }
                 .focusProperties {
                     exit = { dir ->
