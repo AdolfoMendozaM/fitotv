@@ -574,7 +574,7 @@ fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Mo
  */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, onShown: (Boolean) -> Unit, onFail: () -> Unit) {
+fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int = 16, onShown: (Boolean) -> Unit, onFail: () -> Unit) {
     var isPlaying by remember { androidx.compose.runtime.mutableStateOf(false) }
     var isFailed by remember { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(videoId) {
@@ -588,8 +588,9 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, onShown: (Boo
     val origin = "https://adolfomendozam.github.io"
     val html = """
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style>
-        </head><body><div id="p"></div>
+        <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+        #w{position:fixed;inset:0;border-radius:${cornerDp}px;overflow:hidden;background:#000}#p{width:100%;height:100%}</style>
+        </head><body><div id="w"><div id="p"></div></div>
         <script>
         var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
         function onYouTubeIframeAPIReady(){
@@ -607,17 +608,17 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, onShown: (Boo
         modifier = modifier,
         factory = { ctx ->
             android.webkit.WebView(ctx).apply {
+                // Que nunca le quite el control a la portada ni lo lean las herramientas de accesibilidad.
                 isFocusable = false
                 isFocusableInTouchMode = false
-                setBackgroundColor(Color.BLACK)
+                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                setBackgroundColor(Color.TRANSPARENT)
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 webChromeClient = object : android.webkit.WebChromeClient() {
-                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                        Log.i("FitoTrailer", m.message())
-                        return true
-                    }
+                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean = true
                 }
                 val view = this
                 addJavascriptInterface(object {

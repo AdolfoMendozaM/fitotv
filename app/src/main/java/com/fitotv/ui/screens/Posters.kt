@@ -248,7 +248,18 @@ fun OpeningPoster(
     val wide = 1f - (1f - open) * (1f - open)
     val textIn = ((open - 0.6f) / 0.4f).coerceIn(0f, 1f)
     val photoOut by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 600 else 0), label = "foto")
+    val trailer = det?.trailer.orEmpty()
+    val useTrailer = playing && trailer.isNotEmpty() && !trailerFailed
+    // Con el tráiler ya viéndose, el cuadro se vuelve transparente para dejarlo ver.
+    val see = useTrailer && shown
     Column(Modifier.width(w).bringIntoViewRequester(bring)) {
+      Box(Modifier.size(w, height)) {
+        // El tráiler (YouTube, con sonido) va debajo del cuadro y sin recortes: el visor de
+        // páginas de Android no se dibuja dentro de un cuadro con esquinas redondas, así que las
+        // esquinas las redondea la misma página.
+        if (useTrailer) {
+            TrailerPreview(trailer, Modifier.matchParentSize(), cornerDp = corner.value.toInt(), onShown = { shown = it }, onFail = { trailerFailed = true })
+        }
         FocusBox(
             onClick = onClick,
             focusRequester = fr,
@@ -256,15 +267,13 @@ fun OpeningPoster(
             modifier = modifier.size(w, height),
             radius = corner,
             shape = RoundedCornerShape(corner),
+            bg = if (see) Color.Transparent else Fc.S2,
+            focusedBg = if (see) Color.Transparent else Fc.S3,
         ) {
             if (open > 0f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = wide }) {
                     val url = det?.previewUrl.orEmpty()
-                    val trailer = det?.trailer.orEmpty()
-                    if (playing && trailer.isNotEmpty() && !trailerFailed) {
-                        // El tráiler (de YouTube, con sonido).
-                        TrailerPreview(trailer, Modifier.fillMaxSize(), onShown = { shown = it }, onFail = { trailerFailed = true })
-                    } else if (playing && url.isNotEmpty()) {
+                    if (playing && !useTrailer && url.isNotEmpty()) {
                         // Sin tráiler: un fragmento avanzado de la película, con sonido. Mientras
                         // suena, el cuadro grande de Inicio se pausa (es otra pantalla de la cuenta).
                         DisposableEffect(Unit) {
@@ -315,6 +324,7 @@ fun OpeningPoster(
                 }
             }
         }
+      }
         Gap(h = nameGap)
         T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, color = if (focused) Fc.Text else Fc.Muted2)
         if (caption != null) {
