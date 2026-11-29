@@ -189,6 +189,8 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                             onClick = { openVod(ch, "m:" + ch.id) },
                             resumeMs = r?.positionMs ?: 0L,
                             modifier = rowItem(rf, i),
+                            next = newMovies.subList((i + 1).coerceAtMost(newMovies.size), (i + 3).coerceAtMost(newMovies.size)),
+                            early = i < 2,
                         )
                     }
                 }
@@ -204,6 +206,8 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                             if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
                             onClick = { openVod(ch, "s:" + ch.id) },
                             modifier = rowItem(rf, i),
+                            next = newShows.subList((i + 1).coerceAtMost(newShows.size), (i + 3).coerceAtMost(newShows.size)),
+                            early = i < 2,
                         )
                     }
                 }
@@ -432,11 +436,13 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
 private fun PosterLine(title: String, rf: RowFocus, gap: androidx.compose.ui.unit.Dp = 20.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(title, size = 24.sp, display = true, modifier = Modifier.padding(start = 56.dp))
-        LazyRow(
-            modifier = Modifier.rowEntry(rf),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            contentPadding = PaddingValues(start = 62.dp, top = 16.dp, end = 56.dp, bottom = 8.dp),
-            content = content,
-        )
+        PinnedRow(start = 62.dp) {
+            LazyRow(
+                modifier = Modifier.rowEntry(rf),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                contentPadding = PaddingValues(start = 62.dp, top = 16.dp, end = 56.dp, bottom = 8.dp),
+                content = content,
+            )
+        }
     }
 }

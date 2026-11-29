@@ -175,8 +175,17 @@ key KEYCODE_DPAD_DOWN; sleep 3; shot R30a-peliculas-portada-abierta
 note "Películas: $(texts)"
 # Tráiler (las películas pares traen uno de YouTube) o, si no hay, un fragmento avanzado.
 sleep 5; shot R30a1-trailer-o-fragmento
-key KEYCODE_DPAD_RIGHT; sleep 9; shot R30a2-la-siguiente
-key KEYCODE_DPAD_RIGHT; sleep 9; shot R30a3-otra-mas
+# Video de la fila: la portada elegida queda al inicio y la fila corre debajo (ida y vuelta).
+adb shell screenrecord --time-limit 30 /sdcard/fila.mp4 >/dev/null 2>&1 &
+REC=$!
+sleep 1
+key KEYCODE_DPAD_RIGHT; sleep 4; shot R30a2-la-siguiente
+key KEYCODE_DPAD_RIGHT; sleep 4; shot R30a3-otra-mas
+key KEYCODE_DPAD_RIGHT; sleep 3
+key KEYCODE_DPAD_LEFT; sleep 3; shot R30a4-de-regreso
+key KEYCODE_DPAD_LEFT; sleep 3
+wait $REC
+adb pull /sdcard/fila.mp4 "$OUT/fila.mp4" >/dev/null 2>&1 || note "Sin video de la fila"
 note "Tráilers: $(adb logcat -d | grep FitoTrailer | sed -E 's/^.*FitoTrailer *: //' | tail -20 | tr '\n' '|')"
 # Ver un poco una película para que salga en "Sigue viendo".
 key KEYCODE_DPAD_CENTER; sleep 14

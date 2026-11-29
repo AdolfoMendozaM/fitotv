@@ -369,7 +369,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         val rf = rememberRowFocus()
                         PosterRow("Lo más nuevo", null, rf) {
                             itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0), rowItem(rf, i)) { open(ch, "n:" + ch.id) }
+                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0), rowItem(rf, i), newest.subList((i + 1).coerceAtMost(newest.size), (i + 3).coerceAtMost(newest.size)), i < 2) { open(ch, "n:" + ch.id) }
                             }
                         }
                     }
@@ -377,8 +377,9 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         val inCat = catalog.byCat[c].orEmpty()
                         val rf = rememberRowFocus()
                         PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos", rf) {
-                            itemsIndexed(inCat.take(20), key = { _, ch -> "r" + ch.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false), rowItem(rf, i)) { open(ch, "r:$c:" + ch.id) }
+                            val shownCat = inCat.take(20)
+                            itemsIndexed(shownCat, key = { _, ch -> "r" + ch.id }) { i, ch ->
+                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false), rowItem(rf, i), shownCat.subList((i + 1).coerceAtMost(shownCat.size), (i + 3).coerceAtMost(shownCat.size))) { open(ch, "r:$c:" + ch.id) }
                             }
                             if (inCat.size > 20) {
                                 item(key = "todo") { SeeAllCard(inCat.size) { pick(c) } }
@@ -426,12 +427,14 @@ private fun PosterRow(title: String, sub: String?, rf: RowFocus, content: androi
             if (sub != null) T(sub, size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 2.dp))
         }
         Gap(h = 10.dp)
-        LazyRow(
-            modifier = Modifier.rowEntry(rf),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
-            content = content,
-        )
+        PinnedRow(start = 6.dp) {
+            LazyRow(
+                modifier = Modifier.rowEntry(rf),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
+                content = content,
+            )
+        }
     }
 }
 
@@ -472,7 +475,16 @@ private fun CatChip(name: String, selected: Boolean, onClick: () -> Unit) {
 
 /** En las filas: la portada que se abre a lo ancho al pasarle encima. */
 @Composable
-private fun RowPoster(vm: AppViewModel, ch: Channel, r: RecentItem?, fr: androidx.compose.ui.focus.FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
+private fun RowPoster(
+    vm: AppViewModel,
+    ch: Channel,
+    r: RecentItem?,
+    fr: androidx.compose.ui.focus.FocusRequester?,
+    modifier: Modifier,
+    next: List<Channel> = emptyList(),
+    early: Boolean = false,
+    onClick: () -> Unit,
+) {
     OpeningPoster(
         vm, ch, 140.dp, 210.dp, r?.let { vodFraction(it) } ?: 0f, fr, null,
         onClick = onClick,
@@ -481,6 +493,8 @@ private fun RowPoster(vm: AppViewModel, ch: Channel, r: RecentItem?, fr: android
         titleSize = 23f,
         nameGap = 8.dp,
         modifier = modifier,
+        next = next,
+        early = early,
     )
 }
 

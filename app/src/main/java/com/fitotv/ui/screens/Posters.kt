@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -77,6 +75,25 @@ class RowFocus {
 
 @Composable
 fun rememberRowFocus(): RowFocus = remember { RowFocus() }
+
+/**
+ * Fila con la portada elegida siempre al inicio (como Netflix): al moverte, la fila corre debajo
+ * y la portada enfocada queda en el mismo lugar, a [start] de la orilla. Así abrir y cerrar
+ * portadas no hace rebotar la fila.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PinnedRow(start: Dp, content: @Composable () -> Unit) {
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { start.toPx() }
+    val spec = remember(px) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - px
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
+        content()
+    }
+}
 
 /** Va en la fila (el LazyRow): al entrar, a la portada que dice [RowFocus]. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -215,6 +232,10 @@ fun OpeningPoster(
     titleSize: Float = 25f,
     nameGap: Dp = 18.dp,
     modifier: Modifier = Modifier,
+    /** Las portadas que siguen en la fila: sus datos se piden antes de llegar a ellas. */
+    next: List<Channel> = emptyList(),
+    /** Las primeras de la fila piden sus datos en cuanto se ven. */
+    early: Boolean = false,
 ) {
     val motion = LocalMotion.current
     var focused by remember { mutableStateOf(false) }
@@ -230,29 +251,36 @@ fun OpeningPoster(
     var shown by remember { mutableStateOf(false) }
     var trailerFailed by remember { mutableStateOf(false) }
     var portrait by remember { mutableStateOf(false) }
-    val bring = remember { BringIntoViewRequester() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        // YouTube cargado desde antes, y los datos de las primeras portadas pedidos de una vez.
+        delay(1_200)
+        if (early) vm.wantDetails(ch)
+        delay(1_500)
+        com.fitotv.player.TrailerHost.warm(context)
+    }
     LaunchedEffect(focused) {
         if (!focused) {
             playing = false
             shown = false
             return@LaunchedEffect
         }
-        delay(250)
         vm.wantDetails(ch)
-        // Que se vea completa ya abierta (si quedó cortada en la orilla, la fila se recorre).
-        delay(if (motion) 260 else 0)
-        runCatching { bring.bringIntoView() }
-        delay(1_500)
+        // Si solo vas pasando, no se carga nada; si te detienes, arranca casi de inmediato.
+        delay(650)
         playing = true
+        next.forEach { vm.wantDetails(it) }
     }
     val wide = 1f - (1f - open) * (1f - open)
     val textIn = ((open - 0.6f) / 0.4f).coerceIn(0f, 1f)
     val photoOut by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 600 else 0), label = "foto")
+    // Con el video ya viéndose, las letras se van: solo queda el tráiler o el fragmento.
+    val letters by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 400 else 0), label = "letras")
     val trailer = det?.trailer.orEmpty()
     val useTrailer = playing && trailer.isNotEmpty() && !trailerFailed
     // Con el tráiler ya viéndose, el cuadro se vuelve transparente para dejarlo ver.
     val see = useTrailer && shown
-    Column(Modifier.width(w).bringIntoViewRequester(bring)) {
+    Column(Modifier.width(w)) {
       Box(Modifier.size(w, height)) {
         // El tráiler (YouTube, con sonido) va debajo del cuadro y sin recortes: el visor de
         // páginas de Android no se dibuja dentro de un cuadro con esquinas redondas, así que las
@@ -288,7 +316,7 @@ fun OpeningPoster(
                         Modifier.fillMaxSize().graphicsLayer { alpha = photoOut },
                         onPortrait = { portrait = it },
                     )
-                    Box(Modifier.fillMaxSize().background(sideShade))
+                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = letters }.background(sideShade))
                     val inset = portrait && !shown
                     Column(
                         Modifier
@@ -296,7 +324,7 @@ fun OpeningPoster(
                             .padding(start = if (inset) (height - 28.dp) * (2f / 3f) + 32.dp else 18.dp, end = 18.dp, bottom = 18.dp)
                             .width(if (inset) openW * 0.5f else openW * 0.68f)
                             .graphicsLayer {
-                                alpha = textIn
+                                alpha = textIn * letters
                                 translationY = (1f - textIn) * 10.dp.toPx()
                             },
                         verticalArrangement = Arrangement.spacedBy(7.dp),

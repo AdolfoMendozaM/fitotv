@@ -568,99 +568,165 @@ fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Mo
 }
 
 /**
- * Tráiler de YouTube en la portada abierta, con el reproductor oficial de YouTube (con sonido,
- * sin controles). [onShown] avisa cuando ya se ve; [onFail] si el tráiler no se puede ver fuera
- * de YouTube o no arranca en 10 segundos (entonces se usa un fragmento de la película).
+ * Un solo reproductor de YouTube para toda la app, cargado desde antes (con [warm]): así, al
+ * abrirse una portada, el tráiler empieza en cuanto llega el video y no hay que cargar YouTube
+ * cada vez. Se pasa de una portada a otra; la portada que lo usa recibe los avisos.
  */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
+object TrailerHost {
+    interface Listener {
+        fun playing()
+        fun ended()
+        fun failed(code: String)
+    }
+
+    private const val ORIGIN = "https://adolfomendozam.github.io"
+    private var web: android.webkit.WebView? = null
+    private var ready = false
+    private var pending: String? = null
+    private var listener: Listener? = null
+    private val main = Handler(android.os.Looper.getMainLooper())
+
+    private val html = """
+        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+        <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+        #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}#p{width:100%;height:100%}</style>
+        </head><body><div id="w"><div id="p"></div></div>
+        <script>
+        var P=null,R=false;
+        var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
+        function onYouTubeIframeAPIReady(){
+          P=new YT.Player('p',{width:'100%',height:'100%',
+            playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,origin:'$ORIGIN'},
+            events:{
+              onReady:function(){R=true;Fito.ready();},
+              onStateChange:function(e){if(e.data==1)Fito.playing();if(e.data==0)Fito.ended();},
+              onError:function(e){Fito.failed(String(e.data));}
+            }});
+        }
+        function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
+        function load(id){if(!R)return;P.unMute();P.setVolume(100);P.loadVideoById({videoId:id});}
+        function stopV(){if(R){P.stopVideo();}}
+        </script></body></html>
+    """.trimIndent()
+
+    /** Que YouTube ya esté cargado para cuando se abra la primera portada. */
+    fun warm(ctx: Context) {
+        obtain(ctx)
+    }
+
+    fun obtain(ctx: Context): android.webkit.WebView = web ?: create(ctx.applicationContext).also { web = it }
+
+    fun play(id: String, cornerDp: Int, l: Listener) {
+        listener = l
+        js("corner($cornerDp)")
+        if (ready) {
+            Log.d("FitoTrailer", "al instante: $id")
+            js("load('$id')")
+        } else {
+            Log.d("FitoTrailer", "esperando a YouTube: $id")
+            pending = id
+        }
+    }
+
+    fun stop(l: Listener) {
+        if (listener !== l) return
+        listener = null
+        pending = null
+        js("stopV()")
+    }
+
+    private fun js(code: String) {
+        web?.evaluateJavascript(code, null)
+    }
+
+    private fun create(ctx: Context): android.webkit.WebView = android.webkit.WebView(ctx).apply {
+        // Que nunca le quite el control a la portada ni lo lean las herramientas de accesibilidad.
+        isFocusable = false
+        isFocusableInTouchMode = false
+        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        setBackgroundColor(Color.TRANSPARENT)
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        webChromeClient = object : android.webkit.WebChromeClient() {
+            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && !m.message().contains("Permissions-Policy")) {
+                    Log.w("FitoTrailer", m.message().take(200))
+                }
+                return true
+            }
+        }
+        addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun ready() = main.post {
+                ready = true
+                Log.i("FitoTrailer", "YouTube listo")
+                pending?.let { id ->
+                    pending = null
+                    js("load('$id')")
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun playing() = main.post { listener?.playing() }
+
+            @android.webkit.JavascriptInterface
+            fun ended() = main.post { listener?.ended() }
+
+            @android.webkit.JavascriptInterface
+            fun failed(code: String) = main.post { listener?.failed(code) }
+        }, "Fito")
+        Log.d("FitoTrailer", "cargando YouTube")
+        loadDataWithBaseURL("$ORIGIN/", html, "text/html", "utf-8", null)
+    }
+}
+
+/**
+ * Tráiler de YouTube en la portada abierta, con sonido y sin controles, con el reproductor que ya
+ * está cargado ([TrailerHost]). [onShown] avisa cuando ya se ve; [onFail] si el tráiler no se
+ * puede ver fuera de YouTube o no arranca en 8 segundos (entonces se usa un fragmento de la película).
+ */
 @Composable
 fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int = 16, onShown: (Boolean) -> Unit, onFail: () -> Unit) {
     var isPlaying by remember { androidx.compose.runtime.mutableStateOf(false) }
     var isFailed by remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(videoId) {
-        delay(10_000)
-        if (!isPlaying && !isFailed) {
-            isFailed = true
-            onFail()
+    val listener = remember {
+        object : TrailerHost.Listener {
+            override fun playing() {
+                if (!isPlaying) Log.i("FitoTrailer", "se ve: $videoId")
+                isPlaying = true
+                onShown(true)
+            }
+
+            override fun ended() = onShown(false)
+
+            override fun failed(code: String) {
+                Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")
+                if (!isFailed) {
+                    isFailed = true
+                    onShown(false)
+                    onFail()
+                }
+            }
         }
     }
-    DisposableEffect(Unit) { onDispose { onShown(false) } }
-    val origin = "https://adolfomendozam.github.io"
-    val html = """
-        <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-        <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
-        #w{position:fixed;inset:0;border-radius:${cornerDp}px;overflow:hidden;background:#000}#p{width:100%;height:100%}</style>
-        </head><body><div id="w"><div id="p"></div></div>
-        <script>
-        var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
-        function onYouTubeIframeAPIReady(){
-          new YT.Player('p',{videoId:'$videoId',width:'100%',height:'100%',
-            playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,origin:'$origin'},
-            events:{
-              onReady:function(e){Fito.state('listo');e.target.unMute();e.target.setVolume(100);e.target.playVideo();},
-              onStateChange:function(e){Fito.state(String(e.data));if(e.data==1)Fito.playing();if(e.data==0)Fito.ended();},
-              onError:function(e){Fito.failed(String(e.data));}
-            }});
+    DisposableEffect(videoId) {
+        TrailerHost.play(videoId, cornerDp, listener)
+        onDispose {
+            TrailerHost.stop(listener)
+            onShown(false)
         }
-        </script></body></html>
-    """.trimIndent()
+    }
+    LaunchedEffect(videoId) {
+        delay(8_000)
+        if (!isPlaying && !isFailed) listener.failed("tardó")
+    }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            android.webkit.WebView(ctx).apply {
-                // Que nunca le quite el control a la portada ni lo lean las herramientas de accesibilidad.
-                isFocusable = false
-                isFocusableInTouchMode = false
-                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                setBackgroundColor(Color.TRANSPARENT)
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                webChromeClient = object : android.webkit.WebChromeClient() {
-                    override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                        // Solo los errores (YouTube escribe mucho aviso sin importancia).
-                        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && !m.message().contains("Permissions-Policy")) {
-                            Log.w("FitoTrailer", m.message().take(200))
-                        }
-                        return true
-                    }
-                }
-                val view = this
-                addJavascriptInterface(object {
-                    @android.webkit.JavascriptInterface
-                    fun playing() = view.post {
-                        if (!isPlaying) Log.i("FitoTrailer", "se ve: $videoId")
-                        isPlaying = true
-                        onShown(true)
-                    }
-
-                    @android.webkit.JavascriptInterface
-                    fun ended() = view.post { onShown(false) }
-
-                    @android.webkit.JavascriptInterface
-                    fun state(s: String) {
-                        Log.d("FitoTrailer", "estado $s: $videoId")
-                    }
-
-                    @android.webkit.JavascriptInterface
-                    fun failed(code: String) = view.post {
-                        Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")
-                        if (!isFailed) {
-                            isFailed = true
-                            onShown(false)
-                            onFail()
-                        }
-                    }
-                }, "Fito")
-                Log.d("FitoTrailer", "cargando $videoId")
-                loadDataWithBaseURL("$origin/", html, "text/html", "utf-8", null)
-            }
-        },
-        onRelease = { w ->
-            w.stopLoading()
-            w.loadUrl("about:blank")
-            w.destroy()
+            TrailerHost.obtain(ctx).also { w -> (w.parent as? ViewGroup)?.removeView(w) }
         },
     )
 }
