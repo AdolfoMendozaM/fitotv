@@ -267,7 +267,7 @@ fun OpeningPoster(
         }
         vm.wantDetails(ch)
         // Si solo vas pasando, no se carga nada; si te detienes, arranca casi de inmediato.
-        delay(650)
+        delay(350)
         playing = true
         next.forEach { vm.wantDetails(it) }
     }

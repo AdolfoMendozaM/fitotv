@@ -591,8 +591,9 @@ object TrailerHost {
         <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
         <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
         #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
-        #p{position:absolute;left:-20%;top:-20%;width:140%;height:140%;pointer-events:none}</style>
-        </head><body><div id="w"><div id="p"></div></div>
+        #c{position:absolute;left:-18%;top:-18%;width:136%;height:136%;pointer-events:none}
+        #c iframe,#p{width:100%!important;height:100%!important;border:0}</style>
+        </head><body><div id="w"><div id="c"><div id="p"></div></div></div>
         <script>
         var P=null,R=false;
         var tag=document.createElement('script');tag.src='https://www.youtube.com/iframe_api';document.head.appendChild(tag);
@@ -651,8 +652,8 @@ object TrailerHost {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
-        // Con el reproductor de computadora no salen los botones grandes del de celular; y como el
-        // video va más grande que el cuadro, el título de arriba y el logo de abajo quedan fuera.
+        // El video va más grande que el cuadro (recortado): el título de arriba y la barra de abajo
+        // que pone YouTube quedan fuera.
         settings.userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
@@ -723,13 +724,14 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
         }
     }
     LaunchedEffect(videoId) {
-        delay(8_000)
+        delay(9_000)
         if (!isPlaying && !isFailed) listener.failed("tardó")
     }
-    // Un instante después de arrancar (lo que tarda YouTube en quitar su aviso de inicio).
+    // YouTube pone sus botones encima los primeros 3 segundos: el tráiler se deja ver cuando ya
+    // se quitaron (mientras, sigue la foto), para que solo se vea el video.
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
-        delay(600)
+        delay(3_300)
         if (!isFailed) onShown(true)
     }
     AndroidView(
