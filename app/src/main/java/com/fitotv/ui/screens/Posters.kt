@@ -22,6 +22,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +61,39 @@ import com.fitotv.ui.components.initials
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
+
+/**
+ * Para que al bajar (o subir) a una fila el foco caiga en la primera portada, o en la última
+ * donde estuviste en esa fila, y no en la que quedó debajo del cuadro de arriba.
+ */
+class RowFocus {
+    var last = 0
+    private val reqs = HashMap<Int, FocusRequester>()
+    val shown = HashSet<Int>()
+    fun of(i: Int): FocusRequester = reqs.getOrPut(i) { FocusRequester() }
+    fun entry(): FocusRequester = if (last in shown) of(last) else if (0 in shown) of(0) else FocusRequester.Default
+}
+
+@Composable
+fun rememberRowFocus(): RowFocus = remember { RowFocus() }
+
+/** Va en la fila (el LazyRow): al entrar, a la portada que dice [RowFocus]. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.rowEntry(rf: RowFocus): Modifier = this
+    .focusProperties { enter = { rf.entry() } }
+    .focusGroup()
+
+/** Va en cada portada de la fila. */
+@Composable
+fun rowItem(rf: RowFocus, i: Int): Modifier {
+    DisposableEffect(rf, i) {
+        rf.shown.add(i)
+        onDispose { rf.shown.remove(i) }
+    }
+    return Modifier
+        .focusRequester(rf.of(i))
+        .onFocusChanged { if (it.hasFocus) rf.last = i }
+}
 
 private val sideShade = Brush.horizontalGradient(
     0f to Color(0xE6060C28),
@@ -172,6 +210,7 @@ fun OpeningPoster(
     corner: Dp = 16.dp,
     titleSize: Float = 25f,
     nameGap: Dp = 18.dp,
+    modifier: Modifier = Modifier,
 ) {
     val motion = LocalMotion.current
     var focused by remember { mutableStateOf(false) }
@@ -209,7 +248,7 @@ fun OpeningPoster(
             onClick = onClick,
             focusRequester = fr,
             onFocusChange = { focused = it },
-            modifier = Modifier.size(w, height),
+            modifier = modifier.size(w, height),
             radius = corner,
             shape = RoundedCornerShape(corner),
         ) {
@@ -300,6 +339,7 @@ fun ContinueCard(
     left: String,
     width: Dp,
     fr: FocusRequester?,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val episode = ch.kind == ContentKind.SERIES && !ch.isShow
@@ -314,7 +354,7 @@ fun ContinueCard(
             onClick = onClick,
             focusRequester = fr,
             onFocusChange = { focused = it },
-            modifier = Modifier.size(width, h),
+            modifier = modifier.size(width, h),
             radius = 14.dp,
             shape = RoundedCornerShape(14.dp),
             zoom = 1.04f,

@@ -179,4 +179,33 @@ class ChannelNamesTest {
         assertEquals("México", EpgNames.countryName("mx"))
         assertEquals(null, EpgNames.countryName(null))
     }
+
+    @Test
+    fun warnerBrosEsWarner() {
+        val v = EpgNames.variants("Warner Bros TV").map { it.first }
+        assert("warner" in v) { v.toString() }
+        assert("warner" in EpgNames.variants("WB TV").map { it.first })
+        assertEquals("warner", EpgNames.key("Warner Channel"))
+        assertEquals("warner", EpgNames.key2("Canal Warner TV (México)"))
+    }
+
+    @Test
+    fun paisEnElIdDeLaGuia() {
+        assertEquals("mx", EpgNames.countryOfId("WarnerTvMexico@gatotv"))
+        assertEquals("mx", EpgNames.countryOfId("WarnerChannel.us@Mexico"))
+        assertEquals("do", EpgNames.countryOfId("WarnerTvRepublicaDominicana@gatotv"))
+        assertEquals("latam", EpgNames.countryOfId("WarnerChannel.us@Panregional"))
+        assertEquals("pe", EpgNames.countryOfId("Warner.pe@mitv"))
+        assertEquals("pe", EpgNames.countryOfId("Latina.pe@SD"))
+        assertEquals(null, EpgNames.countryOfId("I1.82970.schedulesdirect.org"))
+        assertEquals("Latinoamérica", EpgNames.countryName("latam"))
+    }
+
+    @Test
+    fun telemundoMiami() {
+        assertEquals("telemundo miami", EpgNames.key("Telemundo Miami"))
+        assert("telemundo miami" in EpgNames.variants("Telemundo 51").map { it.first })
+        assertEquals("us", EpgNames.countryOfId("TelemundoMiami.us@directv"))
+        assertEquals(null, EpgNames.countryOfId("CanalSur@gatotv"))
+    }
 }

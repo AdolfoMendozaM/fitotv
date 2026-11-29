@@ -84,7 +84,7 @@ class H(BaseHTTPRequestHandler):
                 self.start()
                 exp = int(time.time()) + 90 * 86400
                 self.wfile.write(('{"user_info":{"username":"prueba","auth":1,"status":"Active","exp_date":"%d",'
-                                  '"max_connections":"2","active_cons":"0","is_trial":"0","allowed_output_formats":["m3u8","ts"]},"server_info":{"url":"falso","port":"%d"}}' % (exp, PORT)).encode())
+                                  '"max_connections":"%s","active_cons":"0","is_trial":"0","allowed_output_formats":["m3u8","ts"]},"server_info":{"url":"falso","port":"%d"}}' % (exp, os.environ.get("FALSO_PANTALLAS", "2"), PORT)).encode())
             elif a == "get_live_categories":
                 self.start(); self.wfile.write(cats(LIVE_CATS).encode())
             elif a == "get_vod_categories":

@@ -66,7 +66,10 @@ object EpgNames {
 
     /** Cambios de nombre conocidos de canales de paga (la guía puede traer el nombre viejo o el nuevo). */
     private val aliases = mapOf(
-        "warner" to "warner tv", "warner tv" to "warner", "fox" to "star", "fox premium" to "star premium",
+        "warner" to "warner tv", "warner tv" to "warner", "warner bros" to "warner", "warnerbros" to "warner",
+        "wb" to "warner", "wbtv" to "warner", "fox" to "star", "fox premium" to "star premium",
+        "telemundo 51" to "telemundo miami", "wscv" to "telemundo miami", "telemundo51" to "telemundo miami",
+        "telemundo 51" to "telemundo miami", "telemundo 51 miami" to "telemundo miami", "wscv" to "telemundo miami",
         "universal" to "universal tv", "universal tv" to "universal", "national geographic" to "nat geo",
         "nat geo" to "national geographic", "natgeo" to "nat geo", "history 2" to "h2", "h2" to "history 2",
         "azteca 13" to "azteca uno", "azteca uno" to "azteca 13", "forotv" to "foro", "foro" to "forotv",
@@ -118,8 +121,30 @@ object EpgNames {
 
     private val idCountry = Regex("\\.([a-z]{2})(?:@|$)")
 
-    /** El país que trae un id de guía ("Latina.pe@SD" → pe). */
-    fun countryOfId(id: String): String? = idCountry.find(id.lowercase())?.groupValues?.get(1)
+    /** Países escritos completos en los ids de guía ("WarnerTvMexico@gatotv", "WarnerChannel.us@Mexico"). */
+    private val countryWords = listOf(
+        "republicadominicana" to "do", "costarica" to "cr", "elsalvador" to "sv", "puertorico" to "pr",
+        "estadosunidos" to "us", "mexico" to "mx", "peru" to "pe", "chile" to "cl", "argentina" to "ar",
+        "colombia" to "co", "ecuador" to "ec", "venezuela" to "ve", "espana" to "es", "uruguay" to "uy",
+        "paraguay" to "py", "bolivia" to "bo", "guatemala" to "gt", "honduras" to "hn", "nicaragua" to "ni",
+        "panama" to "pa", "brasil" to "br",
+        // Señales para toda Latinoamérica.
+        "panregional" to "latam", "latam" to "latam", "latinoamerica" to "latam", "sur" to "latam", "south" to "latam",
+    )
+
+    /**
+     * El país que trae un id de guía: "Latina.pe@SD" → pe, "WarnerChannel.us@Mexico" → mx,
+     * "WarnerTvMexico@gatotv" → mx, "…@Panregional" → latam (para toda Latinoamérica).
+     */
+    fun countryOfId(id: String): String? {
+        val low = Fold.fold(id)
+        val after = low.substringAfter('@', "").filter { it.isLetter() }
+        countryWords.firstOrNull { it.first == after }?.let { return it.second }
+        idCountry.find(id.lowercase())?.let { return it.groupValues[1] }
+        val head = low.substringBefore('@').filter { it.isLetter() }
+        // En el nombre solo países (no "sur" ni "latam": "CanalSur" es de España).
+        return countryWords.firstOrNull { it.second != "latam" && head.length > it.first.length + 2 && head.endsWith(it.first) }?.second
+    }
 
     private val leadTag = Regex("^\\s*([A-Za-z]{2,6})\\s*[|:│┃»\\-]+")
 
@@ -144,6 +169,7 @@ object EpgNames {
         "py" -> "Paraguay"; "bo" -> "Bolivia"; "cr" -> "Costa Rica"; "gt" -> "Guatemala"; "hn" -> "Honduras"
         "sv" -> "El Salvador"; "pa" -> "Panamá"; "do" -> "República Dominicana"; "pr" -> "Puerto Rico"
         "ni" -> "Nicaragua"; "br" -> "Brasil"; "ca" -> "Canadá"; "uk", "gb" -> "Reino Unido"
+        "latam" -> "Latinoamérica"
         else -> null
     }
 

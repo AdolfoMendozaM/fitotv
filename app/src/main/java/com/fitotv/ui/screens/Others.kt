@@ -355,9 +355,10 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                     if (continueItems.isNotEmpty()) {
                         val first = isFirst()
                         item(key = "continua") {
-                            PosterRow("Sigue viendo", null) {
+                            val rf = rememberRowFocus()
+                            PosterRow("Sigue viendo", null, rf) {
                                 itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0)) { open(ch, "c:" + ch.id) }
+                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i)) { open(ch, "c:" + ch.id) }
                                 }
                             }
                         }
@@ -365,17 +366,19 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                     val newest = all.take(24)
                     val firstNew = isFirst()
                     item(key = "nuevo") {
-                        PosterRow("Lo más nuevo", null) {
+                        val rf = rememberRowFocus()
+                        PosterRow("Lo más nuevo", null, rf) {
                             itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0)) { open(ch, "n:" + ch.id) }
+                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0), rowItem(rf, i)) { open(ch, "n:" + ch.id) }
                             }
                         }
                     }
                     items(cats, key = { "row:$it" }) { c ->
                         val inCat = catalog.byCat[c].orEmpty()
-                        PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos") {
-                            itemsIndexed(inCat.take(20), key = { _, ch -> "r" + ch.id }) { _, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false)) { open(ch, "r:$c:" + ch.id) }
+                        val rf = rememberRowFocus()
+                        PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos", rf) {
+                            itemsIndexed(inCat.take(20), key = { _, ch -> "r" + ch.id }) { i, ch ->
+                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false), rowItem(rf, i)) { open(ch, "r:$c:" + ch.id) }
                             }
                             if (inCat.size > 20) {
                                 item(key = "todo") { SeeAllCard(inCat.size) { pick(c) } }
@@ -416,7 +419,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
 
 /** Una fila de portadas con su título, como en Netflix. */
 @Composable
-private fun PosterRow(title: String, sub: String?, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun PosterRow(title: String, sub: String?, rf: RowFocus, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 4.dp)) {
             T(title, size = 21.sp, display = true)
@@ -424,6 +427,7 @@ private fun PosterRow(title: String, sub: String?, content: androidx.compose.fou
         }
         Gap(h = 10.dp)
         LazyRow(
+            modifier = Modifier.rowEntry(rf),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
             content = content,
@@ -468,7 +472,7 @@ private fun CatChip(name: String, selected: Boolean, onClick: () -> Unit) {
 
 /** En las filas: la portada que se abre a lo ancho al pasarle encima. */
 @Composable
-private fun RowPoster(vm: AppViewModel, ch: Channel, r: RecentItem?, fr: androidx.compose.ui.focus.FocusRequester?, onClick: () -> Unit) {
+private fun RowPoster(vm: AppViewModel, ch: Channel, r: RecentItem?, fr: androidx.compose.ui.focus.FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
     OpeningPoster(
         vm, ch, 140.dp, 210.dp, r?.let { vodFraction(it) } ?: 0f, fr, null,
         onClick = onClick,
@@ -476,6 +480,7 @@ private fun RowPoster(vm: AppViewModel, ch: Channel, r: RecentItem?, fr: android
         corner = 12.dp,
         titleSize = 23f,
         nameGap = 8.dp,
+        modifier = modifier,
     )
 }
 

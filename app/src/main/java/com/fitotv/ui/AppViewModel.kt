@@ -576,6 +576,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * Cuántos cuadros de "Viste hace poco" pueden estar en vivo a la vez: los 4, salvo que la
+     * cuenta del proveedor diga que deja ver menos pantallas (si no, el proveedor cortaría la
+     * señal) o que la tele sea de poca memoria (ahí 2, para que no se trabe).
+     */
+    fun liveTiles(): Int {
+        var n = 4
+        val screens = activeList()?.maxScreens ?: 0
+        if (screens in 1..3) n = screens
+        val am = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+        if (am?.isLowRamDevice == true) n = minOf(n, 2)
+        return n
+    }
+
+    /**
      * Para "Viste hace poco" cuando todavía no has visto 4 canales: tus favoritos y, si no
      * alcanzan, los primeros canales de la lista. El booleano dice si es favorito.
      */
@@ -921,7 +935,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val FAVORITES = "\u0000favoritos"
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
-        const val EPG_VERSION = 4
+        const val EPG_VERSION = 5
 
         fun fold(s: String): String = com.fitotv.data.Fold.fold(s)
 

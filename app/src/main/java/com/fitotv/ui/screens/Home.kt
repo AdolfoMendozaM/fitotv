@@ -169,23 +169,26 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         }
         if (vodRecents.isNotEmpty()) {
             item(key = "sigue") {
-                PosterLine("Sigue viendo", gap = 18.dp) {
-                    itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { _, (ch, r) ->
-                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false)) { openVod(ch, "c:" + ch.id) }
+                val rf = rememberRowFocus()
+                PosterLine("Sigue viendo", rf, gap = 18.dp) {
+                    itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
+                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i)) { openVod(ch, "c:" + ch.id) }
                     }
                 }
             }
         }
         if (newMovies.isNotEmpty()) {
             item(key = "pelis") {
-                PosterLine("Películas recién añadidas") {
-                    itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { _, ch ->
+                val rf = rememberRowFocus()
+                PosterLine("Películas recién añadidas", rf) {
+                    itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { i, ch ->
                         val r = recentMap[ch.id]
                         OpeningPoster(
                             vm, ch, 150.dp, 225.dp, r?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false),
                             if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
                             onClick = { openVod(ch, "m:" + ch.id) },
                             resumeMs = r?.positionMs ?: 0L,
+                            modifier = rowItem(rf, i),
                         )
                     }
                 }
@@ -193,12 +196,14 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         }
         if (newShows.isNotEmpty()) {
             item(key = "series") {
-                PosterLine("Series recién añadidas") {
-                    itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { _, ch ->
+                val rf = rememberRowFocus()
+                PosterLine("Series recién añadidas", rf) {
+                    itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { i, ch ->
                         OpeningPoster(
                             vm, ch, 150.dp, 225.dp, 0f, ef.of("s:" + ch.id, false),
                             if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
                             onClick = { openVod(ch, "s:" + ch.id) },
+                            modifier = rowItem(rf, i),
                         )
                     }
                 }
@@ -247,9 +252,9 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
 /**
  * Tu último canal en grande y en vivo; a la derecha, tres más del mismo estilo y del mismo alto
  * en total. Siempre son cuatro: si todavía no has visto tantos canales, se completan con tus
- * favoritos (o los primeros de la lista). El cuadro enfocado es el que se ve en vivo (uno a la
- * vez, y solo mientras estás en estos cuadros, para no ocupar más pantallas de tu cuenta); los
- * demás muestran la última imagen que viste.
+ * favoritos (o los primeros de la lista). Los cuatro se ven en vivo y sin sonido, y nunca se
+ * pausan; el que tienes seleccionado lleva el sonido. Si la cuenta deja ver menos pantallas,
+ * solo esas van en vivo (primero el seleccionado) y las demás muestran la última imagen.
  */
 @Composable
 private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentItem>>, now: Long, ef: com.fitotv.ui.EntryFocus) {
@@ -266,6 +271,11 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
         vm.markReturn("home", "t:" + ch.id)
         vm.play(ch, zap)
     }
+    val limit = remember(vm.data.value) { vm.liveTiles() }
+    // Qué cuadros van en vivo: el seleccionado (o el último que lo estuvo) y luego en orden.
+    val liveSet = remember(liveIdx, limit, tiles.size) {
+        (listOf(liveIdx) + tiles.indices).distinct().filter { it < tiles.size }.take(limit).toSet()
+    }
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -279,7 +289,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             val (ch0, r0, fav0) = tiles[0]
             RecentTile(
-                vm, ch0, r0, fav0, now, big = true, live = liveIdx == 0 && inside,
+                vm, ch0, r0, fav0, now, big = true, live = 0 in liveSet, sound = inside && liveIdx == 0, order = 0,
                 modifier = Modifier.size(bigW, bigH),
                 fr = ef.of("t:" + ch0.id, true),
                 onFocus = { liveIdx = 0 },
@@ -293,7 +303,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
                     } else {
                         val (ch, r, fav) = t
                         RecentTile(
-                            vm, ch, r, fav, now, big = false, live = liveIdx == i && inside,
+                            vm, ch, r, fav, now, big = false, live = i in liveSet, sound = inside && liveIdx == i, order = i,
                             modifier = Modifier.size(smallW, smallH),
                             fr = ef.of("t:" + ch.id, false),
                             onFocus = { liveIdx = i },
@@ -317,6 +327,8 @@ private fun RecentTile(
     now: Long,
     big: Boolean,
     live: Boolean,
+    sound: Boolean,
+    order: Int,
     modifier: Modifier,
     fr: FocusRequester?,
     onFocus: () -> Unit,
@@ -337,7 +349,7 @@ private fun RecentTile(
         zoom = if (big) 1.015f else 1.05f,
     ) {
         if (live) {
-            LivePreview(ch, Modifier.fillMaxSize(), quietLoading = !big)
+            LivePreview(ch, Modifier.fillMaxSize(), muted = !sound, quietLoading = !big, small = !big, startDelayMs = order * 700L)
         } else {
             val still = remember(ch.id, live) { Frames.file(context, ch.id).takeIf { it.exists() } }
             if (still != null) {
@@ -424,10 +436,11 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
 }
 
 @Composable
-private fun PosterLine(title: String, gap: androidx.compose.ui.unit.Dp = 20.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun PosterLine(title: String, rf: RowFocus, gap: androidx.compose.ui.unit.Dp = 20.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(title, size = 24.sp, display = true, modifier = Modifier.padding(start = 56.dp))
         LazyRow(
+            modifier = Modifier.rowEntry(rf),
             horizontalArrangement = Arrangement.spacedBy(gap),
             contentPadding = PaddingValues(start = 62.dp, top = 16.dp, end = 56.dp, bottom = 8.dp),
             content = content,

@@ -57,6 +57,17 @@ try:
 except FileNotFoundError:
     print("sin gatotv")
 
+# Canales sueltos de otras páginas: los que ni mi.tv ni gatotv traen con programación. El nombre
+# es como lo llaman las listas; el id lleva el país.
+EXTRA = [
+    # Telemundo Miami (WSCV, Telemundo 51): la señal del este de Telemundo, de DirecTV
+    # (tvtv.us y gatotv no dan su programación).
+    ("directv.com", "81eb963b-d26c-4a45-a525-1bdcd7655dda", "TelemundoMiami.us@directv", "Telemundo Miami"),
+]
+for site, site_id, xid, name in EXTRA:
+    lines.append(f'  <channel site="{site}" site_id="{site_id}" lang="es" xmltv_id="{xid}">{name}</channel>')
+print("sueltos:", len(EXTRA))
+
 with open(out, "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<channels>\n' + "\n".join(lines) + "\n</channels>\n")
 print(len(lines), "canales")

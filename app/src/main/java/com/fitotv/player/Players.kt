@@ -71,7 +71,7 @@ import kotlinx.coroutines.delay
  * La vista previa se limita a 720p porque se ve chica y así no le quita internet al canal grande.
  */
 @OptIn(UnstableApi::class)
-class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false) {
+class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, small: Boolean = false) {
 
     companion object {
         @Volatile
@@ -129,7 +129,8 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false) {
             0.75f,
         )
         selector = DefaultTrackSelector(context, adaptive)
-        if (preview) selector.setParameters(selector.buildUponParameters().setMaxVideoSize(1280, 720))
+        // Las vistas previas no necesitan más que 720p; los cuadros chicos, 480p.
+        if (preview) selector.setParameters(selector.buildUponParameters().setMaxVideoSize(if (small) 854 else 1280, if (small) 480 else 720))
         exo = ExoPlayer.Builder(context, FitoRenderers(context) { softAudio })
             .setMediaSourceFactory(sources)
             .setLoadControl(load)
@@ -322,9 +323,20 @@ fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolea
  * no responde) se ve el logo del canal en lugar de un cuadro negro.
  */
 @Composable
-fun LivePreview(channel: Channel?, modifier: Modifier = Modifier, muted: Boolean = false, quietLoading: Boolean = false) {
+fun LivePreview(
+    channel: Channel?,
+    modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    quietLoading: Boolean = false,
+    /** Cuadro chico: pide menos calidad (ahorra internet y trabajo de la tele). */
+    small: Boolean = false,
+    /** Para que varios cuadros no arranquen todos al mismo tiempo. */
+    startDelayMs: Long = 0L,
+) {
     val context = LocalContext.current
-    val player = remember { FitoPlayer(context, muted = muted, preview = true) }
+    val player = remember { FitoPlayer(context, muted = muted, preview = true, small = small) }
+    // El sonido se prende y se apaga sin cortar el video.
+    LaunchedEffect(muted) { player.exo.volume = if (muted) 0f else 1f }
     var state by remember { mutableIntStateOf(0) } // 0 cargando, 1 se ve, 2 no responde
     var view by remember { androidx.compose.runtime.mutableStateOf<PlayerView?>(null) }
     var retries by remember { mutableIntStateOf(0) }
@@ -355,7 +367,7 @@ fun LivePreview(channel: Channel?, modifier: Modifier = Modifier, muted: Boolean
         retries = 0
         player.stop()
         if (channel != null) {
-            delay(450)
+            delay(450 + startDelayMs)
             player.play(channel)
         }
     }

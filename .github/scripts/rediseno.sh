@@ -21,7 +21,7 @@ for i in 0 1 2 3; do
 done
 ls /tmp/pistas
 
-FALSO_MODO=realista FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
+FALSO_PANTALLAS=4 FALSO_MODO=realista FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 sleep 1
 
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
@@ -145,6 +145,9 @@ key KEYCODE_BACK; sleep 3; shot R23-de-regreso-en-tv
 # ---------------------------------------------------------------- Inicio con recientes
 rail 1; sleep 7; shot R24-inicio
 note "Inicio: $(texts)"
+# Los cuatro cuadros en vivo: cuántos reproductores están sonando/corriendo y qué tan fluido va.
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1
+note "Reproductores activos: $(adb logcat -d | grep -c 'ExoPlayerImpl.*Init') creados en total"
 key KEYCODE_DPAD_RIGHT; sleep 5; shot R25-inicio-cuadro-chico
 key KEYCODE_DPAD_DOWN; sleep 4; shot R26-inicio-otro-chico
 # Abajo, las películas: la portada enfocada se abre a lo ancho y a los 2 s arranca la vista previa.
@@ -155,6 +158,7 @@ key KEYCODE_DPAD_RIGHT; sleep 0.3; shot R27b-otra-portada-abriendo
 sleep 2; shot R27c-otra-portada
 key KEYCODE_DPAD_DOWN; sleep 3; shot R27d-serie-abierta
 note "Serie abierta: $(texts)"
+note "Fluidez en Inicio (con 4 videos): $(adb shell dumpsys gfxinfo "$PKG" | grep -E 'Total frames|Janky frames|90th|95th' | tr -s ' ' | tr '\n' ';')"
 
 # ---------------------------------------------------------------- Recientes
 rail 3; sleep 5; shot R28-recientes

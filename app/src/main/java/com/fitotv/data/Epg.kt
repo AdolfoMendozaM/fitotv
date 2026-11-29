@@ -270,7 +270,8 @@ class EpgRepository(private val store: Store) {
                         val hits = byName[k] ?: continue
                         for ((w, looseC) in hits) {
                             var score = 500 - 40 * maxOf(looseG, looseC)
-                            if (w.country != null && country != null) score += if (w.country == country) 60 else -80
+                            // Una señal para toda Latinoamérica no suma ni resta.
+                            if (w.country != null && country != null && country != "latam") score += if (w.country == country) 60 else -80
                             // Si el canal no dice su país, la señal de tu país va primero.
                             else if (w.country == null && country == home) score += 25
                             offer(w, id, score)
