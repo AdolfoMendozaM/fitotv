@@ -602,13 +602,16 @@ object TrailerHost {
             playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,origin:'$ORIGIN'},
             events:{
               onReady:function(){R=true;Fito.ready();},
-              onStateChange:function(e){if(e.data==1)Fito.playing();if(e.data==0)Fito.ended();},
+              onStateChange:function(e){if(e.data==1&&!N){N=true;Fito.playing();}if(e.data==0)Fito.ended();},
               onError:function(e){Fito.failed(String(e.data));}
             }});
         }
+        var N=false;
+        // Por si YouTube no avisa que ya empezó: se revisa que el tiempo avance.
+        setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>0.3){N=true;Fito.playing();}},400);
         function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
-        function load(id){if(!R)return;P.unMute();P.setVolume(100);P.loadVideoById({videoId:id});}
-        function stopV(){if(R){P.stopVideo();}}
+        function load(id){if(!R)return;N=false;P.unMute();P.setVolume(100);P.loadVideoById({videoId:id});}
+        function stopV(){N=true;if(R){P.stopVideo();}}
         </script></body></html>
     """.trimIndent()
 
@@ -619,16 +622,24 @@ object TrailerHost {
 
     fun obtain(ctx: Context): android.webkit.WebView = web ?: create(ctx.applicationContext).also { web = it }
 
+    /**
+     * El video se pide ya puesto en pantalla: si se pide mientras pasa de una portada a otra (fuera
+     * de la pantalla), YouTube a veces no lo arranca.
+     */
     fun play(id: String, cornerDp: Int, l: Listener) {
         listener = l
+        pending = id
         js("corner($cornerDp)")
-        if (ready) {
-            Log.d("FitoTrailer", "al instante: $id")
-            js("load('$id')")
-        } else {
-            Log.d("FitoTrailer", "esperando a YouTube: $id")
-            pending = id
-        }
+        flush()
+    }
+
+    private fun flush() {
+        val w = web ?: return
+        val id = pending ?: return
+        if (!ready || !w.isAttachedToWindow) return
+        pending = null
+        Log.d("FitoTrailer", "al instante: $id")
+        js("load('$id')")
     }
 
     fun stop(l: Listener) {
@@ -668,10 +679,7 @@ object TrailerHost {
             fun ready() = main.post {
                 ready = true
                 Log.i("FitoTrailer", "YouTube listo")
-                pending?.let { id ->
-                    pending = null
-                    js("load('$id')")
-                }
+                flush()
             }
 
             @android.webkit.JavascriptInterface
@@ -683,6 +691,13 @@ object TrailerHost {
             @android.webkit.JavascriptInterface
             fun failed(code: String) = main.post { listener?.failed(code) }
         }, "Fito")
+        addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                main.post { flush() }
+            }
+
+            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+        })
         Log.d("FitoTrailer", "cargando YouTube")
         loadDataWithBaseURL("$ORIGIN/", html, "text/html", "utf-8", null)
     }
@@ -731,7 +746,7 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
     // se quitaron (mientras, sigue la foto), para que solo se vea el video.
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
-        delay(3_300)
+        delay(3_000)
         if (!isFailed) onShown(true)
     }
     AndroidView(
