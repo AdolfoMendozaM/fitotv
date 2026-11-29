@@ -78,11 +78,15 @@ class EpgRepository(private val store: Store) {
             try {
                 val t = System.currentTimeMillis()
                 val found = Http.open(src.url) { match(it, pending.values.toList(), src.country, exactIdsOnly) }
+                val now = System.currentTimeMillis()
                 for ((store, progs) in found) {
                     if (progs.isEmpty()) continue
-                    map[store] = progs
-                    pending.remove(store)
-                    // Si el canal trae id pero se encontró por nombre, también se guarda por su nombre.
+                    // Si lo encontrado no trae lo que pasa ahora (guía de otro horario o vieja),
+                    // se guarda por si acaso pero se sigue buscando en las demás guías.
+                    val covers = progs.any { it.start <= now + 30 * 60_000L && it.stop > now }
+                    val had = map[store]
+                    if (had == null || covers) map[store] = progs
+                    if (covers) pending.remove(store)
                 }
                 ok = true
                 Log.i("FitoEPG", "${src.label}: ${found.size} canales en ${System.currentTimeMillis() - t} ms; faltan ${pending.size}")
@@ -194,11 +198,13 @@ class EpgRepository(private val store: Store) {
         val progs = readXmltv(input, onChannel = ::onChannel, beforeProgrammes = ::containment) { ch -> ch.takeIf { it in keep } }
 
         val out = HashMap<String, List<Programme>>()
+        val now = System.currentTimeMillis()
+        fun covers(id: String): Int = if (progs[id]?.any { it.start <= now + 30 * 60_000L && it.stop > now } == true) 1 else 0
         for (w in wants) {
-            // El de mejor puntaje que sí traiga programas; empate: el que traiga más.
+            // El de mejor puntaje que sí traiga programas; empate: el que traiga lo de ahora y luego el que traiga más.
             val best = w.candidates.entries
                 .filter { !progs[it.key].isNullOrEmpty() }
-                .maxWithOrNull(compareBy<Map.Entry<String, Int>>({ it.value }, { progs[it.key]?.size ?: 0 }))
+                .maxWithOrNull(compareBy<Map.Entry<String, Int>>({ it.value }, { covers(it.key) }, { progs[it.key]?.size ?: 0 }))
                 ?: continue
             if (best.value < 0) continue
             out[w.store] = progs[best.key]!!.sortedBy { it.start }

@@ -41,7 +41,11 @@ jobs:
         run: |
           set +e
           start=$(date +%s)
-          npm run grab --- --channels=fitotv.channels.xml --output=fitotv.xml --days=2 --maxConnections=8 --timeout=20000 2>&1 | tail -n 40
+          # Desde ayer (en hora UTC) y tres días: así siempre cubre "ahora" en todo el continente,
+          # aunque en México o Perú todavía sea el día anterior.
+          export CURR_DATE=$(date -u -d "yesterday" +%Y-%m-%d)
+          echo "desde $CURR_DATE"
+          npm run grab --- --channels=fitotv.channels.xml --output=fitotv.xml --days=3 --maxConnections=8 --timeout=20000 2>&1 | tail -n 40
           echo "tardó $(( $(date +%s) - start )) s"
           ls -la fitotv.xml || true
       - name: Publicar en la rama "guia"
