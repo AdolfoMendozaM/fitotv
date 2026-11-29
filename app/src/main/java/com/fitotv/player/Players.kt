@@ -481,3 +481,73 @@ object Frames {
         return n == 0 || sum / n < 14
     }
 }
+
+/**
+ * Vista previa sin sonido de una película o un episodio (la portada abierta). Usa una
+ * superficie que respeta las esquinas redondas y recorta el video para llenar el cuadro.
+ * [onShown] avisa cuando ya se ve (para desvanecer la foto de encima). Se apaga sola a los
+ * dos minutos para no gastar datos si te quedas parado ahí.
+ */
+@Composable
+fun VodPreview(url: String, name: String, startMs: Long, modifier: Modifier = Modifier, onShown: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val player = remember { FitoPlayer(context, muted = true, preview = true) }
+    var texture by remember { androidx.compose.runtime.mutableStateOf<android.view.TextureView?>(null) }
+    var size by remember { androidx.compose.runtime.mutableStateOf(androidx.media3.common.VideoSize.UNKNOWN) }
+    DisposableEffect(Unit) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                onShown(true)
+            }
+
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                size = videoSize
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                if (player.recoverAudio(error)) return
+                onShown(false)
+            }
+        }
+        player.exo.addListener(listener)
+        onDispose {
+            player.exo.removeListener(listener)
+            player.exo.clearVideoSurface()
+            player.release()
+            onShown(false)
+        }
+    }
+    LaunchedEffect(url) {
+        player.play(Channel(id = "vista-previa", num = 0, name = name, url = url, kind = com.fitotv.data.ContentKind.MOVIE), startMs)
+        delay(120_000)
+        onShown(false)
+        player.stop()
+    }
+    // Recorta el video para llenar el cuadro (sin barras ni estirarlo).
+    LaunchedEffect(texture, size) {
+        val tv = texture ?: return@LaunchedEffect
+        val vw = size.width * size.pixelWidthHeightRatio
+        val vh = size.height.toFloat()
+        fun fit() {
+            val w = tv.width.toFloat()
+            val h = tv.height.toFloat()
+            if (w <= 0f || h <= 0f || vw <= 0f || vh <= 0f) return
+            val video = vw / vh
+            val view = w / h
+            val m = android.graphics.Matrix()
+            if (video > view) m.setScale(video / view, 1f, w / 2f, h / 2f) else m.setScale(1f, view / video, w / 2f, h / 2f)
+            tv.setTransform(m)
+        }
+        if (tv.width > 0) fit() else tv.post { fit() }
+    }
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            android.view.TextureView(ctx).also {
+                it.isFocusable = false
+                player.exo.setVideoTextureView(it)
+                texture = it
+            }
+        },
+    )
+}

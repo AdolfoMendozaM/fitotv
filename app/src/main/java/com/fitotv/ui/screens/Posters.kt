@@ -1,0 +1,348 @@
+package com.fitotv.ui.screens
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.fitotv.data.Channel
+import com.fitotv.data.ContentKind
+import com.fitotv.data.VodDetails
+import com.fitotv.player.VodPreview
+import com.fitotv.ui.AppViewModel
+import com.fitotv.ui.components.FocusBox
+import com.fitotv.ui.components.Gap
+import com.fitotv.ui.components.Ico
+import com.fitotv.ui.components.Icons
+import com.fitotv.ui.components.LocalMotion
+import com.fitotv.ui.components.initials
+import com.fitotv.ui.theme.Fc
+import com.fitotv.ui.theme.T
+import kotlinx.coroutines.delay
+
+private val sideShade = Brush.horizontalGradient(
+    0f to Color(0xE6060C28),
+    0.5f to Color(0x8C060C28),
+    0.8f to Color(0x00060C28),
+)
+private val bottomShade = Brush.verticalGradient(0.35f to Color(0x00060C28), 1f to Color(0xD9060C28))
+
+/**
+ * El fondo de la portada abierta y de "Sigue viendo": la foto horizontal tal cual; si lo que hay
+ * es una portada vertical, esa misma portada a la izquierda sobre ella difuminada (así no se ve
+ * recortada a la mitad). [onPortrait] avisa cuál de las dos quedó, para acomodar el texto.
+ */
+@Composable
+fun WideArt(image: String, name: String, modifier: Modifier = Modifier, inset: Boolean = true, onPortrait: (Boolean) -> Unit = {}) {
+    var portrait by remember(image) { mutableStateOf(false) }
+    Box(modifier.background(Fc.tileFor(name))) {
+        if (image.isBlank()) {
+            T(initials(name), size = 34.sp, display = true, color = Color.White.copy(alpha = 0.9f), modifier = Modifier.align(Alignment.Center))
+            return@Box
+        }
+        AsyncImage(
+            model = image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (portrait) Modifier.blur(28.dp) else Modifier),
+            onSuccess = { s ->
+                val d = s.result.drawable
+                val p = d.intrinsicHeight > d.intrinsicWidth
+                portrait = p
+                onPortrait(p)
+            },
+        )
+        if (portrait) {
+            Box(Modifier.fillMaxSize().background(Color(0x99060C28)))
+            if (inset) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .padding(14.dp)
+                        .fillMaxHeight()
+                        .aspectRatio(2f / 3f)
+                        .clip(RoundedCornerShape(11.dp)),
+                )
+            }
+        }
+    }
+}
+
+fun durationText(min: Int): String = when {
+    min <= 0 -> ""
+    min < 60 -> "$min min"
+    else -> "${min / 60} h ${"%02d".format(min % 60)} min"
+}
+
+/** ★ 7.4 · 2026 | 1 h 52 min | Comedia (solo lo que haya). */
+@Composable
+private fun MetaLine(ch: Channel, d: VodDetails?) {
+    val parts = ArrayList<String>()
+    if (d != null) {
+        if (d.year.isNotEmpty()) parts.add(d.year)
+        if (ch.isShow && d.seasons > 0) parts.add(if (d.seasons == 1) "1 temporada" else "${d.seasons} temporadas")
+        else durationText(d.durationMin).takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        if (d.genre.isNotEmpty()) parts.add(d.genre)
+    }
+    if (parts.isEmpty() && d?.rating.isNullOrEmpty()) {
+        // La lista no trae más datos (M3U): qué es y de qué categoría.
+        T(listOf(if (ch.kind == ContentKind.MOVIE) "Película" else "Serie", ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 13.sp, color = Color(0xFFDCE4FF))
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!d?.rating.isNullOrEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Ico(Icons.STAR, 13.dp, Fc.Ambar, fill = true)
+                T(d!!.rating, size = 13.sp, weight = FontWeight.Bold, color = Fc.Ambar)
+            }
+        }
+        parts.forEachIndexed { i, p ->
+            if (i > 0) T("|", size = 13.sp, color = Color(0xFF6F7DB8))
+            T(p, size = 13.sp, color = Color(0xFFDCE4FF))
+        }
+    }
+}
+
+/** Desde dónde empieza la vista previa: donde te quedaste o un poco adelante del inicio. */
+private fun previewStart(d: VodDetails?, resumeMs: Long, show: Boolean): Long = when {
+    resumeMs > 60_000L -> resumeMs
+    show -> 120_000L
+    d != null && d.durationMin > 0 -> (d.durationMin * 60_000L * 15 / 100).coerceIn(60_000L, 600_000L)
+    else -> 300_000L
+}
+
+/**
+ * Portada vertical que, al pasarle encima, se abre a lo ancho (como Netflix): la foto horizontal
+ * con calificación, año, duración, género y de qué trata; a los 2 segundos empieza la vista
+ * previa sin sonido. Las demás portadas de la fila se recorren. Abajo, el nombre y [caption].
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun OpeningPoster(
+    vm: AppViewModel,
+    ch: Channel,
+    width: Dp,
+    height: Dp,
+    progress: Float,
+    fr: FocusRequester?,
+    caption: String?,
+    onClick: () -> Unit,
+    resumeMs: Long = 0L,
+    corner: Dp = 16.dp,
+    titleSize: Float = 25f,
+    nameGap: Dp = 18.dp,
+) {
+    val motion = LocalMotion.current
+    var focused by remember { mutableStateOf(false) }
+    val open by animateFloatAsState(
+        if (focused) 1f else 0f,
+        tween(if (motion) 420 else 0, easing = FastOutSlowInEasing),
+        label = "abrir",
+    )
+    val openW = height * (16f / 9f)
+    val w = lerp(width, openW, open)
+    val det = vm.vodDetails[ch.id]
+    var playing by remember { mutableStateOf(false) }
+    var shown by remember { mutableStateOf(false) }
+    var portrait by remember { mutableStateOf(false) }
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(focused) {
+        if (!focused) {
+            playing = false
+            shown = false
+            return@LaunchedEffect
+        }
+        delay(250)
+        vm.wantDetails(ch)
+        // Que se vea completa ya abierta (si quedó cortada en la orilla, la fila se recorre).
+        delay(if (motion) 260 else 0)
+        runCatching { bring.bringIntoView() }
+        delay(1_500)
+        playing = true
+    }
+    val wide = 1f - (1f - open) * (1f - open)
+    val textIn = ((open - 0.6f) / 0.4f).coerceIn(0f, 1f)
+    val photoOut by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 600 else 0), label = "foto")
+    Column(Modifier.width(w).bringIntoViewRequester(bring)) {
+        FocusBox(
+            onClick = onClick,
+            focusRequester = fr,
+            onFocusChange = { focused = it },
+            modifier = Modifier.size(w, height),
+            radius = corner,
+            shape = RoundedCornerShape(corner),
+        ) {
+            if (open > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = wide }) {
+                    val url = det?.previewUrl.orEmpty()
+                    if (playing && url.isNotEmpty()) {
+                        VodPreview(url, ch.name, previewStart(det, resumeMs, ch.isShow), Modifier.fillMaxSize()) { shown = it }
+                    }
+                    WideArt(
+                        det?.backdrop?.takeIf { it.isNotEmpty() } ?: ch.logo,
+                        ch.name,
+                        Modifier.fillMaxSize().graphicsLayer { alpha = photoOut },
+                        onPortrait = { portrait = it },
+                    )
+                    Box(Modifier.fillMaxSize().background(sideShade))
+                    if (shown) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp)
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x9E060C28)),
+                            contentAlignment = Alignment.Center,
+                        ) { Ico(Icons.MUTE, 16.dp, Color(0xFFDCE4FF)) }
+                    }
+                    val inset = portrait && !shown
+                    Column(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = if (inset) (height - 28.dp) * (2f / 3f) + 32.dp else 18.dp, end = 18.dp, bottom = 18.dp)
+                            .width(if (inset) openW * 0.5f else openW * 0.68f)
+                            .graphicsLayer {
+                                alpha = textIn
+                                translationY = (1f - textIn) * 10.dp.toPx()
+                            },
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        T(ch.name, size = titleSize.sp, display = true, maxLines = 2, lineHeight = (titleSize * 1.04f).sp, letterSpacing = (-0.3).sp)
+                        MetaLine(ch, det)
+                        val plot = det?.plot.orEmpty()
+                        if (plot.isNotEmpty() && !inset) T(plot, size = 12.5.sp, color = Fc.Muted2, maxLines = 2, lineHeight = 17.5.sp)
+                    }
+                }
+            }
+            // La portada vertical se desvanece mientras se abre.
+            if (open < 1f) {
+                PosterArt(ch, Modifier.size(width, height).graphicsLayer { alpha = 1f - open }, fontSize = 30f)
+            }
+            if (progress > 0f) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .background(Color(0xB30A1747))
+                ) {
+                    Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
+                }
+            }
+        }
+        Gap(h = nameGap)
+        T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, color = if (focused) Fc.Text else Fc.Muted2)
+        if (caption != null) {
+            Gap(h = 3.dp)
+            T(caption, size = 13.sp, color = if (focused) Fc.Muted2 else Fc.Dim)
+        }
+    }
+}
+
+/** El nombre de la serie de un episodio. */
+fun showNameOf(vm: AppViewModel, ep: Channel): String = when {
+    ep.seriesId.startsWith("m:") -> ep.seriesId.removePrefix("m:")
+    ep.group.isNotBlank() -> vm.lib.shows.items.firstOrNull { it.seriesId == ep.seriesId }?.name ?: ep.group
+    else -> ep.name
+}
+
+/**
+ * "Sigue viendo" a lo ancho (como Netflix): la foto horizontal con el nombre encima y la barrita
+ * de avance; abajo cuánto falta (en series, el capítulo: "T2 E5 · Quedan 18 min").
+ */
+@Composable
+fun ContinueCard(
+    vm: AppViewModel,
+    ch: Channel,
+    progress: Float,
+    left: String,
+    width: Dp,
+    fr: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    val episode = ch.kind == ContentKind.SERIES && !ch.isShow
+    val title = if (episode) showNameOf(vm, ch) else ch.name
+    val caption = if (episode && ch.season > 0 && ch.episode > 0) "T${ch.season} E${ch.episode} · $left" else left
+    if (!episode) LaunchedEffect(ch.id) { vm.wantDetails(ch) }
+    val det = vm.vodDetails[ch.id]
+    val h = width * (9f / 16f)
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(width)) {
+        FocusBox(
+            onClick = onClick,
+            focusRequester = fr,
+            onFocusChange = { focused = it },
+            modifier = Modifier.size(width, h),
+            radius = 14.dp,
+            shape = RoundedCornerShape(14.dp),
+            zoom = 1.04f,
+        ) {
+            var portrait by remember { mutableStateOf(false) }
+            WideArt(det?.backdrop?.takeIf { it.isNotEmpty() } ?: ch.logo, title, Modifier.fillMaxSize(), inset = true, onPortrait = { portrait = it })
+            Box(Modifier.fillMaxSize().background(bottomShade))
+            T(
+                title,
+                size = if (width >= 280.dp) 21.sp else 19.sp,
+                display = true,
+                maxLines = 2,
+                lineHeight = 22.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = if (portrait) (h - 28.dp) * (2f / 3f) + 28.dp else 16.dp, end = 16.dp, bottom = 18.dp),
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .background(Color(0xBF0A1747))
+            ) {
+                Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(5.dp).background(Fc.Menta))
+            }
+        }
+        Gap(h = 12.dp)
+        T(caption, size = 13.sp, color = if (focused) Fc.Text else Fc.Muted)
+    }
+}

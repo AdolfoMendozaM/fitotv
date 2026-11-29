@@ -128,6 +128,8 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val shown = hero ?: channels.firstOrNull()
     var panel by remember { mutableStateOf(false) }
     val groupFr = remember { FocusRequester() }
+    var fixing by remember { mutableStateOf<Channel?>(null) }
+    val fixFr = remember { FocusRequester() }
     val ef = rememberEntryFocus(vm, "tv", list.id + "|" + group)
     val now = rememberNow()
     val listState = rememberLazyListState()
@@ -143,7 +145,7 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
             .padding(horizontal = 56.dp)
     ) {
         Gap(h = 32.dp)
-        TvHero(vm, shown, list, now, onPlay = { play(it) })
+        TvHero(vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it })
         Gap(h = 30.dp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             GroupButton(groupTitle, channels.size, group == AppViewModel.FAVORITES, groupFr) { panel = true }
@@ -174,11 +176,24 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
         panel = false
         runCatching { groupFr.requestFocus() }
     })
+    GuideFixPanel(vm, fixing, now, onClose = {
+        fixing = null
+        vm.guideFixClosed()
+        runCatching { fixFr.requestFocus() }
+    })
 }
 
 /** Arriba: el canal enfocado, lo que pasa ahora y su video (sin letreros encima). */
 @Composable
-private fun TvHero(vm: AppViewModel, ch: Channel?, list: Playlist, now: Long, onPlay: (Channel) -> Unit) {
+private fun TvHero(
+    vm: AppViewModel,
+    ch: Channel?,
+    list: Playlist,
+    now: Long,
+    onPlay: (Channel) -> Unit,
+    fixFr: FocusRequester,
+    onFix: (Channel) -> Unit,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -238,6 +253,7 @@ private fun TvHero(vm: AppViewModel, ch: Channel?, list: Playlist, now: Long, on
                     PrimaryButton("Ver ahora", onClick = { onPlay(ch) }, icon = Icons.PLAY, height = 46.dp)
                     val fav = vm.isFavorite(ch.id)
                     RoundIconButton(Icons.STAR, onClick = { vm.toggleFavorite(ch.id) }, size = 46.dp, fill = fav, tint = if (fav) Fc.Menta else Fc.Text)
+                    if (vm.canFixGuide(ch)) FixGuideButton(fixFr) { onFix(ch) }
                 }
             }
         }
@@ -483,6 +499,215 @@ private fun BoxScope.GroupsPanel(vm: AppViewModel, list: Playlist, visible: Bool
             }
             Gap(h = 10.dp)
             T("Atrás para cerrar", size = 13.sp, color = Fc.Dim)
+        }
+    }
+}
+
+/** "Corregir guía", junto a Ver ahora y la estrella. */
+@Composable
+private fun FixGuideButton(fr: FocusRequester, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = Modifier.height(46.dp),
+        shape = RoundedCornerShape(23.dp),
+        radius = 23.dp,
+        bg = Fc.S2,
+        focusedBg = Fc.Azul,
+    ) {
+        Row(
+            Modifier
+                .height(46.dp)
+                .padding(start = 16.dp, end = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Ico(Icons.GUIDE_FIX, 20.dp, Color.White, stroke = 2f)
+            T("Corregir guía", size = 16.sp, weight = FontWeight.Bold)
+        }
+    }
+}
+
+/** "Señal de México"; si la guía no dice el país, el nombre del canal en esa guía. */
+private fun altLabels(alts: List<com.fitotv.data.GuideAlt>): List<String> {
+    val base = alts.map { a -> com.fitotv.data.EpgNames.countryName(a.country)?.let { "Señal de $it" } ?: a.name }
+    return base.mapIndexed { i, l ->
+        if (base.count { it == l } > 1 && l != alts[i].name) "$l · ${alts[i].name}" else l
+    }
+}
+
+/**
+ * "Corregir guía" de un canal: entra desde la izquierda y deja ver el video del canal a la
+ * derecha para comparar. Arriba "Automático" y las señales del canal en las guías, cada una con
+ * lo que pasa ahora; abajo "Correr la hora". Lo que elijas se ve al instante y se recuerda para
+ * este canal en esta lista.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, onClose: () -> Unit) {
+    val visible = ch != null
+    BackHandler(enabled = visible) { onClose() }
+    // Se oscurece la lista de canales (el video de arriba a la derecha queda a la vista).
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier
+            .matchParentSize()
+            .padding(top = 284.dp),
+        enter = fadeIn(tween(motionMs(260))),
+        exit = fadeOut(tween(motionMs(200))),
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color(0x9E060E2E))
+        )
+    }
+    var last by remember { mutableStateOf<Channel?>(null) }
+    if (ch != null) last = ch
+    val shownCh = ch ?: last
+    AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier
+            .align(Alignment.CenterStart)
+            .fillMaxHeight(),
+        enter = slideInHorizontally(tween(motionMs(340), easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(motionMs(200))),
+        exit = slideOutHorizontally(tween(motionMs(260), easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(motionMs(200))),
+    ) {
+        val c = shownCh ?: return@AnimatedVisibility
+        val fix = vm.guideFixOf(c)
+        val alts = vm.guideAltsOf(c)
+        val labels = remember(alts) { altLabels(alts) }
+        val shift = fix.shiftMin * 60_000L
+        val first = remember { FocusRequester() }
+        val selectedIdx = if (fix.alt.isEmpty()) 0 else (alts.indexOfFirst { it.key == fix.alt } + 1).coerceAtLeast(0)
+        LaunchedEffect(Unit) {
+            delay(60)
+            runCatching { first.requestFocus() }
+        }
+        Box(
+            Modifier
+                .width(540.dp)
+                .fillMaxHeight()
+                .background(Fc.Panel)
+                .border(1.dp, Fc.Line2)
+        ) {
+        Column(
+            Modifier
+                .fillMaxHeight()
+                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusGroup()
+                .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 60.dp),
+        ) {
+            T("Guía de ${c.name}", size = 30.sp, display = true)
+            Gap(h = 4.dp)
+            T("Elige la que coincida con lo que ves en el video de la derecha", size = 15.sp, color = Fc.Muted, maxLines = 2)
+            Gap(h = 18.dp)
+            LazyColumn(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(6.dp),
+            ) {
+                item(key = "auto") {
+                    val usedIdx = alts.indexOfFirst { it.used }
+                    val sub = if (usedIdx >= 0) "Ahora usa: ${labels[usedIdx]}" else "FitoTV elige la que mejor coincide"
+                    FixOption(
+                        title = "Automático",
+                        tag = if (fix.alt.isEmpty()) "Elegido" else null,
+                        line = sub,
+                        progress = null,
+                        selected = fix.alt.isEmpty(),
+                        fr = if (selectedIdx == 0) first else null,
+                    ) { vm.setGuideFix(c, fix.copy(alt = "")) }
+                }
+                itemsIndexed(alts, key = { _, a -> a.key }) { i, a ->
+                    val progs = if (shift == 0L) a.progs else a.progs.map { it.copy(start = it.start + shift, stop = it.stop + shift) }
+                    val (cur, _) = com.fitotv.data.EpgRepository.nowNext(progs, now)
+                    val inUse = if (fix.alt.isEmpty()) a.used else fix.alt == a.key
+                    FixOption(
+                        title = labels[i],
+                        tag = if (inUse) "La que usas" else null,
+                        line = if (cur != null) "Ahora: ${cur.title} · ${hhmm(cur.start)} a ${hhmm(cur.stop)}" else "Ahora: sin información",
+                        progress = cur?.let { progressOf(it, now) },
+                        selected = fix.alt == a.key,
+                        fr = if (selectedIdx == i + 1) first else null,
+                    ) { vm.setGuideFix(c, fix.copy(alt = a.key)) }
+                }
+            }
+            Gap(h = 20.dp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                T("Correr la hora", size = 17.sp, weight = FontWeight.SemiBold)
+                Gap(w = 4.dp)
+                for ((label, min) in listOf("−1 h" to -60, "Igual" to 0, "+1 h" to 60)) {
+                    val sel = fix.shiftMin == min
+                    FocusBox(
+                        onClick = { vm.setGuideFix(c, fix.copy(shiftMin = min)) },
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        radius = 22.dp,
+                        bg = if (sel) Color.White else Fc.S2,
+                        focusedBg = if (sel) Color.White else Fc.S3,
+                    ) {
+                        Box(Modifier.height(44.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                            T(label, size = 16.sp, weight = FontWeight.Bold, color = if (sel) Fc.Noche else Fc.Text)
+                        }
+                    }
+                }
+            }
+        }
+        T(
+            "Se recuerda para este canal · Atrás para cerrar",
+            size = 13.sp,
+            color = Fc.Dim,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 40.dp, bottom = 26.dp),
+        )
+        }
+    }
+}
+
+@Composable
+private fun FixOption(
+    title: String,
+    tag: String?,
+    line: String,
+    progress: Float?,
+    selected: Boolean,
+    fr: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(74.dp),
+        shape = RoundedCornerShape(16.dp),
+        radius = 16.dp,
+        bg = if (selected) Fc.S3 else Color.Transparent,
+        focusedBg = Fc.Azul,
+    ) { f ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                T(title, size = 18.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                if (tag != null) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (f) Color(0x33FFFFFF) else Fc.MentaSoft)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) { T(tag, size = 12.sp, weight = FontWeight.Bold, color = if (f) Color.White else Fc.Menta) }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (progress != null) ProgressBar(progress, 40.dp, 4.dp, track = if (f) Color(0xFF5B7BF0) else Fc.Track)
+                T(line, size = 14.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted2)
+            }
         }
     }
 }

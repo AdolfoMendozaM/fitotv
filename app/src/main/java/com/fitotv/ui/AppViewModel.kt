@@ -250,6 +250,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loadActive()
             refreshIfStale()
         }
+        startEpgTimer()
     }
 
     /**
@@ -270,13 +271,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val list = activeList()
         if (list == null) {
             applyChannels(emptyList())
+            rawEpg = emptyMap()
+            guideAlts = emptyMap()
             epg = emptyMap()
             return
         }
         loading = true
         val all = repo.channels(list.id)
         applyChannels(all)
-        epg = epgRepo.load(list.id)
+        rawEpg = epgRepo.load(list.id)
+        guideAlts = epgRepo.loadAlts(list.id)
+        publishEpg()
         lastEpgAt = epgRepo.savedAt(list.id)
         val last = profileData().lastGroup[list.id]
         val lastClean = last?.let { com.fitotv.data.NameText.cleanGroup(it) }
@@ -300,6 +305,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Con cualquier cuenta de Xtream se puede pedir la guía de un canal que se quedó sin guía.
         shortEpgCreds = creds
         hugeList = creds != null && lib.live.size > 2500
+        vodDetails.clear()
+        detailsAsked.clear()
         epgRequested.clear()
         shortKeys.clear()
     }
@@ -360,7 +367,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } ?: return@launch
             if (progs.isNotEmpty() && shortEpgCreds == creds) {
                 shortKeys.add(key)
-                epg = epg + (key to progs)
+                rawEpg = rawEpg + (key to progs)
+                publishEpg()
             }
         }
     }
@@ -393,11 +401,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * La guía se actualiza cada 12 horas o si todavía no hay; en segundo plano y con calma. Las
+     * La guía se actualiza cada 4 horas o si todavía no hay; en segundo plano y con calma. Las
      * listas enormes piden la guía del proveedor canal por canal, pero también usan la pública.
      */
     private fun refreshEpgIfOld(list: Playlist) {
-        val fresh = list.epgVersion >= EPG_VERSION && lastEpgAt > 0 && System.currentTimeMillis() - lastEpgAt < 12 * 3600_000L
+        val fresh = list.epgVersion >= EPG_VERSION && lastEpgAt > 0 && System.currentTimeMillis() - lastEpgAt < 4 * 3600_000L
         if (fresh && (epg.isNotEmpty() || hugeList)) return
         viewModelScope.launch {
             // Que primero se acomode la pantalla.
@@ -413,12 +421,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (epgRunning) return
         epgRunning = true
         try {
-            if (epgRepo.refresh(list, channels, providerGuide = !hugeList)) {
+            val prefs = (activeList()?.takeIf { it.id == list.id } ?: list).guideFixes
+                .filterValues { it.alt.isNotEmpty() }
+                .mapValues { it.value.alt }
+            if (epgRepo.refresh(list, channels, providerGuide = !hugeList, prefs = prefs)) {
                 lastEpgAt = System.currentTimeMillis()
                 store.update { d -> d.copy(playlists = d.playlists.map { if (it.id == list.id) it.copy(epgVersion = EPG_VERSION) else it }) }
                 if (activeList()?.id == list.id) {
-                    val fromShort = epg.filterKeys { it in shortKeys }
-                    epg = fromShort + epgRepo.cached(list.id)
+                    val fromShort = rawEpg.filterKeys { it in shortKeys }
+                    rawEpg = fromShort + epgRepo.cached(list.id)
+                    guideAlts = epgRepo.cachedAlts(list.id)
+                    publishEpg()
                 }
             }
         } finally {
@@ -427,6 +440,157 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var lastEpgAt = 0L
+
+    // ----- Corregir guía -----
+
+    /** La guía tal como se bajó (sin lo que corregiste); [epg] es esta con tus correcciones. */
+    private var rawEpg: Map<String, List<Programme>> = emptyMap()
+
+    /** Las otras señales de cada canal en las guías. */
+    var guideAlts by mutableStateOf<Map<String, List<com.fitotv.data.GuideAlt>>>(emptyMap())
+        private set
+
+    private var guideEdited = false
+
+    private fun publishEpg() {
+        epg = withFixes(rawEpg)
+    }
+
+    /** Aplica la señal que elegiste y el corrimiento de hora de cada canal que corregiste. */
+    private fun withFixes(raw: Map<String, List<Programme>>): Map<String, List<Programme>> {
+        val fixes = activeList()?.guideFixes.orEmpty()
+        if (fixes.isEmpty()) return raw
+        val out = HashMap(raw)
+        for ((key, fix) in fixes) {
+            val alts = guideAlts[key].orEmpty()
+            val base = if (fix.alt.isEmpty() || alts.any { it.used && it.key == fix.alt }) raw[key]
+            else alts.firstOrNull { it.key == fix.alt }?.progs ?: raw[key]
+            if (base.isNullOrEmpty()) continue
+            val ms = fix.shiftMin * 60_000L
+            out[key] = if (ms == 0L) base else base.map { it.copy(start = it.start + ms, stop = it.stop + ms) }
+        }
+        return out
+    }
+
+    fun guideKey(ch: Channel): String = com.fitotv.data.EpgRepository.storeKey(ch)
+
+    fun guideFixOf(ch: Channel): com.fitotv.data.GuideFix =
+        activeList()?.guideFixes?.get(guideKey(ch)) ?: com.fitotv.data.GuideFix()
+
+    /** Las señales de un canal; la que se usa ahora va marcada. */
+    fun guideAltsOf(ch: Channel): List<com.fitotv.data.GuideAlt> = guideAlts[guideKey(ch)].orEmpty()
+
+    /** Si tiene caso abrir "Corregir guía" (trae guía o hay alguna señal en las guías). */
+    fun canFixGuide(ch: Channel): Boolean =
+        ch.kind == ContentKind.LIVE && (guideAltsOf(ch).isNotEmpty() || !com.fitotv.data.EpgRepository.programmesOf(epg, ch).isNullOrEmpty())
+
+    fun setGuideFix(ch: Channel, fix: com.fitotv.data.GuideFix) {
+        val list = activeList() ?: return
+        val key = guideKey(ch)
+        if (key.isEmpty()) return
+        val before = list.guideFixes[key] ?: com.fitotv.data.GuideFix()
+        // De una señal elegida a "Automático": mientras se vuelve a bajar la guía, la mejor de las demás.
+        if (fix.alt.isEmpty() && before.alt.isNotEmpty()) {
+            val now = System.currentTimeMillis()
+            val alts = guideAltsOf(ch)
+            val auto = alts.firstOrNull { a -> a.progs.any { it.start <= now && it.stop > now } } ?: alts.firstOrNull()
+            if (auto != null && rawEpg[key] != null && alts.none { it.used && it.key == auto.key }) rawEpg = rawEpg + (key to auto.progs)
+        }
+        store.update { d ->
+            d.copy(playlists = d.playlists.map { p ->
+                if (p.id != list.id) p
+                else p.copy(guideFixes = if (fix == com.fitotv.data.GuideFix()) p.guideFixes - key else p.guideFixes + (key to fix))
+            })
+        }
+        guideEdited = true
+        publishEpg()
+    }
+
+    /** Al cerrar "Corregir guía": si cambiaste algo, la guía se vuelve a bajar con tu elección. */
+    fun guideFixClosed() {
+        if (!guideEdited) return
+        guideEdited = false
+        val list = activeList() ?: return
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(3_000)
+            if (activeList()?.id == list.id) updateEpg(list, lib.live)
+        }
+    }
+
+    /** Mientras FitoTV está abierto, cada media hora revisa si ya toca bajar la guía (cada 4 horas). */
+    private var epgTimer: kotlinx.coroutines.Job? = null
+
+    private fun startEpgTimer() {
+        if (epgTimer?.isActive == true) return
+        epgTimer = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(30 * 60_000L)
+                activeList()?.let { refreshEpgIfOld(it) }
+            }
+        }
+    }
+
+    // ----- Portada abierta: foto horizontal, datos y vista previa -----
+
+    /** Lo que dice el proveedor de cada película o serie (se pide al pasarle encima). */
+    val vodDetails = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.VodDetails>()
+    private val detailsAsked = HashSet<String>()
+    private val detailsMutex = kotlinx.coroutines.sync.Mutex()
+
+    fun wantDetails(ch: Channel) {
+        if (ch.kind == ContentKind.LIVE) return
+        if (vodDetails.containsKey(ch.id) || !detailsAsked.add(ch.id)) return
+        val ctx = getApplication<Application>()
+        val cacheKey = (activeList()?.id ?: "") + ":" + ch.id
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { com.fitotv.data.DetailsCache.load(ctx, cacheKey) }
+            val d = saved ?: fetchDetails(ch, cacheKey)
+            if (d != null) vodDetails[ch.id] = d else detailsAsked.remove(ch.id)
+        }
+    }
+
+    private suspend fun fetchDetails(ch: Channel, cacheKey: String): com.fitotv.data.VodDetails? {
+        val creds = shortEpgCreds
+        val ctx = getApplication<Application>()
+        return when {
+            ch.isShow -> {
+                val info = detailsMutex.withLock { seriesInfo(ch).getOrNull() } ?: return null
+                info.details.copy(plot = info.details.plot.ifEmpty { info.plot }).also {
+                    if (ch.seriesId.startsWith("x:")) withContext(Dispatchers.IO) { com.fitotv.data.DetailsCache.save(ctx, cacheKey, it) }
+                }
+            }
+            ch.kind == ContentKind.MOVIE && creds != null && ch.id.startsWith("xm") -> {
+                val d = detailsMutex.withLock {
+                    try {
+                        withContext(Dispatchers.IO) { com.fitotv.data.XtreamApi.vodInfo(creds, ch) }
+                    } catch (e: Exception) {
+                        null
+                    }
+                } ?: return com.fitotv.data.VodDetails(previewUrl = ch.url)
+                withContext(Dispatchers.IO) { com.fitotv.data.DetailsCache.save(ctx, cacheKey, d) }
+                d
+            }
+            ch.kind == ContentKind.MOVIE -> com.fitotv.data.VodDetails(previewUrl = ch.url)
+            else -> null
+        }
+    }
+
+    /**
+     * Para "Viste hace poco" cuando todavía no has visto 4 canales: tus favoritos y, si no
+     * alcanzan, los primeros canales de la lista. El booleano dice si es favorito.
+     */
+    fun homeFillers(exclude: Set<String>, count: Int): List<Pair<Channel, Boolean>> {
+        if (count <= 0) return emptyList()
+        val favIds = profileData().favorites
+        val favs = favIds.mapNotNull { lib.byId[it] }.filter { it.kind == ContentKind.LIVE && it.id !in exclude }
+        val out = ArrayList<Pair<Channel, Boolean>>()
+        favs.take(count).forEach { out.add(it to true) }
+        if (out.size < count) {
+            val taken = exclude + favs.map { it.id }
+            lib.live.asSequence().filter { it.id !in taken }.take(count - out.size).forEach { out.add(it to false) }
+        }
+        return out
+    }
 
     /** Los favoritos y lo que estabas viendo siguen ahí aunque el canal haya cambiado de id. */
     private fun keepFavoritesAndRecents(listId: String, remap: Map<String, String>) {
@@ -474,13 +638,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 repo.seriesInfo(list, show)
             } else {
                 val eps = lib.episodesByShow[show.seriesId].orEmpty()
+                val seasons = eps.groupBy { it.season }.toSortedMap().map { (n, list) ->
+                    com.fitotv.data.XtreamApi.Season(n, if (n > 0) "Temporada $n" else "Episodios", list)
+                }
                 com.fitotv.data.XtreamApi.SeriesInfo(
                     plot = "",
                     cover = show.logo,
                     year = "",
-                    seasons = eps.groupBy { it.season }.toSortedMap().map { (n, list) ->
-                        com.fitotv.data.XtreamApi.Season(n, if (n > 0) "Temporada $n" else "Episodios", list)
-                    },
+                    seasons = seasons,
+                    details = com.fitotv.data.VodDetails(
+                        seasons = seasons.size,
+                        previewUrl = seasons.firstOrNull()?.episodes?.minByOrNull { it.episode }?.url.orEmpty(),
+                    ),
                 )
             }
             info.seasons.forEach { s -> s.episodes.forEach { e -> if (lib.byId[e.id] == null) extra[e.id] = e } }
@@ -752,7 +921,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val FAVORITES = "\u0000favoritos"
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
-        const val EPG_VERSION = 3
+        const val EPG_VERSION = 4
 
         fun fold(s: String): String = com.fitotv.data.Fold.fold(s)
 

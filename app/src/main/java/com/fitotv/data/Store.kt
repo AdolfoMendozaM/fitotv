@@ -171,7 +171,7 @@ class Store(private val dir: File) {
     fun listFile(listId: String): File = File(listsDir, "$listId.m3u")
 
     fun deleteListFiles(listId: String) {
-        listOf("$listId.channels.json", "$listId.channels.bin", "$listId.epg.json", "$listId.epg.bin", "$listId.m3u").forEach { File(listsDir, it).delete() }
+        listOf("$listId.channels.json", "$listId.channels.bin", "$listId.epg.json", "$listId.epg.bin", "$listId.alt.epg.bin", "$listId.m3u").forEach { File(listsDir, it).delete() }
     }
 
     private fun writeAtomic(target: File, text: String) {

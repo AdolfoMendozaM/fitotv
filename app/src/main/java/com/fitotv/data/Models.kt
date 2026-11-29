@@ -73,6 +73,32 @@ data class Playlist(
     val accountCheckedAt: Long = 0,
     /** Versión de la guía guardada (2: incluye la guía pública por nombre). */
     val epgVersion: Int = 0,
+    /** "Corregir guía": la señal que elegiste y cuánto correr la hora, por canal (clave de la guía). */
+    val guideFixes: Map<String, GuideFix> = emptyMap(),
+)
+
+/**
+ * Lo que elegiste en "Corregir guía" para un canal: [alt] es la señal (vacío: automático) y
+ * [shiftMin] cuántos minutos se corre la hora (-60, 0 o 60).
+ */
+@Serializable
+data class GuideFix(val alt: String = "", val shiftMin: Int = 0)
+
+/**
+ * Lo que dice el proveedor de una película o serie para la portada abierta: foto horizontal,
+ * de qué trata, año, duración, género y calificación. [previewUrl]/[previewName] es lo que se
+ * reproduce sin sonido como vista previa (en las series, el primer episodio).
+ */
+@Serializable
+data class VodDetails(
+    val backdrop: String = "",
+    val plot: String = "",
+    val year: String = "",
+    val durationMin: Int = 0,
+    val genre: String = "",
+    val rating: String = "",
+    val seasons: Int = 0,
+    val previewUrl: String = "",
 )
 
 /** Lo que dice el proveedor de la cuenta (Xtream). */

@@ -112,6 +112,8 @@ object Icons {
     const val MUSIC = "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z"
     const val GLOBE = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"
     const val PIN = "M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11zM12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"
+    /** Corregir guía: renglones y un relojito. */
+    const val GUIDE_FIX = "M4 7h9M4 12h6M4 17h5M16.5 10a4.5 4.5 0 1 0 0 9a4.5 4.5 0 1 0 0-9zM16.5 12.3v2.3l1.5 1"
     const val CLOCK = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3 2"
     const val BOOK = "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 5v16"
     /** TV en vivo: control remoto. */

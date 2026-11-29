@@ -39,7 +39,14 @@ object XtreamApi {
     }
 
     data class Season(val number: Int, val name: String, val episodes: List<Channel>)
-    data class SeriesInfo(val plot: String, val cover: String, val year: String, val seasons: List<Season>)
+    data class SeriesInfo(
+        val plot: String,
+        val cover: String,
+        val year: String,
+        val seasons: List<Season>,
+        /** Foto horizontal, género y calificación (para la portada abierta). */
+        val details: VodDetails = VodDetails(),
+    )
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -235,12 +242,69 @@ object XtreamApi {
             val name = names[num]?.takeIf { it.isNotBlank() && !it.equals("Season $num", true) } ?: "Temporada $num"
             Season(num, name, list.sortedBy { it.episode })
         }
+        val plot = info?.str("plot").orEmpty()
+        val year = info?.str("releaseDate").orEmpty().ifEmpty { info?.str("release_date").orEmpty() }.take(4)
         return SeriesInfo(
-            plot = info?.str("plot").orEmpty(),
+            plot = plot,
             cover = cover,
-            year = info?.str("releaseDate").orEmpty().ifEmpty { info?.str("release_date").orEmpty() }.take(4),
+            year = year,
             seasons = seasons,
+            details = VodDetails(
+                backdrop = info?.let { backdropOf(it) }.orEmpty(),
+                plot = plot.trim(),
+                year = year.takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
+                genre = info?.let { genreOf(it) }.orEmpty(),
+                rating = info?.let { ratingOf(it) }.orEmpty(),
+                seasons = seasons.size,
+                previewUrl = seasons.firstOrNull()?.episodes?.firstOrNull()?.url.orEmpty(),
+            ),
         )
+    }
+
+    /** Foto horizontal, sinopsis, año, duración, género y calificación de una película. */
+    fun vodInfo(c: Creds, movie: Channel): VodDetails {
+        val vid = movie.id.removePrefix("xm")
+        val root = Http.open(c.api("get_vod_info", "&vod_id=$vid")) { readObject(it) }
+        val info = root["info"] as? JsonObject ?: return VodDetails(previewUrl = movie.url)
+        val year = info.str("releasedate").ifEmpty { info.str("release_date") }.ifEmpty { info.str("year") }.take(4)
+        val secs = info.str("duration_secs").toIntOrNull()
+            ?: info.str("duration").split(':').mapNotNull { it.trim().toIntOrNull() }.let { p ->
+                when (p.size) {
+                    3 -> p[0] * 3600 + p[1] * 60 + p[2]
+                    2 -> p[0] * 60 + p[1]
+                    else -> null
+                }
+            }
+            ?: info.str("episode_run_time").toIntOrNull()?.times(60)
+        return VodDetails(
+            backdrop = backdropOf(info),
+            plot = info.str("plot").ifEmpty { info.str("description") }.trim(),
+            year = year.takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
+            durationMin = (secs ?: 0) / 60,
+            genre = genreOf(info),
+            rating = ratingOf(info),
+            previewUrl = movie.url,
+        )
+    }
+
+    private fun backdropOf(info: JsonObject): String {
+        val raw = when (val b = info["backdrop_path"]) {
+            is JsonArray -> b.firstOrNull()?.let { (it as? JsonPrimitive)?.content }.orEmpty()
+            is JsonPrimitive -> b.content
+            else -> ""
+        }.trim()
+        return if (raw.startsWith("http")) raw else ""
+    }
+
+    private fun genreOf(info: JsonObject): String =
+        info.str("genre").split(',', '/', '|').firstOrNull()?.trim().orEmpty()
+
+    /** "7.4" (de 10). Algunos mandan "rating", otros "rating_5based". */
+    private fun ratingOf(info: JsonObject): String {
+        val r = info.str("rating").replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it <= 10 }
+            ?: info.str("rating_5based").replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it <= 5 }?.times(2)
+            ?: return ""
+        return String.format(java.util.Locale.US, "%.1f", r)
     }
 
     /** Lo que pasa ahora y después en un canal (guía corta del proveedor, títulos en base64). */

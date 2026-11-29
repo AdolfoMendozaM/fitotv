@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
 # Recorrido del rediseño: Inicio nuevo, TV con "Ahora" y "Después", panel de grupos, canales
 # anteriores en el reproductor, Recientes, animaciones en Ajustes y la guía (con nombres reales de
-# canales de paga, para ver qué tanto la encuentra).
+# canales de paga, para ver qué tanto la encuentra). También: Corregir guía, los cuatro cuadros de
+# Inicio con pocos canales vistos, la portada que se abre con vista previa y Sigue viendo.
 set -u
 OUT=recorrido
 mkdir -p "$OUT"
 PKG=com.fitotv.app.dev
 F="$OUT/rediseno.txt"
 : > "$F"
+
+# Portadas (verticales) y fotos horizontales de prueba para el proveedor falso.
+colores=("0x3de0be:0x0d2d5e" "0xff9a3d:0x5b1e6e" "0xff4a4a:0x1a0a14" "0x9db2ff:0x1b2a6b")
+for i in 0 1 2 3; do
+  a=${colores[$i]%%:*}; b=${colores[$i]##*:}
+  ffmpeg -y -loglevel error -f lavfi -i "gradients=s=1280x720:c0=$a:c1=$b:x0=900:y0=180:x1=120:y1=700" -frames:v 1 /tmp/pistas/fondo$i.jpg \
+    || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 /tmp/pistas/fondo$i.jpg
+  ffmpeg -y -loglevel error -f lavfi -i "gradients=s=400x600:c0=$a:c1=$b:x0=280:y0=120:x1=60:y1=560" -frames:v 1 /tmp/pistas/portada$i.jpg \
+    || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=400x600" -frames:v 1 /tmp/pistas/portada$i.jpg
+done
+ls /tmp/pistas
 
 FALSO_MODO=realista FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 sleep 1
@@ -89,8 +101,20 @@ adb logcat -d | grep "FitoEPG" | sed -E 's/^.*FitoEPG *: //' | tee -a "$F"
 rail 2; sleep 5; shot R11-tv
 note "TV: $(texts)"
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; sleep 3; shot R12-tv-foco-canal
-# Arriba del primer canal está el botón del grupo; OK abre el panel de grupos.
-for i in 1 2 3; do key KEYCODE_DPAD_UP; done
+# Corregir guía: arriba de la lista están el grupo y, más arriba, Ver ahora, la estrella y Corregir guía.
+for i in 1 2 3 4; do key KEYCODE_DPAD_UP; done
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 1; shot R12a-boton-corregir-guia
+key KEYCODE_DPAD_CENTER; sleep 2; shot R12b-panel-corregir-guia
+note "Corregir guía: $(texts)"
+key KEYCODE_DPAD_DOWN; sleep 1; shot R12c-panel-otra-senal
+key KEYCODE_DPAD_CENTER; sleep 1.5; shot R12d-panel-senal-elegida
+for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_DOWN; done
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 1.5; shot R12e-panel-hora-corrida
+note "Corregir guía con +1 h: $(texts)"
+key KEYCODE_BACK; sleep 2; shot R12f-tv-guia-corregida
+note "TV con la guía corregida: $(texts)"
+# Del botón Corregir guía, abajo está el botón del grupo; OK abre el panel de grupos.
+key KEYCODE_DPAD_DOWN
 sleep 1; shot R13-boton-grupo
 key KEYCODE_DPAD_CENTER; sleep 2; shot R14-panel-grupos
 note "Panel de grupos: $(texts)"
@@ -102,6 +126,12 @@ note "Otro grupo: $(texts)"
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_CENTER
 sleep 9; shot R17-canal
+# Con un solo canal visto, Inicio completa los cuatro cuadros (favoritos o los primeros canales).
+key KEYCODE_BACK; sleep 3
+rail 1; sleep 6; shot R17a-inicio-un-canal
+note "Inicio con un canal visto: $(texts)"
+rail 2; sleep 4
+key KEYCODE_DPAD_CENTER; sleep 9
 key KEYCODE_DPAD_UP; sleep 9; shot R18-otro-canal
 key KEYCODE_DPAD_UP; sleep 9
 # ◀: canales anteriores
@@ -117,8 +147,14 @@ rail 1; sleep 7; shot R24-inicio
 note "Inicio: $(texts)"
 key KEYCODE_DPAD_RIGHT; sleep 5; shot R25-inicio-cuadro-chico
 key KEYCODE_DPAD_DOWN; sleep 4; shot R26-inicio-otro-chico
-for i in 1 2 3; do key KEYCODE_DPAD_DOWN; done; sleep 2; shot R27-inicio-abajo
-note "Inicio abajo: $(texts)"
+# Abajo, las películas: la portada enfocada se abre a lo ancho y a los 2 s arranca la vista previa.
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; sleep 0.2; shot R27-portada-abierta
+sleep 4; shot R27a-vista-previa
+note "Portada abierta: $(texts)"
+key KEYCODE_DPAD_RIGHT; sleep 0.3; shot R27b-otra-portada-abriendo
+sleep 2; shot R27c-otra-portada
+key KEYCODE_DPAD_DOWN; sleep 3; shot R27d-serie-abierta
+note "Serie abierta: $(texts)"
 
 # ---------------------------------------------------------------- Recientes
 rail 3; sleep 5; shot R28-recientes
@@ -127,6 +163,17 @@ key KEYCODE_DPAD_DOWN; sleep 3; shot R29-recientes-foco
 
 # ---------------------------------------------------------------- Películas y Series (la lista sí trae)
 rail 4; sleep 4; shot R30-peliculas
+key KEYCODE_DPAD_DOWN; sleep 3; shot R30a-peliculas-portada-abierta
+note "Películas: $(texts)"
+# Ver un poco una película para que salga en "Sigue viendo".
+key KEYCODE_DPAD_CENTER; sleep 14
+key KEYCODE_BACK; sleep 2
+if screen_has "Seguir"; then key KEYCODE_BACK; sleep 2; fi
+sleep 2; shot R30b-peliculas-sigue-viendo
+note "Películas con Sigue viendo: $(texts)"
+rail 1; sleep 5
+for i in 1 2 3 4; do key KEYCODE_DPAD_DOWN; done; sleep 2; shot R30c-inicio-sigue-viendo
+note "Inicio con Sigue viendo: $(texts)"
 rail 5; sleep 4; shot R31-series
 
 # ---------------------------------------------------------------- Ajustes: animaciones

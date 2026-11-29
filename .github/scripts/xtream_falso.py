@@ -96,10 +96,18 @@ class H(BaseHTTPRequestHandler):
                 self.chunks(self.live_items())
             elif a == "get_vod_streams":
                 self.start()
-                self.chunks(self.vod_items())
+                self.chunks(self.vod_items(base))
             elif a == "get_series":
                 self.start()
-                self.chunks(self.series_items())
+                self.chunks(self.series_items(base))
+            elif a == "get_vod_info":
+                vid = int(q.get("vod_id", "100001"))
+                n = vid % 4
+                self.start()
+                self.wfile.write(('{"info":{"movie_image":"%s/img/portada%d.jpg","backdrop_path":["%s/img/fondo%d.jpg"],'
+                                  '"plot":"Un chef pierde la receta de su vida en plena Guelaguetza y tiene una noche para recuperarla.",'
+                                  '"releasedate":"2026-02-14","duration":"00:06:00","duration_secs":360,"genre":"Comedia, Drama","rating":"7.4"},'
+                                  '"movie_data":{"stream_id":%d}}' % (base, n, base, n, vid)).encode())
             elif a == "get_series_info":
                 sid = int(q.get("series_id", "1"))
                 self.start()
@@ -111,8 +119,9 @@ class H(BaseHTTPRequestHandler):
                         for e in range(1, EPISODES + 1))
                     eps.append(f'"{s}":[{items}]')
                 seasons = ",".join(f'{{"season_number":{s},"name":"Season {s}"}}' for s in range(1, SEASONS + 1))
-                self.wfile.write(('{"info":{"name":"Serie %d","plot":"Una serie de prueba con %d temporadas.","releaseDate":"2021-03-01"},'
-                                  '"seasons":[%s],"episodes":{%s}}' % (sid, SEASONS, seasons, ",".join(eps))).encode())
+                self.wfile.write(('{"info":{"name":"Serie %d","plot":"Una serie de prueba con %d temporadas.","releaseDate":"2021-03-01",'
+                                  '"backdrop_path":["%s/img/fondo%d.jpg"],"genre":"Policiaca","rating":"8.1"},'
+                                  '"seasons":[%s],"episodes":{%s}}' % (sid, SEASONS, base, sid % 4, seasons, ",".join(eps))).encode())
             elif a == "get_short_epg":
                 sid = int(q.get("stream_id", "1"))
                 now = int(time.time())
@@ -141,6 +150,19 @@ class H(BaseHTTPRequestHandler):
                                  f'<title>Programa {h} del canal {c}</title><desc>Descripción</desc></programme>')
             parts.append("</tv>")
             self.wfile.write("".join(parts).encode())
+        elif u.path.startswith("/img/"):
+            # Portadas y fotos horizontales de prueba (las arma el recorrido con ffmpeg).
+            f = os.path.join(MEDIA, os.path.basename(u.path))
+            if not os.path.exists(f):
+                self.send_response(404)
+                self.end_headers()
+                return
+            data = open(f, "rb").read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
         elif u.path.startswith(("/live/", "/movie/", "/series/")) or (REAL and u.path.count("/") == 3):
             self.media(u.path)
         else:
@@ -203,21 +225,23 @@ class H(BaseHTTPRequestHandler):
                    f'"epg_channel_id":"canal{i}","added":"1700000000","category_id":"{cat}","tv_archive":0}}')
         yield "]"
 
-    def vod_items(self):
+    def vod_items(self, base=""):
         yield "["
         for i in range(1, VOD + 1):
             cat = (i % len(VOD_CATS)) + 1
             sep = "," if i > 1 else ""
+            icon = f"{base}/img/portada{(100000 + i) % 4}.jpg" if REAL else ""
             yield (f'{sep}{{"num":{i},"name":"Película número {i} ({1990 + i % 36})","stream_type":"movie","stream_id":{100000 + i},'
-                   f'"stream_icon":"","rating":"7.1","added":"{1700000000 + i * 60}","category_id":"{cat}","container_extension":"{"mkv" if REAL else "mp4"}"}}')
+                   f'"stream_icon":"{icon}","rating":"7.1","added":"{1700000000 + i * 60}","category_id":"{cat}","container_extension":"{"mkv" if REAL else "mp4"}"}}')
         yield "]"
 
-    def series_items(self):
+    def series_items(self, base=""):
         yield "["
         for i in range(1, SERIES + 1):
             cat = (i % len(SER_CATS)) + 1
             sep = "," if i > 1 else ""
-            yield (f'{sep}{{"num":{i},"name":"Serie {i}","series_id":{i},"cover":"","plot":"Trama","category_id":"{cat}",'
+            cover = f"{base}/img/portada{i % 4}.jpg" if REAL else ""
+            yield (f'{sep}{{"num":{i},"name":"Serie {i}","series_id":{i},"cover":"{cover}","plot":"Trama","category_id":"{cat}",'
                    f'"last_modified":"{1700000000 + i * 60}"}}')
         yield "]"
 

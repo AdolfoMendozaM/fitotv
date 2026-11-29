@@ -23,12 +23,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -167,9 +169,9 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         }
         if (vodRecents.isNotEmpty()) {
             item(key = "sigue") {
-                PosterLine("Sigue viendo") {
+                PosterLine("Sigue viendo", gap = 18.dp) {
                     itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { _, (ch, r) ->
-                        HomePoster(ch, remaining(r), vodFraction(r), ef.of("c:" + ch.id, false)) { openVod(ch, "c:" + ch.id) }
+                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false)) { openVod(ch, "c:" + ch.id) }
                     }
                 }
             }
@@ -178,9 +180,13 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             item(key = "pelis") {
                 PosterLine("Películas recién añadidas") {
                     itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { _, ch ->
-                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group, recentMap[ch.id]?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false)) {
-                            openVod(ch, "m:" + ch.id)
-                        }
+                        val r = recentMap[ch.id]
+                        OpeningPoster(
+                            vm, ch, 150.dp, 225.dp, r?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false),
+                            if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
+                            onClick = { openVod(ch, "m:" + ch.id) },
+                            resumeMs = r?.positionMs ?: 0L,
+                        )
                     }
                 }
             }
@@ -189,9 +195,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             item(key = "series") {
                 PosterLine("Series recién añadidas") {
                     itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { _, ch ->
-                        HomePoster(ch, if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group, 0f, ef.of("s:" + ch.id, false)) {
-                            openVod(ch, "s:" + ch.id)
-                        }
+                        OpeningPoster(
+                            vm, ch, 150.dp, 225.dp, 0f, ef.of("s:" + ch.id, false),
+                            if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
+                            onClick = { openVod(ch, "s:" + ch.id) },
+                        )
                     }
                 }
             }
@@ -238,28 +246,40 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
 
 /**
  * Tu último canal en grande y en vivo; a la derecha, tres más del mismo estilo y del mismo alto
- * en total. El cuadro enfocado es el que se ve en vivo (uno a la vez, para no ocupar más
- * pantallas de tu cuenta); los demás muestran la última imagen que viste.
+ * en total. Siempre son cuatro: si todavía no has visto tantos canales, se completan con tus
+ * favoritos (o los primeros de la lista). El cuadro enfocado es el que se ve en vivo (uno a la
+ * vez, y solo mientras estás en estos cuadros, para no ocupar más pantallas de tu cuenta); los
+ * demás muestran la última imagen que viste.
  */
 @Composable
 private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentItem>>, now: Long, ef: com.fitotv.ui.EntryFocus) {
     var liveIdx by remember(recents.firstOrNull()?.first?.id) { mutableIntStateOf(0) }
-    val zap = recents.map { it.first }
+    var inside by remember { mutableStateOf(true) }
+    val fillers = remember(recents, vm.lib, vm.data.value) {
+        vm.homeFillers(recents.map { it.first.id }.toSet(), 4 - recents.size)
+    }
+    val tiles: List<Triple<Channel, RecentItem?, Boolean>> =
+        recents.map { Triple(it.first, it.second, false) } + fillers.map { Triple(it.first, null, it.second) }
+    val zap = tiles.map { it.first }
     fun play(i: Int) {
-        val ch = recents[i].first
+        val ch = tiles[i].first
         vm.markReturn("home", "t:" + ch.id)
         vm.play(ch, zap)
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .onFocusChanged { inside = it.hasFocus }
+    ) {
         val gap = 16.dp
         val bigW = (maxWidth - gap) * (804f / 1056f)
         val bigH = bigW * (9f / 16f)
         val smallW = maxWidth - gap - bigW
         val smallH = (bigH - gap * 2) / 3
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            val (ch0, r0) = recents[0]
+            val (ch0, r0, fav0) = tiles[0]
             RecentTile(
-                vm, ch0, r0, now, big = true, live = liveIdx == 0,
+                vm, ch0, r0, fav0, now, big = true, live = liveIdx == 0 && inside,
                 modifier = Modifier.size(bigW, bigH),
                 fr = ef.of("t:" + ch0.id, true),
                 onFocus = { liveIdx = 0 },
@@ -267,15 +287,13 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
             )
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 for (i in 1 until 4) {
-                    val pair = recents.getOrNull(i)
-                    if (pair == null) {
-                        if (i == recents.size) {
-                            MoreTile(Modifier.size(smallW, smallH)) { vm.openTab(Screen.Tv) }
-                        } else Box(Modifier.size(smallW, smallH))
+                    val t = tiles.getOrNull(i)
+                    if (t == null) {
+                        Box(Modifier.size(smallW, smallH))
                     } else {
-                        val (ch, r) = pair
+                        val (ch, r, fav) = t
                         RecentTile(
-                            vm, ch, r, now, big = false, live = liveIdx == i,
+                            vm, ch, r, fav, now, big = false, live = liveIdx == i && inside,
                             modifier = Modifier.size(smallW, smallH),
                             fr = ef.of("t:" + ch.id, false),
                             onFocus = { liveIdx = i },
@@ -294,7 +312,8 @@ private val shade = Brush.verticalGradient(listOf(Color(0x00060C28), Color(0x990
 private fun RecentTile(
     vm: AppViewModel,
     ch: Channel,
-    r: RecentItem,
+    r: RecentItem?,
+    favorite: Boolean,
     now: Long,
     big: Boolean,
     live: Boolean,
@@ -348,8 +367,16 @@ private fun RecentTile(
                 T("En vivo", size = if (big) 14.sp else 11.sp, weight = FontWeight.Bold)
             }
         }
-        Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
-            T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFDCE4FF))
+        // Cuándo lo viste; los que completan los cuatro cuadros dicen si son de tus favoritos.
+        if (r != null) {
+            Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
+                T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFDCE4FF))
+            }
+        } else if (favorite) {
+            Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
+                Ico(Icons.STAR, if (big) 14.dp else 11.dp, Fc.Ambar, fill = true)
+                T("Favorito", size = if (big) 14.sp else 11.5.sp, color = Color(0xFFDCE4FF))
+            }
         }
         Column(
             Modifier
@@ -396,52 +423,14 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
     ) { content() }
 }
 
-/** Cuando viste menos de cuatro canales, el hueco lleva a TV. */
 @Composable
-private fun MoreTile(modifier: Modifier, onClick: () -> Unit) {
-    FocusBox(onClick = onClick, modifier = modifier, bg = Color.Transparent, focusedBg = Fc.S2, shape = RoundedCornerShape(16.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().border(2.dp, Fc.Line3, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Ico(Icons.CONTROL, 22.dp, Fc.Num)
-                T("Todos los canales", size = 15.sp, weight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PosterLine(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun PosterLine(title: String, gap: androidx.compose.ui.unit.Dp = 20.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(title, size = 24.sp, display = true, modifier = Modifier.padding(start = 56.dp))
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
             contentPadding = PaddingValues(start = 62.dp, top = 16.dp, end = 56.dp, bottom = 8.dp),
             content = content,
         )
-    }
-}
-
-/** Portada que se levanta un poco al enfocarla; abajo el nombre y cuándo llegó (o cuánto falta). */
-@Composable
-private fun HomePoster(ch: Channel, caption: String, progress: Float, fr: FocusRequester?, onClick: () -> Unit) {
-    Column(Modifier.width(150.dp)) {
-        FocusBox(onClick = onClick, focusRequester = fr, modifier = Modifier.size(150.dp, 225.dp), radius = 16.dp, shape = RoundedCornerShape(16.dp), zoom = 1.06f) {
-            PosterArt(ch, Modifier.fillMaxSize(), fontSize = 30f)
-            if (progress > 0f) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .background(Color(0xB30A1747))
-                ) {
-                    Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
-                }
-            }
-        }
-        Gap(h = 18.dp)
-        T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
-        Gap(h = 3.dp)
-        T(caption, size = 13.sp, color = Fc.Dim)
     }
 }

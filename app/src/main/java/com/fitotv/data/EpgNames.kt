@@ -136,4 +136,44 @@ object EpgNames {
         }
         return null
     }
+
+    /** Nombre del país para "Señal de México". */
+    fun countryName(code: String?): String? = when (code) {
+        "mx" -> "México"; "pe" -> "Perú"; "cl" -> "Chile"; "ar" -> "Argentina"; "co" -> "Colombia"
+        "ec" -> "Ecuador"; "ve" -> "Venezuela"; "us" -> "Estados Unidos"; "es" -> "España"; "uy" -> "Uruguay"
+        "py" -> "Paraguay"; "bo" -> "Bolivia"; "cr" -> "Costa Rica"; "gt" -> "Guatemala"; "hn" -> "Honduras"
+        "sv" -> "El Salvador"; "pa" -> "Panamá"; "do" -> "República Dominicana"; "pr" -> "Puerto Rico"
+        "ni" -> "Nicaragua"; "br" -> "Brasil"; "ca" -> "Canadá"; "uk", "gb" -> "Reino Unido"
+        else -> null
+    }
+
+    /**
+     * El país de quien ve (por la zona horaria de la tele): cuando un canal no dice de qué país es,
+     * se prefiere la señal de ese país. Si no se reconoce, México.
+     */
+    fun homeCountry(tz: String = java.util.TimeZone.getDefault().id): String = when {
+        tz.startsWith("America/Argentina") || tz == "America/Buenos_Aires" -> "ar"
+        else -> when (tz) {
+            "America/Lima" -> "pe"
+            "America/Santiago", "America/Punta_Arenas" -> "cl"
+            "America/Bogota" -> "co"
+            "America/Guayaquil" -> "ec"
+            "America/Caracas" -> "ve"
+            "America/Montevideo" -> "uy"
+            "America/Asuncion" -> "py"
+            "America/La_Paz" -> "bo"
+            "America/Costa_Rica" -> "cr"
+            "America/Guatemala" -> "gt"
+            "America/Tegucigalpa" -> "hn"
+            "America/El_Salvador" -> "sv"
+            "America/Panama" -> "pa"
+            "America/Santo_Domingo" -> "do"
+            "America/Puerto_Rico" -> "pr"
+            "America/Managua" -> "ni"
+            "Europe/Madrid", "Atlantic/Canary" -> "es"
+            "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Phoenix",
+            "America/Anchorage", "America/Detroit", "Pacific/Honolulu" -> "us"
+            else -> "mx"
+        }
+    }
 }

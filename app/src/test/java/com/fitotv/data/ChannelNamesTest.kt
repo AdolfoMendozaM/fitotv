@@ -168,4 +168,15 @@ class ChannelNamesTest {
         assertEquals(null, EpgNames.countryOf(Channel("4", 4, "HBO", "u", group = "Cine Premium")))
         assertEquals(EpgNames.normId("Azteca7.mx@SD"), EpgNames.normId("azteca7.MX"))
     }
+
+    @Test
+    fun paisDeQuienVe() {
+        assertEquals("mx", EpgNames.homeCountry("America/Mexico_City"))
+        assertEquals("pe", EpgNames.homeCountry("America/Lima"))
+        assertEquals("ar", EpgNames.homeCountry("America/Argentina/Buenos_Aires"))
+        assertEquals("us", EpgNames.homeCountry("America/New_York"))
+        assertEquals("mx", EpgNames.homeCountry("Asia/Tokyo"))
+        assertEquals("México", EpgNames.countryName("mx"))
+        assertEquals(null, EpgNames.countryName(null))
+    }
 }

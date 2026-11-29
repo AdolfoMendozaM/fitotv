@@ -42,6 +42,7 @@ import com.fitotv.data.Channel
 import com.fitotv.data.ContentKind
 import com.fitotv.data.ListKind
 import com.fitotv.data.Playlist
+import com.fitotv.data.RecentItem
 import com.fitotv.ui.AppViewModel
 import com.fitotv.ui.Screen
 import com.fitotv.ui.components.EmptyState
@@ -354,9 +355,9 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                     if (continueItems.isNotEmpty()) {
                         val first = isFirst()
                         item(key = "continua") {
-                            PosterRow("Continúa", null) {
+                            PosterRow("Sigue viendo", null) {
                                 itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                                    PosterCard(ch, vodFraction(r), ef.of("c:" + ch.id, first && i == 0)) { open(ch, "c:" + ch.id) }
+                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0)) { open(ch, "c:" + ch.id) }
                                 }
                             }
                         }
@@ -366,7 +367,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                     item(key = "nuevo") {
                         PosterRow("Lo más nuevo", null) {
                             itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
-                                PosterCard(ch, recents[ch.id]?.let { vodFraction(it) } ?: 0f, ef.of("n:" + ch.id, firstNew && i == 0)) { open(ch, "n:" + ch.id) }
+                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0)) { open(ch, "n:" + ch.id) }
                             }
                         }
                     }
@@ -374,7 +375,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         val inCat = catalog.byCat[c].orEmpty()
                         PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos") {
                             itemsIndexed(inCat.take(20), key = { _, ch -> "r" + ch.id }) { _, ch ->
-                                PosterCard(ch, recents[ch.id]?.let { vodFraction(it) } ?: 0f, ef.of("r:$c:" + ch.id, false)) { open(ch, "r:$c:" + ch.id) }
+                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false)) { open(ch, "r:$c:" + ch.id) }
                             }
                             if (inCat.size > 20) {
                                 item(key = "todo") { SeeAllCard(inCat.size) { pick(c) } }
@@ -465,11 +466,24 @@ private fun CatChip(name: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Portada vertical con el nombre abajo y, si la dejaste a medias, la barrita de avance. */
+/** En las filas: la portada que se abre a lo ancho al pasarle encima. */
+@Composable
+private fun RowPoster(vm: AppViewModel, ch: Channel, r: RecentItem?, fr: androidx.compose.ui.focus.FocusRequester?, onClick: () -> Unit) {
+    OpeningPoster(
+        vm, ch, 140.dp, 210.dp, r?.let { vodFraction(it) } ?: 0f, fr, null,
+        onClick = onClick,
+        resumeMs = r?.positionMs ?: 0L,
+        corner = 12.dp,
+        titleSize = 23f,
+        nameGap = 8.dp,
+    )
+}
+
+/** Portada vertical con el nombre abajo y, si la dejaste a medias, la barrita de avance (en la cuadrícula crece un poco). */
 @Composable
 private fun PosterCard(ch: Channel, progress: Float, fr: androidx.compose.ui.focus.FocusRequester?, onClick: () -> Unit) {
     Column(Modifier.width(140.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FocusBox(onClick = onClick, focusRequester = fr, modifier = Modifier.size(140.dp, 210.dp), radius = 12.dp, shape = RoundedCornerShape(12.dp)) {
+        FocusBox(onClick = onClick, focusRequester = fr, modifier = Modifier.size(140.dp, 210.dp), radius = 12.dp, shape = RoundedCornerShape(12.dp), zoom = 1.05f) {
             PosterArt(ch, Modifier.fillMaxSize(), fontSize = 30f)
             if (progress > 0f) {
                 Box(
