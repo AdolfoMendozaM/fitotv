@@ -172,7 +172,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 val rf = rememberRowFocus()
                 PosterLine("Sigue viendo", rf, gap = 18.dp) {
                     itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i)) {
+                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i), pin = i) {
                             // "Sigue viendo" sigue directo, sin pasar por la pantalla de la película.
                             vm.markReturn("home", "c:" + ch.id)
                             vm.play(ch, listOf(ch))
@@ -193,6 +193,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                             onClick = { openVod(ch, "m:" + ch.id) },
                             resumeMs = r?.positionMs ?: 0L,
                             modifier = rowItem(rf, i),
+                            pin = i,
                             next = newMovies.subList((i + 1).coerceAtMost(newMovies.size), (i + 3).coerceAtMost(newMovies.size)),
                             early = i < 2,
                         )
@@ -210,6 +211,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                             if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
                             onClick = { openVod(ch, "s:" + ch.id) },
                             modifier = rowItem(rf, i),
+                            pin = i,
                             next = newShows.subList((i + 1).coerceAtMost(newShows.size), (i + 3).coerceAtMost(newShows.size)),
                             early = i < 2,
                         )
@@ -440,8 +442,10 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
 private fun PosterLine(title: String, rf: RowFocus, gap: androidx.compose.ui.unit.Dp = 20.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         T(title, size = 24.sp, display = true, modifier = Modifier.padding(start = 56.dp))
-        PinnedRow(start = 62.dp) {
+        val st = androidx.compose.foundation.lazy.rememberLazyListState()
+        PinnedRow(st) {
             LazyRow(
+                state = st,
                 modifier = Modifier.rowEntry(rf),
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 contentPadding = PaddingValues(start = 62.dp, top = 16.dp, end = 56.dp, bottom = 8.dp),

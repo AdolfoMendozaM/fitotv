@@ -10,6 +10,11 @@ PKG=com.fitotv.app.dev
 F="$OUT/rediseno.txt"
 : > "$F"
 
+# Las copias de las guías en jsDelivr (las usa la app si GitHub no da la guía).
+for u in "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guia/fitotv.xml.gz" "https://cdn.jsdelivr.net/gh/acidjesuz/EPGTalk@master/Latino_guide.xml.gz" "https://cdn.jsdelivr.net/gh/acidjesuz/EPGTalk@master/US_guide.xml.gz"; do
+  echo "copia $(curl -s -o /dev/null -w '%{http_code} %{size_download}' --max-time 60 "$u") $u" | tee -a "$OUT/rediseno.txt"
+done
+
 # Portadas (verticales) y fotos horizontales de prueba para el proveedor falso.
 colores=("0x3de0be:0x0d2d5e" "0xff9a3d:0x5b1e6e" "0xff4a4a:0x1a0a14" "0x9db2ff:0x1b2a6b")
 for i in 0 1 2 3; do

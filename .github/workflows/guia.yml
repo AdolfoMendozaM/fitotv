@@ -67,3 +67,9 @@ jobs:
           git add -A
           git commit -q -m "Guía $(date -u +%Y-%m-%d)"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" guia
+      - name: Refrescar la copia en jsDelivr
+        # La app usa esa copia si GitHub no le da la guía; así no queda la de ayer.
+        run: |
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@guia/fitotv.xml.gz" || echo "no se pudo refrescar la copia"
+          echo
+          curl -sI "https://cdn.jsdelivr.net/gh/${{ github.repository }}@guia/fitotv.xml.gz" | head -5 || true

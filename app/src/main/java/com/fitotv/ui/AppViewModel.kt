@@ -427,7 +427,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .filterValues { it.alt.isNotEmpty() }
                 .mapValues { it.value.alt }
             if (epgRepo.refresh(list, channels, providerGuide = !hugeList, prefs = prefs)) {
-                lastEpgAt = System.currentTimeMillis()
+                // Si no se pudo bajar alguna guía principal, se vuelve a intentar en media hora (no en 4 horas).
+                lastEpgAt = System.currentTimeMillis() - if (epgRepo.lastPartial) 3 * 3600_000L + 30 * 60_000L else 0L
                 store.update { d -> d.copy(playlists = d.playlists.map { if (it.id == list.id) it.copy(epgVersion = EPG_VERSION) else it }) }
                 if (activeList()?.id == list.id) {
                     val fromShort = rawEpg.filterKeys { it in shortKeys }

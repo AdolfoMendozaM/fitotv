@@ -60,6 +60,7 @@ import com.fitotv.ui.components.initials
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Para que al bajar (o subir) a una fila el foco caiga en la primera portada, o en la última
@@ -77,20 +78,54 @@ class RowFocus {
 fun rememberRowFocus(): RowFocus = remember { RowFocus() }
 
 /**
- * Fila con la portada elegida siempre al inicio (como Netflix): al moverte, la fila corre debajo
- * y la portada enfocada queda en el mismo lugar, a [start] de la orilla. Así abrir y cerrar
- * portadas no hace rebotar la fila.
+ * Mueve la fila para que la portada elegida quede al inicio. La fila se mueve tomando como ancla
+ * la portada nueva, cuadro por cuadro y al mismo ritmo con que se abre: así no importa que la
+ * anterior se esté cerrando a su lado, y hacia adelante se ve igual de suave que hacia atrás.
  */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun PinnedRow(start: Dp, content: @Composable () -> Unit) {
-    val px = with(androidx.compose.ui.platform.LocalDensity.current) { start.toPx() }
-    val spec = remember(px) {
-        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
-            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - px
+class RowPin(val state: androidx.compose.foundation.lazy.LazyListState, private val scope: kotlinx.coroutines.CoroutineScope, private val motion: Boolean) {
+    private var job: kotlinx.coroutines.Job? = null
+
+    fun focus(index: Int) {
+        if (index < 0) return
+        job?.cancel()
+        job = scope.launch {
+            val from = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset ?: 0
+            if (from == 0 && state.firstVisibleItemIndex == index) return@launch
+            if (!motion) {
+                state.scrollToItem(index)
+                return@launch
+            }
+            val t0 = androidx.compose.runtime.withFrameNanos { it }
+            while (true) {
+                val t = androidx.compose.runtime.withFrameNanos { it }
+                val f = ((t - t0) / 1_000_000f / 420f).coerceIn(0f, 1f)
+                val x = from * (1f - FastOutSlowInEasing.transform(f))
+                state.scrollToItem(index, -kotlin.math.round(x).toInt())
+                if (f >= 1f) break
+            }
         }
     }
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
+}
+
+val LocalRowPin = androidx.compose.runtime.staticCompositionLocalOf<RowPin?> { null }
+
+/** Fila con la portada elegida siempre al inicio (como Netflix); las portadas avisan con [LocalRowPin]. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PinnedRow(state: androidx.compose.foundation.lazy.LazyListState, content: @Composable () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val motion = LocalMotion.current
+    val pin = remember(state, motion) { RowPin(state, scope, motion) }
+    // La fila no se mueve sola al cambiar de portada: la mueve [RowPin].
+    val still = remember {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
+        }
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides still,
+        LocalRowPin provides pin,
+    ) {
         content()
     }
 }
@@ -236,7 +271,10 @@ fun OpeningPoster(
     next: List<Channel> = emptyList(),
     /** Las primeras de la fila piden sus datos en cuanto se ven. */
     early: Boolean = false,
+    /** Su lugar en la fila (para que la fila la deje al inicio al elegirla). */
+    pin: Int = -1,
 ) {
+    val rowPin = LocalRowPin.current
     val motion = LocalMotion.current
     var focused by remember { mutableStateOf(false) }
     val open by animateFloatAsState(
@@ -291,7 +329,10 @@ fun OpeningPoster(
         FocusBox(
             onClick = onClick,
             focusRequester = fr,
-            onFocusChange = { focused = it },
+            onFocusChange = {
+                focused = it
+                if (it) rowPin?.focus(pin)
+            },
             modifier = modifier.size(w, height),
             radius = corner,
             shape = RoundedCornerShape(corner),
@@ -382,8 +423,10 @@ fun ContinueCard(
     width: Dp,
     fr: FocusRequester?,
     modifier: Modifier = Modifier,
+    pin: Int = -1,
     onClick: () -> Unit,
 ) {
+    val rowPin = LocalRowPin.current
     val episode = ch.kind == ContentKind.SERIES && !ch.isShow
     val title = if (episode) showNameOf(vm, ch) else ch.name
     val caption = if (episode && ch.season > 0 && ch.episode > 0) "T${ch.season} E${ch.episode} · $left" else left
@@ -395,7 +438,10 @@ fun ContinueCard(
         FocusBox(
             onClick = onClick,
             focusRequester = fr,
-            onFocusChange = { focused = it },
+            onFocusChange = {
+                focused = it
+                if (it) rowPin?.focus(pin)
+            },
             modifier = modifier.size(width, h),
             radius = 14.dp,
             shape = RoundedCornerShape(14.dp),

@@ -74,7 +74,13 @@ class EpgRepository(private val store: Store) {
     }
 
     /** Una guía: de dónde se baja y de qué país es (null: de varios). */
-    private data class Source(val label: String, val url: String, val country: String?)
+    /** Una guía; [mirror] es otra dirección con el mismo archivo, por si la primera falla. */
+    private data class Source(val label: String, val url: String, val country: String?, val mirror: String? = null)
+
+    /** Si en la última actualización no se pudo bajar alguna de las guías principales. */
+    @Volatile
+    var lastPartial = false
+        private set
 
     /**
      * Baja la guía y busca la de cada canal en este orden, hasta que ya no falte ninguno:
@@ -114,19 +120,34 @@ class EpgRepository(private val store: Store) {
         val used = HashMap<String, String>()
         val read = HashSet<String>()
 
+        val failed = ArrayList<String>()
+
         suspend fun use(src: Source, force: Boolean = false) {
             if (pending.isEmpty() && !force) return
             read.add(src.url)
             try {
                 val t = System.currentTimeMillis()
-                val found = Http.open(src.url) { match(it, wants.values.toList(), src.url, src.country, home) }
+                val found = try {
+                    Http.open(src.url) { match(it, wants.values.toList(), src.url, src.country, home) }
+                } catch (e: Exception) {
+                    // Si GitHub no la dio (por ejemplo, por pedirla muy seguido), la misma guía de otro lado.
+                    val m = src.mirror ?: throw e
+                    Log.w("FitoEPG", "${src.label}: ${e.message}; probando la copia")
+                    Http.open(m) { match(it, wants.values.toList(), src.url, src.country, home) }
+                }
                 val now = System.currentTimeMillis()
+                val liteFrom = now - 60 * 60_000L
+                val liteTo = now + 6 * 3600_000L
                 for ((store, cands) in found) {
                     val w = wants[store] ?: continue
                     val list = alts.getOrPut(store) { ArrayList() }
                     for (cd in cands) {
                         val key = src.url + "|" + cd.id
-                        if (list.size < 8 && list.none { it.key == key }) list.add(GuideAlt(key, cd.name, cd.country, cd.score, false, cd.progs))
+                        // Las otras señales se guardan cortitas desde ya (lo de ahora y unas horas), para no llenar la memoria.
+                        if (list.size < 8 && list.none { it.key == key }) {
+                            val short = cd.progs.filter { it.stop > liteFrom && it.start < liteTo }.map { if (it.desc.isEmpty()) it else it.copy(desc = "") }
+                            list.add(GuideAlt(key, cd.name, cd.country, cd.score, false, short))
+                        }
                     }
                     // La señal que elegiste manda.
                     if (w.pref != null) {
@@ -157,6 +178,7 @@ class EpgRepository(private val store: Store) {
                 ok = true
                 Log.i("FitoEPG", "${src.label}: ${found.size} canales en ${System.currentTimeMillis() - t} ms; faltan ${pending.size}")
             } catch (e: Exception) {
+                failed.add(src.label)
                 Log.w("FitoEPG", "${src.label} no disponible: ${e.message}")
             }
         }
@@ -165,8 +187,8 @@ class EpgRepository(private val store: Store) {
         if (url.isNotBlank()) use(Source("guía del proveedor", url, null))
         // Estas dos se leen siempre: aunque ya no falte guía, de aquí salen las otras señales de
         // cada canal para "Corregir guía".
-        use(Source("guía FitoTV", FITO_GUIDE, null), force = true)
-        use(Source("guía pública", PUBLIC_GUIDE, null), force = true)
+        use(Source("guía FitoTV", FITO_GUIDE, null, FITO_GUIDE_CDN), force = true)
+        use(Source("guía pública", PUBLIC_GUIDE, null, PUBLIC_GUIDE_CDN), force = true)
         // Guías por país: solo las de los países que siguen sin guía (y la de tu país para los que no dicen).
         if (pending.isNotEmpty()) {
             val byCountry = pending.values.groupingBy { it.country ?: "?" }.eachCount()
@@ -181,7 +203,7 @@ class EpgRepository(private val store: Store) {
                 if (extra.none { it.country == "mx" }) extra.add(Source("guía mx", "$SHARE/epg_ripper_MX1.xml.gz", "mx"))
                 extra.add(Source("guía de cable", "$SHARE/epg_ripper_SV1.xml.gz", null))
             }
-            if ((byCountry["us"] ?: 0) >= 5) extra.add(Source("guía us", US_GUIDE, "us"))
+            if ((byCountry["us"] ?: 0) >= 5) extra.add(Source("guía us", US_GUIDE, "us", US_GUIDE_CDN))
             for (s in extra) use(s)
         }
         // Señales que elegiste en guías que esta vez no hizo falta leer.
@@ -190,19 +212,34 @@ class EpgRepository(private val store: Store) {
             .distinct()
         for (u in missing) use(Source("guía elegida", u, COUNTRY_GUIDES.firstOrNull { u.endsWith("_${it.second}.xml.gz") }?.first), force = true)
 
-        // La pantalla busca primero por id y luego por nombre: que esté en los dos.
+        // (La pantalla busca primero por id y luego por nombre: más abajo se guarda en los dos.)
+        if (!ok) return@withContext false
+        lastPartial = "guía FitoTV" in failed || "guía pública" in failed
+        // Si alguna guía no se pudo bajar esta vez, los canales que se quedarían sin guía conservan
+        // la que ya tenían (mientras siga sirviendo), y sus otras señales también.
+        val now = System.currentTimeMillis()
+        val old = cache[p.id] ?: store.loadEpg(p.id).orEmpty()
+        val oldAlts = altCache[p.id] ?: decodeAlts(store.loadEpg("${p.id}.alt"))
+        var kept = 0
+        for (w in wants.values) {
+            if (map[w.store] != null) continue
+            val prev = old[w.store] ?: continue
+            if (prev.any { it.stop > now }) {
+                map[w.store] = prev
+                kept++
+            }
+        }
         for (w in wants.values) {
             val progs = map[w.store] ?: continue
             val byName = EpgNames.mapKey(w.ch.name)
             if (byName.isNotEmpty() && byName != w.store) map.putIfAbsent(byName, progs)
         }
-        Log.i("FitoEPG", "listo: ${map.size} canales con guía, ${pending.size} sin guía, ${System.currentTimeMillis() - t0} ms")
-        if (!ok) return@withContext false
+        Log.i("FitoEPG", "listo: ${map.size} canales con guía, ${pending.size} sin guía, $kept conservados, ${System.currentTimeMillis() - t0} ms" +
+            if (failed.isEmpty()) "" else "; no se pudo: ${failed.joinToString()}")
         store.saveEpg(p.id, map)
         cache[p.id] = map
-        // Las otras señales se guardan cortitas (lo de ahora y unas horas más, sin descripción).
-        val now = System.currentTimeMillis()
         val keep = HashMap<String, List<GuideAlt>>()
+        for ((st, prev) in oldAlts) if (st !in alts && map[st] != null) keep[st] = prev
         for ((st, list) in alts) {
             val u = used[st]
             keep[st] = list.sortedByDescending { it.score }.take(6).map { a ->
@@ -305,6 +342,8 @@ class EpgRepository(private val store: Store) {
         }
 
         val progs = readXmltv(input, onChannel = ::onChannel, beforeProgrammes = ::containment, lite = { it !in full }) { ch -> ch.takeIf { it in keep } }
+        // Una página de error (en lugar de la guía) no trae canales: no se cuenta como guía bajada.
+        if (names.isEmpty() && guideKeys.isEmpty()) throw java.io.IOException("no llegó una guía")
 
         val out = HashMap<String, List<Cand>>()
         val now = System.currentTimeMillis()
@@ -443,6 +482,11 @@ class EpgRepository(private val store: Store) {
          * guías públicas casi no traen.
          */
         const val FITO_GUIDE = "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guia/fitotv.xml.gz"
+
+        /** Las mismas guías desde jsDelivr, por si GitHub no las da (las sirve de otro lado). */
+        const val FITO_GUIDE_CDN = "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guia/fitotv.xml.gz"
+        const val PUBLIC_GUIDE_CDN = "https://cdn.jsdelivr.net/gh/acidjesuz/EPGTalk@master/Latino_guide.xml.gz"
+        const val US_GUIDE_CDN = "https://cdn.jsdelivr.net/gh/acidjesuz/EPGTalk@master/US_guide.xml.gz"
 
         /**
          * Guía pública en español con los canales de cable de México y Latinoamérica (HBO, Warner,

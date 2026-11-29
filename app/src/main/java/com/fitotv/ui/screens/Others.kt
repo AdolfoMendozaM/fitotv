@@ -358,7 +358,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                             val rf = rememberRowFocus()
                             PosterRow("Sigue viendo", null, rf) {
                                 itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i)) {
+                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i), pin = i) {
                                         vm.markReturn(key, "c:" + ch.id)
                                         vm.play(ch, listOf(ch))
                                     }
@@ -372,7 +372,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         val rf = rememberRowFocus()
                         PosterRow("Lo más nuevo", null, rf) {
                             itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0), rowItem(rf, i), newest.subList((i + 1).coerceAtMost(newest.size), (i + 3).coerceAtMost(newest.size)), i < 2) { open(ch, "n:" + ch.id) }
+                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0), rowItem(rf, i), newest.subList((i + 1).coerceAtMost(newest.size), (i + 3).coerceAtMost(newest.size)), i < 2, pin = i) { open(ch, "n:" + ch.id) }
                             }
                         }
                     }
@@ -382,10 +382,10 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos", rf) {
                             val shownCat = inCat.take(20)
                             itemsIndexed(shownCat, key = { _, ch -> "r" + ch.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false), rowItem(rf, i), shownCat.subList((i + 1).coerceAtMost(shownCat.size), (i + 3).coerceAtMost(shownCat.size))) { open(ch, "r:$c:" + ch.id) }
+                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false), rowItem(rf, i), shownCat.subList((i + 1).coerceAtMost(shownCat.size), (i + 3).coerceAtMost(shownCat.size)), pin = i) { open(ch, "r:$c:" + ch.id) }
                             }
                             if (inCat.size > 20) {
-                                item(key = "todo") { SeeAllCard(inCat.size) { pick(c) } }
+                                item(key = "todo") { SeeAllCard(inCat.size, shownCat.size) { pick(c) } }
                             }
                         }
                     }
@@ -430,8 +430,10 @@ private fun PosterRow(title: String, sub: String?, rf: RowFocus, content: androi
             if (sub != null) T(sub, size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 2.dp))
         }
         Gap(h = 10.dp)
-        PinnedRow(start = 6.dp) {
+        val st = androidx.compose.foundation.lazy.rememberLazyListState()
+        PinnedRow(st) {
             LazyRow(
+                state = st,
                 modifier = Modifier.rowEntry(rf),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
@@ -442,9 +444,11 @@ private fun PosterRow(title: String, sub: String?, rf: RowFocus, content: androi
 }
 
 @Composable
-private fun SeeAllCard(count: Int, onClick: () -> Unit) {
+private fun SeeAllCard(count: Int, pin: Int, onClick: () -> Unit) {
+    val rowPin = LocalRowPin.current
     FocusBox(
         onClick = onClick,
+        onFocusChange = { if (it) rowPin?.focus(pin) },
         modifier = Modifier.size(140.dp, 210.dp),
         bg = Color.Transparent,
         focusedBg = Fc.S2,
@@ -486,6 +490,7 @@ private fun RowPoster(
     modifier: Modifier,
     next: List<Channel> = emptyList(),
     early: Boolean = false,
+    pin: Int = -1,
     onClick: () -> Unit,
 ) {
     OpeningPoster(
@@ -498,6 +503,7 @@ private fun RowPoster(
         modifier = modifier,
         next = next,
         early = early,
+        pin = pin,
     )
 }
 
