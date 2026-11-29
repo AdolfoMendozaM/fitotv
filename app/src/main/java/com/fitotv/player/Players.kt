@@ -746,7 +746,7 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
     // se quitaron (mientras, sigue la foto), para que solo se vea el video.
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
-        delay(3_000)
+        delay(3_800)
         if (!isFailed) onShown(true)
     }
     AndroidView(
