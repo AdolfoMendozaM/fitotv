@@ -1,1 +1,1 @@
-Nuevo botón para probar FitoTV con una lista de ejemplo. Además: subtítulos e idioma en películas y series, guía en la mayoría de los canales, nombres de canales limpios, películas y series estilo Netflix, buscar por tipo, vigencia de tu cuenta en Ajustes y editar listas.
+FitoTV se renueva: un Inicio nuevo con tu último canal en vivo y lo recién añadido; TV con lo que pasan ahora y después; Recientes; con ◀ regresas a los canales que viste; animaciones suaves (se apagan en Ajustes) y guía en muchos más canales, también de Perú, Chile, Argentina y Colombia.
