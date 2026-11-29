@@ -9,6 +9,7 @@ import sys
 root, out = sys.argv[1], sys.argv[2]
 countries = ["pe", "cl", "ar", "co", "mx", "sv", "gt", "hn", "py"]
 seen = set()
+used_ids = set()
 lines = []
 for c in countries:
     path = f"{root}/sites/mi.tv/mi.tv_{c}.channels.xml"
@@ -46,9 +47,11 @@ try:
             xid = f"{slug}@gatotv"
             ch = re.sub(r'xmltv_id="[^"]*"', f'xmltv_id="{xid}"', ch) if 'xmltv_id=' in ch else ch.replace("<channel ", f'<channel xmltv_id="{xid}" ', 1)
         key = (site_id, xid)
-        if key in seen:
+        # Si mi.tv ya trae ese canal (mismo id), se queda el de mi.tv: no se duplican programas.
+        if key in seen or xid in used_ids:
             continue
         seen.add(key)
+        used_ids.add(xid)
         lines.append("  " + ch)
     print("gatotv:", len(lines) - n0)
 except FileNotFoundError:
