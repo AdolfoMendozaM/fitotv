@@ -83,7 +83,7 @@ COUNTRY = {
 }
 NOISE_NEW = NOISE_NOW | set(COUNTRY) | {
     "plus1", "backup", "alt", "op", "opcion", "opc", "vip", "premium_", "lq", "hq", "fhd50", "50fps", "60fps",
-    "uhd4k", "hdr", "dolby", "live", "envivo", "vivo",
+    "uhd4k", "hdr", "dolby", "live", "envivo", "vivo", "nacional",
 }
 # palabras que sí identifican y no se deben quitar aunque parezcan país o ruido
 KEEP = {"24 horas", "america", "tv+"}
@@ -147,6 +147,37 @@ def key_new(name):
     if not any(any(c.isalpha() for c in w) for w in kept):
         return ""
     return " ".join(kept)
+
+
+COUNTRY_NAMES = "mexico|peru|chile|argentina|colombia|ecuador|venezuela|espana|bolivia|uruguay|paraguay|guatemala|honduras|el salvador|nicaragua|costa rica|panama|puerto rico|republica dominicana|cuba|estados unidos"
+PHRASES = [
+    re.compile(r"\b(latin america|america latina|latinoamerica|latam)( (north|south|pacific|andes|atlantic|central|mexico|panregional|norte|sur|pacifico))*\b"),
+    re.compile(r"\bpan ?regional\b"),
+    re.compile(r"\bde (" + COUNTRY_NAMES + r")\b"),
+    re.compile(r"\b(" + COUNTRY_NAMES + r")$"),
+]
+ARTICLES = {"el", "la", "los", "las", "de", "del", "the"}
+
+
+def pre(name):
+    n = fold(deob(name)).replace("&", " ")
+    n = re.sub(r"[\(\[][^\)\]]*[\)\]]", " ", n)
+    n = re.sub(r"[^a-z0-9+ ]+", " ", n)
+    n = re.sub(r"\s+", " ", n).strip()
+    for rx in PHRASES:
+        n = rx.sub(" ", n).strip()
+    return re.sub(r"\s+", " ", n)
+
+
+def key_v2(name):
+    return key_new(pre(name))
+
+
+def no_article(k):
+    w = k.split()
+    while len(w) > 1 and w[0] in ARTICLES:
+        w = w[1:]
+    return " ".join(w)
 
 
 def compact(k):
@@ -220,6 +251,7 @@ def provider_list():
 
 # ---------------------------------------------------------------- guías
 GUIDES = [
+    ("Guía FitoTV", "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guia/fitotv.xml.gz", None),
     ("EPGTalk Latino", "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/Latino_guide.xml.gz", None),
     ("EPGTalk US", "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.xml.gz", "us"),
 ] + [
@@ -290,6 +322,8 @@ class Index:
         self.by_old = {}
         self.by_new = {}
         self.by_compact = {}
+        self.by_v2 = {}
+        self.tokens = []
         for cid, ns in names.items():
             if with_prog.get(cid, 0) == 0:
                 continue
@@ -306,6 +340,12 @@ class Index:
                     if k2:
                         self.by_new.setdefault(k2, cid)
                         self.by_compact.setdefault(compact(k2), cid)
+                    k3 = key_v2(nn)
+                    if k3:
+                        self.by_v2.setdefault(k3, cid)
+                        self.by_v2.setdefault(compact(k3), cid)
+                        self.by_v2.setdefault(no_article(k3), cid)
+                        self.tokens.append(k3)
 
 
 def match(ch, idx, level):
@@ -329,6 +369,15 @@ def match(ch, idx, level):
             a = ALIAS[k2]
             if a in idx.by_new or compact(a) in idx.by_compact:
                 return True
+        if level >= 5:
+            k3 = key_v2(ch["name"])
+            if k3 and (k3 in idx.by_v2 or compact(k3) in idx.by_v2 or no_article(k3) in idx.by_v2):
+                return True
+            if level >= 6 and k3 and len(k3.replace(" ", "")) >= 4:
+                pat = re.compile(r"(^| )" + re.escape(k3) + r"( |$)")
+                hits = [t for t in idx.tokens if pat.search(t)]
+                if len(set(hits)) == 1:
+                    return True
     return False
 
 
@@ -362,25 +411,25 @@ def main():
         tot = len(chans) or 1
         today = sum(1 for c in chans if match(c, guides[0], 0)) if guides else 0
         row = [f"{lname}: como hoy {today}/{tot} ({100 * today // tot}%)"]
-        for lv in [1, 2, 3, 4]:
+        for lv in [1, 2, 3, 4, 5, 6]:
             n = sum(1 for c in chans if any(match(c, g, lv) for g in guides))
             row.append(f"nivel {lv}: {n} ({100 * n // tot}%)")
         say(" | ".join(row))
 
-    say("\n== Lo que aporta cada guía (nivel 4, canales que solo esa guía encuentra o que suma en orden) ==")
+    say("\n== Lo que aporta cada guía (nivel 6, canales que solo esa guía encuentra o que suma en orden) ==")
     for lname, chans in lists.items():
         found = set()
         parts = []
         for g in guides:
-            new = {i for i, c in enumerate(chans) if i not in found and match(c, g, 4)}
+            new = {i for i, c in enumerate(chans) if i not in found and match(c, g, 6)}
             if new:
                 parts.append(f"{g.label} +{len(new)}")
             found |= new
         say(f"{lname} ({len(found)}/{len(chans)}): " + ", ".join(parts))
 
-    say("\n== Siguen sin guía (nivel 4) ==")
+    say("\n== Siguen sin guía (nivel 6) ==")
     for lname, chans in lists.items():
-        miss = [c["name"] for c in chans if not any(match(c, g, 4) for g in guides)]
+        miss = [c["name"] for c in chans if not any(match(c, g, 6) for g in guides)]
         say(f"-- {lname}: {len(miss)}")
         say("   " + " · ".join(miss[:220]))
 
@@ -390,7 +439,7 @@ def main():
     for g in guides:
         allnames |= set(g.by_new.keys())
     for c in lists["estilo proveedor"]:
-        if any(match(c, g, 4) for g in guides):
+        if any(match(c, g, 6) for g in guides):
             continue
         k = key_new(clean_name(c["name"])[0])
         words = [w for w in k.split() if len(w) > 2]
