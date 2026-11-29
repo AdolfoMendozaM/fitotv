@@ -171,6 +171,7 @@ key KEYCODE_BACK; sleep 2
 if screen_has "Seguir"; then key KEYCODE_BACK; sleep 2; fi
 sleep 2; shot R30b-peliculas-sigue-viendo
 note "Películas con Sigue viendo: $(texts)"
+for i in 1 2 3; do key KEYCODE_DPAD_UP; done; sleep 2; shot R30b2-peliculas-sigue-viendo-arriba
 rail 1; sleep 5
 for i in 1 2 3 4; do key KEYCODE_DPAD_DOWN; done; sleep 2; shot R30c-inicio-sigue-viendo
 note "Inicio con Sigue viendo: $(texts)"
@@ -191,6 +192,8 @@ adb shell am force-stop "$PKG"
 sleep 1
 adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
 sleep 9; shot R35-inicio-al-abrir
+key KEYCODE_DPAD_DOWN; sleep 3; shot R36-inicio-sigue-viendo-foco
+note "Inicio, Sigue viendo: $(texts)"
 
 adb logcat -d > "$OUT/logcat-rediseno.txt"
 grep -E "FitoEPG|FitoFrames" "$OUT/logcat-rediseno.txt" | sed -E 's/^.*(FitoEPG|FitoFrames) *: //' | awk '!seen[$0]++' >> "$F"
