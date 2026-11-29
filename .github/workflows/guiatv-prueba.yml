@@ -25,8 +25,11 @@ jobs:
           cat > prueba.channels.xml <<'XML'
           <?xml version="1.0" encoding="UTF-8"?>
           <channels>
-            <channel site="tvtv.us" site_id="34734" lang="es" xmltv_id="TelemundoMiami.us@tvtv">Telemundo Miami</channel>
-            <channel site="gatotv.com" site_id="telemundo_miami" lang="es" xmltv_id="TelemundoMiami@gatotv">Canal Telemundo (Miami)</channel>
+            <channel site="tvtv.us" site_id="34734" lang="en" xmltv_id="A1">Telemundo Miami</channel>
+            <channel site="tvtv.us" site_id="73245" lang="en" xmltv_id="A2">Telemundo East</channel>
+            <channel site="directv.com" site_id="81eb963b-d26c-4a45-a525-1bdcd7655dda" lang="en" xmltv_id="A3">Telemundo East</channel>
+            <channel site="streamingtvguides.com" site_id="DTV:TELe:406" lang="en" xmltv_id="A4">Telemundo East</channel>
+            <channel site="streamingtvguides.com" site_id="TELE" lang="en" xmltv_id="A5">Telemundo Network</channel>
           </channels>
           XML
           export CURR_DATE=$(TZ=America/Mexico_City date +%Y-%m-%d)
@@ -34,7 +37,7 @@ jobs:
           python3 - <<'PY'
           import re
           t = open("prueba.xml", encoding="utf-8").read()
-          for cid in ["TelemundoMiami.us@tvtv", "TelemundoMiami@gatotv"]:
+          for cid in ["A1", "A2", "A3", "A4", "A5"]:
               ps = re.findall(r'<programme start="([^"]+)" stop="([^"]+)" channel="%s">\s*<title[^>]*>([^<]*)' % re.escape(cid), t)
               print(cid, len(ps))
               for p in ps[:8]: print("  ", p)
