@@ -252,9 +252,10 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
 /**
  * Tu último canal en grande y en vivo; a la derecha, tres más del mismo estilo y del mismo alto
  * en total. Siempre son cuatro: si todavía no has visto tantos canales, se completan con tus
- * favoritos (o los primeros de la lista). Los cuatro se ven en vivo y sin sonido, y nunca se
- * pausan; el que tienes seleccionado lleva el sonido. Si la cuenta deja ver menos pantallas,
- * solo esas van en vivo (primero el seleccionado) y las demás muestran la última imagen.
+ * favoritos (o los primeros de la lista). El grande siempre está en vivo y nunca se pausa: sin
+ * sonido, y con sonido cuando lo seleccionas. Los chicos muestran la última imagen que viste y
+ * se ponen en vivo (con sonido) solo mientras los tienes seleccionados, si la cuenta deja ver
+ * dos pantallas a la vez.
  */
 @Composable
 private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentItem>>, now: Long, ef: com.fitotv.ui.EntryFocus) {
@@ -272,10 +273,6 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
         vm.play(ch, zap)
     }
     val limit = remember(vm.data.value) { vm.liveTiles() }
-    // Qué cuadros van en vivo: el seleccionado (o el último que lo estuvo) y luego en orden.
-    val liveSet = remember(liveIdx, limit, tiles.size) {
-        (listOf(liveIdx) + tiles.indices).distinct().filter { it < tiles.size }.take(limit).toSet()
-    }
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
@@ -289,7 +286,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             val (ch0, r0, fav0) = tiles[0]
             RecentTile(
-                vm, ch0, r0, fav0, now, big = true, live = 0 in liveSet, sound = inside && liveIdx == 0, order = 0,
+                vm, ch0, r0, fav0, now, big = true, live = true, sound = inside && liveIdx == 0, order = 0,
                 modifier = Modifier.size(bigW, bigH),
                 fr = ef.of("t:" + ch0.id, true),
                 onFocus = { liveIdx = 0 },
@@ -303,7 +300,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
                     } else {
                         val (ch, r, fav) = t
                         RecentTile(
-                            vm, ch, r, fav, now, big = false, live = i in liveSet, sound = inside && liveIdx == i, order = i,
+                            vm, ch, r, fav, now, big = false, live = inside && liveIdx == i && limit >= 2, sound = inside && liveIdx == i, order = 0,
                             modifier = Modifier.size(smallW, smallH),
                             fr = ef.of("t:" + ch.id, false),
                             onFocus = { liveIdx = i },

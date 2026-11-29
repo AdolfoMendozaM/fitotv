@@ -576,9 +576,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Cuántos cuadros de "Viste hace poco" pueden estar en vivo a la vez: los 4, salvo que la
-     * cuenta del proveedor diga que deja ver menos pantallas (si no, el proveedor cortaría la
-     * señal) o que la tele sea de poca memoria (ahí 2, para que no se trabe).
+     * Cuántos cuadros de "Viste hace poco" pueden estar en vivo a la vez (el grande y, al
+     * seleccionarlo, uno chico): lo que deje la cuenta del proveedor (si no, cortaría la señal) y
+     * máximo 2 en teles de poca memoria.
      */
     fun liveTiles(): Int {
         var n = 4
