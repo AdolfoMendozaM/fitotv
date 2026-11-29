@@ -32,6 +32,28 @@ for c in countries:
             continue
         seen.add(key)
         lines.append("  " + ch)
+# gatotv.com: casi 2 mil canales de toda Latinoamérica, España y EE. UU. (muchos sin id).
+try:
+    txt = open(f"{root}/sites/gatotv.com/gatotv.com.channels.xml", encoding="utf-8").read()
+    n0 = len(lines)
+    for m in re.finditer(r"<channel [^>]*>[^<]*</channel>", txt):
+        ch = m.group(0)
+        site_id = re.search(r'site_id="([^"]*)"', ch).group(1)
+        xid = re.search(r'xmltv_id="([^"]*)"', ch)
+        xid = xid.group(1) if xid else ""
+        if not xid:
+            slug = re.sub(r"[^A-Za-z0-9]", "", site_id.title())
+            xid = f"{slug}@gatotv"
+            ch = re.sub(r'xmltv_id="[^"]*"', f'xmltv_id="{xid}"', ch) if 'xmltv_id=' in ch else ch.replace("<channel ", f'<channel xmltv_id="{xid}" ', 1)
+        key = (site_id, xid)
+        if key in seen:
+            continue
+        seen.add(key)
+        lines.append("  " + ch)
+    print("gatotv:", len(lines) - n0)
+except FileNotFoundError:
+    print("sin gatotv")
+
 with open(out, "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<channels>\n' + "\n".join(lines) + "\n</channels>\n")
 print(len(lines), "canales")
