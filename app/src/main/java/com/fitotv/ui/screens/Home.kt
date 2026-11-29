@@ -96,6 +96,7 @@ fun HomeScreen(vm: AppViewModel) {
 
 private val dayFmt = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es", "MX"))
 private val shortDay = SimpleDateFormat("d MMM", Locale("es", "MX"))
+private val shortDayYear = SimpleDateFormat("d MMM yyyy", Locale("es", "MX"))
 
 /** "Añadida hoy", "Añadida ayer", "Hace 3 días", "Añadida el 12 nov". */
 private fun addedLabel(at: Long, now: Long): String {
@@ -104,7 +105,8 @@ private fun addedLabel(at: Long, now: Long): String {
         days <= 0 -> "Añadida hoy"
         days == 1 -> "Añadida ayer"
         days < 7 -> "Hace $days días"
-        else -> "Añadida el ${shortDay.format(Date(at)).replace(".", "")}"
+        days < 300 -> "Añadida el ${shortDay.format(Date(at)).replace(".", "")}"
+        else -> "Añadida el ${shortDayYear.format(Date(at)).replace(".", "")}"
     }
 }
 
@@ -146,16 +148,15 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.play(ch, listOf(ch))
     }
 
+    // Las filas de portadas llegan hasta la orilla al desplazarse; lo demás lleva su margen.
     LazyColumn(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 56.dp),
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 30.dp, bottom = 56.dp),
         verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
-        item(key = "barra") { TopBar(vm, list, now) }
+        item(key = "barra") { Box(Modifier.padding(horizontal = 56.dp)) { TopBar(vm, list, now) } }
         item(key = "recientes") {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.padding(horizontal = 56.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 T("Viste hace poco", size = 24.sp, display = true)
                 if (liveRecents.isEmpty()) {
                     StartBlock(onGo = { vm.openTab(Screen.Tv) }, fr = ef.first)
@@ -410,11 +411,11 @@ private fun MoreTile(modifier: Modifier, onClick: () -> Unit) {
 
 @Composable
 private fun PosterLine(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        T(title, size = 24.sp, display = true)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        T(title, size = 24.sp, display = true, modifier = Modifier.padding(start = 56.dp))
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            contentPadding = PaddingValues(start = 6.dp, top = 8.dp, end = 56.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(start = 62.dp, top = 16.dp, end = 56.dp, bottom = 8.dp),
             content = content,
         )
     }
@@ -423,7 +424,7 @@ private fun PosterLine(title: String, content: androidx.compose.foundation.lazy.
 /** Portada que se levanta un poco al enfocarla; abajo el nombre y cuándo llegó (o cuánto falta). */
 @Composable
 private fun HomePoster(ch: Channel, caption: String, progress: Float, fr: FocusRequester?, onClick: () -> Unit) {
-    Column(Modifier.width(150.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.width(150.dp)) {
         FocusBox(onClick = onClick, focusRequester = fr, modifier = Modifier.size(150.dp, 225.dp), radius = 16.dp, shape = RoundedCornerShape(16.dp), zoom = 1.06f) {
             PosterArt(ch, Modifier.fillMaxSize(), fontSize = 30f)
             if (progress > 0f) {
@@ -438,7 +439,9 @@ private fun HomePoster(ch: Channel, caption: String, progress: Float, fr: FocusR
                 }
             }
         }
+        Gap(h = 18.dp)
         T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
+        Gap(h = 3.dp)
         T(caption, size = 13.sp, color = Fc.Dim)
     }
 }
