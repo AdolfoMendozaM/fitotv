@@ -168,7 +168,7 @@ object EpgNames {
         "ec" -> "Ecuador"; "ve" -> "Venezuela"; "us" -> "Estados Unidos"; "es" -> "España"; "uy" -> "Uruguay"
         "py" -> "Paraguay"; "bo" -> "Bolivia"; "cr" -> "Costa Rica"; "gt" -> "Guatemala"; "hn" -> "Honduras"
         "sv" -> "El Salvador"; "pa" -> "Panamá"; "do" -> "República Dominicana"; "pr" -> "Puerto Rico"
-        "ni" -> "Nicaragua"; "br" -> "Brasil"; "ca" -> "Canadá"; "uk", "gb" -> "Reino Unido"
+        "ni" -> "Nicaragua"; "br" -> "Brasil"; "ca" -> "Canadá"; "uk", "gb" -> "Reino Unido"; "nl" -> "Países Bajos"
         "latam" -> "Latinoamérica"
         else -> null
     }

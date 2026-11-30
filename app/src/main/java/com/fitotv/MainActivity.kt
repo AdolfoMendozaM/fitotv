@@ -30,6 +30,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Pruebas en el emulador: de dónde bajar las guías preparadas (solo en la versión de prueba).
+        if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("guias")?.let { com.fitotv.data.EpgRepository.readyOverride = it }
         setContent {
             val vm = appVm
             BoxWithConstraints(

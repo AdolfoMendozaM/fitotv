@@ -944,7 +944,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val FAVORITES = "\u0000favoritos"
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
-        const val EPG_VERSION = 5
+        const val EPG_VERSION = 6
 
         fun fold(s: String): String = com.fitotv.data.Fold.fold(s)
 

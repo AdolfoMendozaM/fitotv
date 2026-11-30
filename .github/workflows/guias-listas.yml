@@ -1,0 +1,56 @@
+name: Guías listas por lista
+
+# Cada 3 horas revisa todas las guías de todos los países para cada lista de Fito (secreto
+# GUIA_LISTAS, una dirección por renglón) y deja en la rama "guias-listas" un archivo chiquito por
+# lista. La tele baja solo ese archivo: las guías salen en segundos, también en el Fire Stick.
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [prueba-rediseno-guias]
+    paths: [".github/scripts/guias_listas.py", ".github/workflows/guias-listas.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: guias-listas
+  cancel-in-progress: false
+
+jobs:
+  armar:
+    name: Preparar las guías
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Preparar
+        env:
+          GUIA_LISTAS: ${{ secrets.GUIA_LISTAS }}
+        run: |
+          pip install -q lxml
+          python3 .github/scripts/guias_listas.py salida
+          ls -la salida
+
+      - name: Publicar en la rama "guias-listas"
+        run: |
+          cd salida
+          git init -q
+          git config user.name "FitoTV"
+          git config user.email "fitotv@users.noreply.github.com"
+          git checkout -q -b guias-listas
+          git add -A
+          git commit -q -m "Guías listas $(date -u +%Y-%m-%dT%H:%M)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" guias-listas
+
+      - name: Refrescar las copias en jsDelivr
+        run: |
+          for f in salida/*.json.gz; do
+            curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@guias-listas/$(basename "$f")" >/dev/null || echo "no se pudo refrescar $(basename "$f")"
+          done

@@ -1,0 +1,619 @@
+#!/usr/bin/env python3
+"""
+Guías listas, lista por lista.
+
+Cada tele bajaba todas las guías completas (unos 150 MB de texto) y las revisaba canal por canal:
+en un Fire Stick se quedaba a medias. Aquí, en GitHub, se revisan TODAS las guías de TODOS los
+países para cada lista de Fito (las del secreto GUIA_LISTAS, una dirección por renglón) y se deja un
+archivo chiquito por lista con:
+  - la programación de cada canal (de una hora atrás a 36 horas adelante), y
+  - sus otras señales en las demás guías (para "Corregir guía"), de todos los países.
+
+La tele busca su archivo por el código de su lista (sha256 de la dirección) y, si no lo hay,
+arma la guía ella misma como antes.
+
+Las reglas para reconocer cada canal son las mismas de la app (EpgNames.kt / Epg.kt).
+
+Uso: guias_listas.py <carpeta de salida>
+"""
+import calendar
+import gzip
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+from collections import defaultdict
+
+from lxml import etree
+
+OUT = sys.argv[1] if len(sys.argv) > 1 else "salida"
+CACHE = os.environ.get("GUIA_CACHE", "/tmp/guias-cache")
+HOME = "mx"
+NOW = time.time()
+FROM = NOW - 3600
+TO = NOW + 36 * 3600
+UA = "FitoTV/1.0 (Linux; Android TV)"
+
+SHARE = "https://epgshare01.online/epgshare01"
+FITO_GUIDE = "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guia/fitotv.xml.gz"
+PUBLIC_GUIDE = "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/Latino_guide.xml.gz"
+US_GUIDE = "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.xml.gz"
+COUNTRY_GUIDES = [
+    ("mx", "MX1"), ("ar", "AR1"), ("cl", "CL1"), ("co", "CO1"), ("pe", "PE1"), ("ec", "EC1"),
+    ("es", "ES1"), ("uy", "UY1"), ("cr", "CR1"), ("pa", "PA1"), ("do", "DO1"), ("sv", "SV1"),
+    # Aquí (no en la tele) también se revisan Brasil y Países Bajos: las listas traen Premiere, Sportv y ESPN NL.
+    ("br", "BR1"), ("nl", "NL1"),
+]
+
+# ---------------------------------------------------------------- nombres (como en EpgNames.kt)
+
+def fold(s):
+    low = s.lower()
+    if all(ord(c) < 128 for c in low):
+        return low
+    return "".join(c for c in unicodedata.normalize("NFD", low) if unicodedata.category(c) != "Mn")
+
+DECOR = re.compile("[*★☆✦✧✪✯✰⭐🌟✨⚡🔥❤♥•●◆◇■□▪▫►▶◀◄➤➜→⇒✓✔✅🔴🟢🟡🔵⚽🏀🎬🎥📺🍿🎞🎦]+")
+SPACES2 = re.compile(r"\s{2,}")
+ODD = {"Ö": "O", "Ő": "O", "ö": "o", "ő": "o", "Ə": "E", "Ǝ": "E", "ə": "e", "ǝ": "e",
+       "Ä": "A", "ä": "a", "Ë": "E", "ë": "e", "Ï": "I", "ï": "i"}
+
+def deobfuscate(s):
+    src = DECOR.sub(" ", s)
+    out = []
+    for i, c in enumerate(src):
+        prev = src[i - 1] if i > 0 else " "
+        nxt = src[i + 1] if i + 1 < len(src) else " "
+        between = prev.isalpha() and nxt.isalpha()
+        lower = prev.islower() and nxt.islower()
+        if between and c == "@":
+            c = "a" if lower else "A"
+        elif between and c == "$":
+            c = "s" if lower else "S"
+        elif between and c == "0":
+            c = "o" if lower else "O"
+        elif between and c == "1":
+            c = "i" if lower else "I"
+        else:
+            c = ODD.get(c, c)
+        out.append(c)
+    return SPACES2.sub(" ", "".join(out)).strip()
+
+NOISE = {"hd", "fhd", "uhd", "sd", "4k", "8k", "hevc", "h265", "h264", "fullhd", "1080p", "720p", "1080", "720", "480p",
+         "channel", "canal", "latino", "latin", "latinoamerica", "latam", "lat", "la", "mexico", "mx", "en",
+         "east", "west", "este", "oeste", "feed", "central", "panregional", "tv", "network", "senal"}
+QUALITY = {"hd", "fhd", "uhd", "sd", "4k", "8k", "hevc", "fullhd"}
+SPLIT = re.compile(r"[^a-z0-9+]+")
+
+def has_letter(words):
+    return any(any(ch.isalpha() for ch in w) for w in words)
+
+_key = {}
+def key(name):
+    if name in _key:
+        return _key[name]
+    words = [w for w in SPLIT.split(fold(deobfuscate(name)).replace("&", "")) if w]
+    kept = [w for w in words if w not in NOISE]
+    if not has_letter(kept):
+        kept = [w for w in words if w not in QUALITY]
+    r = " ".join(kept) if has_letter(kept) else ""
+    _key[name] = r
+    return r
+
+COUNTRIES = {
+    "mx": "mx", "mex": "mx", "mexico": "mx", "pe": "pe", "peru": "pe", "cl": "cl", "chile": "cl",
+    "ar": "ar", "arg": "ar", "argentina": "ar", "co": "co", "col": "co", "colombia": "co",
+    "ec": "ec", "ecuador": "ec", "ve": "ve", "venezuela": "ve", "us": "us", "usa": "us", "eeuu": "us",
+    "es": "es", "esp": "es", "espana": "es", "uy": "uy", "uruguay": "uy", "py": "py", "paraguay": "py",
+    "bo": "bo", "bolivia": "bo", "cr": "cr", "gt": "gt", "guatemala": "gt", "hn": "hn", "honduras": "hn",
+    "sv": "sv", "pa": "pa", "panama": "pa", "do": "do", "rd": "do", "dominicana": "do", "pr": "pr",
+    "ni": "ni", "nicaragua": "ni",
+}
+COUNTRY_CODES = set(COUNTRIES.values())
+CNAMES = "mexico|peru|chile|argentina|colombia|ecuador|venezuela|espana|bolivia|uruguay|paraguay|guatemala|honduras|el salvador|nicaragua|costa rica|panama|puerto rico|republica dominicana|cuba|estados unidos"
+PHRASES = [
+    re.compile(r"\b(latin america|america latina|latinoamerica|latam)( (north|south|pacific|andes|atlantic|central|mexico|panregional|norte|sur|pacifico))*\b"),
+    re.compile(r"\bpan ?regional\b"),
+    re.compile(r"\bde (" + CNAMES + r")\b"),
+    re.compile(r"\b(" + CNAMES + r")$"),
+]
+BRACKETS = re.compile(r"[(\[][^)\]]*[)\]]")
+SYMBOLS = re.compile(r"[^a-z0-9+ ]+")
+SPACES = re.compile(r"\s+")
+TIMESHIFT = re.compile(r"\s*\+\s*\d\b")
+NOISE2 = NOISE | set(COUNTRIES) | {"backup", "alt", "op", "opcion", "opc", "vip", "lq", "hq", "fhd50", "50fps", "60fps",
+                                  "uhd4k", "hdr", "dolby", "live", "envivo", "vivo", "nacional"}
+ARTICLES = {"el", "la", "los", "las", "de", "del", "the"}
+ALIASES = {
+    "warner": "warner tv", "warner tv": "warner", "warner bros": "warner", "warnerbros": "warner",
+    "wb": "warner", "wbtv": "warner", "fox": "star", "fox premium": "star premium",
+    "telemundo 51": "telemundo miami", "wscv": "telemundo miami", "telemundo51": "telemundo miami",
+    "telemundo 51 miami": "telemundo miami",
+    "universal": "universal tv", "universal tv": "universal", "national geographic": "nat geo",
+    "nat geo": "national geographic", "natgeo": "nat geo", "history 2": "h2", "h2": "history 2",
+    "azteca 13": "azteca uno", "azteca uno": "azteca 13", "forotv": "foro", "foro": "forotv",
+    "chilevision": "chv", "chv": "chilevision", "discovery": "discovery channel", "discovery channel": "discovery",
+    "cnn espanol": "cnn en espanol", "cnn en espanol": "cnn espanol", "investigation discovery": "id",
+    "nu9ve": "canal 9", "e": "e entertainment",
+}
+
+_key2 = {}
+def key2(name):
+    if name in _key2:
+        return _key2[name]
+    n = fold(deobfuscate(name)).replace("&", " ")
+    n = SPACES.sub(" ", SYMBOLS.sub(" ", BRACKETS.sub(" ", n))).strip()
+    for rx in PHRASES:
+        n = rx.sub(" ", n).strip()
+    n = SPACES.sub(" ", TIMESHIFT.sub(" ", n)).strip()
+    words = [w for w in SPLIT.split(n) if w]
+    kept = [w for w in words if w not in NOISE2]
+    if not has_letter(kept):
+        kept = [w for w in words if w not in QUALITY and w not in COUNTRIES]
+    if not has_letter(kept):
+        kept = [w for w in words if w not in QUALITY]
+    r = " ".join(kept) if has_letter(kept) else ""
+    _key2[name] = r
+    return r
+
+def no_article(k):
+    w = k.split(" ")
+    while len(w) > 1 and w[0] in ARTICLES:
+        w = w[1:]
+    return " ".join(w)
+
+_var = {}
+def variants(name):
+    if name in _var:
+        return _var[name]
+    out = []
+    k1 = key(name)
+    if k1:
+        out.append((k1, 0))
+    k2 = key2(name)
+    if k2:
+        if k2 != k1:
+            out.append((k2, 0))
+        out.append((k2.replace(" ", ""), 1))
+        na = no_article(k2)
+        if na != k2:
+            out.append((na, 2))
+        if k2 in ALIASES:
+            out.append((ALIASES[k2], 3))
+    seen, res = set(), []
+    for k, l in out:
+        if k not in seen:
+            seen.add(k)
+            res.append((k, l))
+    _var[name] = res
+    return res
+
+def norm_id(i):
+    return "".join(c for c in fold(i.split("@", 1)[0]) if c.isalnum())
+
+ID_COUNTRY = re.compile(r"\.([a-z]{2})(?:@|$)")
+COUNTRY_WORDS = [
+    ("republicadominicana", "do"), ("costarica", "cr"), ("elsalvador", "sv"), ("puertorico", "pr"),
+    ("estadosunidos", "us"), ("mexico", "mx"), ("peru", "pe"), ("chile", "cl"), ("argentina", "ar"),
+    ("colombia", "co"), ("ecuador", "ec"), ("venezuela", "ve"), ("espana", "es"), ("uruguay", "uy"),
+    ("paraguay", "py"), ("bolivia", "bo"), ("guatemala", "gt"), ("honduras", "hn"), ("nicaragua", "ni"),
+    ("panama", "pa"), ("brasil", "br"),
+    ("panregional", "latam"), ("latam", "latam"), ("latinoamerica", "latam"), ("sur", "latam"), ("south", "latam"),
+]
+
+_cid = {}
+def country_of_id(i):
+    if i in _cid:
+        return _cid[i]
+    low = fold(i)
+    after = "".join(c for c in (low.split("@", 1)[1] if "@" in low else "") if c.isalpha())
+    r = None
+    for w, c in COUNTRY_WORDS:
+        if w == after:
+            r = c
+            break
+    if r is None:
+        m = ID_COUNTRY.search(i.lower())
+        if m:
+            r = m.group(1)
+    if r is None:
+        head = "".join(c for c in low.split("@", 1)[0] if c.isalpha())
+        for w, c in COUNTRY_WORDS:
+            if c != "latam" and len(head) > len(w) + 2 and head.endswith(w):
+                r = c
+                break
+    _cid[i] = r
+    return r
+
+LEAD_TAG = re.compile(r"^\s*([A-Za-z]{2,6})\s*[|:│┃»\-]+")
+LETTERS = re.compile(r"[^\W\d_]+")
+
+def country_of(tvg_id, name, group):
+    c = country_of_id(tvg_id)
+    if c in COUNTRY_CODES:
+        return c
+    m = LEAD_TAG.search(name)
+    if m and fold(m.group(1)) in COUNTRIES:
+        return COUNTRIES[fold(m.group(1))]
+    for w in LETTERS.findall(group):
+        f = fold(w)
+        c = COUNTRIES.get(f)
+        if c and (len(f) > 2 or w == w.upper()):
+            return c
+    return None
+
+# ---------------------------------------------------------------- listas M3U (como M3uParser.kt)
+
+ATTR = re.compile(r'([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"')
+MOVIE_EXT = (".mp4", ".mkv", ".avi", ".mov", ".m4v", ".wmv", ".webm")
+
+def display_name(line):
+    q = False
+    for i, ch in enumerate(line):
+        if ch == '"':
+            q = not q
+        elif ch == "," and not q:
+            return line[i + 1:].strip() or None
+    return None
+
+def is_live(url, group, ttype):
+    t = ttype.strip().lower()
+    if t in ("movie", "movies", "vod", "film", "series", "serie", "tvshow", "show"):
+        return False
+    if t in ("live", "tv"):
+        return True
+    path = url.split("?", 1)[0].lower()
+    if "/series/" in path or "/movie/" in path or "/movies/" in path or path.endswith(MOVIE_EXT):
+        return False
+    if "/live/" in path or path.endswith(".ts"):
+        return True
+    g = fold(group)
+    vod = any(x in g for x in ("movie", "pelicula", "vod", "serie", "tv show", "tvshow", "temporada", "season"))
+    return not (vod and re.search(r"(?<!\d)(19|20)\d{2}(?!\d)", g + " " + fold(url)))
+
+def parse_m3u(text):
+    epg = ""
+    out = []
+    attrs, name, group = {}, None, ""
+    for raw in text.splitlines():
+        line = raw.strip().lstrip("﻿")
+        if not line:
+            continue
+        low = line.lower()
+        if low.startswith("#extm3u"):
+            a = {k.lower(): v for k, v in ATTR.findall(line)}
+            t = a.get("x-tvg-url") or a.get("url-tvg") or a.get("tvg-url") or ""
+            if t.strip():
+                epg = t.split(",")[0].strip()
+        elif low.startswith("#extinf"):
+            attrs = {k.lower(): v for k, v in ATTR.findall(line)}
+            name = display_name(line)
+        elif low.startswith("#extgrp:"):
+            group = line.split(":", 1)[1].strip()
+        elif line.startswith("#"):
+            continue
+        elif low.startswith(("http://", "https://", "rtmp://", "rtsp://", "udp://", "rtp://")):
+            nm = (name or attrs.get("tvg-name") or line.rsplit("/", 1)[-1]).strip() or "Canal"
+            grp = (attrs.get("group-title") or group).strip() or "Sin grupo"
+            if is_live(line, grp, attrs.get("tvg-type") or attrs.get("type") or ""):
+                out.append({"name": nm, "tvg": (attrs.get("tvg-id") or "").strip(), "group": grp, "url": line})
+            attrs, name, group = {}, None, ""
+    return out, epg
+
+def url_key(u):
+    """Cómo se reconoce un canal sin id de guía: su dirección, sin .ts ni .m3u8 (igual que en la app)."""
+    base, sep, q = u.partition("?")
+    for ext in (".m3u8", ".ts"):
+        if base.lower().endswith(ext):
+            base = base[: -len(ext)]
+            break
+    return "u:" + base + sep + q
+
+CATEGORY = re.compile(r"^\s*([^|│┃»]{2,24}?)\s*[|│┃»]+\s*(?=\S)")
+CODE_TAG = re.compile(r"^\s*[\[(]?([A-Za-z0-9]{1,6})[\])]?\s*[:\-–]\s*(?=\S)")
+
+def clean_names(chans):
+    """Lo principal de ChannelNames.kt: sin letras disfrazadas ni la categoría o etiqueta repetida al inicio."""
+    plain = [deobfuscate(c["name"]) for c in chans]
+    counts = defaultdict(int)
+    for n in plain:
+        for rx in (CATEGORY, CODE_TAG):
+            m = rx.match(n)
+            if m:
+                counts[(rx.pattern, fold(m.group(1)).strip())] += 1
+    out = []
+    for n in plain:
+        for rx in (CATEGORY, CODE_TAG):
+            m = rx.match(n)
+            if m and counts[(rx.pattern, fold(m.group(1)).strip())] >= 3 and n[m.end():].strip():
+                n = n[m.end():].strip()
+        out.append(n)
+    return out
+
+# ---------------------------------------------------------------- bajar
+
+# Solo para pruebas: "10.0.2.2=127.0.0.1" baja desde otra dirección lo que la tele pide a la primera.
+REPLACE = [r.split("=", 1) for r in os.environ.get("GUIA_REEMPLAZO", "").split(",") if "=" in r]
+
+def fetch(url, timeout=240):
+    for a, b in REPLACE:
+        url = url.replace(a, b)
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, hashlib.sha1(url.encode()).hexdigest())
+    if os.path.exists(path) and time.time() - os.path.getmtime(path) < 1800:
+        return path
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=timeout) as r, open(path + ".part", "wb") as f:
+        while True:
+            b = r.read(1 << 20)
+            if not b:
+                break
+            f.write(b)
+    os.replace(path + ".part", path)
+    return path
+
+def open_maybe_gz(path):
+    f = open(path, "rb")
+    head = f.read(2)
+    f.seek(0)
+    return gzip.GzipFile(fileobj=f) if head == b"\x1f\x8b" else f
+
+def parse_time(s):
+    if not s:
+        return 0
+    s = s.strip()
+    d = s[:14]
+    if len(d) < 14 or not d.isdigit():
+        return 0
+    t = calendar.timegm((int(d[0:4]), int(d[4:6]), int(d[6:8]), int(d[8:10]), int(d[10:12]), int(d[12:14]), 0, 0, 0))
+    tz = s[14:].strip()
+    if len(tz) >= 5 and tz[0] in "+-" and tz[1:5].isdigit():
+        off = int(tz[1:3]) * 3600 + int(tz[3:5]) * 60
+        t -= off if tz[0] == "+" else -off
+    return t
+
+# ---------------------------------------------------------------- buscar los canales en una guía (como match() en Epg.kt)
+
+class Want:
+    def __init__(self, k, name, tvg, country):
+        self.k, self.name, self.tvg, self.country = k, name, tvg, country
+        self.cands = []  # (score, order, src_url, id, name, country, progs)
+
+def match_source(path, wants, src_url, guide_country, order):
+    by_id = defaultdict(list)
+    by_name = defaultdict(list)
+    for w in wants:
+        if w.tvg:
+            by_id[w.tvg.lower()].append(w)
+            by_id["~" + norm_id(w.tvg)].append(w)
+        for k, loose in variants(w.name):
+            by_name[k].append((w, loose))
+    offers = defaultdict(dict)  # want -> id -> score
+    names = {}
+    guide_keys = {}
+    keep = set()
+    lead = re.compile(r"^\d+\s+")
+
+    def offer(w, gid, score):
+        prev = offers[w].get(gid)
+        if prev is None or score > prev:
+            offers[w][gid] = score
+        keep.add(gid)
+
+    def on_channel(gid, display):
+        for d in display:
+            if d.strip():
+                names[gid] = d
+                break
+        country = country_of_id(gid) or guide_country
+        for w in by_id.get(gid.lower(), ()):
+            offer(w, gid, 1000)
+        for w in by_id.get("~" + norm_id(gid), ()):
+            offer(w, gid, 900)
+        for raw in display:
+            if all(c.isdigit() or c.isspace() for c in raw):
+                continue
+            for n in {raw, lead.sub("", raw)}:
+                for k, loose_g in variants(n):
+                    guide_keys.setdefault(k, gid)
+                    for w, loose_c in by_name.get(k, ()):
+                        score = 500 - 40 * max(loose_g, loose_c)
+                        if w.country and country and country != "latam":
+                            score += 60 if w.country == country else -80
+                        elif not w.country and country == HOME:
+                            score += 25
+                        offer(w, gid, score)
+
+    def containment():
+        by_word = defaultdict(list)
+        for k in guide_keys:
+            for word in k.split(" "):
+                by_word[word].append(k)
+        for w in wants:
+            if offers.get(w):
+                continue
+            k = key2(w.name)
+            if len(k.replace(" ", "")) < 4:
+                continue
+            longest = max(k.split(" "), key=len)
+            pool = by_word.get(longest)
+            if not pool or len(pool) > 40:
+                continue
+            target = " " + k + " "
+            hits = {guide_keys[g] for g in pool if target in " " + g + " "}
+            if len(hits) == 1:
+                offer(w, hits.pop(), 200)
+
+    progs = defaultdict(list)
+    started = False
+    with open_maybe_gz(path) as f:
+        for _, el in etree.iterparse(f, events=("end",), tag=("channel", "programme"), recover=True, huge_tree=True):
+            if el.tag == "channel":
+                gid = el.get("id") or ""
+                if gid:
+                    on_channel(gid, [(d.text or "").strip() for d in el.findall("display-name")])
+            else:
+                if not started:
+                    started = True
+                    containment()
+                gid = el.get("channel")
+                if gid in keep:
+                    st, sp = parse_time(el.get("start")), parse_time(el.get("stop"))
+                    if st > 0 and sp > FROM and st < TO:
+                        t = el.find("title")
+                        d = el.find("desc")
+                        progs[gid].append((st, sp, ((t.text if t is not None else "") or "").strip() or "Sin título",
+                                           ((d.text if d is not None else "") or "").strip()[:400]))
+            el.clear()
+            while el.getprevious() is not None:
+                del el.getparent()[0]
+    if not started:
+        containment()
+    if not names and not guide_keys:
+        raise IOError("no llegó una guía")
+    for gid, lst in progs.items():
+        seen, out = set(), []
+        for p in sorted(lst):
+            if p[0] not in seen:
+                seen.add(p[0])
+                out.append(p)
+        progs[gid] = out
+    n = 0
+    for w, ids in offers.items():
+        for gid, score in ids.items():
+            if score >= 0 and progs.get(gid):
+                w.cands.append((score, order, src_url, gid, names.get(gid, gid), country_of_id(gid) or guide_country, progs[gid]))
+                n += 1
+    return len(names), n
+
+def covers(progs):
+    return any(p[0] <= NOW + 1800 and p[1] > NOW for p in progs)
+
+# ---------------------------------------------------------------- principal
+
+def main():
+    urls = [u.strip() for u in os.environ.get("GUIA_LISTAS", "").splitlines() if u.strip() and not u.strip().startswith("#")]
+    os.makedirs(OUT, exist_ok=True)
+    estado = {"at": int(NOW * 1000), "listas": [], "fuentes": []}
+    if not urls:
+        print("No hay listas en GUIA_LISTAS")
+        json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
+        return
+
+    lists = []
+    wants = {}
+    provider = []
+    for u in urls:
+        code = hashlib.sha256(u.encode()).hexdigest()[:24]
+        try:
+            with open(fetch(u, 120), "rb") as f:
+                raw = f.read()
+            if raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            text = raw.decode("utf-8", "replace")
+            for a_, b_ in REPLACE:
+                text = text.replace(b_, a_)
+            chans, epg = parse_m3u(text)
+        except Exception as e:
+            print(f"lista {code}: no se pudo bajar ({e})")
+            estado["listas"].append({"codigo": code, "error": str(e)[:200]})
+            continue
+        keys = []
+        for c, clean in zip(chans, clean_names(chans)):
+            k = ("i:" + c["tvg"].lower()) if c["tvg"] else url_key(c["url"])
+            country = country_of(c["tvg"], c["name"], c["group"])
+            wk = ("i:" + c["tvg"].lower() if c["tvg"] else "n:" + clean) + "|" + (country or "")
+            if wk not in wants:
+                wants[wk] = Want(k, clean, c["tvg"], country)
+            keys.append((k, wk))
+        lists.append((code, keys, chans))
+        # Listas de usuario y contraseña (get.php): su guía es xmltv.php, igual que en la app.
+        if not epg and "/get.php" in u:
+            q = urllib.parse.parse_qs(urllib.parse.urlsplit(u).query)
+            user, pw = (q.get("username") or [""])[0], (q.get("password") or [""])[0]
+            if user:
+                epg = u.split("/get.php", 1)[0] + "/xmltv.php?username=" + urllib.parse.quote_plus(user) + "&password=" + urllib.parse.quote_plus(pw)
+        if epg and epg not in provider:
+            provider.append(epg)
+        # (Nunca se escriben las direcciones: el registro de GitHub es público.)
+        print(f"lista {code}: {len(chans)} canales en vivo" + (", con guía propia" if epg else ""))
+
+    sources = [("guía del proveedor", p, None) for p in provider]
+    sources += [("guía FitoTV", FITO_GUIDE, None), ("guía pública", PUBLIC_GUIDE, None)]
+    sources += [(f"guía {c}", f"{SHARE}/epg_ripper_{f}.xml.gz", c) for c, f in COUNTRY_GUIDES]
+    sources += [("guía us", US_GUIDE, "us")]
+    wl = list(wants.values())
+    for order, (label, url, country) in enumerate(sources):
+        t = time.time()
+        try:
+            path = fetch(url)
+            n, c = match_source(path, wl, url, country, order)
+            msg = f"{n} canales, {c} coincidencias"
+            estado["fuentes"].append({"guia": label, "canales": n, "coincidencias": c, "segundos": round(time.time() - t)})
+        except Exception as e:
+            msg = f"no disponible ({str(e)[:120]})"
+            estado["fuentes"].append({"guia": label, "error": str(e)[:200]})
+        print(f"{label}: {msg} en {time.time() - t:.0f} s", flush=True)
+
+    # La mejor señal de cada canal, entre todas las guías: puntaje, que traiga lo de ahora, el orden de la guía.
+    for w in wl:
+        w.cands.sort(key=lambda c: (-c[0], -int(covers(c[6])), c[1], -len(c[6])))
+        live = [c for c in w.cands if covers(c[6])]
+        w.best = (live or w.cands or [None])[0]
+        # Otras señales: primero una por guía y país, luego las que sigan; hasta 10.
+        picked, groups = [], set()
+        for c in w.cands:
+            g = (c[2], c[5])
+            if g not in groups:
+                groups.add(g)
+                picked.append(c)
+        for c in w.cands:
+            if len(picked) >= 10:
+                break
+            if c not in picked:
+                picked.append(c)
+        w.alts = picked[:10]
+
+    for code, keys, chans in lists:
+        canales = {}
+        lines = []
+        done = set()
+        for (k, wk), c in zip(keys, chans):
+            if k in done:
+                continue
+            done.add(k)
+            w = wants[wk]
+            b = w.best
+            if b is None:
+                lines.append(f"SIN GUÍA  | {c['name']} | {c['group']} | {w.country or '-'}")
+                continue
+            ent = {"g": [[p[0], p[1], p[2], p[3]] for p in b[6]]}
+            # La guía del proveedor puede llevar usuario y contraseña: en el archivo va como "proveedor|id"
+            # y la tele le pone su propia dirección.
+            ent["a"] = [{"k": ("proveedor" if a[2] in provider else a[2]) + "|" + a[3], "n": a[4], "c": a[5], "s": a[0], "u": 1 if a is b else 0,
+                         "p": [[p[0], p[1], p[2]] for p in a[6]]} for a in w.alts]
+            canales[k] = ent
+            src = next((s[0] for s in sources if s[1] == b[2]), "otra guía")
+            lines.append(f"{'OK' if covers(b[6]) else 'SIN AHORA'}  | {c['name']} | {c['group']} | {w.country or '-'} → {src} · {b[3]} ({b[0]}) · {len(w.alts)} señales")
+        doc = {"v": 1, "at": int(NOW * 1000), "canales": canales}
+        data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
+        with gzip.open(os.path.join(OUT, code + ".json.gz"), "wb", compresslevel=9) as f:
+            f.write(data)
+        lines.sort(key=lambda l: (not l.startswith("SIN GUÍA"), not l.startswith("SIN AHORA"), l))
+        with open(os.path.join(OUT, f"reporte-{code}.txt"), "w") as f:
+            f.write("\n".join(lines) + "\n")
+        ok = sum(1 for l in lines if l.startswith("OK"))
+        estado["listas"].append({"codigo": code, "canales": len(lines), "con_guia_ahora": ok,
+                                 "sin_guia": sum(1 for l in lines if l.startswith("SIN GUÍA")),
+                                 "kb": round(os.path.getsize(os.path.join(OUT, code + ".json.gz")) / 1024)})
+        print(f"lista {code}: {ok} de {len(lines)} con guía ahora; {len(data) // 1024} KB → {os.path.getsize(os.path.join(OUT, code + '.json.gz')) // 1024} KB")
+    json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
+
+if __name__ == "__main__":
+    main()

@@ -1,1 +1,1 @@
-Nueva pantalla al elegir una película o serie: la película empieza sola de fondo y "Continuar" sigue en grande justo donde iba. En las filas, la portada elegida queda siempre al inicio, sin rebotes. La vista previa ya no lleva letras encima y carga más rápido. "Sigue viendo" sigue directo.
+Guías arregladas: ahora salen en segundos al abrir la app, también en el Fire Stick, y "Corregir guía" trae las señales de todos los países. Las filas de películas y series se mueven igual de suave hacia adelante que hacia atrás.
