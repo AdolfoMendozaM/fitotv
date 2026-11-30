@@ -283,5 +283,47 @@ await req(`/admin/api/canales/${once}`, "DELETE");
 r = await req("/admin/api/canales");
 ok(!r.data.canales.some((c) => c.id === once), "eliminar un canal");
 
+// Logo subido desde el portal
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (ch) => ch.charCodeAt(0));
+const subir = (id, cuerpo, tipo = "image/png") => fetch(BASE + `/admin/api/canales/${id}/logo`, { method: "POST", headers: { "content-type": tipo, "x-fitotv": "1", cookie, "x-nombre": encodeURIComponent("logo canal.png"), "x-ancho": "1", "x-alto": "1" }, body: cuerpo });
+r = await subir(n1, "<html>no</html>", "image/png");
+ok(r.status === 400, "logo: un archivo que no es imagen, no");
+r = await subir(n1, new Uint8Array(700_000));
+ok(r.status === 413, "logo: más de 600 KB, no");
+r = await fetch(BASE + `/admin/api/canales/${n1}/logo`, { method: "POST", headers: { "content-type": "image/png", cookie }, body: PNG });
+ok(r.status === 403, "logo: sin la cabecera del portal, no");
+r = await subir(n1, PNG);
+const subido = await r.json();
+ok(r.status === 200 && subido.logo.includes("/logos/" + n1 + "?v="), "logo subido: el canal apunta a su imagen con versión");
+pl = await plTxt();
+ok(pl.txt.includes(`tvg-logo="${subido.logo}"`), "la lista trae el logo subido");
+let img = await fetch(subido.logo);
+let bytes = new Uint8Array(await img.arrayBuffer());
+ok(img.status === 200 && img.headers.get("content-type") === "image/png" && bytes.length === PNG.length && bytes[1] === 0x50, "el Worker de la lista sirve la imagen tal cual");
+ok((img.headers.get("cache-control") || "").includes("immutable") && img.headers.get("x-content-type-options") === "nosniff", "con caché larga (cambia la versión al cambiarla) y sin adivinar tipos");
+r = await req("/admin/api/canales");
+let cn = r.data.canales.find((c) => c.id === n1);
+ok(cn.logo_peso === PNG.length && cn.logo_nombre === "logo canal.png", "el portal sabe que es una imagen subida (nombre y peso)");
+await req(`/admin/api/canales/${n1}`, "PATCH", { logo: "https://logos.ejemplo/otro.png" });
+img = await fetch(subido.logo);
+ok(img.status === 404, "si cambias a un link, la imagen subida se borra");
+r = await subir(n1, PNG);
+const otra = (await r.json()).logo;
+await req(`/admin/api/canales/${n1}/logo`, "DELETE");
+r = await req("/admin/api/canales");
+ok(r.data.canales.find((c) => c.id === n1).logo === "" && (await fetch(otra)).status === 404, "quitar el logo subido");
+r = await subir(n2, PNG);
+const deN2 = (await r.json()).logo;
+await req(`/admin/api/canales/${n2}`, "DELETE");
+ok((await fetch(deN2)).status === 404, "eliminar el canal borra su logo");
+
+// Traer logo de un link de Drive/Dropbox
+r = await req("/admin/api/canales/traer-imagen", "POST", { url: "https://logos.ejemplo/a.png" });
+ok(r.status === 400, "traer imagen: solo links de Drive o Dropbox");
+r = await req("/admin/api/canales/traer-imagen", "POST", { url: "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp" });
+ok(r.status === 400 && /carpeta/.test(r.data.error), "traer imagen: una carpeta de Drive avisa qué hacer");
+r = await fetch(BASE + "/admin/api/canales/traer-imagen", { method: "POST", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ url: "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view" }) });
+ok(r.status === 403, "traer imagen: sin la cabecera del portal, no");
+
 console.log(fallas ? `\n${fallas} cosas fallaron` : "\nTodo bien");
 process.exit(fallas ? 1 : 0);

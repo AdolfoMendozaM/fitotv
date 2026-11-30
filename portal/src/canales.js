@@ -7,6 +7,7 @@ const SENAL_MS = 8_000;          // espera máxima por pedido al probar una señ
 const POR_PRUEBA = 6;            // canales por pedido de "Probar" (el plan gratis permite 50 pedidos por vez)
 const LOTE = 100;                // canales por pedido al importar
 const LISTA_MAX = 3_000_000;     // tamaño máximo de un M3U para importar
+const LOGO_MAX = 600_000;        // tamaño máximo de un logo subido (el portal lo achica antes a 512 px)
 
 // ---------------------------------------------------------------- validar
 
@@ -194,6 +195,37 @@ function listaBase(env, url) {
   return `${url.protocol}//${url.hostname}:8788/playlist.m3u`;
 }
 
+/** Dónde sirve los logos subidos el Worker de la lista. */
+const logosBase = (env, url) => listaBase(env, url).replace(/\/playlist\.m3u$/, "") + "/logos/";
+const esLogoNuestro = (u, env, url) => String(u || "").startsWith(logosBase(env, url));
+
+/** El tipo de imagen por sus primeros bytes (no por lo que diga el navegador). */
+function tipoImagen(b) {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length > 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP") return "image/webp";
+  if (b.length > 6 && String.fromCharCode(...b.subarray(0, 4)) === "GIF8") return "image/gif";
+  return null;
+}
+
+/** Links de Drive o Dropbox que abren una página: la dirección que da el archivo mismo. */
+export function enlaceDirecto(u) {
+  let x;
+  try { x = new URL(u); } catch { return null; }
+  const h = x.hostname;
+  if (/(^|\.)(drive|docs)\.google\.com$/.test(h)) {
+    const id = x.pathname.match(/\/d\/([\w-]{10,})/)?.[1] || x.searchParams.get("id");
+    if (id && /^[\w-]{10,}$/.test(id)) return { url: `https://drive.google.com/uc?export=download&id=${id}`, servicio: "Google Drive" };
+    return { url: null, servicio: "Google Drive" };
+  }
+  if (/(^|\.)dropbox\.com$/.test(h)) {
+    x.searchParams.delete("dl");
+    x.searchParams.set("raw", "1");
+    return { url: x.toString(), servicio: "Dropbox" };
+  }
+  return null;
+}
+
 const esNuestra = (u) => {
   try { const h = new URL(u).hostname; return h.startsWith("fitotv-playlist.") || h === "localhost" && u.includes("/playlist.m3u"); } catch { return false; }
 };
@@ -224,7 +256,9 @@ async function categoriasCon(env) {
 
 /** Todos los canales en el orden en que salen en la lista (los inactivos en su lugar). */
 async function todos(env) {
-  return (await env.DB.prepare(`SELECT c.*, cat.nombre AS categoria FROM canales c LEFT JOIN categorias cat ON cat.id = c.categoria_id
+  return (await env.DB.prepare(`SELECT c.*, cat.nombre AS categoria,
+      lg.nombre AS logo_nombre, lg.ancho AS logo_ancho, lg.alto AS logo_alto, length(lg.datos) AS logo_peso
+    FROM canales c LEFT JOIN categorias cat ON cat.id = c.categoria_id LEFT JOIN logos lg ON lg.canal_id = c.id
     ORDER BY CASE WHEN cat.orden IS NULL THEN 1 ELSE 0 END, cat.orden, c.orden, c.creado`).all()).results;
 }
 
@@ -401,6 +435,8 @@ export async function canalesApi(req, env, url, now, h) {
     if (campos.length) {
       // Si cambia la señal, su prueba anterior ya no vale.
       if (c.url && c.url !== antes.url) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null });
+      // Si ahora usa un link (o ninguno), la imagen que se había subido ya no hace falta.
+      if (c.logo !== undefined && !esLogoNuestro(c.logo, env, url)) await env.DB.prepare("DELETE FROM logos WHERE canal_id = ?").bind(antes.id).run();
       const ks = Object.keys(c);
       await env.DB.prepare(`UPDATE canales SET ${ks.map((k) => `${k} = ?`).join(", ")}, cambiado = ? WHERE id = ?`)
         .bind(...ks.map((k) => c[k]), now, antes.id).run();
@@ -415,7 +451,55 @@ export async function canalesApi(req, env, url, now, h) {
     return json({ ok: true });
   }
   if (mm && m === "DELETE") {
-    await env.DB.prepare("DELETE FROM canales WHERE id = ?").bind(mm[1]).run();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM canales WHERE id = ?").bind(mm[1]),
+      env.DB.prepare("DELETE FROM logos WHERE canal_id = ?").bind(mm[1]),
+    ]);
+    return json({ ok: true });
+  }
+
+  // ---- traer una imagen de un link de Drive o Dropbox (el navegador no puede: lo hace el portal)
+  if (p === "/admin/api/canales/traer-imagen" && m === "POST") {
+    const b = await body(req);
+    const d = enlaceDirecto(String(b.url || ""));
+    if (!d) return err("Ese link no es de Google Drive ni de Dropbox.");
+    if (!d.url) return err("Ese link de Google Drive no es de una imagen (¿es una carpeta?). Abre la imagen en Drive y copia su link con «Compartir».");
+    if (await demasiados(env, "traer-imagen", 60)) return err("Demasiados intentos. Espera unos minutos.", 429);
+    const r = await pedir(d.url, 10_000_000, {}, { n: 5 });
+    const noPublico = `No pude traer la imagen de ese link de ${d.servicio}: revisa que esté compartido como «Cualquier persona con el enlace», o súbela aquí con «Subir imagen».`;
+    if (r.error || r.res.status >= 400) return err(noPublico);
+    const tipo = tipoImagen(r.bytes);
+    if (!tipo) return err(noPublico);
+    if (r.bytes.length >= 10_000_000) return err("Esa imagen es demasiado grande (máximo 10 MB).");
+    return new Response(r.bytes, { headers: { "content-type": tipo, "cache-control": "no-store", "x-servicio": d.servicio } });
+  }
+
+  // ---- logo subido
+  mm = p.match(/^\/admin\/api\/canales\/([\w-]+)\/logo$/);
+  if (mm && m === "POST") {
+    const c = await env.DB.prepare("SELECT id FROM canales WHERE id = ?").bind(mm[1]).first();
+    if (!c) return err("Ese canal ya no existe.", 404);
+    if (Number(req.headers.get("content-length") || 0) > LOGO_MAX) return err("La imagen es muy pesada (máximo 600 KB).", 413);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > LOGO_MAX) return err("La imagen es muy pesada (máximo 600 KB).", 413);
+    const tipo = tipoImagen(bytes);
+    if (!tipo) return err("Eso no es una imagen PNG, JPG, WebP o GIF.");
+    const ancho = Math.max(0, Math.min(8000, Math.round(Number(req.headers.get("x-ancho")) || 0))) || null;
+    const alto = Math.max(0, Math.min(8000, Math.round(Number(req.headers.get("x-alto")) || 0))) || null;
+    let nombre = "";
+    try { nombre = linea(decodeURIComponent(req.headers.get("x-nombre") || ""), 120); } catch {}
+    const logo = `${logosBase(env, url)}${c.id}?v=${now}`;
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR REPLACE INTO logos (canal_id, tipo, datos, ancho, alto, nombre, cambiado) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(c.id, tipo, bytes, ancho, alto, nombre, now),
+      env.DB.prepare("UPDATE canales SET logo = ?, cambiado = ? WHERE id = ?").bind(logo, now, c.id),
+    ]);
+    return json({ logo, tipo, peso: bytes.length });
+  }
+  if (mm && m === "DELETE") {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM logos WHERE canal_id = ?").bind(mm[1]),
+      env.DB.prepare("UPDATE canales SET logo = '', cambiado = ? WHERE id = ? AND logo LIKE ?").bind(now, mm[1], logosBase(env, url) + "%"),
+    ]);
     return json({ ok: true });
   }
 

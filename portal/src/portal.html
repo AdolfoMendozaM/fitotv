@@ -133,6 +133,11 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
 .icono:disabled{color:#C3CCE6;cursor:default}
 .icono.rojo{color:var(--mal)}
 .icono:disabled,.icono.rojo:disabled{color:#C3CCE6}
+.logo-subido{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.logo-subido .marco{width:96px;height:96px;border-radius:18px;border:1px solid #D6DDF2;background:repeating-conic-gradient(#EEF1F8 0% 25%,#fff 0% 50%) 50%/14px 14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.logo-subido .marco img{max-width:84px;max-height:84px;object-fit:contain}
+.logo-subido small{display:block;color:var(--gris2);font-size:12.5px;margin:2px 0 8px}
+.tcampo{font-size:13.5px;font-weight:800;color:#4A5785}
 .canales .cat{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
 .canales .top-t{flex:1;min-width:280px}
 .entrar{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -779,6 +784,7 @@ async function vistaCanales() {
     total: cs.length, activos: cs.filter((c) => c.activo).length,
     ok: cs.filter((c) => c.senal === "ok").length, falla: cs.filter((c) => c.senal === "falla").length,
   };
+  const malos = cs.filter((c) => !c.logo_peso && servicioLogo(c.logo));
   const f = filtroCanales;
   const ver = cs.filter((c) => (!f.q || plano(c.nombre).includes(plano(f.q)))
     && (!f.cat || (f.cat === "-" ? !c.categoria_id : c.categoria_id === f.cat))
@@ -804,6 +810,8 @@ async function vistaCanales() {
       <span class="chips"><button class="mini" id="copiarLista" type="button">${ico("copy", 15)}Copiar</button>
       ${d.lista.protegida ? `<button class="mini" id="cambiarLlave" type="button">${ico("refresh", 15)}Cambiar llave</button><button class="mini" id="quitarLlave" type="button">Quitar llave</button>`
         : `<button class="mini" id="proteger" type="button">${ico("lock", 15)}Hacerla privada</button>`}</span></div>
+    ${malos.length ? `<div class="aviso amarillo" id="avisoLogos" style="flex-wrap:wrap">${ico("info", 18)}<span id="avisoLogosTxt" style="flex:1;min-width:240px">${malos.length === 1 ? `<b>${esc(malos[0].nombre)}</b> tiene su logo` : `<b>${malos.length} canales</b> tienen su logo`} en un link de ${[...new Set(malos.map((c) => servicioLogo(c.logo).nombre))].join(" o ")}, que abre una página y no la imagen: las teles no lo pueden mostrar.${malos.some((c) => servicioLogo(c.logo).auto) ? " Puedo traer la imagen y guardarla aquí." : " Descárgala y súbela en el canal."}</span>
+      ${malos.some((c) => servicioLogo(c.logo).auto) ? `<button class="btn chico" id="arreglarLogos" type="button">${ico("refresh", 16)}Arreglar ${malos.length === 1 ? "logo" : "logos"}</button>` : ""}</div>` : ""}
     ${!cs.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay canales</b>
       <span class="sub" style="margin:0">Empieza importando la lista que ya tienes en tu Worker: con vista previa antes de guardar.</span>
       <a class="btn" href="#/canales/importar?actual=1">${ico("upload", 17)}Importar mi lista actual</a></div>` : `
@@ -830,6 +838,22 @@ async function vistaCanales() {
     <span class="nota">${filtrado ? "Con filtros puestos también puedes arrastrar: se reordenan entre los que ves." : "Arrastra un canal para cambiar su lugar en la lista. Salen agrupados por categoría, en el orden de las categorías."}</span>`}`);
 
   $("#admCats").onclick = () => modalCategorias(d.categorias);
+  if ($("#arreglarLogos")) $("#arreglarLogos").onclick = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    const fallas = [];
+    let listos = 0;
+    for (const c of malos) {
+      const sv = servicioLogo(c.logo);
+      b.innerHTML = `${ico("refresh", 16)}Arreglando ${listos + fallas.length + 1} de ${malos.length}…`;
+      if (!sv.auto) { fallas.push(`${c.nombre}: es de ${sv.nombre}, descárgala y súbela en el canal`); continue; }
+      try { await subirLogo(c.id, await traerDeLink(c.logo, sv.nombre)); listos++; }
+      catch (er) { if (er.message === "sesión") return; fallas.push(`${c.nombre}: ${er.message}`); }
+    }
+    if (listos) toast(listos === 1 ? "Logo arreglado" : `${listos} logos arreglados`);
+    await vistaCanales();
+    if (fallas.length) { const a = $("#avisoLogosTxt"); if (a) a.insertAdjacentHTML("beforeend", `<br><br>${fallas.map(esc).join("<br>").replace(/«(.+?)»/g, "<b>$1</b>")}`); }
+  };
   $("#copiarLista").onclick = () => copiar(d.lista.url);
   const llave = (accion, texto) => pedir("/admin/api/canales/llave", "POST", { accion }).then((r) => { toast(texto); copiar(r.url); vistaCanales(); }, (e) => toast(e.message));
   if ($("#proteger")) $("#proteger").onclick = () => modal(`<h2>¿Hacer privada tu lista?</h2>
@@ -932,6 +956,8 @@ async function vistaCanal(id) {
     : d.canales.find((x) => x.id === id);
   if (!c) { toast("Ese canal ya no existe"); location.hash = "#/canales"; return; }
   const st = { origen: c.origen || "", senal: c.senal, detalle: c.senal_detalle, revisado: c.revisado, activo: !!c.activo };
+  // Logo: "subido" (imagen guardada aquí), "nuevo" (elegida, se sube al guardar) o "link".
+  Object.assign(st, { logoModo: c.logo_peso ? "subido" : "link", link: c.logo_peso ? "" : (c.logo || ""), archivo: null });
   armazon("canales", `
     <a class="link" href="#/canales" style="font-weight:600;color:var(--gris)">‹ Canales</a>
     <div class="persona"><span id="logoGrande">${logoCanal(c, 56)}</span>
@@ -945,7 +971,9 @@ async function vistaCanal(id) {
             <label class="campo">Categoría<select name="categoria_id">${d.categorias.map((x) => `<option value="${x.id}" ${x.id === c.categoria_id ? "selected" : ""}>${esc(x.nombre)}</option>`).join("")}<option value="" ${!c.categoria_id ? "selected" : ""}>Sin categoría</option></select></label></div>
           <label class="campo">Señal (URL)<span style="display:flex;gap:8px"><input name="url" required inputmode="url" value="${esc(c.url)}" autocomplete="off" spellcheck="false" placeholder="https://…/master.m3u8"><button type="button" class="btn sec chico" id="probarUrl" style="height:46px">${ico("pulse", 16)}Probar</button></span></label>
           <div id="resSenal" style="display:flex;align-items:center;gap:10px;margin-top:-6px;flex-wrap:wrap"></div>
-          <label class="campo">Logo (URL)<input name="logo" inputmode="url" value="${esc(c.logo)}" autocomplete="off" spellcheck="false" placeholder="https://…/logo.png"></label>
+          <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Logo</span><div id="logoCampo"></div>
+            <input type="file" id="logoArchivo" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            <span class="ayuda">PNG, JPG o WebP. Se ajusta sola a 512 px y se guarda en tu lista; las teles la ven en su siguiente actualización.</span></div>
           <div class="fila2" style="grid-template-columns:1fr 180px 140px">
             <label class="campo">TVG-ID (para la guía)<input name="tvg_id" maxlength="120" value="${esc(c.tvg_id)}" autocomplete="off" spellcheck="false" placeholder="canalonce.mx"><span class="ayuda">Así la guía sabe qué programación ponerle.</span></label>
             <label class="campo">País<input name="pais" maxlength="2" value="${esc(c.pais)}" list="paises" autocomplete="off" style="text-transform:uppercase" placeholder="MX"><datalist id="paises">${PAISES.map((p) => `<option value="${p}">`).join("")}</datalist></label>
@@ -970,17 +998,73 @@ async function vistaCanal(id) {
     $("#resSenal").innerHTML = st.senal === "sin_revisar" ? `<span class="ayuda">${esc(st.detalle || "Todavía no se prueba esta señal.")}</span>`
       : `${pillSenal({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda">${esc(st.detalle || "")}</span>`;
   };
+  const logoAhora = () => st.logoModo === "link" ? (f.logo ? f.logo.value.trim() : st.link) : st.logoModo === "nuevo" ? st.archivo.url : c.logo;
+  const pintarLogo = () => {
+    const kb = (n) => n ? ` · ${Math.max(1, Math.round(n / 1024))} KB` : "";
+    if (st.logoModo === "link") {
+      $("#logoCampo").innerHTML = `<div style="display:flex;gap:10px;align-items:center"><input name="logo" inputmode="url" value="${esc(st.link)}" autocomplete="off" spellcheck="false" placeholder="https://…/logo.png" style="flex:1;height:46px;border-radius:12px;border:1px solid #D6DDF2;padding:0 14px;font-weight:600;min-width:0">
+        <button type="button" class="btn sec chico" data-l="subir" style="height:46px">${ico("upload", 16)}Subir imagen</button></div>
+        <div class="aviso" id="avisoLink" hidden style="font-size:13.5px;padding:11px 14px;margin-top:8px"><span style="flex-shrink:0;display:flex">${ico("info", 18)}</span><span id="avisoTexto"></span></div>`;
+      const inp = f.logo;
+      let espera, ultimo = "";
+      const aviso = (txt, amarillo) => { const a = $("#avisoLink"); a.hidden = !txt; a.classList.toggle("amarillo", !!amarillo); $("#avisoTexto").innerHTML = txt || ""; inp.style.borderColor = amarillo ? "#E8A33D" : ""; inp.style.borderWidth = amarillo ? "2px" : ""; };
+      const revisar = () => {
+        const v = inp.value.trim();
+        // Drive y Dropbox: el portal trae la imagen solo y la guarda aquí (los links de esos servicios abren una página, no la imagen).
+        const sv = servicioLogo(v);
+        const auto = sv && sv.auto ? sv.nombre : "", otro = sv && !sv.auto ? sv.nombre : "";
+        clearTimeout(espera);
+        if (otro) return aviso(`Ese link abre una página de <b>${otro}</b>, no la imagen, y las teles no lo pueden mostrar. Mejor descárgala y súbela con <b>Subir imagen</b>.`, true);
+        if (!auto) return aviso("");
+        if (v === ultimo) return;
+        aviso(`Trayendo la imagen de tu link de <b>${auto}</b>…`);
+        espera = setTimeout(async () => {
+          ultimo = v;
+          try {
+            st.archivo = await traerDeLink(v, auto);
+            st.logoModo = "nuevo";
+            pintarLogo(); pintarVista();
+          } catch (er) { if (er.message !== "sesión") aviso(esc(er.message).replace(/«(.+?)»/g, "<b>$1</b>"), true); }
+        }, 500);
+      };
+      inp.addEventListener("input", () => { st.link = inp.value; revisar(); });
+      revisar();
+    } else {
+      const nuevo_ = st.logoModo === "nuevo", a = st.archivo;
+      $("#logoCampo").innerHTML = `<div class="logo-subido"><span class="marco"><img src="${esc(nuevo_ ? a.url : c.logo)}" alt="Logo de ${esc(f.nombre.value || c.nombre)}"></span>
+        <div style="flex:1;min-width:220px"><b style="font-size:14.5px;word-break:break-all">${esc(nuevo_ ? a.nombre : c.logo_nombre || "Imagen subida")}</b>
+          <small>${nuevo_ ? (a.origen ? `Traída de tu ${esc(a.origen)} · se guarda al dar Guardar` : "Se sube al dar Guardar") : "Subida aquí"}${(nuevo_ ? a.ancho : c.logo_ancho) ? ` · ${nuevo_ ? a.ancho : c.logo_ancho} × ${nuevo_ ? a.alto : c.logo_alto}` : ""}${kb(nuevo_ ? a.blob.size : c.logo_peso)}</small>
+          <div class="chips"><button type="button" class="mini" data-l="subir">${ico("upload", 15)}Cambiar imagen</button><button type="button" class="mini" data-l="link">${ico("link", 15)}Usar un link</button><button type="button" class="mini" data-l="quitar">${ico("trash", 15)}Quitar</button></div></div></div>`;
+    }
+    for (const b of document.querySelectorAll("[data-l]")) b.onclick = () => {
+      const q = b.dataset.l;
+      if (q === "subir") $("#logoArchivo").click();
+      else { st.logoModo = "link"; st.link = ""; st.archivo = null; pintarLogo(); pintarVista(); if (q === "link") f.logo.focus(); }
+    };
+  };
+  $("#logoArchivo").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      st.archivo = await prepararLogo(file);
+      st.logoModo = "nuevo";
+      pintarLogo(); pintarVista();
+    } catch (er) { toast(er.message); }
+  };
   const pintarVista = () => {
     const a = (s) => String(s || "").replace(/[\u0000-\u001f]+/g, " ").replace(/"/g, "'").trim();
     const partes = [`tvg-id="${a(f.tvg_id.value)}"`, `tvg-name="${a(f.nombre.value)}"`];
-    if (f.logo.value.trim()) partes.push(`tvg-logo="${a(f.logo.value)}"`);
+    const lg = st.logoModo === "nuevo" ? (d.lista.base.replace(/\/playlist\.m3u$/, "") + "/logos/…") : logoAhora();
+    if (lg) partes.push(`tvg-logo="${a(lg)}"`);
     if (f.pais.value.trim()) partes.push(`tvg-country="${a(f.pais.value.toUpperCase())}"`);
     partes.push(`group-title="${a(catNombre())}"`);
     $("#vista").textContent = `#EXTINF:-1 ${partes.join(" ")},${f.nombre.value.trim()}\n${f.url.value.trim() || "https://…"}`;
     $("#titulo").textContent = f.nombre.value.trim() || "Agregar canal";
-    $("#logoGrande").innerHTML = logoCanal({ nombre: f.nombre.value || "?", logo: f.logo.value.trim() }, 56);
+    $("#logoGrande").innerHTML = logoCanal({ nombre: f.nombre.value || "?", logo: logoAhora() }, 56);
   };
   f.addEventListener("input", (e) => {
+    if (e.target.id === "logoArchivo") return;
     if (e.target.name === "url" && st.senal !== "sin_revisar") { st.senal = "sin_revisar"; pintarSenal(); }
     pintarVista();
   });
@@ -1008,9 +1092,11 @@ async function vistaCanal(id) {
     e.preventDefault();
     $("#error").textContent = "";
     const datos = {
-      nombre: f.nombre.value, url: f.url.value, logo: f.logo.value, categoria_id: f.categoria_id.value || null,
+      nombre: f.nombre.value, url: f.url.value, categoria_id: f.categoria_id.value || null,
       tvg_id: f.tvg_id.value, pais: f.pais.value, activo: $("#activo").checked, origen: st.origen, origen_nota: f.origen_nota.value,
     };
+    // El logo solo se manda si es un link (o se quitó); la imagen subida se queda igual o se sube después.
+    if (st.logoModo === "link") datos.logo = f.logo.value.trim();
     if (!datos.nombre.trim()) { $("#error").textContent = "Escribe el nombre del canal."; f.nombre.focus(); return; }
     if (!/^https?:\/\/\S+$/i.test(datos.url.trim())) { $("#error").textContent = "La señal debe ser una dirección que empiece con http:// o https://."; f.url.focus(); return; }
     const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
@@ -1020,11 +1106,61 @@ async function vistaCanal(id) {
       const lugar = Number(f.lugar.value);
       if (nuevo) { if (lugar && lugar !== c.lugar) await pedir(`/admin/api/canales/${cid}`, "PATCH", { lugar }); }
       else await pedir(`/admin/api/canales/${cid}`, "PATCH", { ...datos, ...(lugar && lugar !== c.lugar ? { lugar } : {}) });
+      if (st.logoModo === "nuevo") await subirLogo(cid, st.archivo);
       toast(nuevo ? "Canal agregado" : "Cambios guardados");
       location.hash = "#/canales";
     } catch (er) { $("#error").textContent = er.message; btn.disabled = false; }
   });
-  pintarSenal(); pintarVista();
+  pintarSenal(); pintarLogo(); pintarVista();
+}
+
+/** Links de logo que abren una página y no la imagen. auto: el portal puede traer la imagen solo. */
+function servicioLogo(u) {
+  let h = ""; try { h = new URL(String(u || "").trim()).hostname; } catch { return null; }
+  if (/(^|\.)(drive|docs)\.google\.com$/.test(h)) return { nombre: "Google Drive", auto: true };
+  if (/(^|\.)dropbox\.com$/.test(h)) return { nombre: "Dropbox", auto: true };
+  if (/(^|\.)photos\.google\.com$|^photos\.app\.goo\.gl$/.test(h)) return { nombre: "Google Fotos", auto: false };
+  if (/^(1drv\.ms|onedrive\.live\.com)$/.test(h)) return { nombre: "OneDrive", auto: false };
+  return null;
+}
+
+/** El portal baja la imagen del link de Drive/Dropbox; aquí se achica y queda lista para subir. */
+async function traerDeLink(u, serv) {
+  const res = await fetch("/admin/api/canales/traer-imagen", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-fitotv": "1" }, body: JSON.stringify({ url: u }) });
+  if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "No pude traer esa imagen.");
+  const blob = await res.blob();
+  const a = await prepararLogo(new File([blob], `Imagen de ${serv}`, { type: res.headers.get("content-type") || "image/png" }));
+  a.origen = serv;
+  return a;
+}
+
+/** Achica la imagen a 512 px (sin agrandarla) en el navegador, antes de subirla. */
+async function prepararLogo(file) {
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error("Usa una imagen PNG, JPG, WebP o GIF.");
+  if (file.size > 15e6) throw new Error("La imagen es demasiado grande (máximo 15 MB).");
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error("No pude abrir esa imagen."); }
+  const k = Math.min(1, 512 / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  cv.getContext("2d").drawImage(img, 0, 0, w, h);
+  let blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+  if (blob.size > 350e3) blob = (await new Promise((r) => cv.toBlob(r, "image/webp", 0.9))) || blob;
+  if (blob.size > 600e3) throw new Error("La imagen sigue muy pesada; prueba con otra.");
+  return { blob, nombre: file.name, ancho: w, alto: h, url: URL.createObjectURL(blob) };
+}
+
+async function subirLogo(id, a) {
+  const res = await fetch(`/admin/api/canales/${id}/logo`, {
+    method: "POST", body: a.blob, credentials: "same-origin",
+    headers: { "content-type": a.blob.type, "x-fitotv": "1", "x-nombre": encodeURIComponent(a.nombre), "x-ancho": String(a.ancho), "x-alto": String(a.alto) },
+  });
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
+  if (!res.ok) throw new Error(out.error || "No se pudo subir el logo.");
+  return out;
 }
 
 /** Lee un M3U en el navegador (así el servidor no gasta su tiempo en listas grandes). */
