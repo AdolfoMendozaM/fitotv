@@ -182,6 +182,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onAppResumed() {
         syncAccount()
         if (profileId == null) return
+        // Las teles dejan FitoTV abierta días: al regresar se revisa si la lista ya está vieja.
+        refreshIfStale()
         if (update != null) {
             if (updateProgress == null) updatePrompt = true
         } else checkUpdate()
@@ -265,12 +267,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Al abrir FitoTV se usa la copia guardada (abre al instante) y la lista se vuelve a bajar
-     * en segundo plano solo si tiene más de 6 horas. Antes se bajaba completa en cada arranque.
+     * en segundo plano si ya está vieja. Muchas listas gratis cambian las direcciones de sus
+     * canales varias veces al día: con una copia vieja esos canales dejan de abrir.
      */
     private fun refreshIfStale() {
         val list = activeList() ?: return
         val age = System.currentTimeMillis() - list.updatedAt
-        if (lib.all.isEmpty() || list.updatedAt == 0L || age > 6 * 3600_000L) {
+        if (lib.all.isEmpty() || list.updatedAt == 0L || age > LIST_STALE_MS) {
             refreshActive(quietWhenSame = true)
         } else {
             refreshEpgIfOld(list)
@@ -385,15 +388,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshActive(quietWhenSame: Boolean = false) {
         val list = activeList() ?: return
-        viewModelScope.launch {
+        viewModelScope.launch { refreshNow(list, quietWhenSame) }
+    }
+
+    /** Canales que cambiaron de id al actualizar la lista (id viejo → id nuevo). */
+    private val renamed = HashMap<String, String>()
+    private val refreshMutex = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun refreshNow(list: Playlist, quietWhenSame: Boolean): Boolean = refreshMutex.withLock {
+        // Si otra actualización acaba de terminar mientras esperábamos, no se baja otra vez.
+        val latest = data.value.playlists.firstOrNull { it.id == list.id } ?: list
+        if (latest.updatedAt > 0 && System.currentTimeMillis() - latest.updatedAt < 20_000L && lib.all.isNotEmpty()) return@withLock true
+        run {
             // Una lista que todavía no se baja (las de la cuenta, la primera vez): se ve cargando, no vacía.
             val firstTime = lib.all.isEmpty()
             if (firstTime) loading = true
             val r = try { repo.refresh(list) } finally { if (firstTime) loading = false }
             when (r) {
                 is RefreshResult.Ok -> {
-                    if (r.remap.isNotEmpty()) keepFavoritesAndRecents(list.id, r.remap)
-                    if (activeList()?.id != list.id) return@launch
+                    if (r.remap.isNotEmpty()) {
+                        keepFavoritesAndRecents(list.id, r.remap)
+                        // Lo que ya apuntaba a un id viejo (A→B) ahora apunta al más nuevo (A→C).
+                        for (k in renamed.keys.toList()) renamed[k] = r.remap[renamed[k]] ?: renamed[k]!!
+                        renamed.putAll(r.remap)
+                    }
+                    if (activeList()?.id != list.id) return@withLock true
                     applyChannels(repo.channels(list.id))
                     if (selectedGroup == null || groups.none { it.name == selectedGroup }) selectedGroup = groups.firstOrNull()?.name
                     when {
@@ -404,14 +423,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         !quietWhenSame -> toast = Toast("${list.name} está al día", "Sin cambios desde la última vez.")
                     }
                 }
-                is RefreshResult.Failed -> toast = if (r.hasSavedCopy) Toast(
-                    "No pudimos actualizar ${list.name}",
-                    "Seguimos con la copia guardada${savedWhen(r.savedAt)}. Lo volvemos a intentar solos.",
-                    warn = true,
-                ) else Toast("No pudimos abrir ${list.name}", r.message, warn = true)
+                is RefreshResult.Failed -> {
+                    // Sin internet un momento o el servidor de la lista ocupado: no se molesta cada vez.
+                    if (!quietWhenSame || !r.hasSavedCopy) toast = if (r.hasSavedCopy) Toast(
+                        "No pudimos actualizar ${list.name}",
+                        "Seguimos con la copia guardada${savedWhen(r.savedAt)}. Lo volvemos a intentar solos.",
+                        warn = true,
+                    ) else Toast("No pudimos abrir ${list.name}", r.message, warn = true)
+                    activeList()?.let { refreshEpgIfOld(it) }
+                    return@withLock false
+                }
             }
             activeList()?.let { refreshEpgIfOld(it) }
+            true
         }
+    }
+
+    /**
+     * El mismo canal en la lista más nueva: por su id o, si su dirección cambió, por el id nuevo.
+     * Así un canal de "Recientes", favoritos o del cambio de canal abre con la dirección vigente.
+     */
+    fun latest(ch: Channel): Channel {
+        if (ch.kind != ContentKind.LIVE) return ch
+        lib.byId[ch.id]?.let { return it }
+        var id = ch.id
+        repeat(4) { id = renamed[id] ?: return@repeat }
+        lib.byId[id]?.let { return it }
+        // Por nombre (y grupo), solo si no se repite.
+        val same = lib.live.filter { it.name == ch.name && it.group == ch.group }
+        if (same.size == 1) return same[0]
+        val byName = lib.live.filter { it.name == ch.name }
+        return if (byName.size == 1) byName[0] else ch
+    }
+
+    /**
+     * Un canal no abrió: se vuelve a bajar la lista (si no se bajó hace un momento) por si su
+     * dirección cambió. Devuelve el canal con la dirección nueva, o null si sigue igual.
+     */
+    suspend fun freshChannel(ch: Channel): Channel? {
+        if (ch.kind != ContentKind.LIVE) return null
+        latest(ch).takeIf { it.url != ch.url }?.let { return it }
+        val list = activeList() ?: return null
+        // Archivos y cuentas de proveedor (Xtream) no cambian las direcciones de sus canales.
+        if (list.kind == ListKind.FILE || repo.credsOf(list) != null) return null
+        if (System.currentTimeMillis() - list.updatedAt > 30_000L) refreshNow(list, quietWhenSame = true)
+        return latest(ch).takeIf { it.url != ch.url }
     }
 
     /**
@@ -540,6 +596,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         epgTimer = viewModelScope.launch {
             while (true) {
                 kotlinx.coroutines.delay(30 * 60_000L)
+                // La lista también: con la tele prendida días, sus direcciones se van venciendo.
+                refreshIfStale()
                 activeList()?.let { refreshEpgIfOld(it) }
             }
         }
@@ -1223,6 +1281,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Versión de lanzamiento: las listas de la cuenta las ven todos los perfiles. */
         const val SHARED = "*"
+
+        /** Cada cuánto se vuelve a bajar la lista sola (al abrir, al regresar a la app y con la app abierta). */
+        const val LIST_STALE_MS = 2 * 3600_000L
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
         const val EPG_VERSION = 6

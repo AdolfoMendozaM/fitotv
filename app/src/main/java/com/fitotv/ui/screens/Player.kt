@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +75,7 @@ import com.fitotv.ui.components.FocusBox
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
@@ -103,6 +105,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     var prevPanel by remember { mutableStateOf(false) }
     var playerView by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
     var attempts by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    /** Canal al que ya se le buscó su dirección nueva (una vez por canal). */
+    var healedFor by remember(s) { mutableStateOf<String?>(null) }
     val audioOpts = remember(tracks) { trackOptions(tracks, C.TRACK_TYPE_AUDIO) }
     val textOpts = remember(tracks) { trackOptions(tracks, C.TRACK_TYPE_TEXT) }
     val hasOptions = audioOpts.size > 1 || textOpts.isNotEmpty()
@@ -171,7 +176,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         val ch = current ?: return
         val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (pool.size < 2) return
-        val idx = pool.indexOfFirst { it.id == ch.id }.coerceAtLeast(0)
+        // Si el canal cambió de dirección (y de id) al actualizarse la lista, se ubica por su nombre.
+        val idx = pool.indexOfFirst { it.id == ch.id }.takeIf { it >= 0 }
+            ?: pool.indexOfFirst { it.name == ch.name }.coerceAtLeast(0)
         snapshot()
         current = pool[(idx + delta + pool.size) % pool.size]
         vm.sounds.play(Sfx.TICK)
@@ -212,11 +219,28 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
 
             override fun onPlayerError(e: PlaybackException) {
                 if (player.recoverAudio(e)) return
+                val code = httpCode(e)
+                val ch = current
+                // La dirección del canal ya no sirve (las listas gratis la cambian seguido): antes de
+                // reintentar, se vuelve a bajar la lista y, si el canal tiene dirección nueva, se usa esa.
+                if (ch != null && ch.kind == ContentKind.LIVE && healedFor != ch.name && healable(e, code)) {
+                    healedFor = ch.name
+                    buffering = true
+                    scope.launch {
+                        val fresh = vm.freshChannel(ch)
+                        if (current?.id != ch.id) return@launch
+                        if (fresh != null) current = fresh
+                        else onPlayerError(e)
+                    }
+                    return
+                }
                 // Hasta 3 reintentos callados (el proveedor a veces tarda en soltar la conexión anterior).
+                // Si el servidor dice que van demasiados pedidos (429), se espera lo que pida, sin insistir.
                 if (attempts < 3 && retryable(e)) {
                     attempts += 1
                     buffering = true
-                    retryAt = System.currentTimeMillis() + 1_500L * attempts
+                    val wait = if (code == 429) maxOf(retryAfterMs(e), 4_000L * attempts) else 1_500L * attempts
+                    retryAt = System.currentTimeMillis() + wait
                     return
                 }
                 buffering = false
@@ -232,7 +256,13 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     }
 
     LaunchedEffect(current?.id) {
-        val ch = current ?: return@LaunchedEffect
+        val stored = current ?: return@LaunchedEffect
+        // Si la lista se actualizó, el canal se abre con su dirección vigente.
+        val ch = vm.latest(stored)
+        if (ch.id != stored.id) {
+            current = ch
+            return@LaunchedEffect
+        }
         error = null
         retried = false
         attempts = 0
@@ -510,6 +540,35 @@ private fun retryable(e: PlaybackException): Boolean = when (e.errorCode) {
     PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW,
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> true
     else -> false
+}
+
+/**
+ * Errores en los que vale la pena revisar si el canal cambió de dirección: el servidor dijo que no
+ * existe o no da permiso, o no contestó. No los de formato ni los de "demasiados pedidos" (429).
+ */
+private fun healable(e: PlaybackException, code: Int?): Boolean = when (e.errorCode) {
+    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> code != 429
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+    PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+    PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> true
+    else -> false
+}
+
+/** Cuánto pide esperar el servidor ("Retry-After"), en milisegundos (máximo 30 s). */
+private fun retryAfterMs(e: PlaybackException): Long {
+    var c: Throwable? = e.cause
+    repeat(4) {
+        val ex = c as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+        if (ex != null) {
+            val v = ex.headerFields.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull()
+            return (v?.trim()?.toLongOrNull() ?: 0L).coerceIn(0L, 30L) * 1000L
+        }
+        c = c?.cause
+    }
+    return 0L
 }
 
 /** El código HTTP con el que contestó el proveedor, si fue eso. */

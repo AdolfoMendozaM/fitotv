@@ -170,16 +170,41 @@ class PlaylistRepository(private val store: Store) {
     }
 
     /**
-     * Si un canal cambió de id pero es el mismo (mismo número de stream del proveedor), se avisa
-     * para que favoritos y "Continuar viendo" lo sigan encontrando.
+     * Si un canal cambió de id pero es el mismo, se avisa para que favoritos, "Continuar viendo" y
+     * el canal que estás viendo lo sigan encontrando. Se reconoce por el número de stream del
+     * proveedor o, en listas M3U cuya dirección cambia seguido (llaves que vencen), por su nombre.
      */
     private fun remap(old: List<Channel>, new: List<Channel>): Map<String, String> {
         if (old.isEmpty()) return emptyMap()
         val newIds = new.mapTo(HashSet()) { it.id }
         val byKey = HashMap<String, String>()
         new.forEach { c -> streamKey(c)?.let { byKey.putIfAbsent(it, c.id) } }
+        val byGroupName = uniqueIds(new, ::groupNameKey)
+        val byName = uniqueIds(new, ::nameKey)
         val out = HashMap<String, String>()
-        old.forEach { o -> if (o.id !in newIds) streamKey(o)?.let { byKey[it] }?.let { out[o.id] = it } }
+        old.forEach { o ->
+            if (o.id in newIds) return@forEach
+            val id = streamKey(o)?.let { byKey[it] } ?: byGroupName[groupNameKey(o)] ?: byName[nameKey(o)]
+            if (id != null) out[o.id] = id
+        }
+        return out
+    }
+
+    private fun nameKey(c: Channel): String = c.kind.name + "|" + c.name.trim().lowercase()
+    private fun groupNameKey(c: Channel): String = nameKey(c) + "|" + c.group.trim().lowercase()
+
+    /** Solo los nombres que no se repiten: con dos canales iguales no se puede saber cuál es cuál. */
+    private fun uniqueIds(list: List<Channel>, key: (Channel) -> String): Map<String, String> {
+        val out = HashMap<String, String>()
+        val twice = HashSet<String>()
+        list.forEach { c ->
+            val k = key(c)
+            if (k in twice) return@forEach
+            if (out.put(k, c.id) != null) {
+                out.remove(k)
+                twice.add(k)
+            }
+        }
         return out
     }
 
