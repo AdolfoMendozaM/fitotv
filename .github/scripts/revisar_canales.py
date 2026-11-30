@@ -268,7 +268,7 @@ def probe_hls(base, text, headers, depth):
     segs = [urllib.parse.urljoin(base, l) for l in lines if not l.startswith("#")]
     if not segs:
         return False, "HLS sin pedazos (canal apagado)"
-    seg = segs[-1] if "#EXT-X-ENDLIST" not in text else segs[0]
+    seg = segs[max(0, len(segs) - 3)] if "#EXT-X-ENDLIST" not in text else segs[0]
     try:
         r, body = get(seg, headers, 70_000)
     except Exception:

@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  revisar:
-    name: Revisar canales
+  cambios:
+    name: Qué tanto cambia la lista
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -20,10 +20,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Revisar
+      - name: Medir
         env:
           GUIA_LISTAS: ${{ secrets.GUIA_LISTAS }}
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
           pip install -q requests
-          python3 .github/scripts/revisar_canales.py
+          python3 .github/scripts/cambios_lista.py
