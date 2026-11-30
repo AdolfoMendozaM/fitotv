@@ -139,7 +139,7 @@ class H(BaseHTTPRequestHandler):
                 self.start(); self.wfile.write(b"[]")
         elif u.path.endswith("/get.php") or u.path.endswith(".m3u"):
             self.start("audio/x-mpegurl")
-            self.chunks(self.m3u(base))
+            self.chunks(self.m3u(base, q.get("username", "u"), q.get("password", "p")))
         elif u.path.endswith("/xmltv.php"):
             self.start("application/xml")
             now = time.gmtime()
@@ -246,8 +246,16 @@ class H(BaseHTTPRequestHandler):
                    f'"last_modified":"{1700000000 + i * 60}"}}')
         yield "]"
 
-    def m3u(self, base):
+    def m3u(self, base, user="u", pw="p"):
         yield "#EXTM3U\n"
+        if REAL:
+            # Los mismos canales que en player_api, con la dirección que arma la app (para la guía preparada).
+            i = 0
+            for cat, names in REAL_LIVE:
+                for n in names:
+                    i += 1
+                    yield f'#EXTINF:-1 tvg-id="" group-title="{cat}",{n}\n{base}/live/{user}/{pw}/{i}.ts\n'
+            return
         for i in range(1, LIVE + 1):
             g = LIVE_CATS[i % len(LIVE_CATS)]
             yield f'#EXTINF:-1 tvg-id="canal{i}" tvg-name="Canal {i} HD" group-title="{g}",Canal {i} HD\n{base}/u/p/{i}.ts\n'

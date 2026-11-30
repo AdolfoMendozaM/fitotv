@@ -1,11 +1,14 @@
 package com.fitotv.data
 
+import android.util.JsonReader
 import android.util.Log
 import android.util.Xml
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
+import java.io.InputStreamReader
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -114,6 +117,10 @@ class EpgRepository(private val store: Store) {
             if (store.isEmpty() || store in wants) continue
             wants[store] = Want(c, store, EpgNames.countryOf(c), prefs[store])
         }
+        // Lo primero: la guía ya preparada en GitHub para esta lista (un archivo chiquito con
+        // todas las guías de todos los países ya revisadas). Si no la hay, se arma aquí como antes.
+        if (useReady(p, wants)) return@withContext true
+
         val pending = LinkedHashMap(wants)
         // Las señales de cada canal en todas las guías, y cuál se está usando.
         val alts = HashMap<String, MutableList<GuideAlt>>()
@@ -252,6 +259,170 @@ class EpgRepository(private val store: Store) {
         store.saveEpg("${p.id}.alt", encodeAlts(keep))
         altCache[p.id] = keep
         true
+    }
+
+    /** El código con que se busca la guía preparada de una lista (el mismo que usa guias_listas.py). */
+    fun readyCode(p: Playlist): String? {
+        val src = when (p.kind) {
+            ListKind.URL -> p.url.trim()
+            ListKind.XTREAM -> Xtream.m3uUrl(p.server, p.user, p.pass)
+            else -> ""
+        }
+        if (src.isEmpty()) return null
+        val digest = MessageDigest.getInstance("SHA-256").digest(src.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }.take(24)
+    }
+
+    private class ReadyAlt(val key: String, val name: String, val country: String?, val score: Int, val used: Boolean, val progs: List<Programme>)
+    private class ReadyCh(val progs: List<Programme>, val alts: List<ReadyAlt>)
+
+    /**
+     * Usa la guía preparada en GitHub si existe y es reciente. Devuelve false para armarla aquí.
+     * Solo se leen los canales de esta lista; el archivo se lee de corrido, sin cargarlo completo.
+     */
+    private fun useReady(p: Playlist, wants: Map<String, Want>): Boolean {
+        val code = readyCode(p) ?: return false
+        val t0 = System.currentTimeMillis()
+        // En el archivo cada canal va por su id de guía ("i:…") o por su dirección ("u:…").
+        // Varios canales pueden compartir guía (mismo nombre): se busca por cada uno.
+        val byReady = HashMap<String, Want>()
+        for (w in wants.values) byReady.putIfAbsent(readyKey(w.ch), w)
+        var at = 0L
+        val found = HashMap<String, ReadyCh>()
+        fun read(input: InputStream) {
+            found.clear()
+            val r = JsonReader(InputStreamReader(input, Charsets.UTF_8))
+            r.beginObject()
+            while (r.hasNext()) when (r.nextName()) {
+                "at" -> at = r.nextLong()
+                "canales" -> {
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        val k = r.nextName()
+                        if (k in byReady) found[k] = readReadyChannel(r) else r.skipValue()
+                    }
+                    r.endObject()
+                }
+                else -> r.skipValue()
+            }
+            r.endObject()
+        }
+        val base = readyOverride
+        val ok = runCatching {
+            if (base != null) Http.open("$base$code.json.gz", ::read)
+            else try {
+                Http.open("$READY_BASE$code.json.gz", ::read)
+            } catch (e: Exception) {
+                Http.open("$READY_CDN$code.json.gz", ::read)
+            }
+        }
+        if (ok.isFailure) {
+            Log.i("FitoEPG", "sin guía preparada para esta lista (${ok.exceptionOrNull()?.message}); se arma aquí")
+            return false
+        }
+        val now = System.currentTimeMillis()
+        // Una guía preparada de hace más de un día ya no sirve (GitHub dejó de armarla): se arma aquí.
+        if (at < now - 24 * 3600_000L || found.isEmpty()) {
+            Log.w("FitoEPG", "guía preparada vieja o vacía (${(now - at) / 3600_000L} h, ${found.size} canales); se arma aquí")
+            return false
+        }
+        val map = HashMap<String, List<Programme>>()
+        val alts = HashMap<String, List<GuideAlt>>()
+        // La guía del proveedor viene como "proveedor|id" (sin usuario ni contraseña): aquí lleva su dirección.
+        val provider = guideUrl(p)
+        fun fixKey(k: String) = if (k.startsWith("proveedor|")) provider + k.removePrefix("proveedor") else k
+        for ((rk, raw) in found) {
+            val ch = ReadyCh(raw.progs, raw.alts.map { ReadyAlt(fixKey(it.key), it.name, it.country, it.score, it.used, it.progs) })
+            val w = byReady[rk] ?: continue
+            // La señal que elegiste en "Corregir guía" manda.
+            val mine = w.pref?.let { pref -> ch.alts.firstOrNull { it.key == pref && it.progs.isNotEmpty() } }
+            val usedKey = mine?.key ?: ch.alts.firstOrNull { it.used }?.key
+            if (mine != null) map[w.store] = mine.progs
+            else if (ch.progs.isNotEmpty()) map[w.store] = ch.progs
+            alts[w.store] = ch.alts.map { a ->
+                GuideAlt(a.key, a.name, a.country, a.score, a.key == usedKey,
+                    a.progs.filter { it.stop > now - 60 * 60_000L && it.start < now + 6 * 3600_000L })
+            }
+        }
+        // Los que no vienen en el archivo conservan la guía que ya tenían, mientras sirva.
+        val old = cache[p.id] ?: store.loadEpg(p.id).orEmpty()
+        var kept = 0
+        for (w in wants.values) {
+            if (map[w.store] != null) continue
+            val prev = old[w.store] ?: continue
+            if (prev.any { it.stop > now }) {
+                map[w.store] = prev
+                kept++
+            }
+        }
+        for (w in wants.values) {
+            val progs = map[w.store] ?: continue
+            val byName = EpgNames.mapKey(w.ch.name)
+            if (byName.isNotEmpty() && byName != w.store) map.putIfAbsent(byName, progs)
+        }
+        // Si la guía preparada ya tiene unas horas, se vuelve a revisar pronto.
+        lastPartial = at < now - 5 * 3600_000L
+        store.saveEpg(p.id, map)
+        cache[p.id] = map
+        store.saveEpg("${p.id}.alt", encodeAlts(alts))
+        altCache[p.id] = alts
+        Log.i("FitoEPG", "guía preparada: ${found.size} canales de ${wants.size}, $kept conservados, armada hace ${(now - at) / 60_000L} min, ${System.currentTimeMillis() - t0} ms")
+        Log.i("FitoEPG", "listo: ${map.size} canales con guía (preparada)")
+        return true
+    }
+
+    private fun readReadyChannel(r: JsonReader): ReadyCh {
+        var progs: List<Programme> = emptyList()
+        val alts = ArrayList<ReadyAlt>()
+        r.beginObject()
+        while (r.hasNext()) when (r.nextName()) {
+            "g" -> progs = readReadyProgs(r)
+            "a" -> {
+                r.beginArray()
+                while (r.hasNext()) {
+                    var k = ""
+                    var n = ""
+                    var c: String? = null
+                    var sc = 0
+                    var u = false
+                    var ps: List<Programme> = emptyList()
+                    r.beginObject()
+                    while (r.hasNext()) when (r.nextName()) {
+                        "k" -> k = r.nextString()
+                        "n" -> n = r.nextString()
+                        "c" -> if (r.peek() == android.util.JsonToken.NULL) r.nextNull() else c = r.nextString()
+                        "s" -> sc = r.nextInt()
+                        "u" -> u = r.nextInt() == 1
+                        "p" -> ps = readReadyProgs(r)
+                        else -> r.skipValue()
+                    }
+                    r.endObject()
+                    if (k.isNotEmpty()) alts.add(ReadyAlt(k, n, c, sc, u, ps))
+                }
+                r.endArray()
+            }
+            else -> r.skipValue()
+        }
+        r.endObject()
+        return ReadyCh(progs, alts)
+    }
+
+    /** Programas como [inicio, fin, título, descripción], con las horas en segundos. */
+    private fun readReadyProgs(r: JsonReader): List<Programme> {
+        val out = ArrayList<Programme>()
+        r.beginArray()
+        while (r.hasNext()) {
+            r.beginArray()
+            val start = r.nextLong() * 1000
+            val stop = r.nextLong() * 1000
+            val title = r.nextString()
+            val desc = if (r.hasNext()) r.nextString() else ""
+            while (r.hasNext()) r.skipValue()
+            r.endArray()
+            out.add(Programme(start, stop, title, desc))
+        }
+        r.endArray()
+        return out
     }
 
     fun forget(listId: String) {
@@ -475,6 +646,32 @@ class EpgRepository(private val store: Store) {
 
         /** Dónde se guardan los programas de un canal: su id de guía o la clave de su nombre. */
         fun storeKey(ch: Channel): String = if (ch.tvgId.isNotBlank()) ch.tvgId.lowercase() else EpgNames.mapKey(ch.name)
+
+        /**
+         * Cómo viene cada canal en la guía preparada: por su id de guía o, si no trae, por su
+         * dirección sin .ts ni .m3u8 (los nombres aquí ya van limpios; la dirección no cambia).
+         */
+        fun readyKey(ch: Channel): String {
+            if (ch.tvgId.isNotBlank()) return "i:" + ch.tvgId.lowercase()
+            var base = ch.url.substringBefore('?')
+            val query = ch.url.substring(base.length)
+            for (ext in listOf(".m3u8", ".ts")) if (base.endsWith(ext, ignoreCase = true)) {
+                base = base.dropLast(ext.length)
+                break
+            }
+            return "u:$base$query"
+        }
+
+        /**
+         * Guías ya preparadas, una por lista (las arma GitHub cada 3 horas con todas las guías de
+         * todos los países; ver .github/scripts/guias_listas.py).
+         */
+        const val READY_BASE = "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/"
+        const val READY_CDN = "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/"
+
+        /** Solo para pruebas en el emulador: otra dirección de donde bajar las guías preparadas. */
+        @Volatile
+        var readyOverride: String? = null
 
         /**
          * Guía propia de FitoTV: se arma cada día en GitHub con la programación de mi.tv y gatotv

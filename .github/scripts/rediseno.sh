@@ -33,6 +33,14 @@ ffmpeg -y -loglevel error -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i 
 FALSO_MODO=realista FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 sleep 1
 
+# Guía preparada para la lista de prueba, como la arma GitHub cada 3 horas (con las guías de verdad),
+# servida en el 8771; la app la usa en lugar de bajar todas las guías.
+pip install -q lxml >/dev/null 2>&1 || true
+GUIA_LISTAS="http://10.0.2.2:8769/get.php?username=prueba&password=1234&type=m3u_plus&output=ts" GUIA_REEMPLAZO="10.0.2.2=127.0.0.1" \
+  timeout 900 python3 .github/scripts/guias_listas.py /tmp/guias-prueba 2>&1 | tee -a "$OUT/rediseno.txt"
+cp /tmp/guias-prueba/reporte-*.txt "$OUT/" 2>/dev/null || true
+nohup python3 -m http.server 8771 --directory /tmp/guias-prueba >/dev/null 2>&1 &
+
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
 key() { adb shell input keyevent "$@"; sleep 0.9; }
 note() { echo "$*" | tee -a "$F"; }
@@ -68,7 +76,7 @@ adb shell settings put global window_animation_scale 1
 adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c
-adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+adb shell am start -n "$PKG/com.fitotv.MainActivity" --es guias "http://10.0.2.2:8771/" >/dev/null
 sleep 6
 key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER
 sleep 1.5
@@ -224,7 +232,7 @@ key KEYCODE_DPAD_CENTER; sleep 1
 # Cerrar y volver a abrir: Inicio con los recientes guardados.
 adb shell am force-stop "$PKG"
 sleep 1
-adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+adb shell am start -n "$PKG/com.fitotv.MainActivity" --es guias "http://10.0.2.2:8771/" >/dev/null
 sleep 9; shot R35-inicio-al-abrir
 key KEYCODE_DPAD_DOWN; sleep 3; shot R36-inicio-sigue-viendo-foco
 note "Inicio, Sigue viendo: $(texts)"
