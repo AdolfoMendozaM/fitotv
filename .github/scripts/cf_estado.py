@@ -29,3 +29,16 @@ for name in ("fitotv-portal", "fitotv-playlist"):
     for v in items[:8]:
         md = v.get("metadata") or {}
         print(f"  versión {md.get('created_on','')[:19]} · origen {md.get('source','?')}")
+
+# La lista pública: estado, cuántos canales y grupos (nunca direcciones).
+import urllib.request as U
+try:
+    r = U.urlopen(U.Request("https://fitotv-playlist.adolfomendoza-mkt.workers.dev/playlist.m3u", headers={"User-Agent": "FitoTV/1.0 (Linux; Android TV)"}), timeout=30)
+    txt = r.read().decode("utf-8", "replace")
+    import re
+    print(f"\n## Lista: HTTP {r.status} · tipo {r.headers.get('content-type')} · x-canales {r.headers.get('x-canales')}")
+    print("  primera línea:", txt.splitlines()[0] if txt else "(vacía)")
+    print("  canales:", txt.count("#EXTINF"), "· grupos:", sorted(set(re.findall(r'group-title="([^"]*)"', txt))))
+    print("  nombres:", [l.rsplit(",", 1)[-1] for l in txt.splitlines() if l.startswith("#EXTINF")][:10])
+except Exception as e:
+    print("\n## Lista: no respondió:", getattr(e, "code", ""), type(e).__name__)
