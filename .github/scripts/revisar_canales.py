@@ -130,7 +130,26 @@ def full_request(ch, ua=None):
     return url, norm
 
 
-def get(url, headers, limit=200_000):
+import threading
+GAP = float(os.environ.get("GAP", "1.0"))
+_host_lock = defaultdict(threading.Lock)
+_host_next = defaultdict(float)
+LIMITED = defaultdict(list)  # servidor -> encabezados de las respuestas 429
+
+
+def wait_turn(url):
+    host = urllib.parse.urlparse(url).netloc
+    with _host_lock[host]:
+        now = time.time()
+        t = max(now, _host_next[host])
+        _host_next[host] = t + GAP
+    if t > now:
+        time.sleep(t - now)
+
+
+def get(url, headers, limit=200_000, polite=True):
+    if polite:
+        wait_turn(url)
     r = requests.get(url, headers=headers, timeout=TIMEOUT, stream=True, allow_redirects=True, verify=False)
     body = b""
     t0 = time.time()
@@ -201,6 +220,12 @@ def probe(url, headers):
         return False, "dirección inválida"
     except Exception as e:
         return False, type(e).__name__
+    if r.status_code == 429:
+        keep = {k: v[:80] for k, v in r.headers.items() if k.lower() in (
+            "retry-after", "server", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset",
+            "ratelimit-limit", "ratelimit-remaining", "ratelimit-reset", "ratelimit-policy", "cf-ray", "via", "x-cache")}
+        keep["cuerpo"] = re.sub(r"https?://\S+", "<dir>", body[:120].decode("utf-8", "replace"))
+        LIMITED[short(urllib.parse.urlparse(url).netloc)].append(keep)
     if r.status_code >= 400:
         return False, f"HTTP {r.status_code}"
     if not body:
@@ -269,6 +294,40 @@ def check(ch):
         u2, h2 = full_request(ch, ua)
         res[tag + "_ok"], res[tag] = probe(u2, h2)
     return res
+
+
+def rate_test(url, headers, say):
+    """Pide la misma lista del canal cada 0.25 s hasta que el servidor diga 429 (máximo 40)."""
+    host = short(urllib.parse.urlparse(url).netloc)
+    t0 = time.time()
+    for i in range(1, 41):
+        try:
+            r, body = get(url, headers, 4000, polite=False)
+            code = r.status_code
+        except Exception as e:
+            code = type(e).__name__
+        if code == 429:
+            ra = r.headers.get("retry-after", "?")
+            say(f"  Servidor {host}: en ráfaga (4 por segundo) aguantó {i-1} pedidos en {time.time()-t0:.1f} s; luego 429 (Retry-After: {ra})")
+            return ra
+        time.sleep(0.25)
+    say(f"  Servidor {host}: aguantó 40 pedidos seguidos a 4 por segundo sin 429")
+    return None
+
+
+def steady_test(url, headers, say, every, n=24):
+    host = short(urllib.parse.urlparse(url).netloc)
+    for i in range(1, n + 1):
+        try:
+            r, _ = get(url, headers, 4000, polite=False)
+            code = r.status_code
+        except Exception as e:
+            code = type(e).__name__
+        if code == 429:
+            say(f"  Servidor {host}: a 1 pedido cada {every} s, 429 en el pedido {i}")
+            return
+        time.sleep(every)
+    say(f"  Servidor {host}: a 1 pedido cada {every} s, {n} pedidos sin 429")
 
 
 # ------------------------------------------------------------- historia en GitHub
@@ -348,6 +407,7 @@ def main():
 
     say(f"# Revisión de canales ({time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())})")
     say("Desde un servidor de GitHub en EE. UU.: un canal que solo se ve en México puede salir mal aquí.")
+    say(f"Cada servidor recibe un pedido cada {GAP} s como máximo (sin ráfagas).")
     for u in urls:
         code = hashlib.sha256(u.encode()).hexdigest()[:24]
         src = github_source(u)
@@ -406,7 +466,7 @@ def main():
                 say("  Cambiaron de dirección: " + "; ".join(changed[:80]))
 
         t0 = time.time()
-        with cf.ThreadPoolExecutor(32) as ex:
+        with cf.ThreadPoolExecutor(48) as ex:
             results = list(ex.map(check, live))
         say(f"Revisados en {time.time()-t0:.0f} s")
         okc = sum(1 for r in results if r["app_ok"])
@@ -426,6 +486,24 @@ def main():
             say(f"  - {c['name']} [{c['group']}] · {r['app']} · servidor {short(urllib.parse.urlparse(c['line']).netloc)}")
         odd = Counter(r["app"] for r in results if r["app_ok"])
         say("Formatos de los que sí se ven: " + ", ".join(f"{k}: {v}" for k, v in odd.most_common()))
+        if LIMITED:
+            say("Respuestas 429 (qué dijo el servidor):")
+            for h, lst in LIMITED.items():
+                say(f"  {h}: {len(lst)} veces; ejemplo: {json.dumps(lst[0], ensure_ascii=False)}")
+        busy = Counter(urllib.parse.urlparse(c["line"]).netloc for c in live).most_common(3)
+        say("Ritmo que aguanta cada servidor (con un canal que sí abrió):")
+        for host, n in busy:
+            sample = next((c for c, r in zip(live, results) if r["app_ok"] and urllib.parse.urlparse(c["line"]).netloc == host), None)
+            if not sample:
+                sample = next(c for c in live if urllib.parse.urlparse(c["line"]).netloc == host)
+            url, h = app_request(sample)
+            say(f"  Servidor {short(host)} ({n} canales), canal de prueba: {sample['name']}")
+            ra = rate_test(url, h, say)
+            pause = min(int(ra), 120) if ra and str(ra).isdigit() else 60
+            time.sleep(pause + 2)
+            steady_test(url, h, say, 2.0)
+            time.sleep(pause + 2)
+            steady_test(url, h, say, 1.0)
         disguised = [c["name"] for c, r in zip(live, results) if r["app_ok"] and ("imagen" in r["app"] or "disfrazado" in r["app"])]
         if disguised:
             say("  Con video disfrazado (imagen al inicio de cada pedazo): " + "; ".join(disguised[:60]))
