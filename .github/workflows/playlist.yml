@@ -40,9 +40,11 @@ jobs:
           id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
           if [ -z "$id" ]; then echo "::error::No existe la base fitotv: publica primero el portal."; exit 1; fi
           sed -i "s/00000000-0000-0000-0000-000000000000/$id/" ../playlist/wrangler.toml
-          n=$(npx wrangler d1 execute fitotv --remote --json --command "SELECT COUNT(*) AS n FROM canales WHERE activo = 1" 2>/dev/null \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].n)}catch(e){console.log(0)}})')
-          echo "Canales activos en el portal: ${n:-0}"
+          # La cuenta se hace con la configuración de la lista (ya trae el id real de la base).
+          salida=$(npx wrangler d1 execute fitotv --remote --json --config ../playlist/wrangler.toml --command "SELECT COUNT(*) AS n FROM canales WHERE activo = 1" 2>/tmp/d1.err) || true
+          n=$(printf '%s' "$salida" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].n)}catch(e){console.log("?")}})')
+          if [ "$n" = "?" ]; then echo "::error::No pude contar los canales en D1:"; tail -5 /tmp/d1.err; exit 1; fi
+          echo "Canales activos en el portal: $n"
           if [ "${n:-0}" -lt 1 ]; then
             echo "::warning::Todavía no hay canales activos en el portal: no se reemplaza la lista que ya funciona. Importa tu lista en Canales y vuelve a correr este flujo."
             exit 0
