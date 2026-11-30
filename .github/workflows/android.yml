@@ -13,6 +13,8 @@ on:
       # El portal se publica aparte (portal.yml): cambiarlo no arma otra versión de la app.
       - "portal/**"
       - ".github/workflows/portal.yml"
+      - "playlist/**"
+      - ".github/workflows/playlist.yml"
       - ".github/workflows/guias.yml"
       - ".github/workflows/guia.yml"
       - ".github/tienda/**"
