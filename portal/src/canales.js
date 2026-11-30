@@ -61,6 +61,19 @@ const PRIVADAS = [
   /^\[/, // direcciones IPv6 escritas a mano
 ];
 
+/**
+ * Cloudflare no deja que un Worker abra direcciones IP (http://1.2.3.4/…) y no respeta puertos propios
+ * (http://ejemplo.com:8080/…). Esas no se pueden revisar desde aquí: las teles sí las abren directo.
+ */
+export function porFuera(u) {
+  try {
+    const x = new URL(u);
+    if (x.hostname === "localhost") return false; // solo pruebas en la compu
+    return /^\d{1,3}(\.\d{1,3}){3}$/.test(x.hostname) || x.hostname.startsWith("[") || x.port !== "";
+  } catch { return false; }
+}
+const POR_FUERA = "Cloudflare no deja probar señales con IP o con puerto propio; las teles la abren directo.";
+
 /** Solo servidores públicos: nada de la red de la casa ni de Cloudflare por dentro. */
 export function urlPublica(u) {
   let x;
@@ -122,9 +135,12 @@ async function pedir(u, max, extra = {}, cupo = { n: 5 }) {
 }
 
 const texto = (b) => new TextDecoder().decode(b);
+const senalDe = (r) => (r.ok === null ? "sin_revisar" : r.ok ? "ok" : "falla");
 
 /** ¿Se ve? Pide la señal y, si es HLS, también un pedazo de video. Máximo 4 pedidos por canal. */
 export async function probarSenal(url) {
+  if (!urlPublica(url)) return { ok: false, detalle: "Dirección no permitida" };
+  if (porFuera(url)) return { ok: null, detalle: POR_FUERA };
   const t0 = Date.now();
   const cupo = { n: 5 };
   const seg = () => ((Date.now() - t0) / 1000).toFixed(1);
@@ -277,7 +293,7 @@ export async function canalesApi(req, env, url, now, h) {
       out.push(...res);
     }
     const t = Date.now();
-    await env.DB.batch(out.map((r) => env.DB.prepare("UPDATE canales SET senal = ?, senal_detalle = ?, revisado = ? WHERE id = ?").bind(r.ok ? "ok" : "falla", r.detalle, t, r.id)));
+    await env.DB.batch(out.map((r) => env.DB.prepare("UPDATE canales SET senal = ?, senal_detalle = ?, revisado = ? WHERE id = ?").bind(senalDe(r), r.detalle, r.ok === null ? null : t, r.id)));
     return json({ resultados: out.map((r) => ({ ...r, revisado: t })) });
   }
 
@@ -289,7 +305,7 @@ export async function canalesApi(req, env, url, now, h) {
     if (await demasiados(env, "probar-senal", 300)) return err("Ya probaste muchas señales seguidas. Espera unos minutos.", 429);
     const r = await probarSenal(u);
     const t = Date.now();
-    if (b.id) await env.DB.prepare("UPDATE canales SET senal = ?, senal_detalle = ?, revisado = ? WHERE id = ? AND url = ?").bind(r.ok ? "ok" : "falla", r.detalle, t, String(b.id), u).run();
+    if (b.id) await env.DB.prepare("UPDATE canales SET senal = ?, senal_detalle = ?, revisado = ? WHERE id = ? AND url = ?").bind(senalDe(r), r.detalle, r.ok === null ? null : t, String(b.id), u).run();
     return json({ ...r, revisado: t });
   }
 
@@ -300,6 +316,7 @@ export async function canalesApi(req, env, url, now, h) {
     if (!u) return err("Pon un link que empiece con http:// o https://.");
     let res;
     if (esNuestra(u)) res = await pedirLista(env, u);
+    else if (porFuera(u)) return err("Cloudflare no deja abrir links con IP o con puerto propio. Descarga la lista y usa «Subir archivo .m3u».");
     else {
       const x = urlPublica(u);
       if (!x) return err("Ese link no está permitido.");

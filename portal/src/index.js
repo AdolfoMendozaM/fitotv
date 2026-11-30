@@ -3,7 +3,7 @@
 // - El portal de Fito: usuarios, listas, vigencias y avisos por WhatsApp.
 // - Cada 15 minutos: recordatorios de vigencia, fin de las pruebas, avisos pendientes y revisar listas.
 
-import { canalesApi } from "./canales.js";
+import { canalesApi, porFuera } from "./canales.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -268,7 +268,18 @@ function pedirLista(env, url) {
   return fetch(url, { headers, cf: { cacheTtl: 0 } });
 }
 
-async function revisarLista(env, l) {
+/**
+ * Revisa una lista. Las de IP o puerto propio no se pueden abrir desde Cloudflare: esas las revisa GitHub
+ * cada 3 horas (POST /guias/estado) y aquí solo se marca "por fuera" mientras tanto. [nueva]: link nuevo o cambiado.
+ */
+async function revisarLista(env, l, nueva = false) {
+  if (porFuera(l.url)) {
+    if (!nueva && l.revisada_por === "github" && ["funciona", "no responde"].includes(l.estado)) {
+      return { estado: l.estado, canales: l.canales || 0, porFuera: true, revisada: l.revisada };
+    }
+    await env.DB.prepare("UPDATE listas SET estado = 'por fuera', revisada = NULL, revisada_por = 'portal' WHERE id = ?").bind(l.id).run();
+    return { estado: "por fuera", canales: l.canales || 0, porFuera: true };
+  }
   let estado = "no responde";
   let canales = 0;
   try {
@@ -294,7 +305,7 @@ async function revisarLista(env, l) {
   } catch {
     estado = "no responde";
   }
-  await env.DB.prepare("UPDATE listas SET estado = ?, canales = ?, revisada = ? WHERE id = ?")
+  await env.DB.prepare("UPDATE listas SET estado = ?, canales = ?, revisada = ?, revisada_por = 'portal' WHERE id = ?")
     .bind(estado, canales || l.canales, Date.now(), l.id).run();
   return { estado, canales };
 }
@@ -737,7 +748,7 @@ async function admin(req, env, url, ip) {
     const orden = (await env.DB.prepare("SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM listas").first()).o;
     await env.DB.prepare("INSERT INTO listas (id, nombre, url, publicada, orden, creada) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(id, nombre, link, b.publicada === false ? 0 : 1, orden, now).run();
-    const r = await revisarLista(env, { id, url: link, canales: 0 });
+    const r = await revisarLista(env, { id, url: link, canales: 0 }, true);
     return json({ id, ...r });
   }
 
@@ -750,7 +761,7 @@ async function admin(req, env, url, ip) {
     if (!/^https?:\/\//i.test(link)) return err("El link debe empezar con http.");
     await env.DB.prepare("UPDATE listas SET nombre = ?, url = ?, publicada = ? WHERE id = ?")
       .bind(b.nombre != null ? String(b.nombre).trim().slice(0, 60) || l.nombre : l.nombre, link, b.publicada != null ? (b.publicada ? 1 : 0) : l.publicada, l.id).run();
-    if (link !== l.url) await revisarLista(env, { ...l, url: link });
+    if (link !== l.url) await revisarLista(env, { ...l, url: link }, true);
     return json({ ok: true });
   }
   if (mm && m === "DELETE") {
@@ -797,6 +808,26 @@ async function admin(req, env, url, ip) {
 }
 
 // GitHub prepara las guías de estas listas (ver .github/scripts/guias_listas.py).
+/** GitHub cuenta lo que pudo bajar de cada lista (por el código de su dirección, nunca la dirección). */
+async function estadoDesdeGuias(req, env) {
+  const auth = req.headers.get("authorization") || "";
+  if (!env.GUIA_TOKEN || !igual(auth, `Bearer ${env.GUIA_TOKEN}`)) return err("No autorizado", 401);
+  const b = await body(req);
+  const reportes = new Map((Array.isArray(b.listas) ? b.listas.slice(0, 300) : []).map((x) => [String(x.codigo), x]));
+  const listas = (await env.DB.prepare("SELECT id, url FROM listas").all()).results.filter((l) => porFuera(l.url));
+  const t = Date.now();
+  const st = [];
+  for (const l of listas) {
+    const r = reportes.get((await sha256(l.url)).slice(0, 24));
+    if (!r) continue;
+    const n = Math.max(0, Math.floor(Number(r.canales) || 0));
+    st.push(env.DB.prepare("UPDATE listas SET estado = ?, canales = CASE WHEN ? > 0 THEN ? ELSE canales END, revisada = ?, revisada_por = 'github' WHERE id = ?")
+      .bind(n > 0 && !r.error ? "funciona" : "no responde", n, n, t, l.id));
+  }
+  if (st.length) await env.DB.batch(st);
+  return json({ ok: true, actualizadas: st.length });
+}
+
 async function listasParaGuias(req, env) {
   const auth = req.headers.get("authorization") || "";
   if (!env.GUIA_TOKEN || !igual(auth, `Bearer ${env.GUIA_TOKEN}`)) return err("No autorizado", 401);
@@ -839,7 +870,9 @@ export async function tareas(env, now = Date.now()) {
   await mandarPendientes(env);
 
   // Revisar las listas cada 4 horas (unas cuantas por vuelta).
-  const listas = (await env.DB.prepare("SELECT * FROM listas WHERE revisada IS NULL OR revisada < ? ORDER BY revisada LIMIT 3").bind(now - 4 * HORA).all()).results;
+  // Las de IP o puerto propio no: esas las revisa GitHub.
+  const listas = (await env.DB.prepare("SELECT * FROM listas WHERE revisada IS NULL OR revisada < ? ORDER BY revisada LIMIT 30").bind(now - 4 * HORA).all()).results
+    .filter((l) => !porFuera(l.url)).slice(0, 3);
   for (const l of listas) await revisarLista(env, l);
 
   await env.DB.prepare("DELETE FROM intentos WHERE desde < ?").bind(now - DIA).run();
@@ -854,6 +887,7 @@ export default {
       if (url.pathname.startsWith("/api/")) return await api(req, env, url, ip);
       if (url.pathname.startsWith("/admin/api/")) return await admin(req, env, url, ip);
       if (url.pathname === "/guias/listas.txt") return await listasParaGuias(req, env);
+      if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
       if (url.pathname === "/whatsapp") return await webhook(req, env, url);
       if (url.pathname === "/tele") return html(TELE);
       if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);

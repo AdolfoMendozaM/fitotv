@@ -599,6 +599,14 @@ async function vistaUsuario(id) {
 
 // ---------------------------------------------------------------- listas
 
+/** Las listas con IP o puerto propio: Cloudflare no deja que el portal las abra; las revisa GitHub. */
+function avisoPorFuera(r = {}) {
+  modal(`<h2>Esta lista se revisa por fuera</h2>
+    <p class="sub" style="margin:0">Su link usa una dirección IP o un puerto propio, y Cloudflare no deja que el portal lo abra. Las teles sí la abren directo: no les afecta.</p>
+    <p class="sub" style="margin:0">GitHub la revisa cada 3 horas (cuando prepara las guías) y aquí verás si funciona y cuántos canales trae.${r.revisada ? ` Última revisión: ${esc(cuando(r.revisada))}${r.estado === "funciona" ? `, ${r.canales} canales` : ", no respondió"}.` : ""}</p>
+    <div class="acciones"><button class="btn" data-ok>Entendido</button></div>`, (v, cerrar) => { v.querySelector("[data-ok]").onclick = cerrar; });
+}
+
 async function vistaListas() {
   await recargar();
   const cuantos = (l) => {
@@ -606,7 +614,8 @@ async function vistaListas() {
     return datos.usuarios.every((u) => !u.listas) ? "Todos" : `${n} ${n === 1 ? "usuario" : "usuarios"}`;
   };
   const dominio = (u) => { try { return new URL(u).host; } catch { return "link"; } };
-  const est = (l) => !l.publicada ? ["Sin publicar", "off"] : l.estado === "funciona" ? ["Funciona", "ok"] : l.estado === "no responde" ? ["El link no responde", "mal"] : ["Sin revisar", "off"];
+  const est = (l) => !l.publicada ? ["Sin publicar", "off"] : l.estado === "funciona" ? ["Funciona", "ok"] : l.estado === "no responde" ? ["El link no responde", "mal"]
+    : l.estado === "por fuera" ? ["Se revisa por fuera", "azul"] : ["Sin revisar", "off"];
   const cols = "minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) auto";
   armazon("listas", `
     <div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
@@ -616,7 +625,7 @@ async function vistaListas() {
       ${datos.listas.length ? datos.listas.map((l) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
         <span style="min-width:0"><b>${esc(l.nombre)}</b><small>${l.canales ? l.canales + " canales" : "—"}</small></span>
         <span class="opc" style="color:#4A5785;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dominio(l.url))}</span>
-        <span class="opc">${l.publicada ? cuantos(l) : "Nadie todavía"}</span><span class="opc">${l.revisada ? cuando(l.revisada) : "—"}</span>
+        <span class="opc">${l.publicada ? cuantos(l) : "Nadie todavía"}</span><span class="opc">${l.revisada ? cuando(l.revisada) + (l.revisada_por === "github" ? " · GitHub" : "") : l.estado === "por fuera" ? "en 3 h máx." : "—"}</span>
         <span class="pill ${est(l)[1]}">${est(l)[0]}</span>
         <span style="display:flex;gap:14px"><button class="link" data-revisar="${l.id}">Revisar</button><button class="link" data-editar="${l.id}">Editar</button></span></div>`).join("")
         : `<div class="vacio">Todavía no hay listas. Agrega la primera con su link M3U.</div>`}</div>`);
@@ -633,7 +642,7 @@ async function vistaListas() {
       try {
         const cuerpo = { nombre: q("nombre").value, url: q("url").value, publicada: q("publicada").checked };
         if (l.id) await pedir(`/admin/api/listas/${l.id}`, "PATCH", cuerpo);
-        else { const r = await pedir("/admin/api/listas", "POST", cuerpo); toast(r.estado === "funciona" ? `Funciona: ${r.canales} canales` : "Agregada, pero el link no respondió"); }
+        else { const r = await pedir("/admin/api/listas", "POST", cuerpo); r.porFuera ? avisoPorFuera() : toast(r.estado === "funciona" ? `Funciona: ${r.canales} canales` : "Agregada, pero el link no respondió"); }
         cerrar(); vistaListas();
       } catch (er) { v.querySelector(".error").textContent = er.message; e.target.disabled = false; }
     };
@@ -647,7 +656,7 @@ async function vistaListas() {
   for (const b of document.querySelectorAll("[data-editar]")) b.onclick = () => form(datos.listas.find((l) => l.id === b.dataset.editar));
   for (const b of document.querySelectorAll("[data-revisar]")) b.onclick = async () => {
     b.textContent = "Revisando…";
-    try { const r = await pedir(`/admin/api/listas/${b.dataset.revisar}/revisar`, "POST"); toast(r.estado === "funciona" ? `Funciona: ${r.canales} canales` : "El link no responde"); } catch (e) { toast(e.message); }
+    try { const r = await pedir(`/admin/api/listas/${b.dataset.revisar}/revisar`, "POST"); r.porFuera ? avisoPorFuera(r) : toast(r.estado === "funciona" ? `Funciona: ${r.canales} canales` : "El link no responde"); } catch (e) { toast(e.message); }
     vistaListas();
   };
 }
@@ -850,12 +859,13 @@ async function vistaCanales() {
       const r = await pedir("/admin/api/canales/probar", "POST", { ids });
       for (const x of r.resultados) {
         const el = document.querySelector(`[data-sen="${x.id}"]`);
-        if (el) el.innerHTML = pillSenal({ senal: x.ok ? "ok" : "falla", senal_detalle: x.detalle, revisado: x.revisado });
+        if (el) el.innerHTML = pillSenal({ senal: x.ok === null ? "sin_revisar" : x.ok ? "ok" : "falla", senal_detalle: x.detalle, revisado: x.ok === null ? null : x.revisado });
       }
       return r.resultados;
     } finally { if (btn) btn.disabled = false; }
   };
   for (const b of document.querySelectorAll("[data-probar]")) b.onclick = () => probar([b.dataset.probar], b).then((r) => toast(r[0].ok ? "La señal responde" : r[0].detalle), (e) => toast(e.message));
+  // (r.ok === null: señal con IP o puerto propio, que Cloudflare no deja probar; el aviso lo explica.)
   $("#probarTodos").onclick = async () => {
     const b = $("#probarTodos"), ids = ver.map((c) => c.id);
     b.disabled = true;
@@ -864,7 +874,7 @@ async function vistaCanales() {
       for (let i = 0; i < ids.length; i += 6) {
         b.innerHTML = `${ico("pulse", 17)}Probando ${Math.min(i + 6, ids.length)} de ${ids.length}…`;
         const r = await probar(ids.slice(i, i + 6));
-        hechos += r.length; malos += r.filter((x) => !x.ok).length;
+        hechos += r.filter((x) => x.ok !== null).length; malos += r.filter((x) => x.ok === false).length;
       }
       toast(`Listo: ${hechos - malos} responden, ${malos} con fallas`);
       vistaCanales();
@@ -957,7 +967,7 @@ async function vistaCanal(id) {
   const f = $("#f");
   const catNombre = () => f.categoria_id.selectedOptions[0]?.textContent || "Otros";
   const pintarSenal = () => {
-    $("#resSenal").innerHTML = st.senal === "sin_revisar" ? `<span class="ayuda">Todavía no se prueba esta señal.</span>`
+    $("#resSenal").innerHTML = st.senal === "sin_revisar" ? `<span class="ayuda">${esc(st.detalle || "Todavía no se prueba esta señal.")}</span>`
       : `${pillSenal({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda">${esc(st.detalle || "")}</span>`;
   };
   const pintarVista = () => {
@@ -984,7 +994,7 @@ async function vistaCanal(id) {
     b.disabled = true; b.innerHTML = `${ico("pulse", 16)}Probando…`;
     try {
       const r = await pedir("/admin/api/canales/probar-url", "POST", { url: f.url.value, id: nuevo ? null : id });
-      Object.assign(st, { senal: r.ok ? "ok" : "falla", detalle: r.detalle, revisado: r.revisado });
+      Object.assign(st, { senal: r.ok === null ? "sin_revisar" : r.ok ? "ok" : "falla", detalle: r.detalle, revisado: r.ok === null ? null : r.revisado });
       pintarSenal();
     } catch (e) { toast(e.message); }
     b.disabled = false; b.innerHTML = `${ico("pulse", 16)}Probar`;

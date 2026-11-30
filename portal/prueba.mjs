@@ -258,6 +258,27 @@ r = await req("/admin/api/canales/llave", "POST", { accion: "cambiar" });
 ok((await plTxt(conK)).status === 401 && (await plTxt(r.data.url)).status === 200, "cambiar la llave: la vieja ya no sirve");
 await req("/admin/api/canales/llave", "POST", { accion: "quitar" });
 ok((await plTxt()).status === 200, "quitar la llave: otra vez sin llave");
+// Listas con IP o puerto propio: Cloudflare no las deja abrir; las revisa GitHub.
+r = await req("/admin/api/listas", "POST", { nombre: "Deportes", url: "http://203.0.113.7/lista.m3u" });
+const ipLista = r.data.id;
+ok(r.data.estado === "por fuera" && r.data.porFuera, "lista con IP: 'se revisa por fuera' (no 'no responde')");
+r = await req(`/admin/api/listas/${ipLista}/revisar`, "POST");
+ok(r.data.porFuera && r.data.estado === "por fuera", "revisar una lista con IP no la marca como rota");
+const codigoIp = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("http://203.0.113.7/lista.m3u")))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+r = await fetch(BASE + "/guias/estado", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer token-local" }, body: JSON.stringify({ listas: [{ codigo: codigoIp, canales: 57 }] }) });
+ok((await r.json()).actualizadas === 1, "GitHub avisa cuántos canales trae");
+r = await fetch(BASE + "/guias/estado", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+ok(r.status === 401, "sin el token, GitHub no puede avisar");
+r = await req("/admin/api/inicio");
+let li = r.data.listas.find((l) => l.id === ipLista);
+ok(li.estado === "funciona" && li.canales === 57 && li.revisada_por === "github", "la lista con IP ya sale 'Funciona · 57 canales · GitHub'");
+r = await req(`/admin/api/listas/${ipLista}/revisar`, "POST");
+ok(r.data.estado === "funciona", "revisar desde el portal no borra lo que vio GitHub");
+r = await req("/admin/api/canales/probar-url", "POST", { url: "http://203.0.113.7:8080/canal.ts" });
+ok(r.data.ok === null && r.data.detalle.includes("Cloudflare"), "señal con IP: lo explica en lugar de decir que falla");
+r = await req("/admin/api/canales/leer", "POST", { url: "http://203.0.113.7/lista.m3u" });
+ok(r.status === 400 && r.data.error.includes("Subir archivo"), "importar desde un link con IP: sugiere subir el archivo");
+
 await req(`/admin/api/canales/${once}`, "DELETE");
 r = await req("/admin/api/canales");
 ok(!r.data.canales.some((c) => c.id === once), "eliminar un canal");
