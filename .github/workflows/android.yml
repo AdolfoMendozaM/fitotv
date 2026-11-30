@@ -85,6 +85,28 @@ jobs:
           PY
           cat version.json
 
+      - name: Versión de lanzamiento (con cuentas)
+        # La misma app, con inicio de sesión y las listas del portal. Se arma solo cuando ya están las
+        # llaves de Cloudflare (ahí vive el portal); antes no tendría a dónde conectarse.
+        if: github.event_name != 'pull_request'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FITOTV_KEYSTORE_B64: ${{ secrets.FITOTV_KEYSTORE_B64 }}
+          FITOTV_KEYSTORE_PASSWORD: ${{ secrets.FITOTV_KEYSTORE_PASSWORD }}
+          FITOTV_KEY_ALIAS: ${{ secrets.FITOTV_KEY_ALIAS }}
+          FITOTV_KEY_PASSWORD: ${{ secrets.FITOTV_KEY_PASSWORD }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Todavía no están las llaves de Cloudflare: no se arma la versión de lanzamiento."
+            exit 0
+          fi
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"]["subdomain"])')
+          export FITOTV_PORTAL_URL="https://fitotv-portal.$sub.workers.dev"
+          echo "Portal: $FITOTV_PORTAL_URL"
+          ./gradlew --no-daemon -Pfitotv.lanzamiento=true :app:assembleGithubRelease
+          cp app/build/outputs/apk/github/release/app-github-release.apk FitoTV-Familia.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: FitoTV-${{ env.FITOTV_VERSION_NAME }}
@@ -102,9 +124,11 @@ jobs:
             FitoTV-${{ env.FITOTV_VERSION_NAME }}.apk
             FitoTV.apk
             FitoTV-amazon.apk
+            FitoTV-Familia.apk
             version.json
           body: |
-            FitoTV.apk: instalable para Google TV, Android TV y Fire TV (Downloader).
+            FitoTV.apk: la BETA, instalable para Google TV, Android TV y Fire TV (Downloader).
+            FitoTV-Familia.apk: la versión de lanzamiento (entras con el usuario que te da Fito).
             FitoTV-amazon.apk: la misma app para subir a la tienda de Amazon.
             Se instala encima de la versión anterior sin borrar perfiles ni listas.
             Desde esta versión, FitoTV avisa cuando hay una nueva y se actualiza desde Ajustes.

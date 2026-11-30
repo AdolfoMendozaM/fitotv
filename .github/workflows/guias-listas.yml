@@ -33,8 +33,21 @@ jobs:
       - name: Preparar
         env:
           GUIA_LISTAS: ${{ secrets.GUIA_LISTAS }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           pip install -q lxml
+          # También las listas del portal (versión de lanzamiento), si ya está publicado.
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"]["subdomain"])' || true)
+            tok=$(printf '%s' "${CLOUDFLARE_API_TOKEN}guias" | sha256sum | cut -c1-40)
+            if [ -n "$sub" ]; then
+              del_portal=$(curl -fsS -H "Authorization: Bearer $tok" "https://fitotv-portal.$sub.workers.dev/guias/listas.txt" || true)
+              GUIA_LISTAS="$GUIA_LISTAS"$'\n'"$del_portal"
+              echo "Listas del portal: $(printf '%s\n' "$del_portal" | grep -c http || true)"
+            fi
+          fi
+          export GUIA_LISTAS
           python3 .github/scripts/guias_listas.py salida
           ls -la salida
 

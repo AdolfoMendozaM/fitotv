@@ -498,7 +498,7 @@ def covers(progs):
 # ---------------------------------------------------------------- principal
 
 def main():
-    urls = [u.strip() for u in os.environ.get("GUIA_LISTAS", "").splitlines() if u.strip() and not u.strip().startswith("#")]
+    urls = list(dict.fromkeys(u.strip() for u in os.environ.get("GUIA_LISTAS", "").splitlines() if u.strip().startswith("http")))
     os.makedirs(OUT, exist_ok=True)
     estado = {"at": int(NOW * 1000), "listas": [], "fuentes": []}
     if not urls:
