@@ -1,1 +1,1 @@
-Guías arregladas: ahora salen en segundos al abrir la app, también en el Fire Stick, y "Corregir guía" trae las señales de todos los países. Las filas de películas y series se mueven igual de suave hacia adelante que hacia atrás.
+La BETA ahora aparece como "FitoTV Beta" en la lista de apps de la tele, para distinguirla de la versión familiar. Tus perfiles, listas y guías siguen igual.

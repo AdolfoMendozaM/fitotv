@@ -64,6 +64,12 @@ jobs:
           WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
           WA_NUMERO: ${{ secrets.WA_NUMERO }}
         run: |
+          # La dirección del portal es fitotv-portal.<subdominio>.workers.dev; la cuenta necesita ese subdominio.
+          sub=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log((JSON.parse(s).result||{}).subdomain||"")}catch(e){console.log("")}})')
+          if [ -z "$sub" ]; then
+            echo "::error::Tu cuenta de Cloudflare todavía no tiene dirección workers.dev. Entra una vez a Workers & Pages en dash.cloudflare.com (se crea sola) y vuelve a correr este flujo."
+            exit 1
+          fi
           npx wrangler deploy
           # La llave con que GitHub lee las listas para preparar las guías (sale de la de Cloudflare).
           GUIA_TOKEN=$(printf '%s' "${CLOUDFLARE_API_TOKEN}guias" | sha256sum | cut -c1-40)
@@ -73,6 +79,5 @@ jobs:
             [ "$n" = PORTAL_CLAVE ] && n=ADMIN_CLAVE
             if [ -n "$v" ]; then printf '%s' "$v" | npx wrangler secret put "$n" >/dev/null && echo "secreto $n listo"; fi
           done
-          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result.subdomain))')
           echo "Portal: https://fitotv-portal.$sub.workers.dev"
           echo "### Portal publicado: https://fitotv-portal.$sub.workers.dev" >> "$GITHUB_STEP_SUMMARY"

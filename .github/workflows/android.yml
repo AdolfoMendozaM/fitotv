@@ -101,7 +101,14 @@ jobs:
             echo "Todavía no están las llaves de Cloudflare: no se arma la versión de lanzamiento."
             exit 0
           fi
-          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"]["subdomain"])')
+          sub=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys
+          try: print((json.load(sys.stdin).get("result") or {}).get("subdomain") or "")
+          except Exception: print("")' || true)
+          if [ -z "$sub" ]; then
+            # Sin la dirección del portal no tiene a dónde conectarse; la BETA se publica igual.
+            echo "::warning::No se encontró la dirección workers.dev de Cloudflare: no se arma FitoTV-Familia.apk en esta vuelta."
+            exit 0
+          fi
           export FITOTV_PORTAL_URL="https://fitotv-portal.$sub.workers.dev"
           echo "Portal: $FITOTV_PORTAL_URL"
           ./gradlew --no-daemon -Pfitotv.lanzamiento=true :app:assembleGithubRelease
