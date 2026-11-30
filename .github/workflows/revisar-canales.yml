@@ -1,0 +1,29 @@
+name: Revisar canales
+
+# Prueba cada canal de las listas de Fito (secreto GUIA_LISTAS) como lo pide la app y, si falla,
+# de otras formas, para saber si el problema es del canal o de FitoTV. No escribe direcciones.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["revisar-canales*"]
+
+permissions:
+  contents: read
+
+jobs:
+  revisar:
+    name: Revisar canales
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Revisar
+        env:
+          GUIA_LISTAS: ${{ secrets.GUIA_LISTAS }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q requests
+          python3 .github/scripts/revisar_canales.py
