@@ -1,0 +1,17 @@
+name: Estado de Cloudflare
+# Solo lectura: qué Workers, bindings y despliegues hay (sin valores, código ni correos).
+on:
+  push:
+    branches: ["revisar-cloudflare*"]
+permissions:
+  contents: read
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 .github/scripts/cf_estado.py
