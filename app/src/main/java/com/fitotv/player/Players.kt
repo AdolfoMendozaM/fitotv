@@ -318,6 +318,54 @@ fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolea
 }
 
 /**
+ * Servidores que contestaron "demasiados pedidos" (HTTP 429). Muchas listas gratis bloquean un
+ * rato a la casa que abre muchos canales seguidos (al recorrer la lista con vistas previas, por
+ * ejemplo). Mientras dura, las vistas previas no le piden nada a ese servidor y el canal en grande
+ * espera lo que pidió en lugar de insistir (insistir alarga el bloqueo).
+ */
+object Cooldown {
+    private val until = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun host(url: String): String = runCatching { java.net.URI(url.substringBefore('|').trim()).host }.getOrNull().orEmpty()
+
+    /** Lo que pide esperar el servidor ("Retry-After"), o 30 s si no lo dice; entre 5 s y 2 min. */
+    fun waitMs(e: PlaybackException): Long {
+        var c: Throwable? = e.cause
+        repeat(5) {
+            val ex = c as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+            if (ex != null) {
+                val v = ex.headerFields.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull()?.trim()?.toLongOrNull()
+                return ((v ?: 30L) * 1000L).coerceIn(5_000L, 120_000L)
+            }
+            c = c?.cause
+        }
+        return 30_000L
+    }
+
+    fun httpCode(e: PlaybackException): Int? {
+        var c: Throwable? = e.cause
+        repeat(5) {
+            if (c is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                return (c as androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException).responseCode
+            }
+            c = c?.cause
+        }
+        return null
+    }
+
+    fun start(url: String, ms: Long) {
+        val h = host(url).ifEmpty { return }
+        until[h] = maxOf(until[h] ?: 0L, android.os.SystemClock.elapsedRealtime() + ms)
+    }
+
+    /** Milisegundos que faltan para poder pedirle algo a ese servidor (0 si ya se puede). */
+    fun left(url: String): Long {
+        val h = host(url).ifEmpty { return 0L }
+        return ((until[h] ?: 0L) - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+    }
+}
+
+/**
  * Vista previa (con sonido) del canal enfocado. Espera un momento antes de cargar
  * para no abrir cada canal por el que pasas rápido. Mientras carga (o si el canal
  * no responde) se ve el logo del canal en lugar de un cuadro negro.
@@ -349,6 +397,12 @@ fun LivePreview(
 
             override fun onPlayerError(error: PlaybackException) {
                 if (player.recoverAudio(error)) return
+                // "Demasiados pedidos": la vista previa se rinde y deja descansar al servidor.
+                if (Cooldown.httpCode(error) == 429) {
+                    channel?.let { Cooldown.start(it.url, Cooldown.waitMs(error)) }
+                    state = 2
+                    return
+                }
                 // Un reintento antes de rendirse: a veces el proveedor tarda en soltar la conexión anterior.
                 if (retries < 1) {
                     retries += 1
@@ -367,14 +421,19 @@ fun LivePreview(
         retries = 0
         player.stop()
         if (channel != null) {
-            delay(450 + startDelayMs)
+            // Espera a que dejes el foco un momento: al recorrer la lista no se abre cada canal que pasas.
+            delay(650 + startDelayMs)
+            if (Cooldown.left(channel.url) > 0) {
+                state = 2
+                return@LaunchedEffect
+            }
             player.play(channel)
         }
     }
     LaunchedEffect(retryKey) {
         if (retryKey == 0 || channel == null) return@LaunchedEffect
         delay(2_000)
-        player.play(channel)
+        if (Cooldown.left(channel.url) > 0) state = 2 else player.play(channel)
     }
     // Guarda cómo se ve el canal para los cuadros de "Viste hace poco".
     LaunchedEffect(channel?.id, state) {

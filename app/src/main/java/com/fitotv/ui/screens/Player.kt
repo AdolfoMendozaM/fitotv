@@ -239,7 +239,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 if (attempts < 3 && retryable(e)) {
                     attempts += 1
                     buffering = true
-                    val wait = if (code == 429) maxOf(retryAfterMs(e), 4_000L * attempts) else 1_500L * attempts
+                    val wait = if (code == 429) {
+                        ch?.let { com.fitotv.player.Cooldown.start(it.url, com.fitotv.player.Cooldown.waitMs(e)) }
+                        maxOf(ch?.let { com.fitotv.player.Cooldown.left(it.url) } ?: 0L, 4_000L * attempts)
+                    } else 1_500L * attempts
                     retryAt = System.currentTimeMillis() + wait
                     return
                 }
@@ -280,6 +283,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             return@LaunchedEffect
         }
         val start = if (ch.id == s.channelId) s.resumeMs else 0L
+        // Si ese servidor pidió descansar (429), se espera lo que falta en lugar de que lo rechace otra vez.
+        val rest = com.fitotv.player.Cooldown.left(ch.url)
+        if (rest > 0) delay(rest)
         player.play(ch, if (start > 30_000) start - 3_000 else 0L)
         if (ch.kind == ContentKind.LIVE) vm.recordRecent(ch)
         bumpInfo()
@@ -557,20 +563,6 @@ private fun healable(e: PlaybackException, code: Int?): Boolean = when (e.errorC
     else -> false
 }
 
-/** Cuánto pide esperar el servidor ("Retry-After"), en milisegundos (máximo 30 s). */
-private fun retryAfterMs(e: PlaybackException): Long {
-    var c: Throwable? = e.cause
-    repeat(4) {
-        val ex = c as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
-        if (ex != null) {
-            val v = ex.headerFields.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull()
-            return (v?.trim()?.toLongOrNull() ?: 0L).coerceIn(0L, 30L) * 1000L
-        }
-        c = c?.cause
-    }
-    return 0L
-}
-
 /** El código HTTP con el que contestó el proveedor, si fue eso. */
 private fun httpCode(e: PlaybackException): Int? {
     var c: Throwable? = e.cause
@@ -583,7 +575,8 @@ private fun httpCode(e: PlaybackException): Int? {
 
 private fun describe(e: PlaybackException, maxScreens: Int = 0): String = when (e.errorCode) {
     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> when (httpCode(e)) {
-        401, 403, 406, 429, 458, 509, 512, 551, 552 ->
+        429 -> "El servidor de este canal está recibiendo demasiados pedidos. Espera un minuto y vuelve a intentar."
+        401, 403, 406, 458, 509, 512, 551, 552 ->
             if (maxScreens > 0) "Tu proveedor no dejó abrir el canal. Tu cuenta permite $maxScreens ${if (maxScreens == 1) "pantalla" else "pantallas"} a la vez: cierra FitoTV en otra tele."
             else "Tu proveedor no dejó abrir el canal. Si la lista está abierta en otra tele, ciérrala."
         404, 410 -> "Este canal ya no existe en tu proveedor."
