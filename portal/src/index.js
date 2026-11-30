@@ -3,6 +3,7 @@
 // - El portal de Fito: usuarios, listas, vigencias y avisos por WhatsApp.
 // - Cada 15 minutos: recordatorios de vigencia, fin de las pruebas, avisos pendientes y revisar listas.
 
+import { canalesApi } from "./canales.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -553,6 +554,11 @@ async function admin(req, env, url, ip) {
   // Contra páginas ajenas que intenten mandar cosas al portal.
   if (m !== "GET" && req.headers.get("x-fitotv") !== "1") return err("Petición no válida.", 403);
   const now = Date.now();
+
+  if (p.startsWith("/admin/api/canales") || p.startsWith("/admin/api/categorias")) {
+    const r = await canalesApi(req, env, url, now, { json, err, body, demasiados, pedirLista });
+    if (r) return r;
+  }
 
   if (p === "/admin/api/salir" && m === "POST") {
     const c = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));

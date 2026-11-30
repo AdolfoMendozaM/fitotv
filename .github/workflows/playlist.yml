@@ -1,0 +1,50 @@
+name: Lista FitoTV (fitotv-playlist)
+
+# Publica el Worker que arma la lista M3U con los canales del portal (D1).
+# Nunca reemplaza una lista que funciona por una vacía: si todavía no hay canales activos en el portal, no publica.
+on:
+  push:
+    branches: [main]
+    paths: ["playlist/**", ".github/workflows/playlist.yml"]
+  workflow_dispatch:
+
+concurrency: playlist
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: ¿Están las llaves de Cloudflare?
+        id: llaves
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Faltan los secretos de Cloudflare."; echo "listo=no" >> "$GITHUB_OUTPUT"
+          else echo "listo=si" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.llaves.outputs.listo == 'si'
+        with:
+          node-version: 22
+      - name: Publicar
+        if: steps.llaves.outputs.listo == 'si'
+        working-directory: portal
+        run: |
+          npm install --no-audit --no-fund --loglevel=error
+          id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
+          if [ -z "$id" ]; then echo "::error::No existe la base fitotv: publica primero el portal."; exit 1; fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" ../playlist/wrangler.toml
+          n=$(npx wrangler d1 execute fitotv --remote --json --command "SELECT COUNT(*) AS n FROM canales WHERE activo = 1" 2>/dev/null \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(s)[0].results[0].n)}catch(e){console.log(0)}})')
+          echo "Canales activos en el portal: ${n:-0}"
+          if [ "${n:-0}" -lt 1 ]; then
+            echo "::warning::Todavía no hay canales activos en el portal: no se reemplaza la lista que ya funciona. Importa tu lista en Canales y vuelve a correr este flujo."
+            exit 0
+          fi
+          npx wrangler deploy --config ../playlist/wrangler.toml

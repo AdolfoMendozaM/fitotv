@@ -1,0 +1,14 @@
+# fitotv-playlist: arma la lista M3U de FitoTV con los canales guardados en D1 (los que administras en el portal).
+# Se publica desde GitHub (.github/workflows/playlist.yml), igual que el portal.
+name = "fitotv-playlist"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fitotv"
+database_id = "00000000-0000-0000-0000-000000000000"  # lo cambia el flujo de GitHub al publicar
+
+[observability]
+enabled = true

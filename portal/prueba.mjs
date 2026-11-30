@@ -166,5 +166,101 @@ await req("/admin/api/avisos/pausa", "PATCH", { activo: false });
 r = await req("/admin/api/avisos");
 ok(!r.data.tipos.find((t) => t.tipo === "pausa").activo, "se puede apagar un aviso");
 
+// ---------------------------------------------------------------- Canales (lista fitotv-playlist en D1)
+const PL = process.argv[3] || "http://localhost:8788/playlist.m3u";
+const plTxt = async (u = PL) => { const x = await fetch(u); return { status: x.status, txt: await x.text() }; };
+r = await fetch(BASE + "/admin/api/canales");
+ok(r.status === 401, "canales: sin sesión, no");
+r = await req("/admin/api/canales", "POST", { nombre: "X", url: "https://a.b/c.m3u8" }, { "x-fitotv": "" });
+ok(r.status === 403, "canales: sin la cabecera del portal, no");
+r = await req("/admin/api/canales");
+ok(r.status === 200 && r.data.categorias.length === 8 && r.data.canales.length === 0, "8 categorías iniciales y ningún canal");
+let pl = await plTxt();
+ok(pl.status === 503, "lista vacía: el Worker no manda una lista vacía (las teles se quedan con su copia)");
+r = await req("/admin/api/canales", "POST", { nombre: "Malo", url: "ftp://x/y" });
+ok(r.status === 400, "señal que no es http: no");
+r = await req("/admin/api/canales", "POST", { nombre: "Malo", url: "https://x/y", pais: "Mexico" });
+ok(r.status === 400, "país de más de dos letras: no");
+r = await req("/admin/api/canales", "POST", { nombre: "Canal \"Once\"\n#EXTINF:-1,Intruso", url: "https://senal.ejemplo/once/master.m3u8", logo: "https://logos.ejemplo/once.png", categoria_id: "tv-abierta", tvg_id: "canalonce.mx", pais: "mx", origen: "publica", origen_nota: "La publica el canal" });
+const once = r.data.id;
+ok(r.status === 200 && once, "canal agregado");
+r = await req("/admin/api/canales/lote", "POST", { origen: "licencia", canales: [
+  { nombre: "Noticias 1", url: "https://senal.ejemplo/n1.m3u8", tvg_id: "n1.mx", pais: "MX", categoria_id: "noticias" },
+  { nombre: "Noticias 2", url: "https://senal.ejemplo/n2.m3u8", categoria_id: "noticias" },
+  { nombre: "Sin categoría", url: "https://senal.ejemplo/x.m3u8", categoria_id: "no-existe" },
+  { nombre: "Roto", url: "javascript:alert(1)" },
+] });
+ok(r.data.creados === 3 && r.data.saltados === 1, "importar: 3 guardados, el que no es http se salta");
+pl = await plTxt();
+const renglones = pl.txt.trim().split("\n");
+if (renglones.length !== 9) console.log(pl.status, pl.txt);
+r = await req("/admin/api/canales/leer", "POST", { url: PL });
+ok(r.status === 200 && r.data.texto.includes("#EXTINF"), "importar: lee tu lista actual para la vista previa");
+ok(pl.status === 200 && renglones[0] === "#EXTM3U" && renglones.length === 9, "la lista sale con los 4 canales");
+ok(!renglones.some((l) => l.startsWith("#EXTINF:-1,Intruso")) && renglones.filter((l) => l.startsWith("#EXTINF")).length === 4, "un salto de línea en el nombre no mete renglones");
+ok(pl.txt.includes('tvg-id="canalonce.mx"') && pl.txt.includes('tvg-logo="https://logos.ejemplo/once.png"') && pl.txt.includes('group-title="Televisión abierta mexicana"') && pl.txt.includes('tvg-country="MX"'), "trae tvg-id, tvg-name, logo, país y grupo");
+ok(renglones.findIndex((l) => l.includes("Canal 'Once'")) < renglones.findIndex((l) => l.includes("Noticias 1")) && renglones[renglones.length - 2].includes('group-title="Otros"'), "en el orden de las categorías; sin categoría al final");
+r = await req("/admin/api/canales");
+const ids = Object.fromEntries(r.data.canales.map((c) => [c.nombre.split(" ")[0] + (c.nombre.split(" ")[1] || ""), c.id]));
+const n1 = r.data.canales.find((c) => c.nombre === "Noticias 1").id, n2 = r.data.canales.find((c) => c.nombre === "Noticias 2").id;
+await req(`/admin/api/canales/${n1}`, "PATCH", { activo: false });
+pl = await plTxt();
+ok(!pl.txt.includes("Noticias 1") && pl.txt.includes("Noticias 2"), "apagado: ya no sale en la lista");
+await req(`/admin/api/canales/${n1}`, "PATCH", { activo: true });
+await req("/admin/api/canales/orden", "POST", { ids: [n2, n1] });
+pl = await plTxt();
+ok(pl.txt.indexOf("Noticias 2") < pl.txt.indexOf("Noticias 1"), "arrastrar: cambia el orden en la lista");
+await req(`/admin/api/canales/${n1}`, "PATCH", { lugar: 1 });
+r = await req("/admin/api/canales");
+ok(r.data.canales.find((c) => c.id === n1).lugar < r.data.canales.find((c) => c.id === n2).lugar, "lugar en la lista desde editar");
+await req(`/admin/api/canales/${n2}`, "PATCH", { url: "https://senal.ejemplo/n2-nueva.m3u8", nombre: "Noticias Dos" });
+r = await req("/admin/api/canales");
+const c2 = r.data.canales.find((c) => c.id === n2);
+ok(c2.nombre === "Noticias Dos" && c2.senal === "sin_revisar" && c2.cambiado >= c2.creado, "editar: guarda y la prueba anterior ya no vale");
+r = await req("/admin/api/canales/probar-url", "POST", { url: "http://127.0.0.1:8787/" });
+ok(r.status === 200 && !r.data.ok && r.data.detalle.includes("no permitida"), "probar una señal en la red local: no (SSRF)");
+r = await req("/admin/api/canales/probar-url", "POST", { url: "http://169.254.169.254/latest" });
+ok(!r.data.ok && r.data.detalle.includes("no permitida"), "probar la dirección de metadatos: no");
+r = await req("/admin/api/canales/leer", "POST", { url: "http://192.168.1.1/lista.m3u" });
+ok(r.status === 400, "importar desde la red local: no");
+// Categorías
+r = await req("/admin/api/categorias", "POST", { nombre: "Cocina" });
+const cocina = r.data.id;
+ok(r.status === 200, "categoría nueva");
+r = await req("/admin/api/categorias", "POST", { nombre: "cocina" });
+ok(r.status === 409, "no dos categorías con el mismo nombre");
+await req(`/admin/api/categorias/${cocina}`, "PATCH", { nombre: "Cocina y viajes" });
+r = await req(`/admin/api/categorias/noticias`, "DELETE");
+ok(r.status === 409, "no se borra una categoría con canales");
+r = await req(`/admin/api/categorias/${cocina}`, "DELETE");
+ok(r.status === 200, "sí se borra una vacía");
+await req("/admin/api/categorias/orden", "POST", { ids: ["noticias", "tv-abierta"] });
+pl = await plTxt();
+ok(pl.txt.indexOf("Noticias") < pl.txt.indexOf("Canal 'Once'"), "el orden de las categorías cambia la lista");
+// Exportar
+r = await fetch(BASE + "/admin/api/canales/exportar?todos=1", { headers: { cookie } });
+const exp = await r.text();
+ok(r.status === 200 && exp.startsWith("#EXTM3U") && (r.headers.get("content-disposition") || "").includes("fitotv-canales.m3u"), "exportar el catálogo");
+// Llave de la lista
+r = await req("/admin/api/listas", "POST", { nombre: "FitoTV", url: PL });
+const listaPl = r.data.id;
+ok(r.data.estado === "funciona", "el portal revisa la lista de FitoTV");
+r = await req("/admin/api/canales/llave", "POST", { accion: "proteger" });
+const conK = r.data.url;
+ok(r.status === 200 && conK.includes("?k=") && r.data.listas === 1, "hacerla privada: llave nueva y la lista del portal se actualiza");
+pl = await plTxt();
+ok(pl.status === 401, "sin la llave, no se baja");
+pl = await plTxt(conK);
+ok(pl.status === 200 && pl.txt.startsWith("#EXTM3U"), "con la llave, sí");
+r = await req("/admin/api/inicio");
+ok(r.data.listas.find((l) => l.id === listaPl).url === conK, "la lista del portal ya tiene la llave (las teles la reciben solas)");
+r = await req("/admin/api/canales/llave", "POST", { accion: "cambiar" });
+ok((await plTxt(conK)).status === 401 && (await plTxt(r.data.url)).status === 200, "cambiar la llave: la vieja ya no sirve");
+await req("/admin/api/canales/llave", "POST", { accion: "quitar" });
+ok((await plTxt()).status === 200, "quitar la llave: otra vez sin llave");
+await req(`/admin/api/canales/${once}`, "DELETE");
+r = await req("/admin/api/canales");
+ok(!r.data.canales.some((c) => c.id === once), "eliminar un canal");
+
 console.log(fallas ? `\n${fallas} cosas fallaron` : "\nTodo bien");
 process.exit(fallas ? 1 : 0);

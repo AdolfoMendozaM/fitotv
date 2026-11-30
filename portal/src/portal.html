@@ -91,6 +91,50 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
 .modal{background:#fff;border-radius:20px;padding:26px;width:min(480px,100%);display:flex;flex-direction:column;gap:16px;box-shadow:0 30px 80px rgba(10,23,71,.3)}
 .modal .acciones{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--tinta);color:#fff;border-radius:14px;padding:12px 20px;font-weight:700;z-index:20}
+.seis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.seis .stat{padding:14px 16px;gap:4px}
+.seis .stat .num{font-size:26px}
+.seis .stat .t{white-space:nowrap}
+.filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.filtros .buscar{flex:1;min-width:160px;width:auto}
+.filtros select{height:40px;border-radius:12px;border:1px solid #D6DDF2;background:#fff;padding:0 10px;font-weight:600;font-size:14px;max-width:200px}
+.tabla.canales .cab,.tabla.canales .fila{grid-template-columns:52px minmax(0,1fr) 170px 40px 180px 50px 116px}
+.canales .fila{cursor:default;padding:10px 18px}
+.canales .fila.dup{background:#FFFBF0}
+.canales .fila.arrastrando{opacity:.4}
+.canales .fila.antes{box-shadow:inset 0 3px 0 var(--azul)}
+.canales .fila.despues{box-shadow:inset 0 -3px 0 var(--azul)}
+.asa{display:flex;align-items:center;gap:4px;color:#A8B2D4;cursor:grab}
+.asa b{font-size:13px;color:var(--gris2)}
+.logoc{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0;overflow:hidden;background:#E8EDFF}
+.logoc img{width:100%;height:100%;object-fit:contain;background:#fff}
+.nomc{display:flex;align-items:center;gap:12px;min-width:0}
+.nomc>span{min-width:0}
+.nomc b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nomc .apagado{color:#8A95BC}
+.dupn{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--warn)}
+.sen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sen small{font-size:12px!important}
+.accs{display:flex;gap:6px;justify-content:flex-end}
+.mini{height:34px;border-radius:10px;border:0;background:var(--suave);color:var(--azul);padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;text-decoration:none}
+.mini:disabled{opacity:.5;cursor:default}
+.codigo{font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.6;background:var(--fondo);border-radius:12px;padding:12px 14px;color:#33406B;word-break:break-all;white-space:pre-wrap}
+textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;padding:12px 14px;font:inherit;font-size:14px;resize:vertical;width:100%}
+.dato.lista{background:var(--suave);color:#1B3BB0}
+.importar .cab,.importar .fila{grid-template-columns:24px minmax(0,1fr) 240px 210px}
+.importar .fila{cursor:default;padding:9px 18px}
+.importar select{height:34px;border-radius:10px;border:1px solid #D6DDF2;background:#fff;padding:0 8px;font-size:13px;width:100%}
+.importar input[type=checkbox]{width:20px;height:20px;accent-color:var(--azul)}
+.cats .renglon{padding:9px 0}
+.cats .renglon.antes{box-shadow:inset 0 3px 0 var(--azul)}
+.cats .renglon.despues{box-shadow:inset 0 -3px 0 var(--azul)}
+.cats input{height:36px;border-radius:10px;border:1px solid #D6DDF2;padding:0 10px;flex:1;font-weight:700}
+.icono{border:0;background:none;color:var(--azul);cursor:pointer;padding:4px;display:flex}
+.icono:disabled{color:#C3CCE6;cursor:default}
+.icono.rojo{color:var(--mal)}
+.icono:disabled,.icono.rojo:disabled{color:#C3CCE6}
+.canales .cat{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.canales .top-t{flex:1;min-width:280px}
 .entrar{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .entrar form{background:#fff;border:1px solid var(--linea);border-radius:20px;padding:32px;width:min(380px,100%);display:flex;flex-direction:column;gap:18px}
 .error{color:var(--mal);font-weight:700;font-size:14px}
@@ -113,10 +157,20 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
   .dos.usuario{display:flex;flex-direction:column;gap:18px}
   .dos.usuario>.col{display:contents}
   .dos.usuario .peligro{order:9}
+  .seis{grid-template-columns:1fr 1fr}
+  .canales .cab{display:none}
+  .tabla.canales .fila{grid-template-columns:40px minmax(0,1fr) auto!important;grid-template-areas:"asa nom act" ". sen sen" ". acc acc";row-gap:8px}
+  .canales .fila .cat,.canales .fila .pais{display:none}
+  .canales .fila .asa{grid-area:asa}.canales .fila .nomc{grid-area:nom}.canales .fila .switch{grid-area:act}
+  .canales .fila .sen{grid-area:sen}.canales .fila .accs{grid-area:acc;justify-content:flex-start}
+  .filtros select{max-width:none;flex:1}
+  .importar .cab{display:none}
+  .tabla.importar .fila{grid-template-columns:24px minmax(0,1fr)!important}
+  .importar .fila>*:nth-child(n+3){grid-column:2}
   .tabla .cab{display:none}
   .tabla .fila{grid-template-columns:1fr auto!important}
   .tabla .fila .opc{display:none}
-  .fila2,.rejilla{grid-template-columns:1fr}
+  .fila2,.rejilla{grid-template-columns:1fr!important}
 }
 </style>
 </head>
@@ -175,6 +229,13 @@ const ICO = {
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9l1-12.2"/><path d="M10.2 10.5v5.5M13.8 10.5v5.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/>',
+  antena: '<path d="M12 13.5v7"/><circle cx="12" cy="11.5" r="2"/><path d="M8.2 7.8a5.4 5.4 0 0 0 0 7.4M15.8 7.8a5.4 5.4 0 0 1 0 7.4"/><path d="M5.3 5a9.4 9.4 0 0 0 0 13M18.7 5a9.4 9.4 0 0 1 0 13"/>',
+  grip: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
+  upload: '<path d="M12 16V4.5M7 9l5-5 5 5"/><path d="M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+  download: '<path d="M12 4.5V16M7 11l5 5 5-5"/><path d="M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
+  pulse: '<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>',
+  edit: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
 const LOGO = '<span class="logo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span>';
@@ -236,7 +297,7 @@ function pantallaEntrar(error = "") {
 
 // ---------------------------------------------------------------- armazón
 
-const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
+const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
 
 function armazon(activa, contenido) {
   $("#raiz").innerHTML = `<div class="app">
@@ -640,6 +701,464 @@ async function vistaAvisos() {
 
 // ---------------------------------------------------------------- rutas
 
+// ---------------------------------------------------------------- canales
+
+const ORIGENES = [["publica", "Señal pública del canal"], ["permiso", "Permiso del titular"], ["licencia", "Lista con licencia"], ["otro", "Otro"]];
+const PAISES = ["MX", "US", "AR", "CO", "CL", "PE", "ES", "GT", "HN", "SV", "CR", "PA", "DO", "EC", "VE", "UY", "PY", "BO", "BR", "CA", "GB", "FR", "DE", "IT"];
+let filtroCanales = { q: "", cat: "", estado: "", senal: "" };
+
+/** "Canal Once HD" y "canal once" cuentan como el mismo para avisar de posibles duplicados. */
+const plano = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+  .replace(/\b(hd|fhd|uhd|4k|sd|hevc|h265|\d{3,4}p)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+const urlPlana = (u) => String(u || "").trim().replace(/\/+$/, "");
+
+/** Para cada canal, el primero que parece ser el mismo (misma señal o mismo nombre). */
+function duplicados(canales) {
+  const porUrl = new Map(), porNom = new Map(), out = new Map();
+  for (const c of canales) {
+    const u = urlPlana(c.url), n = plano(c.nombre);
+    const ya = porUrl.get(u) || (n && porNom.get(n));
+    if (ya) out.set(c.id, ya);
+    if (!porUrl.has(u)) porUrl.set(u, c);
+    if (n && !porNom.has(n)) porNom.set(n, c);
+  }
+  return out;
+}
+
+function logoCanal(c, tam = 36) {
+  const ini = esc(String(c.nombre || "?").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase());
+  const fondo = color(c.nombre);
+  const img = c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  return `<span class="logoc" style="width:${tam}px;height:${tam}px;border-radius:${Math.round(tam / 3.6)}px;background:${fondo};font-size:${Math.round(tam * 0.36)}px">${img || ini}</span>`;
+}
+
+function pillSenal(c) {
+  const [t, k] = c.senal === "ok" ? ["Señal OK", "ok"] : c.senal === "falla" ? ["No responde", "mal"] : ["Sin revisar", "off"];
+  return `<span class="pill ${k}" title="${esc(c.senal_detalle || "")}">${t}</span><small>${c.revisado ? esc(cuando(c.revisado)) : "nunca"}</small>`;
+}
+
+/** Arrastrar filas para cambiar el orden. [alSoltar] recibe los ids en el orden nuevo. */
+function arrastrable(cont, sel, alSoltar) {
+  let tomada = null;
+  for (const f of cont.querySelectorAll(sel)) {
+    f.draggable = true;
+    f.addEventListener("dragstart", (e) => { tomada = f; f.classList.add("arrastrando"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", f.dataset.id); });
+    f.addEventListener("dragend", () => { f.classList.remove("arrastrando"); for (const x of cont.querySelectorAll(sel)) x.classList.remove("antes", "despues"); tomada = null; });
+    f.addEventListener("dragover", (e) => {
+      if (!tomada || tomada === f) return;
+      e.preventDefault();
+      const r = f.getBoundingClientRect(), abajo = e.clientY > r.top + r.height / 2;
+      for (const x of cont.querySelectorAll(sel)) x.classList.remove("antes", "despues");
+      f.classList.add(abajo ? "despues" : "antes");
+    });
+    f.addEventListener("drop", (e) => {
+      if (!tomada || tomada === f) return;
+      e.preventDefault();
+      const abajo = f.classList.contains("despues");
+      f.classList.remove("antes", "despues");
+      f.parentNode.insertBefore(tomada, abajo ? f.nextSibling : f);
+      alSoltar([...cont.querySelectorAll(sel)].map((x) => x.dataset.id));
+    });
+  }
+}
+
+async function vistaCanales() {
+  const d = await pedir("/admin/api/canales");
+  const cs = d.canales;
+  const dups = duplicados(cs);
+  const res = {
+    total: cs.length, activos: cs.filter((c) => c.activo).length,
+    ok: cs.filter((c) => c.senal === "ok").length, falla: cs.filter((c) => c.senal === "falla").length,
+  };
+  const f = filtroCanales;
+  const ver = cs.filter((c) => (!f.q || plano(c.nombre).includes(plano(f.q)))
+    && (!f.cat || (f.cat === "-" ? !c.categoria_id : c.categoria_id === f.cat))
+    && (!f.estado || (f.estado === "activos" ? c.activo : !c.activo))
+    && (!f.senal || (f.senal === "sin" ? c.senal === "sin_revisar" : c.senal === f.senal)));
+  const filtrado = f.q || f.cat || f.estado || f.senal;
+  const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
+  armazon("canales", `
+    <div class="top canales"><div class="top-t"><h1>Canales</h1><div class="sub">Los canales de tu lista FitoTV. Lo que guardes aquí llega solo a las teles.</div></div>
+      <div class="chips"><a class="btn sec" href="#/canales/importar">${ico("upload", 17)}Importar M3U</a>
+        <a class="btn sec" href="/admin/api/canales/exportar" download>${ico("download", 17)}Exportar</a>
+        <a class="btn" href="#/canales/nuevo">${ico("plus", 18)}Agregar canal</a></div></div>
+    <div class="seis">
+      <div class="card stat"><span class="t">Canales</span><span class="num">${res.total}</span><small>en ${d.categorias.filter((c) => c.canales).length} categorías</small></div>
+      <div class="card stat"><span class="t">Activos</span><span class="num">${res.activos}</span><small>salen en la lista</small></div>
+      <div class="card stat"><span class="t">Inactivos</span><span class="num" style="color:var(--gris)">${res.total - res.activos}</span><small>no salen</small></div>
+      <div class="card stat"><span class="t">Señal OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la última prueba</small></div>
+      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>no respondieron</small></div>
+      <div class="card stat"><span class="t">Categorías</span><span class="num" style="color:var(--azul)">${d.categorias.length}</span><small><button class="link" id="admCats" type="button">Administrar ›</button></small></div>
+    </div>
+    <div class="aviso" style="flex-wrap:wrap">${ico("link", 18)}<span style="flex:1;min-width:240px;word-break:break-all">Tu lista: <b>${esc(d.lista.url.replace(/^https?:\/\//, ""))}</b>
+      ${d.lista.protegida ? ` · ${ico("lock", 14)} privada: solo con la llave` : " · cualquiera con la dirección la puede bajar"}</span>
+      <span class="chips"><button class="mini" id="copiarLista" type="button">${ico("copy", 15)}Copiar</button>
+      ${d.lista.protegida ? `<button class="mini" id="cambiarLlave" type="button">${ico("refresh", 15)}Cambiar llave</button><button class="mini" id="quitarLlave" type="button">Quitar llave</button>`
+        : `<button class="mini" id="proteger" type="button">${ico("lock", 15)}Hacerla privada</button>`}</span></div>
+    ${!cs.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay canales</b>
+      <span class="sub" style="margin:0">Empieza importando la lista que ya tienes en tu Worker: con vista previa antes de guardar.</span>
+      <a class="btn" href="#/canales/importar?actual=1">${ico("upload", 17)}Importar mi lista actual</a></div>` : `
+    <div class="filtros">
+      <input class="buscar" id="q" type="search" placeholder="Buscar por nombre" value="${esc(f.q)}" aria-label="Buscar canal por nombre">
+      <select id="fcat" aria-label="Categoría">${opc("", "Todas las categorías", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
+      <select id="fest" aria-label="Estado">${opc("", "Activos e inactivos", f.estado)}${opc("activos", "Solo activos", f.estado)}${opc("inactivos", "Solo inactivos", f.estado)}</select>
+      <select id="fsen" aria-label="Señal">${opc("", "Cualquier señal", f.senal)}${opc("ok", "Señal OK", f.senal)}${opc("falla", "Con fallas", f.senal)}${opc("sin", "Sin revisar", f.senal)}</select>
+      <button class="btn sec" id="probarTodos" type="button">${ico("pulse", 17)}Probar ${filtrado ? "estos" : "todos"}</button>
+    </div>
+    <div class="tabla canales" id="tablaCanales">
+      <div class="cab"><span></span><span>Canal</span><span>Categoría</span><span>País</span><span>Señal</span><span>Activo</span><span></span></div>
+      ${ver.map((c) => { const dup = dups.get(c.id); return `<div class="fila ${dup ? "dup" : ""}" data-id="${c.id}">
+        <span class="asa" title="Arrastra para cambiar el orden">${ico("grip", 16)}<b>${c.lugar}</b></span>
+        <span class="nomc">${logoCanal(c)}<span><b class="${c.activo ? "" : "apagado"}">${esc(c.nombre)}</b>
+          ${dup ? `<span class="dupn">${ico("info", 14)}Posible duplicado de ${esc(dup.nombre)} (${dup.lugar})</span>` : `<small>${esc(c.tvg_id || "sin TVG-ID")}</small>`}</span></span>
+        <span class="cat" title="${esc(c.categoria || "Sin categoría")}">${esc(c.categoria || "Sin categoría")}</span>
+        <span class="pais"><b>${esc(c.pais || "—")}</b></span>
+        <span class="sen" data-sen="${c.id}">${pillSenal(c)}</span>
+        <label class="switch" title="${c.activo ? "Sale en la lista" : "No sale en la lista"}"><input type="checkbox" data-activo="${c.id}" ${c.activo ? "checked" : ""} aria-label="Activo: ${esc(c.nombre)}"><span></span></label>
+        <span class="accs"><button class="mini" data-probar="${c.id}" type="button">${ico("pulse", 15)}Probar</button><a class="mini" href="#/canales/${c.id}" aria-label="Editar ${esc(c.nombre)}">${ico("edit", 15)}</a></span>
+      </div>`; }).join("") || `<div class="vacio">Ningún canal coincide con lo que buscas.</div>`}
+    </div>
+    <span class="nota">${filtrado ? "Con filtros puestos también puedes arrastrar: se reordenan entre los que ves." : "Arrastra un canal para cambiar su lugar en la lista. Salen agrupados por categoría, en el orden de las categorías."}</span>`}`);
+
+  $("#admCats").onclick = () => modalCategorias(d.categorias);
+  $("#copiarLista").onclick = () => copiar(d.lista.url);
+  const llave = (accion, texto) => pedir("/admin/api/canales/llave", "POST", { accion }).then((r) => { toast(texto); copiar(r.url); vistaCanales(); }, (e) => toast(e.message));
+  if ($("#proteger")) $("#proteger").onclick = () => modal(`<h2>¿Hacer privada tu lista?</h2>
+    <p class="sub" style="margin:0">Solo se podrá bajar con una llave secreta. Las teles de tus usuarios reciben la dirección nueva solas; la de ahora sigue sirviendo una hora mientras se ponen al día. Tu dirección nueva (con la llave) queda copiada para tus pruebas en VLC.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>${ico("lock", 16)}Hacerla privada</button></div>`,
+    (v, cerrar) => { v.querySelector("[data-no]").onclick = cerrar; v.querySelector("[data-si]").onclick = () => { cerrar(); llave("proteger", "Tu lista ya es privada"); }; });
+  if ($("#cambiarLlave")) $("#cambiarLlave").onclick = () => modal(`<h2>¿Cambiar la llave?</h2>
+    <p class="sub" style="margin:0">Sirve si alguien que no debe tiene tu dirección. Las teles de tus usuarios reciben la nueva solas; la anterior deja de servir en una hora.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Cambiar llave</button></div>`,
+    (v, cerrar) => { v.querySelector("[data-no]").onclick = cerrar; v.querySelector("[data-si]").onclick = () => { cerrar(); llave("cambiar", "Llave nueva lista"); }; });
+  if ($("#quitarLlave")) $("#quitarLlave").onclick = () => modal(`<h2>¿Quitar la llave?</h2>
+    <p class="sub" style="margin:0">Tu lista se podrá bajar otra vez con solo la dirección, sin llave.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Quitar llave</button></div>`,
+    (v, cerrar) => { v.querySelector("[data-no]").onclick = cerrar; v.querySelector("[data-si]").onclick = () => { cerrar(); llave("quitar", "Tu lista ya no pide llave"); }; });
+  if (!cs.length) return;
+
+  let espera;
+  $("#q").oninput = (e) => { clearTimeout(espera); espera = setTimeout(() => { f.q = e.target.value; vistaCanales().then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); };
+  $("#fcat").onchange = (e) => { f.cat = e.target.value; vistaCanales(); };
+  $("#fest").onchange = (e) => { f.estado = e.target.value; vistaCanales(); };
+  $("#fsen").onchange = (e) => { f.senal = e.target.value; vistaCanales(); };
+  for (const c of document.querySelectorAll("[data-activo]")) c.onchange = () =>
+    pedir(`/admin/api/canales/${c.dataset.activo}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en la lista" : "Ya no sale en la lista"); vistaCanales(); }, (e) => { c.checked = !c.checked; toast(e.message); });
+  const probar = async (ids, btn) => {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await pedir("/admin/api/canales/probar", "POST", { ids });
+      for (const x of r.resultados) {
+        const el = document.querySelector(`[data-sen="${x.id}"]`);
+        if (el) el.innerHTML = pillSenal({ senal: x.ok ? "ok" : "falla", senal_detalle: x.detalle, revisado: x.revisado });
+      }
+      return r.resultados;
+    } finally { if (btn) btn.disabled = false; }
+  };
+  for (const b of document.querySelectorAll("[data-probar]")) b.onclick = () => probar([b.dataset.probar], b).then((r) => toast(r[0].ok ? "La señal responde" : r[0].detalle), (e) => toast(e.message));
+  $("#probarTodos").onclick = async () => {
+    const b = $("#probarTodos"), ids = ver.map((c) => c.id);
+    b.disabled = true;
+    let hechos = 0, malos = 0;
+    try {
+      for (let i = 0; i < ids.length; i += 6) {
+        b.innerHTML = `${ico("pulse", 17)}Probando ${Math.min(i + 6, ids.length)} de ${ids.length}…`;
+        const r = await probar(ids.slice(i, i + 6));
+        hechos += r.length; malos += r.filter((x) => !x.ok).length;
+      }
+      toast(`Listo: ${hechos - malos} responden, ${malos} con fallas`);
+      vistaCanales();
+    } catch (e) { toast(e.message); b.disabled = false; b.innerHTML = `${ico("pulse", 17)}Probar ${filtrado ? "estos" : "todos"}`; }
+  };
+  arrastrable($("#tablaCanales"), ".fila[data-id]", (ids) =>
+    pedir("/admin/api/canales/orden", "POST", { ids }).then(() => { toast("Orden guardado"); vistaCanales(); }, (e) => toast(e.message)));
+}
+
+function modalCategorias(cats) {
+  const pintar = (v, lista) => {
+    v.querySelector(".cats").innerHTML = lista.map((c) => `<div class="renglon" data-id="${c.id}">
+      <span class="asa">${ico("grip", 16)}</span><b style="flex:1" data-nom="${c.id}">${esc(c.nombre)}</b>
+      <small style="width:90px">${c.canales} ${c.canales === 1 ? "canal" : "canales"}</small>
+      <button class="icono" data-ren="${c.id}" type="button" aria-label="Cambiar nombre de ${esc(c.nombre)}">${ico("edit", 17)}</button>
+      <button class="icono rojo" data-bor="${c.id}" type="button" ${c.canales ? `disabled title="Mueve sus canales a otra categoría primero"` : ""} aria-label="Borrar ${esc(c.nombre)}">${ico("trash", 17)}</button></div>`).join("");
+  };
+  modal(`<h2>Categorías</h2><p class="sub" style="margin:-6px 0 0">Son los grupos de la lista. Arrástralas para cambiar el orden en que salen en las teles.</p>
+    <div class="cats"></div>
+    <form id="nuevaCat" style="display:flex;gap:10px;align-items:flex-end"><label class="campo" style="flex:1">Nueva categoría<input name="nombre" maxlength="60" autocomplete="off"></label><button class="btn" type="submit">${ico("plus", 17)}Agregar</button></form>
+    <span class="ayuda">Para borrar una categoría, primero mueve sus canales a otra.</span>
+    <div class="acciones"><button class="btn sec" data-listo>Listo</button></div>`, (v, cerrar) => {
+    const recargarCats = async () => {
+      const d = await pedir("/admin/api/canales");
+      pintar(v, d.categorias); conectar(d.categorias);
+    };
+    const conectar = (lista) => {
+      for (const b of v.querySelectorAll("[data-bor]")) b.onclick = () => pedir(`/admin/api/categorias/${b.dataset.bor}`, "DELETE").then(() => { toast("Categoría borrada"); recargarCats(); }, (e) => toast(e.message));
+      for (const b of v.querySelectorAll("[data-ren]")) b.onclick = () => {
+        const nom = v.querySelector(`[data-nom="${b.dataset.ren}"]`);
+        const c = lista.find((x) => x.id === b.dataset.ren);
+        nom.outerHTML = `<input data-edit="${c.id}" value="${esc(c.nombre)}" maxlength="60" aria-label="Nombre de la categoría">`;
+        const inp = v.querySelector(`[data-edit="${c.id}"]`);
+        inp.focus(); inp.select();
+        const guardar = () => pedir(`/admin/api/categorias/${c.id}`, "PATCH", { nombre: inp.value }).then(() => { toast("Nombre guardado"); recargarCats(); }, (e) => toast(e.message));
+        inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); guardar(); } if (e.key === "Escape") { e.stopPropagation(); recargarCats(); } };
+        inp.onblur = guardar;
+      };
+      arrastrable(v.querySelector(".cats"), ".renglon[data-id]", (ids) => pedir("/admin/api/categorias/orden", "POST", { ids }).then(() => toast("Orden guardado"), (e) => toast(e.message)));
+    };
+    pintar(v, cats); conectar(cats);
+    v.querySelector("#nuevaCat").onsubmit = (e) => {
+      e.preventDefault();
+      const inp = e.target.nombre;
+      pedir("/admin/api/categorias", "POST", { nombre: inp.value }).then(() => { inp.value = ""; toast("Categoría agregada"); recargarCats(); }, (er) => toast(er.message));
+    };
+    v.querySelector("[data-listo]").onclick = () => { cerrar(); vistaCanales(); };
+  });
+}
+
+async function vistaCanal(id) {
+  const d = await pedir("/admin/api/canales");
+  const nuevo = id === "nuevo";
+  const c = nuevo ? { nombre: "", url: "", logo: "", categoria_id: d.categorias[0]?.id || "", tvg_id: "", pais: "MX", activo: true, origen: "", origen_nota: "", senal: "sin_revisar", lugar: d.canales.length + 1 }
+    : d.canales.find((x) => x.id === id);
+  if (!c) { toast("Ese canal ya no existe"); location.hash = "#/canales"; return; }
+  const st = { origen: c.origen || "", senal: c.senal, detalle: c.senal_detalle, revisado: c.revisado, activo: !!c.activo };
+  armazon("canales", `
+    <a class="link" href="#/canales" style="font-weight:600;color:var(--gris)">‹ Canales</a>
+    <div class="persona"><span id="logoGrande">${logoCanal(c, 56)}</span>
+      <div style="flex:1;min-width:200px"><h1 id="titulo">${esc(c.nombre || "Agregar canal")}</h1>
+        <div class="sub">${nuevo ? "Entra al final de la lista" : `Lugar ${c.lugar} en la lista · creado el ${esc(corta(c.creado))} · cambiado ${esc(cuando(c.cambiado))}`}</div></div>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:700">Activo <span class="switch"><input type="checkbox" id="activo" ${st.activo ? "checked" : ""}><span></span></span></label></div>
+    <form id="f" class="dos" novalidate>
+      <div class="col">
+        <div class="card" style="gap:16px">
+          <div class="fila2" style="grid-template-columns:1fr 250px"><label class="campo">Nombre<input name="nombre" required maxlength="120" value="${esc(c.nombre)}" autocomplete="off"></label>
+            <label class="campo">Categoría<select name="categoria_id">${d.categorias.map((x) => `<option value="${x.id}" ${x.id === c.categoria_id ? "selected" : ""}>${esc(x.nombre)}</option>`).join("")}<option value="" ${!c.categoria_id ? "selected" : ""}>Sin categoría</option></select></label></div>
+          <label class="campo">Señal (URL)<span style="display:flex;gap:8px"><input name="url" required inputmode="url" value="${esc(c.url)}" autocomplete="off" spellcheck="false" placeholder="https://…/master.m3u8"><button type="button" class="btn sec chico" id="probarUrl" style="height:46px">${ico("pulse", 16)}Probar</button></span></label>
+          <div id="resSenal" style="display:flex;align-items:center;gap:10px;margin-top:-6px;flex-wrap:wrap"></div>
+          <label class="campo">Logo (URL)<input name="logo" inputmode="url" value="${esc(c.logo)}" autocomplete="off" spellcheck="false" placeholder="https://…/logo.png"></label>
+          <div class="fila2" style="grid-template-columns:1fr 180px 140px">
+            <label class="campo">TVG-ID (para la guía)<input name="tvg_id" maxlength="120" value="${esc(c.tvg_id)}" autocomplete="off" spellcheck="false" placeholder="canalonce.mx"><span class="ayuda">Así la guía sabe qué programación ponerle.</span></label>
+            <label class="campo">País<input name="pais" maxlength="2" value="${esc(c.pais)}" list="paises" autocomplete="off" style="text-transform:uppercase" placeholder="MX"><datalist id="paises">${PAISES.map((p) => `<option value="${p}">`).join("")}</datalist></label>
+            <label class="campo">Lugar en la lista<input name="lugar" type="number" min="1" value="${c.lugar}"></label></div>
+        </div>
+        <div class="card" style="gap:14px"><span class="t" style="font-size:13.5px;color:#4A5785">Origen y autorización</span>
+          <div class="chips" id="origenes">${ORIGENES.map(([k, t]) => `<button type="button" class="chip ${st.origen === k ? "on" : ""}" data-origen="${k}" aria-pressed="${st.origen === k}">${t}</button>`).join("")}</div>
+          <textarea class="nota" name="origen_nota" maxlength="500" placeholder="De dónde sale la señal y por qué la puedes usar.">${esc(c.origen_nota || "")}</textarea>
+          <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la lista.</span></div>
+      </div>
+      <div class="col">
+        <div class="card"><span class="t">Así sale en la lista</span><div class="codigo" id="vista"></div></div>
+        ${nuevo ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Creado: ${esc(larga(c.creado))}, ${esc(hora(c.creado))}<br>Último cambio: ${esc(cuando(c.cambiado))}<br>Última prueba: ${c.revisado ? esc(cuando(c.revisado)) : "nunca"}</span></div>`}
+        <div class="error" id="error" role="alert"></div>
+        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nuevo ? "Agregar canal" : "Guardar cambios"}</button>
+        ${nuevo ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar canal</button></div>`}
+      </div>
+    </form>`);
+  const f = $("#f");
+  const catNombre = () => f.categoria_id.selectedOptions[0]?.textContent || "Otros";
+  const pintarSenal = () => {
+    $("#resSenal").innerHTML = st.senal === "sin_revisar" ? `<span class="ayuda">Todavía no se prueba esta señal.</span>`
+      : `${pillSenal({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda">${esc(st.detalle || "")}</span>`;
+  };
+  const pintarVista = () => {
+    const a = (s) => String(s || "").replace(/[\u0000-\u001f]+/g, " ").replace(/"/g, "'").trim();
+    const partes = [`tvg-id="${a(f.tvg_id.value)}"`, `tvg-name="${a(f.nombre.value)}"`];
+    if (f.logo.value.trim()) partes.push(`tvg-logo="${a(f.logo.value)}"`);
+    if (f.pais.value.trim()) partes.push(`tvg-country="${a(f.pais.value.toUpperCase())}"`);
+    partes.push(`group-title="${a(catNombre())}"`);
+    $("#vista").textContent = `#EXTINF:-1 ${partes.join(" ")},${f.nombre.value.trim()}\n${f.url.value.trim() || "https://…"}`;
+    $("#titulo").textContent = f.nombre.value.trim() || "Agregar canal";
+    $("#logoGrande").innerHTML = logoCanal({ nombre: f.nombre.value || "?", logo: f.logo.value.trim() }, 56);
+  };
+  f.addEventListener("input", (e) => {
+    if (e.target.name === "url" && st.senal !== "sin_revisar") { st.senal = "sin_revisar"; pintarSenal(); }
+    pintarVista();
+  });
+  f.categoria_id.onchange = pintarVista;
+  for (const b of document.querySelectorAll("[data-origen]")) b.onclick = () => {
+    st.origen = st.origen === b.dataset.origen ? "" : b.dataset.origen;
+    for (const x of document.querySelectorAll("[data-origen]")) { x.classList.toggle("on", x.dataset.origen === st.origen); x.setAttribute("aria-pressed", x.dataset.origen === st.origen); }
+  };
+  $("#probarUrl").onclick = async () => {
+    const b = $("#probarUrl");
+    b.disabled = true; b.innerHTML = `${ico("pulse", 16)}Probando…`;
+    try {
+      const r = await pedir("/admin/api/canales/probar-url", "POST", { url: f.url.value, id: nuevo ? null : id });
+      Object.assign(st, { senal: r.ok ? "ok" : "falla", detalle: r.detalle, revisado: r.revisado });
+      pintarSenal();
+    } catch (e) { toast(e.message); }
+    b.disabled = false; b.innerHTML = `${ico("pulse", 16)}Probar`;
+  };
+  if (!nuevo) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(c.nombre)}?</h2><p class="sub" style="margin:0">Deja de salir en la lista y se borra del catálogo. Si solo quieres quitarlo un tiempo, mejor apágalo con el interruptor de Activo.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = () => pedir(`/admin/api/canales/${id}`, "DELETE").then(() => { cerrar(); toast(`${c.nombre} se eliminó`); location.hash = "#/canales"; }, (e) => toast(e.message));
+  });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#error").textContent = "";
+    const datos = {
+      nombre: f.nombre.value, url: f.url.value, logo: f.logo.value, categoria_id: f.categoria_id.value || null,
+      tvg_id: f.tvg_id.value, pais: f.pais.value, activo: $("#activo").checked, origen: st.origen, origen_nota: f.origen_nota.value,
+    };
+    if (!datos.nombre.trim()) { $("#error").textContent = "Escribe el nombre del canal."; f.nombre.focus(); return; }
+    if (!/^https?:\/\/\S+$/i.test(datos.url.trim())) { $("#error").textContent = "La señal debe ser una dirección que empiece con http:// o https://."; f.url.focus(); return; }
+    const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+    try {
+      let cid = id;
+      if (nuevo) cid = (await pedir("/admin/api/canales", "POST", datos)).id;
+      const lugar = Number(f.lugar.value);
+      if (nuevo) { if (lugar && lugar !== c.lugar) await pedir(`/admin/api/canales/${cid}`, "PATCH", { lugar }); }
+      else await pedir(`/admin/api/canales/${cid}`, "PATCH", { ...datos, ...(lugar && lugar !== c.lugar ? { lugar } : {}) });
+      toast(nuevo ? "Canal agregado" : "Cambios guardados");
+      location.hash = "#/canales";
+    } catch (er) { $("#error").textContent = er.message; btn.disabled = false; }
+  });
+  pintarSenal(); pintarVista();
+}
+
+/** Lee un M3U en el navegador (así el servidor no gasta su tiempo en listas grandes). */
+function leerM3U(txt) {
+  const out = [];
+  let cur = null, grp = "";
+  const ATTR = /([A-Za-z0-9_-]+)\s*=\s*"([^"]*)"/g;
+  for (const crudo of txt.split(/\r?\n/)) {
+    const l = crudo.trim().replace(/^﻿/, "");
+    if (!l) continue;
+    if (/^#EXTINF/i.test(l)) {
+      const a = {};
+      for (const m of l.matchAll(ATTR)) a[m[1].toLowerCase()] = m[2];
+      let q = false, nombre = "";
+      for (let i = 0; i < l.length; i++) { if (l[i] === '"') q = !q; else if (l[i] === "," && !q) { nombre = l.slice(i + 1).trim(); break; } }
+      cur = { a, nombre }; grp = "";
+    } else if (/^#EXTGRP:/i.test(l)) grp = l.slice(8).trim();
+    else if (l.startsWith("#")) continue;
+    else {
+      const a = cur?.a || {};
+      out.push({
+        nombre: (cur?.nombre || a["tvg-name"] || "").slice(0, 120), url: /^https?:\/\//i.test(l) ? l : "",
+        logo: a["tvg-logo"] || "", tvg_id: a["tvg-id"] || "", grupo: a["group-title"] || grp || "",
+        pais: (a["tvg-country"] || (a["tvg-id"] || "").match(/\.([a-z]{2})(?:@|$)/i)?.[1] || "").slice(0, 2).toUpperCase(),
+        vod: /\/(movie|series)\//i.test(l) || /\.(mp4|mkv|avi|mov|m4v)(\?|$)/i.test(l) || /^(movie|series|vod)$/i.test(a["tvg-type"] || ""),
+      });
+      cur = null;
+    }
+  }
+  return out;
+}
+
+/** El grupo del M3U a una de tus categorías (por nombre o por palabras conocidas). */
+function categoriaPara(grupo, cats, porDefecto) {
+  const g = plano(grupo);
+  if (!g) return porDefecto;
+  const exacta = cats.find((c) => plano(c.nombre) === g);
+  if (exacta) return exacta.id;
+  const pistas = [["tv-abierta", /abierta|mexic|nacional|locales?\b/], ["noticias", /notici|news/], ["deportes", /deport|sport|futbol|soccer/],
+    ["infantiles", /infant|kids|ninos|cartoon|caricatura/], ["musica", /music/], ["documentales", /document|cultura/],
+    ["internacionales", /internac|international|world|mundo/], ["entretenimiento", /entreten|entertain|series|variedad/]];
+  for (const [id, re] of pistas) if (re.test(g) && cats.some((c) => c.id === id)) return id;
+  const parecida = cats.find((c) => plano(c.nombre).includes(g) || g.includes(plano(c.nombre)));
+  return parecida ? parecida.id : porDefecto;
+}
+
+async function vistaImportar() {
+  const d = await pedir("/admin/api/canales");
+  const actual = location.hash.includes("actual=1");
+  const st = { modo: "link", filas: [], origen: actual ? "otro" : "", nota: actual ? "Mi lista actual de FitoTV (Worker fitotv-playlist)" : "" };
+  const existentes = d.canales;
+  const yaUrl = new Set(existentes.map((c) => urlPlana(c.url)));
+  const yaNom = new Map(existentes.map((c) => [plano(c.nombre), c]));
+  const catDef = d.categorias.find((c) => c.id === "entretenimiento")?.id || d.categorias[0]?.id || "";
+  armazon("canales", `
+    <a class="link" href="#/canales" style="font-weight:600;color:var(--gris)">‹ Canales</a>
+    <h1>Importar canales de un M3U</h1>
+    <div class="card" style="gap:14px">
+      <div class="chips"><button type="button" class="chip on" data-modo="link">Desde un link</button><button type="button" class="chip" data-modo="archivo">Subir archivo .m3u</button></div>
+      <form id="fLink" style="display:flex;gap:10px;align-items:flex-end"><label class="campo" style="flex:1">Link de la lista<input name="url" inputmode="url" autocomplete="off" spellcheck="false" value="${actual ? esc(d.lista.url) : ""}" placeholder="https://…/canales.m3u"></label><button class="btn" type="submit" style="height:46px">Ver qué trae</button></form>
+      <label class="campo" id="fArchivo" hidden>Archivo .m3u<input type="file" accept=".m3u,.m3u8,audio/x-mpegurl,text/plain" style="padding:10px 14px"></label>
+      <div class="fila2"><label class="campo">Origen y autorización (para todos los que importes)<select id="origen"><option value="">Sin especificar</option>${ORIGENES.map(([k, t]) => `<option value="${k}" ${st.origen === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="campo">Si no trae categoría, ponerlos en<select id="catDef">${d.categorias.map((c) => `<option value="${c.id}" ${c.id === catDef ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label></div>
+      <label class="campo">Nota de origen (opcional)<input id="nota" maxlength="500" value="${esc(st.nota)}" placeholder="De dónde sale esta lista y por qué la puedes usar"></label>
+    </div>
+    <div id="previa"></div>`);
+  for (const b of document.querySelectorAll("[data-modo]")) b.onclick = () => {
+    st.modo = b.dataset.modo;
+    for (const x of document.querySelectorAll("[data-modo]")) x.classList.toggle("on", x === b);
+    $("#fLink").hidden = st.modo !== "link"; $("#fArchivo").hidden = st.modo !== "archivo";
+  };
+  const mostrar = (txt) => {
+    const leidos = leerM3U(txt);
+    const vod = leidos.filter((x) => x.vod).length;
+    const vistos = new Set();
+    st.filas = leidos.filter((x) => !x.vod).map((x, i) => {
+      const u = urlPlana(x.url);
+      let estado = "nuevo";
+      if (!x.url) estado = "sinurl";
+      else if (yaUrl.has(u) || yaNom.has(plano(x.nombre))) estado = "ya";
+      else if (vistos.has(u)) estado = "repetido";
+      if (u) vistos.add(u);
+      if (!x.nombre) x.nombre = "Sin nombre";
+      return { ...x, i, estado, sel: estado === "nuevo", cat: categoriaPara(x.grupo, d.categorias, $("#catDef").value) };
+    });
+    pintarPrevia(vod);
+  };
+  const pintarPrevia = (vod = 0) => {
+    const n = (e) => st.filas.filter((x) => x.estado === e).length;
+    const sel = st.filas.filter((x) => x.sel).length;
+    const PILL = { nuevo: ["Nuevo", "ok"], ya: ["Ya está en tus canales", "warn"], repetido: ["Repetido en esta lista", "warn"], sinurl: ["No trae dirección", "mal"] };
+    $("#previa").innerHTML = !st.filas.length ? `<div class="card"><span class="sub" style="margin:0">Esa lista no trae canales en vivo${vod ? ` (solo ${vod} películas o series, que no se importan aquí)` : ""}.</span></div>` : `
+      <div class="filtros" style="justify-content:space-between"><span><b>Encontré ${st.filas.length} canales</b> <span class="sub">· ${n("nuevo")} nuevos${n("ya") ? ` · ${n("ya")} ya los tienes (no se importan)` : ""}${n("repetido") ? ` · ${n("repetido")} repetidos` : ""}${n("sinurl") ? ` · ${n("sinurl")} sin dirección` : ""}${vod ? ` · ${vod} películas o series no se importan` : ""}</span></span>
+        <span class="chips"><button class="link" type="button" id="todosNuevos">Marcar todos los nuevos</button><button class="link" type="button" id="ninguno" style="color:var(--gris)">Ninguno</button></span></div>
+      <div class="tabla importar"><div class="cab"><span></span><span>Canal</span><span>Categoría</span><span>Qué pasa</span></div>
+        ${st.filas.slice(0, 1500).map((x) => `<div class="fila" data-i="${x.i}"><input type="checkbox" data-sel="${x.i}" ${x.sel ? "checked" : ""} ${x.estado === "sinurl" ? "disabled" : ""} aria-label="Importar ${esc(x.nombre)}">
+          <span class="nomc">${logoCanal(x, 30)}<span><b>${esc(x.nombre)}</b><small>${esc(x.grupo || "sin grupo")}${x.tvg_id ? " · " + esc(x.tvg_id) : ""}</small></span></span>
+          <select data-cat="${x.i}" aria-label="Categoría de ${esc(x.nombre)}">${d.categorias.map((c) => `<option value="${c.id}" ${c.id === x.cat ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}<option value="" ${!x.cat ? "selected" : ""}>Sin categoría</option></select>
+          <span><span class="pill ${PILL[x.estado][1]}">${PILL[x.estado][0]}</span></span></div>`).join("")}</div>
+      ${st.filas.length > 1500 ? `<span class="nota">Se muestran los primeros 1,500.</span>` : ""}
+      <div class="filtros" style="justify-content:flex-end"><span class="ayuda">Entran al final de la lista y activos. Sus señales no se prueban hasta que tú lo pidas.</span>
+        <a class="btn sec" href="#/canales">Cancelar</a><button class="btn" id="importar" type="button" ${sel ? "" : "disabled"}>Importar ${sel} ${sel === 1 ? "canal" : "canales"}</button></div>`;
+    if (!st.filas.length) return;
+    for (const c of document.querySelectorAll("[data-sel]")) c.onchange = () => { st.filas[c.dataset.sel].sel = c.checked; contar(); };
+    for (const s of document.querySelectorAll("[data-cat]")) s.onchange = () => { st.filas[s.dataset.cat].cat = s.value; };
+    $("#todosNuevos").onclick = () => { for (const x of st.filas) x.sel = x.estado === "nuevo"; pintarPrevia(vod); };
+    $("#ninguno").onclick = () => { for (const x of st.filas) x.sel = false; pintarPrevia(vod); };
+    $("#importar").onclick = importar;
+  };
+  const contar = () => { const sel = st.filas.filter((x) => x.sel).length; const b = $("#importar"); b.disabled = !sel; b.textContent = `Importar ${sel} ${sel === 1 ? "canal" : "canales"}`; };
+  const importar = async () => {
+    const b = $("#importar"), elegidos = st.filas.filter((x) => x.sel && x.url);
+    b.disabled = true;
+    let creados = 0;
+    try {
+      for (let i = 0; i < elegidos.length; i += 100) {
+        b.textContent = `Importando ${Math.min(i + 100, elegidos.length)} de ${elegidos.length}…`;
+        const r = await pedir("/admin/api/canales/lote", "POST", {
+          origen: $("#origen").value, origen_nota: $("#nota").value,
+          canales: elegidos.slice(i, i + 100).map((x) => ({ nombre: x.nombre, url: x.url, logo: x.logo, tvg_id: x.tvg_id, pais: x.pais, categoria_id: x.cat || null })),
+        });
+        creados += r.creados;
+      }
+      toast(`Listo: ${creados} ${creados === 1 ? "canal importado" : "canales importados"}`);
+      location.hash = "#/canales";
+    } catch (e) { toast(e.message); b.disabled = false; contar(); }
+  };
+  $("#fLink").onsubmit = async (e) => {
+    e.preventDefault();
+    const b = e.target.querySelector("button"); b.disabled = true; b.textContent = "Leyendo…";
+    try { mostrar((await pedir("/admin/api/canales/leer", "POST", { url: e.target.url.value })).texto); }
+    catch (er) { toast(er.message); }
+    b.disabled = false; b.textContent = "Ver qué trae";
+  };
+  $("#fArchivo input").onchange = async (e) => {
+    const a = e.target.files[0];
+    if (!a) return;
+    if (a.size > 3e6) { toast("El archivo es demasiado grande (máximo 3 MB)."); return; }
+    mostrar(await a.text());
+  };
+  $("#catDef").onchange = () => { if (st.filas.length) { for (const x of st.filas) x.cat = categoriaPara(x.grupo, d.categorias, $("#catDef").value); pintarPrevia(); } };
+  if (actual) $("#fLink").requestSubmit();
+}
+
 async function ruta() {
   const h = location.hash.replace(/^#\/?/, "") || "usuarios";
   const [s, id] = h.split("/");
@@ -647,6 +1166,9 @@ async function ruta() {
     if (s === "usuarios" && id === "nuevo") await vistaNuevo();
     else if (s === "usuarios" && id) await vistaUsuario(id);
     else if (s === "listas") await vistaListas();
+    else if (s === "canales" && id?.startsWith("importar")) await vistaImportar();
+    else if (s === "canales" && id) await vistaCanal(id);
+    else if (s === "canales") await vistaCanales();
     else if (s === "vigencias") await vistaVigencias();
     else if (s === "avisos") await vistaAvisos();
     else await vistaUsuarios();
