@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.fitotv.ui.AppViewModel
 import com.fitotv.ui.Root
 import com.fitotv.ui.components.LocalSounds
@@ -34,6 +36,14 @@ class MainActivity : ComponentActivity() {
         if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("guias")?.let { com.fitotv.data.EpgRepository.readyOverride = it }
         // Pruebas de la versión de lanzamiento: el servidor de FitoTV corriendo en la compu.
         if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("portal")?.let { (application as FitoApp).container.account.baseOverride = it }
+        // Pruebas en el emulador: reproducir todos los canales de la primera lista y anotar cuáles se ven.
+        if (com.fitotv.BuildConfig.DEBUG && intent?.getBooleanExtra("revisar", false) == true) {
+            val c = (application as FitoApp).container
+            lifecycleScope.launch {
+                val list = c.store.data.value.playlists.firstOrNull() ?: return@launch
+                com.fitotv.player.ChannelCheck.run(this@MainActivity, c.playlists.channels(list.id))
+            }
+        }
         setContent {
             val vm = appVm
             BoxWithConstraints(

@@ -57,6 +57,9 @@ jobs:
 
       - name: Recorrido con el control
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # Solo la prueba prueba-canales-reales la usa (nunca se escribe en el registro).
+          GUIA_LISTAS: ${{ startsWith(github.ref_name, 'prueba-canales-reales') && secrets.GUIA_LISTAS || '' }}
         with:
           api-level: 30
           target: android-tv
@@ -64,7 +67,7 @@ jobs:
           profile: tv_1080p
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: if [ "${GITHUB_REF_NAME#prueba-lanzamiento}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/lanzamiento.sh; elif [ "${GITHUB_REF_NAME#prueba-rediseno}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/rediseno.sh; elif [ "${GITHUB_REF_NAME#prueba-audio}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/sonido.sh; elif [ "${GITHUB_REF_NAME#prueba-funciones}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/funciones.sh; elif [ "${GITHUB_REF_NAME#prueba-tienda}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/tienda.sh; elif [ "${GITHUB_REF_NAME#prueba-canales}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/canales.sh; else bash .github/scripts/recorrido.sh && bash .github/scripts/sonido.sh && bash .github/scripts/funciones.sh && bash .github/scripts/lista-grande.sh; fi
+          script: if [ "${GITHUB_REF_NAME#prueba-lanzamiento}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/lanzamiento.sh; elif [ "${GITHUB_REF_NAME#prueba-rediseno}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/rediseno.sh; elif [ "${GITHUB_REF_NAME#prueba-audio}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/sonido.sh; elif [ "${GITHUB_REF_NAME#prueba-funciones}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/funciones.sh; elif [ "${GITHUB_REF_NAME#prueba-tienda}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/tienda.sh; elif [ "${GITHUB_REF_NAME#prueba-canales-reales}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/canales-reales.sh; elif [ "${GITHUB_REF_NAME#prueba-canales}" != "$GITHUB_REF_NAME" ]; then bash .github/scripts/canales.sh; else bash .github/scripts/recorrido.sh && bash .github/scripts/sonido.sh && bash .github/scripts/funciones.sh && bash .github/scripts/lista-grande.sh; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
