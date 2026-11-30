@@ -24,7 +24,7 @@ object ChannelCheck {
         live.forEachIndexed { i, ch ->
             val r = check(context, ch)
             Log.i(TAG, "REVISAR|$i|$r|${ch.group.replace('|', '/')}|${ch.name.replace('|', '/')}")
-            delay(1_000)
+            delay(2_000)
         }
         Log.i(TAG, "REVISAR|fin")
     }
@@ -38,7 +38,9 @@ object ChannelCheck {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
                 if (p.recoverAudio(error)) return
-                result = "error|${error.errorCodeName}|${httpCode(error) ?: ""}"
+                val code = httpCode(error)
+                val wait = if (code == 429) retryAfter(error) else ""
+                result = "error|${error.errorCodeName}|${code ?: ""}${if (wait.isNotEmpty()) " espera $wait s" else ""}"
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -65,6 +67,16 @@ object ChannelCheck {
             p.release()
         }
         return result ?: "?"
+    }
+
+    private fun retryAfter(e: PlaybackException): String {
+        var c: Throwable? = e.cause
+        repeat(5) {
+            val ex = c as? HttpDataSource.InvalidResponseCodeException
+            if (ex != null) return ex.headerFields.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull().orEmpty()
+            c = c?.cause
+        }
+        return ""
     }
 
     private fun httpCode(e: PlaybackException): Int? {

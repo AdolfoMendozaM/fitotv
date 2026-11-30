@@ -44,15 +44,20 @@ sleep 3
 
 # Se reinicia la app con la orden de revisar (lee la lista guardada, sin tocar la pantalla).
 adb shell am force-stop "$PKG"
+adb logcat -G 16M >/dev/null 2>&1 || true
 adb logcat -c
+# Se guarda todo lo que anota la revisión mientras pasa (el registro del emulador se llena y borra lo viejo).
+adb logcat -s FitoRevisar:I -v raw > /tmp/revisar-crudo.txt 2>/dev/null &
+LOGPID=$!
 adb shell am start -n "$PKG/com.fitotv.MainActivity" --ez revisar true >/dev/null
 inicio=$(date +%s)
 while true; do
   sleep 20
-  if adb logcat -d -s FitoRevisar:I | grep -q "REVISAR|fin"; then break; fi
-  if [ $(( $(date +%s) - inicio )) -gt 3000 ]; then echo "Se acabó el tiempo: resultado parcial" | tee -a "$R"; break; fi
+  if grep -q "REVISAR|fin" /tmp/revisar-crudo.txt; then break; fi
+  if [ $(( $(date +%s) - inicio )) -gt 3300 ]; then echo "Se acabó el tiempo: resultado parcial" | tee -a "$R"; break; fi
 done
-adb logcat -d -s FitoRevisar:I | grep -o "REVISAR|.*" | sed -E 's#[a-z]+://[^ |]+#<dir>#g' > "$OUT/revisar.txt"
+kill $LOGPID 2>/dev/null
+grep -o "REVISAR|.*" /tmp/revisar-crudo.txt | sed -E 's#[a-z]+://[^ |]+#<dir>#g' > "$OUT/revisar.txt"
 
 python3 - "$OUT/revisar.txt" >> "$R" <<'PY'
 import sys

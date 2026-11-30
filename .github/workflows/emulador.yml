@@ -12,7 +12,7 @@ jobs:
   smoke:
     name: Recorrido en Android TV
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@v4
 
