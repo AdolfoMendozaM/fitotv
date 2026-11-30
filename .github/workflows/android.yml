@@ -10,6 +10,9 @@ on:
       - ".github/workflows/hostinger.yml"
       - ".github/workflows/tienda.yml"
       - ".github/workflows/emulador.yml"
+      # El portal se publica aparte (portal.yml): cambiarlo no arma otra versión de la app.
+      - "portal/**"
+      - ".github/workflows/portal.yml"
       - ".github/workflows/guias.yml"
       - ".github/workflows/guia.yml"
       - ".github/tienda/**"
