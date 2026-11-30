@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Entrar a FitoTV en tu tele</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 80% 50% at 90% 0%,#1B3BB0 0%,transparent 60%),#0A1747;color:#F5F7FF;font:16px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;display:flex;justify-content:center;padding:28px 20px}
+main{width:min(420px,100%);display:flex;flex-direction:column;gap:18px}
+.marca{display:flex;align-items:center;gap:12px;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:22px}
+.logo{width:40px;height:40px;border-radius:12px;background:#2350E0;display:flex;align-items:center;justify-content:center}
+h1{margin:18px 0 0;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:34px;line-height:1.05;letter-spacing:-.5px}
+p{margin:0;color:#C8D2F5}
+label{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:700;color:#AEBBEB}
+input{height:56px;border-radius:16px;border:0;background:#12235F;color:#F5F7FF;padding:0 18px;font:600 18px 'Plus Jakarta Sans',sans-serif;width:100%}
+input:focus{outline:3px solid #9DB2FF}
+.codigo{letter-spacing:6px;text-transform:uppercase;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-weight:800;font-size:24px}
+button{height:56px;border-radius:28px;border:0;background:#F5F7FF;color:#0A1747;font:800 17px 'Plus Jakarta Sans',sans-serif;cursor:pointer;margin-top:6px}
+button:disabled{opacity:.6}
+button:focus-visible{outline:3px solid #9DB2FF;outline-offset:3px}
+.error{color:#FFB4A8;font-weight:700;min-height:1.5em}
+.listo{background:rgba(61,224,190,.14);color:#3DE0BE;border-radius:18px;padding:18px 20px;font-weight:700}
+small{color:#8D9AD0}
+</style>
+</head>
+<body>
+<main>
+  <div class="marca"><span class="logo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span>FitoTV</div>
+  <h1>Entra en tu tele</h1>
+  <p>Pon el usuario y la contraseña que te dio Fito. La tele se abre sola.</p>
+  <form id="f" novalidate>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <label id="lc">Código de la tele<input class="codigo" name="codigo" maxlength="7" autocomplete="off" autocapitalize="characters"></label>
+      <label>Usuario<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>Contraseña<input name="clave" type="password" autocomplete="current-password"></label>
+      <div class="error" id="error" role="alert"></div>
+      <button type="submit">Entrar en la tele</button>
+    </div>
+  </form>
+  <div class="listo" id="listo" hidden></div>
+  <small>¿No tienes cuenta? Pídesela a Fito.</small>
+</main>
+<script>
+const f = document.getElementById("f");
+const c = new URLSearchParams(location.search).get("c") || "";
+f.codigo.value = c.length === 6 ? c.slice(0, 3) + "-" + c.slice(3) : c;
+if (c) document.getElementById("lc").hidden = true;
+(c ? f.usuario : f.codigo).focus();
+f.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const err = document.getElementById("error");
+  err.textContent = "";
+  const codigo = f.codigo.value.replace(/[^a-z0-9]/gi, "").toUpperCase();
+  if (codigo.length !== 6) { err.textContent = "Escribe el código que aparece en la tele."; return; }
+  if (!f.usuario.value.trim() || !f.clave.value) { err.textContent = "Escribe tu usuario y tu contraseña."; return; }
+  const b = f.querySelector("button");
+  b.disabled = true;
+  try {
+    const res = await fetch(`/api/codigo/${codigo}/aprobar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ usuario: f.usuario.value.trim(), clave: f.clave.value }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || "No se pudo. Vuelve a intentar.");
+    f.hidden = true;
+    const l = document.getElementById("listo");
+    l.hidden = false;
+    l.textContent = `Listo, ${out.nombre.split(" ")[0]}. Tu tele ya se está abriendo.`;
+  } catch (er) {
+    err.textContent = er.message;
+    b.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

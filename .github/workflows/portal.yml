@@ -1,0 +1,78 @@
+name: Portal FitoTV
+
+# Publica el servidor de la versión de lanzamiento (cuentas, listas, perfiles y el portal de Fito)
+# en la cuenta de Cloudflare de Fito. Necesita estos secretos de GitHub (los guarda Fito):
+#   CLOUDFLARE_API_TOKEN  llave de Cloudflare con permiso para Workers y D1
+#   CLOUDFLARE_ACCOUNT_ID el id de su cuenta de Cloudflare
+#   PORTAL_CLAVE          la contraseña para entrar al portal
+# Y, cuando conecte WhatsApp Business: WA_TOKEN, WA_PHONE_ID (y WA_NUMERO, el número para mostrar).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, lanzamiento]
+    paths: ["portal/**", ".github/workflows/portal.yml"]
+
+concurrency:
+  group: portal
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar el portal
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ¿Ya están las llaves?
+        id: llaves
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Faltan CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID en los secretos: no se publica."
+            echo "listo=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "listo=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.llaves.outputs.listo == 'si'
+        with:
+          node-version: 22
+
+      - name: Base de datos
+        if: steps.llaves.outputs.listo == 'si'
+        working-directory: portal
+        run: |
+          npm install --no-audit --no-fund --loglevel=error
+          id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
+          if [ -z "$id" ]; then
+            npx wrangler d1 create fitotv >/dev/null
+            id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);console.log(l.find(x=>x.name==="fitotv").uuid)})')
+          fi
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          npx wrangler d1 migrations apply fitotv --remote
+
+      - name: Publicar
+        if: steps.llaves.outputs.listo == 'si'
+        working-directory: portal
+        env:
+          PORTAL_CLAVE: ${{ secrets.PORTAL_CLAVE }}
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          WA_NUMERO: ${{ secrets.WA_NUMERO }}
+        run: |
+          npx wrangler deploy
+          # La llave con que GitHub lee las listas para preparar las guías (sale de la de Cloudflare).
+          GUIA_TOKEN=$(printf '%s' "${CLOUDFLARE_API_TOKEN}guias" | sha256sum | cut -c1-40)
+          WA_VERIFICAR=$(printf '%s' "${CLOUDFLARE_API_TOKEN}whatsapp" | sha256sum | cut -c1-32)
+          for n in GUIA_TOKEN WA_VERIFICAR PORTAL_CLAVE WA_TOKEN WA_PHONE_ID WA_NUMERO; do
+            v="${!n}"
+            [ "$n" = PORTAL_CLAVE ] && n=ADMIN_CLAVE
+            if [ -n "$v" ]; then printf '%s' "$v" | npx wrangler secret put "$n" >/dev/null && echo "secreto $n listo"; fi
+          done
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result.subdomain))')
+          echo "Portal: https://fitotv-portal.$sub.workers.dev"
+          echo "### Portal publicado: https://fitotv-portal.$sub.workers.dev" >> "$GITHUB_STEP_SUMMARY"

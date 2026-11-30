@@ -1,0 +1,818 @@
+// FitoTV · servidor de la versión de lanzamiento (Cloudflare Workers + D1).
+// - La app: entrar (usuario y contraseña, o con el celular), su cuenta, sus listas y sus perfiles.
+// - El portal de Fito: usuarios, listas, vigencias y avisos por WhatsApp.
+// - Cada 15 minutos: recordatorios de vigencia, fin de las pruebas, avisos pendientes y revisar listas.
+
+import PORTAL from "./portal.html";
+import TELE from "./tele.html";
+
+const HORA = 3600_000;
+const DIA = 24 * HORA;
+const PRUEBA = HORA;
+const MAX_PERFILES = 6;
+
+// ---------------------------------------------------------------- avisos por WhatsApp
+
+// Cada aviso tiene su plantilla en WhatsApp (el texto se aprueba allá una vez, con los mismos huecos).
+export const AVISOS = {
+  bienvenida: {
+    titulo: "Bienvenida", cuando: "Al darlo de alta",
+    texto: (d) => `Hola ${d.nombre}, ya tienes FitoTV. Entra en tu tele con tu usuario ${d.usuario} y la contraseña ${d.clave}. ${d.acceso}. Guarda este número como FitoTV para recibir tus avisos.`,
+    huecos: (d) => [d.nombre, d.usuario, d.clave, d.acceso],
+  },
+  recordatorio: {
+    titulo: "Recordatorio", cuando: "7 días y 1 día antes de vencer",
+    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV vence el ${d.fecha}. Si quieres seguir, avísale a Fito.`,
+    huecos: (d) => [d.nombre, d.fecha],
+  },
+  renovacion: {
+    titulo: "Renovación", cuando: "Al extender su acceso",
+    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV se extendió hasta el ${d.fecha}.`,
+    huecos: (d) => [d.nombre, d.fecha],
+  },
+  pausa: {
+    titulo: "Pausa", cuando: "Al pausarlo",
+    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV quedó en pausa. Cualquier duda, con Fito.`,
+    huecos: (d) => [d.nombre],
+  },
+  reactivacion: {
+    titulo: "Reactivación", cuando: "Al quitarle la pausa",
+    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV ya está activo otra vez.`,
+    huecos: (d) => [d.nombre],
+  },
+  baja: {
+    titulo: "Baja", cuando: "Al darlo de baja",
+    texto: (d) => `Hola ${d.nombre}, tu cuenta de FitoTV se dio de baja. Gracias por ver con nosotros.`,
+    huecos: (d) => [d.nombre],
+  },
+  fin_prueba: {
+    titulo: "Fin de la prueba", cuando: "Cuando se acaba su hora de prueba",
+    texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV. Si te gustó, avísale a Fito.`,
+    huecos: (d) => [d.nombre],
+  },
+};
+
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "29 de diciembre de 2026", en hora de México. */
+export function fecha(ms) {
+  const d = new Date(ms - 6 * HORA);
+  return `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+}
+
+// ---------------------------------------------------------------- utilidades
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
+const err = (msg, status = 400) => json({ error: msg }, status);
+const html = (body) => new Response(body, {
+  headers: {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+  },
+});
+
+const enc = new TextEncoder();
+const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const randomToken = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+
+async function hashClave(clave, sal) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(clave), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(sal), iterations: 20000 }, key, 256);
+  return hex(bits);
+}
+
+/** Compara sin dar pistas por el tiempo que tarda. */
+function igual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+const PALABRAS = ["mora", "tigre", "luna", "nube", "piña", "mango", "rio", "sol", "faro", "lince", "coral", "cielo", "roca", "pino", "ola",
+  "lima", "trigo", "puma", "nido", "rayo", "menta", "cobre", "jade", "palma", "ciervo", "loro", "kiwi", "salsa", "tango", "cacao",
+  "fresa", "volcan", "brisa", "duna", "mapa", "cometa", "pera", "uva", "nopal", "maiz", "tuna", "colibri", "jaguar", "quetzal",
+  "ajolote", "canela", "vainilla", "chile", "limon", "coco"];
+
+function claveNueva() {
+  const r = crypto.getRandomValues(new Uint32Array(3));
+  const p = (i) => PALABRAS[r[i] % PALABRAS.length].normalize("NFD").replace(/[̀-ͯ]/g, "").replace("ñ", "n");
+  return `${p(0)}-${p(1)}-${String(r[2] % 900 + 100)}`;
+}
+
+/** "Ana Robles" → "ana.robles". */
+function usuarioDe(nombre) {
+  const base = nombre.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").split(".").slice(0, 2).join(".");
+  return base || "usuario";
+}
+
+/** Teléfono para WhatsApp: solo números y con lada de país (México si son 10). */
+function telefono(t) {
+  const d = String(t || "").replace(/\D/g, "");
+  if (d.length === 10) return "52" + d;
+  return d;
+}
+
+const CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function codigoTele() {
+  const r = crypto.getRandomValues(new Uint8Array(6));
+  return [...r].map((b) => CODIGO[b % CODIGO.length]).join("");
+}
+
+/** Suma meses o una hora a una fecha. */
+function sumar(desde, cuanto) {
+  if (cuanto === "prueba") return desde + PRUEBA;
+  const m = { "1m": 1, "3m": 3, "6m": 6, "9m": 9, "1a": 12 }[cuanto];
+  if (!m) throw new Error("Tiempo no válido");
+  const d = new Date(desde);
+  const dia = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + m);
+  if (d.getUTCDate() < dia) d.setUTCDate(0); // 31 de enero + 1 mes = 28 de febrero
+  return d.getTime();
+}
+
+/** Si puede ver y, si no, por qué. */
+export function acceso(u, now = Date.now()) {
+  if (u.estado === "baja") return { ok: false, motivo: "baja" };
+  if (u.estado === "pausado") return { ok: false, motivo: "pausado" };
+  if (u.prueba) {
+    if (!u.prueba_inicio) return { ok: true, prueba: true, hasta: null };
+    const fin = u.prueba_inicio + PRUEBA;
+    return fin > now ? { ok: true, prueba: true, hasta: fin } : { ok: false, motivo: "prueba_terminada", hasta: fin };
+  }
+  if (!u.vence || u.vence <= now) return { ok: false, motivo: "vencido", hasta: u.vence || null };
+  return { ok: true, hasta: u.vence };
+}
+
+async function body(req) {
+  try {
+    return await req.json();
+  } catch {
+    return {};
+  }
+}
+
+/** Máximo [n] intentos en 15 minutos por [clave]. */
+async function demasiados(env, clave, n = 10) {
+  const now = Date.now();
+  const row = await env.DB.prepare("SELECT cuantos, desde FROM intentos WHERE clave = ?").bind(clave).first();
+  if (!row || row.desde < now - 15 * 60_000) {
+    await env.DB.prepare("INSERT OR REPLACE INTO intentos (clave, cuantos, desde) VALUES (?, 1, ?)").bind(clave, now).run();
+    return false;
+  }
+  if (row.cuantos >= n) return true;
+  await env.DB.prepare("UPDATE intentos SET cuantos = cuantos + 1 WHERE clave = ?").bind(clave).run();
+  return false;
+}
+
+// ---------------------------------------------------------------- avisos
+
+async function avisosActivos(env) {
+  const rows = (await env.DB.prepare("SELECT tipo, activo FROM avisos_config").all()).results;
+  const out = {};
+  for (const t of Object.keys(AVISOS)) out[t] = true;
+  for (const r of rows) out[r.tipo] = !!r.activo;
+  return out;
+}
+
+/** Deja un aviso en la cola (una sola vez por [clave]). */
+async function avisar(env, u, tipo, datos, clave, cuando = Date.now()) {
+  if (!u.telefono || !u.avisos) return;
+  await env.DB.prepare("INSERT OR IGNORE INTO avisos (id, usuario_id, tipo, clave, datos, programado) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), u.id, tipo, clave, JSON.stringify(datos), cuando).run();
+}
+
+/** Ya mandada la bienvenida, no se guarda la contraseña en el aviso. */
+async function olvidarClave(env, avisoId) {
+  const a = await env.DB.prepare("SELECT datos FROM avisos WHERE id = ? AND tipo = 'bienvenida'").bind(avisoId).first();
+  if (!a) return;
+  const d = JSON.parse(a.datos);
+  if (!d.clave) return;
+  d.clave = "••••••";
+  await env.DB.prepare("UPDATE avisos SET datos = ? WHERE id = ?").bind(JSON.stringify(d), avisoId).run();
+}
+
+const waListo = (env) => !!(env.WA_TOKEN && env.WA_PHONE_ID);
+
+async function mandarWhatsApp(env, aviso, u) {
+  const tipo = AVISOS[aviso.tipo];
+  const datos = JSON.parse(aviso.datos);
+  const res = await fetch(`https://graph.facebook.com/v21.0/${env.WA_PHONE_ID}/messages`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${env.WA_TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: telefono(u.telefono),
+      type: "template",
+      template: {
+        name: `fitotv_${aviso.tipo}`,
+        language: { code: env.WA_IDIOMA || "es_MX" },
+        components: [{ type: "body", parameters: tipo.huecos(datos).map((t) => ({ type: "text", text: String(t) })) }],
+      },
+    }),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out?.error?.message || `WhatsApp respondió ${res.status}`);
+  return out?.messages?.[0]?.id || null;
+}
+
+async function mandarPendientes(env) {
+  const now = Date.now();
+  const activos = await avisosActivos(env);
+  const rows = (await env.DB.prepare(
+    "SELECT a.*, u.telefono, u.avisos, u.nombre FROM avisos a JOIN usuarios u ON u.id = a.usuario_id WHERE a.estado = 'pendiente' AND a.programado <= ? ORDER BY a.programado LIMIT 40",
+  ).bind(now).all()).results;
+  for (const a of rows) {
+    if (!activos[a.tipo]) {
+      await env.DB.prepare("UPDATE avisos SET estado = 'apagado' WHERE id = ?").bind(a.id).run();
+      continue;
+    }
+    if (!waListo(env)) continue; // se quedan pendientes; el portal ofrece mandarlos a mano
+    try {
+      const id = await mandarWhatsApp(env, a, a);
+      await env.DB.prepare("UPDATE avisos SET estado = 'enviado', enviado = ?, wa_id = ?, error = NULL WHERE id = ?").bind(Date.now(), id, a.id).run();
+      await olvidarClave(env, a.id);
+    } catch (e) {
+      await env.DB.prepare("UPDATE avisos SET estado = 'error', error = ? WHERE id = ?").bind(String(e.message).slice(0, 300), a.id).run();
+    }
+  }
+}
+
+// ---------------------------------------------------------------- listas
+
+/** Baja la lista y cuenta sus canales en vivo (sin guardarla). */
+async function revisarLista(env, l) {
+  let estado = "no responde";
+  let canales = 0;
+  try {
+    const res = await fetch(l.url, { headers: { "user-agent": "FitoTV/1.0 (Linux; Android TV)" }, cf: { cacheTtl: 0 } });
+    if (res.ok) {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let tail = "";
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+        const text = tail + dec.decode(value, { stream: true });
+        canales += (text.match(/#EXTINF/gi) || []).length;
+        tail = text.slice(-8);
+        canales -= (tail.match(/#EXTINF/gi) || []).length;
+        if (total > 40_000_000) break;
+      }
+      canales += (tail.match(/#EXTINF/gi) || []).length;
+      estado = canales > 0 ? "funciona" : "no responde";
+    }
+  } catch {
+    estado = "no responde";
+  }
+  await env.DB.prepare("UPDATE listas SET estado = ?, canales = ?, revisada = ? WHERE id = ?")
+    .bind(estado, canales || l.canales, Date.now(), l.id).run();
+  return { estado, canales };
+}
+
+// ---------------------------------------------------------------- la app
+
+async function teleDe(env, req) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return null;
+  const row = await env.DB.prepare(
+    "SELECT t.id AS tele_id, u.* FROM teles t JOIN usuarios u ON u.id = t.usuario_id WHERE t.token_hash = ?",
+  ).bind(await sha256(token)).first();
+  return row || null;
+}
+
+async function listasDe(env, u) {
+  const sql = u.todas_listas
+    ? "SELECT id, nombre, url FROM listas WHERE publicada = 1 ORDER BY orden, creada"
+    : "SELECT l.id, l.nombre, l.url FROM listas l JOIN usuario_listas ul ON ul.lista_id = l.id WHERE ul.usuario_id = ? AND l.publicada = 1 ORDER BY l.orden, l.creada";
+  const st = env.DB.prepare(sql);
+  return (await (u.todas_listas ? st : st.bind(u.id)).all()).results;
+}
+
+async function cuenta(env, u) {
+  const now = Date.now();
+  const a = acceso(u, now);
+  const perfiles = (await env.DB.prepare(
+    "SELECT id, nombre, avatar, infantil, lista_id, creado, cambiado, borrado FROM perfiles WHERE usuario_id = ? ORDER BY creado",
+  ).bind(u.id).all()).results.map((p) => ({ ...p, infantil: !!p.infantil, borrado: !!p.borrado }));
+  return {
+    ahora: now,
+    usuario: { nombre: u.nombre, usuario: u.usuario, cambiarClave: !!u.cambiar_clave },
+    acceso: a,
+    listas: a.ok ? await listasDe(env, u) : [],
+    perfiles,
+  };
+}
+
+/** Abre la sesión de una tele (revisa cuántas tiene ya). */
+async function abrirTele(env, u, tele) {
+  const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM teles WHERE usuario_id = ?").bind(u.id).first()).n;
+  if (n >= u.teles) {
+    // Si alguna lleva más de 60 días sin abrirse, se cierra sola para dejar lugar.
+    const vieja = await env.DB.prepare("SELECT id FROM teles WHERE usuario_id = ? AND vista < ? ORDER BY vista LIMIT 1")
+      .bind(u.id, Date.now() - 60 * DIA).first();
+    if (!vieja) return { error: `Tu cuenta ya está abierta en ${n} ${n === 1 ? "tele" : "teles"}. Pídele a Fito que cierre la de una que ya no uses.` };
+    await env.DB.prepare("DELETE FROM teles WHERE id = ?").bind(vieja.id).run();
+  }
+  const token = randomToken();
+  const now = Date.now();
+  await env.DB.prepare("INSERT INTO teles (id, usuario_id, token_hash, nombre, modelo, creada, vista) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(crypto.randomUUID(), u.id, await sha256(token), String(tele?.nombre || "Tele").slice(0, 40), String(tele?.modelo || "").slice(0, 60), now, now).run();
+  // La hora de prueba empieza cuando entra por primera vez.
+  if (u.prueba && !u.prueba_inicio) {
+    await env.DB.prepare("UPDATE usuarios SET prueba_inicio = ? WHERE id = ?").bind(now, u.id).run();
+    u.prueba_inicio = now;
+  }
+  return { token };
+}
+
+async function revisarClave(env, usuario, clave, ip) {
+  const nombre = String(usuario || "").trim().toLowerCase();
+  if (!nombre || !clave) return { error: "Escribe tu usuario y tu contraseña." };
+  if (await demasiados(env, "u:" + nombre) || await demasiados(env, "ip:" + ip, 30)) {
+    return { error: "Demasiados intentos. Espera unos minutos y vuelve a probar." };
+  }
+  const u = await env.DB.prepare("SELECT * FROM usuarios WHERE usuario = ?").bind(nombre).first();
+  if (!u || !igual(await hashClave(String(clave), u.clave_sal), u.clave_hash)) return { error: "El usuario o la contraseña no coinciden." };
+  if (u.estado === "baja") return { error: "Esta cuenta se dio de baja. Habla con Fito." };
+  return { u };
+}
+
+async function api(req, env, url, ip) {
+  const p = url.pathname;
+  const m = req.method;
+
+  if (p === "/api/entrar" && m === "POST") {
+    const b = await body(req);
+    const r = await revisarClave(env, b.usuario, b.clave, ip);
+    if (r.error) return err(r.error, 401);
+    const t = await abrirTele(env, r.u, b.tele);
+    if (t.error) return err(t.error, 409);
+    return json({ token: t.token, cuenta: await cuenta(env, r.u) });
+  }
+
+  if (p === "/api/codigo" && m === "POST") {
+    const b = await body(req);
+    if (await demasiados(env, "codigo:" + ip, 20)) return err("Demasiados intentos.", 429);
+    await env.DB.prepare("DELETE FROM codigos_tele WHERE creado < ?").bind(Date.now() - 15 * 60_000).run();
+    const codigo = codigoTele();
+    await env.DB.prepare("INSERT INTO codigos_tele (codigo, creado, nombre, modelo) VALUES (?, ?, ?, ?)")
+      .bind(codigo, Date.now(), String(b.tele?.nombre || "Tele").slice(0, 40), String(b.tele?.modelo || "").slice(0, 60)).run();
+    return json({ codigo: codigo.slice(0, 3) + "-" + codigo.slice(3), url: `${url.origin}/tele?c=${codigo}`, expira: Date.now() + 10 * 60_000 });
+  }
+
+  let mm = p.match(/^\/api\/codigo\/([A-Z0-9-]{6,7})$/i);
+  if (mm && m === "GET") {
+    const c = mm[1].replace("-", "").toUpperCase();
+    const row = await env.DB.prepare("SELECT * FROM codigos_tele WHERE codigo = ?").bind(c).first();
+    if (!row || row.creado < Date.now() - 10 * 60_000) return err("El código ya venció. Pide otro en la tele.", 410);
+    if (!row.token) return json({ listo: false });
+    await env.DB.prepare("DELETE FROM codigos_tele WHERE codigo = ?").bind(c).run();
+    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(row.usuario_id).first();
+    return json({ listo: true, token: row.token, cuenta: await cuenta(env, u) });
+  }
+
+  mm = p.match(/^\/api\/codigo\/([A-Z0-9-]{6,7})\/aprobar$/i);
+  if (mm && m === "POST") {
+    const c = mm[1].replace("-", "").toUpperCase();
+    const row = await env.DB.prepare("SELECT * FROM codigos_tele WHERE codigo = ?").bind(c).first();
+    if (!row || row.creado < Date.now() - 10 * 60_000) return err("Ese código ya no sirve. En la tele aparece uno nuevo: escanéalo otra vez.", 410);
+    const b = await body(req);
+    const r = await revisarClave(env, b.usuario, b.clave, ip);
+    if (r.error) return err(r.error, 401);
+    const t = await abrirTele(env, r.u, { nombre: row.nombre, modelo: row.modelo });
+    if (t.error) return err(t.error, 409);
+    await env.DB.prepare("UPDATE codigos_tele SET token = ?, usuario_id = ? WHERE codigo = ?").bind(t.token, r.u.id, c).run();
+    return json({ ok: true, nombre: r.u.nombre });
+  }
+
+  // Desde aquí, con la sesión de la tele.
+  const u = await teleDe(env, req);
+  if (!u) return err("La sesión de esta tele se cerró. Vuelve a entrar.", 401);
+  const now = Date.now();
+
+  if (p === "/api/cuenta" && m === "GET") {
+    await env.DB.prepare("UPDATE teles SET vista = ? WHERE id = ?").bind(now, u.tele_id).run();
+    if (u.prueba && !u.prueba_inicio) {
+      await env.DB.prepare("UPDATE usuarios SET prueba_inicio = ? WHERE id = ?").bind(now, u.id).run();
+      u.prueba_inicio = now;
+    }
+    return json(await cuenta(env, u));
+  }
+
+  if (p === "/api/viendo" && m === "POST") {
+    const b = await body(req);
+    const canal = String(b.canal || "").slice(0, 80);
+    await env.DB.prepare("UPDATE teles SET vista = ?, viendo = ?, viendo_desde = CASE WHEN viendo = ? THEN viendo_desde ELSE ? END WHERE id = ?")
+      .bind(now, canal, canal, canal ? now : null, u.tele_id).run();
+    return json({ ok: true, acceso: acceso(u, now) });
+  }
+
+  if (p === "/api/clave" && m === "POST") {
+    const b = await body(req);
+    const nueva = String(b.nueva || "");
+    if (nueva.length < 6) return err("La contraseña nueva necesita al menos 6 letras o números.");
+    if (!u.cambiar_clave && !igual(await hashClave(String(b.actual || ""), u.clave_sal), u.clave_hash)) return err("La contraseña de ahora no coincide.", 401);
+    const sal = randomToken();
+    await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 0 WHERE id = ?").bind(await hashClave(nueva, sal), sal, u.id).run();
+    for (const a of (await env.DB.prepare("SELECT id FROM avisos WHERE usuario_id = ? AND tipo = 'bienvenida'").bind(u.id).all()).results) await olvidarClave(env, a.id);
+    return json({ ok: true });
+  }
+
+  if (p === "/api/salir" && m === "POST") {
+    await env.DB.prepare("DELETE FROM teles WHERE id = ?").bind(u.tele_id).run();
+    return json({ ok: true });
+  }
+
+  mm = p.match(/^\/api\/perfiles\/([\w-]{1,64})$/);
+  if (mm && m === "PUT") {
+    const b = await body(req);
+    const id = mm[1];
+    const prev = await env.DB.prepare("SELECT usuario_id, cambiado FROM perfiles WHERE id = ?").bind(id).first();
+    if (prev && prev.usuario_id !== u.id) return err("Ese perfil no es de esta cuenta.", 403);
+    if (!prev) {
+      const n = (await env.DB.prepare("SELECT COUNT(*) AS n FROM perfiles WHERE usuario_id = ? AND borrado = 0").bind(u.id).first()).n;
+      if (n >= MAX_PERFILES) return err(`Cada cuenta puede tener hasta ${MAX_PERFILES} perfiles.`, 409);
+    }
+    const cambiado = Number(b.cambiado) || now;
+    if (prev && prev.cambiado > cambiado) return json({ ok: true, viejo: true });
+    await env.DB.prepare(
+      "INSERT INTO perfiles (id, usuario_id, nombre, avatar, infantil, lista_id, creado, cambiado, borrado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0) " +
+      "ON CONFLICT(id) DO UPDATE SET nombre = excluded.nombre, avatar = excluded.avatar, infantil = excluded.infantil, lista_id = excluded.lista_id, cambiado = excluded.cambiado, borrado = 0",
+    ).bind(id, u.id, String(b.nombre || "Perfil").slice(0, 30), String(b.avatar || "").slice(0, 40), b.infantil ? 1 : 0, b.lista_id || null, Number(b.creado) || now, cambiado).run();
+    return json({ ok: true });
+  }
+  if (mm && m === "DELETE") {
+    await env.DB.prepare("UPDATE perfiles SET borrado = 1, cambiado = ? WHERE id = ? AND usuario_id = ?").bind(now, mm[1], u.id).run();
+    await env.DB.prepare("DELETE FROM perfil_datos WHERE perfil_id = ?").bind(mm[1]).run();
+    return json({ ok: true });
+  }
+
+  mm = p.match(/^\/api\/perfiles\/([\w-]{1,64})\/datos$/);
+  if (mm) {
+    const own = await env.DB.prepare("SELECT 1 FROM perfiles WHERE id = ? AND usuario_id = ?").bind(mm[1], u.id).first();
+    if (!own) return err("Ese perfil no es de esta cuenta.", 404);
+    if (m === "GET") {
+      const row = await env.DB.prepare("SELECT datos, cambiado FROM perfil_datos WHERE perfil_id = ?").bind(mm[1]).first();
+      return json(row ? { datos: row.datos, cambiado: row.cambiado } : { datos: null, cambiado: 0 });
+    }
+    if (m === "PUT") {
+      const b = await body(req);
+      const datos = typeof b.datos === "string" ? b.datos : JSON.stringify(b.datos ?? {});
+      if (datos.length > 400_000) return err("Demasiados datos para un perfil.", 413);
+      const cambiado = Number(b.cambiado) || now;
+      await env.DB.prepare(
+        "INSERT INTO perfil_datos (perfil_id, datos, cambiado) VALUES (?, ?, ?) ON CONFLICT(perfil_id) DO UPDATE SET datos = excluded.datos, cambiado = excluded.cambiado WHERE excluded.cambiado >= perfil_datos.cambiado",
+      ).bind(mm[1], datos, cambiado).run();
+      return json({ ok: true });
+    }
+  }
+
+  return err("No encontrado", 404);
+}
+
+// ---------------------------------------------------------------- el portal de Fito
+
+const COOKIE = "fitotv_admin";
+
+async function esAdmin(env, req) {
+  const c = req.headers.get("cookie") || "";
+  const m = c.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
+  if (!m) return false;
+  const row = await env.DB.prepare("SELECT creada FROM sesiones_admin WHERE token_hash = ?").bind(await sha256(m[1])).first();
+  return !!row && row.creada > Date.now() - 30 * DIA;
+}
+
+function resumenUsuario(u, extra = {}) {
+  const a = acceso(u);
+  let estado = a.ok ? "activo" : a.motivo;
+  if (a.ok && a.prueba) estado = "prueba";
+  else if (a.ok && a.hasta && a.hasta - Date.now() < 7 * DIA) estado = "vence_pronto";
+  return {
+    id: u.id, nombre: u.nombre, usuario: u.usuario, telefono: u.telefono, avisos: !!u.avisos,
+    estado, acceso: a, vence: u.vence, prueba: !!u.prueba, prueba_inicio: u.prueba_inicio,
+    teles: u.teles, todas_listas: !!u.todas_listas, creado: u.creado, ...extra,
+  };
+}
+
+async function datosAviso(env, u, tipo, extra = {}) {
+  const a = acceso(u);
+  const d = { nombre: u.nombre.split(" ")[0], usuario: u.usuario, ...extra };
+  if (tipo === "bienvenida") {
+    d.acceso = u.prueba ? "Tienes una hora de prueba desde que entres" : `Tu acceso es hasta el ${fecha(u.vence)}`;
+  }
+  if (tipo === "renovacion" || tipo === "recordatorio") d.fecha = fecha(a.hasta || u.vence);
+  return d;
+}
+
+async function admin(req, env, url, ip) {
+  const p = url.pathname;
+  const m = req.method;
+
+  if (p === "/admin/api/entrar" && m === "POST") {
+    if (!env.ADMIN_CLAVE) return err("Falta guardar la contraseña del portal (ADMIN_CLAVE).", 500);
+    if (await demasiados(env, "admin:" + ip, 8)) return err("Demasiados intentos. Espera unos minutos.", 429);
+    const b = await body(req);
+    if (!igual(await sha256(String(b.clave || "")), await sha256(env.ADMIN_CLAVE))) return err("Esa no es la contraseña.", 401);
+    const token = randomToken();
+    await env.DB.prepare("INSERT INTO sesiones_admin (token_hash, creada) VALUES (?, ?)").bind(await sha256(token), Date.now()).run();
+    return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 86400}` });
+  }
+
+  if (!(await esAdmin(env, req))) return err("Entra otra vez al portal.", 401);
+  // Contra páginas ajenas que intenten mandar cosas al portal.
+  if (m !== "GET" && req.headers.get("x-fitotv") !== "1") return err("Petición no válida.", 403);
+  const now = Date.now();
+
+  if (p === "/admin/api/salir" && m === "POST") {
+    const c = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
+    if (c) await env.DB.prepare("DELETE FROM sesiones_admin WHERE token_hash = ?").bind(await sha256(c[1])).run();
+    return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
+  }
+
+  if (p === "/admin/api/inicio" && m === "GET") {
+    const usuarios = (await env.DB.prepare("SELECT * FROM usuarios ORDER BY creado DESC").all()).results;
+    const teles = (await env.DB.prepare("SELECT usuario_id, nombre, viendo, vista FROM teles").all()).results;
+    const sel = (await env.DB.prepare("SELECT usuario_id, lista_id FROM usuario_listas").all()).results;
+    const listas = (await env.DB.prepare("SELECT * FROM listas ORDER BY orden, creada").all()).results;
+    const out = usuarios.map((u) => {
+      const ts = teles.filter((t) => t.usuario_id === u.id);
+      const viendo = ts.filter((t) => t.viendo && t.vista > now - 3 * 60_000);
+      return resumenUsuario(u, {
+        conectadas: ts.length,
+        viendo: viendo.map((t) => t.nombre),
+        listas: u.todas_listas ? null : sel.filter((s) => s.usuario_id === u.id).map((s) => s.lista_id),
+      });
+    });
+    return json({ usuarios: out, listas, whatsapp: waListo(env), ahora: now });
+  }
+
+  if (p === "/admin/api/usuarios" && m === "POST") {
+    const b = await body(req);
+    const nombre = String(b.nombre || "").trim().slice(0, 60);
+    if (!nombre) return err("Escribe el nombre.");
+    let usuario = String(b.usuario || "").trim().toLowerCase().replace(/[^a-z0-9._-]/g, "") || usuarioDe(nombre);
+    if (await env.DB.prepare("SELECT 1 FROM usuarios WHERE usuario = ?").bind(usuario).first()) {
+      if (b.usuario) return err("Ese usuario ya existe. Escoge otro.", 409);
+      for (let i = 2; ; i++) {
+        if (!(await env.DB.prepare("SELECT 1 FROM usuarios WHERE usuario = ?").bind(usuario + i).first())) { usuario += i; break; }
+      }
+    }
+    const clave = String(b.clave || "").trim() || claveNueva();
+    const sal = randomToken();
+    const id = crypto.randomUUID();
+    const prueba = b.acceso === "prueba" ? 1 : 0;
+    const vence = prueba ? null : sumar(now, b.acceso || "1m");
+    const todas = b.listas === "todas" || !Array.isArray(b.listas) ? 1 : 0;
+    await env.DB.prepare(
+      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, teles, todas_listas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?)",
+    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, Number(b.teles) || 2, todas, now).run();
+    if (!todas) for (const l of b.listas) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(id, String(l)).run();
+    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
+    await avisar(env, u, "bienvenida", await datosAviso(env, u, "bienvenida", { clave }), `bienvenida-${id}`);
+    await mandarPendientes(env).catch(() => {});
+    return json({ id, usuario, clave });
+  }
+
+  let mm = p.match(/^\/admin\/api\/usuarios\/([\w-]+)$/);
+  if (mm && m === "GET") {
+    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
+    if (!u) return err("No existe ese usuario.", 404);
+    const teles = (await env.DB.prepare("SELECT id, nombre, modelo, creada, vista, viendo FROM teles WHERE usuario_id = ? ORDER BY vista DESC").bind(u.id).all()).results
+      .map((t) => ({ ...t, viendo: t.viendo && t.vista > now - 3 * 60_000 ? t.viendo : "" }));
+    const perfiles = (await env.DB.prepare("SELECT id, nombre, avatar, infantil FROM perfiles WHERE usuario_id = ? AND borrado = 0 ORDER BY creado").bind(u.id).all()).results;
+    const avisos = (await env.DB.prepare("SELECT id, tipo, datos, programado, estado, enviado, error FROM avisos WHERE usuario_id = ? ORDER BY programado DESC LIMIT 30").bind(u.id).all()).results
+      .map((a) => {
+        const d = JSON.parse(a.datos);
+        const texto = AVISOS[a.tipo]?.texto(d) || "";
+        return { ...a, datos: undefined, titulo: AVISOS[a.tipo]?.titulo || a.tipo, texto, manual: `https://wa.me/${telefono(u.telefono)}?text=${encodeURIComponent(texto)}` };
+      });
+    const listas = u.todas_listas ? null : (await env.DB.prepare("SELECT lista_id FROM usuario_listas WHERE usuario_id = ?").bind(u.id).all()).results.map((r) => r.lista_id);
+    // Los recordatorios que vienen.
+    const a = acceso(u);
+    const proximos = [];
+    if (a.ok && !a.prueba && a.hasta) for (const dias of [7, 1]) if (a.hasta - dias * DIA > now) proximos.push({ tipo: "recordatorio", titulo: "Recordatorio", programado: a.hasta - dias * DIA, estado: "programado", dias });
+    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, whatsapp: waListo(env) });
+  }
+
+  if (mm && m === "PATCH") {
+    const b = await body(req);
+    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
+    if (!u) return err("No existe ese usuario.", 404);
+    const nombre = b.nombre != null ? String(b.nombre).trim().slice(0, 60) || u.nombre : u.nombre;
+    await env.DB.prepare("UPDATE usuarios SET nombre = ?, telefono = ?, avisos = ?, teles = ? WHERE id = ?")
+      .bind(nombre, b.telefono != null ? telefono(b.telefono) : u.telefono, b.avisos != null ? (b.avisos ? 1 : 0) : u.avisos,
+        b.teles != null ? Math.max(1, Math.min(6, Number(b.teles) || u.teles)) : u.teles, u.id).run();
+    return json({ ok: true });
+  }
+
+  mm = p.match(/^\/admin\/api\/usuarios\/([\w-]+)\/(acceso|estado|listas|clave)$/);
+  if (mm && m === "POST") {
+    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
+    if (!u) return err("No existe ese usuario.", 404);
+    const b = await body(req);
+    const que = mm[2];
+
+    if (que === "acceso") {
+      const a = acceso(u, now);
+      if (b.suma === "prueba") {
+        if (a.ok && !a.prueba && a.hasta) {
+          await env.DB.prepare("UPDATE usuarios SET vence = ? WHERE id = ?").bind(a.hasta + PRUEBA, u.id).run();
+        } else {
+          await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = NULL, vence = NULL, estado = 'activo' WHERE id = ?").bind(u.id).run();
+        }
+      } else {
+        // Se suma a lo que ya tiene; si ya venció (o estaba a prueba), desde hoy.
+        const desde = a.ok && !a.prueba && a.hasta ? a.hasta : now;
+        const vence = sumar(desde, b.suma);
+        await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL WHERE id = ?").bind(vence, u.id).run();
+        const nu = { ...u, vence, prueba: 0 };
+        await avisar(env, nu, "renovacion", await datosAviso(env, nu, "renovacion"), `renovacion-${u.id}-${vence}`);
+        await mandarPendientes(env).catch(() => {});
+      }
+      return json({ ok: true });
+    }
+
+    if (que === "estado") {
+      const estado = String(b.estado);
+      if (!["activo", "pausado", "baja"].includes(estado)) return err("Estado no válido.");
+      if (estado === u.estado) return json({ ok: true });
+      await env.DB.prepare("UPDATE usuarios SET estado = ? WHERE id = ?").bind(estado, u.id).run();
+      const tipo = estado === "pausado" ? "pausa" : estado === "baja" ? "baja" : "reactivacion";
+      await avisar(env, u, tipo, await datosAviso(env, u, tipo), `${tipo}-${u.id}-${now}`);
+      if (estado === "baja") await env.DB.prepare("DELETE FROM teles WHERE usuario_id = ?").bind(u.id).run();
+      await mandarPendientes(env).catch(() => {});
+      return json({ ok: true });
+    }
+
+    if (que === "listas") {
+      const todas = b.todas ? 1 : 0;
+      await env.DB.prepare("UPDATE usuarios SET todas_listas = ? WHERE id = ?").bind(todas, u.id).run();
+      await env.DB.prepare("DELETE FROM usuario_listas WHERE usuario_id = ?").bind(u.id).run();
+      if (!todas) for (const l of b.listas || []) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(u.id, String(l)).run();
+      return json({ ok: true });
+    }
+
+    if (que === "clave") {
+      const clave = claveNueva();
+      const sal = randomToken();
+      await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 1 WHERE id = ?").bind(await hashClave(clave, sal), sal, u.id).run();
+      await env.DB.prepare("DELETE FROM teles WHERE usuario_id = ?").bind(u.id).run();
+      return json({ clave, mensaje: `Hola ${u.nombre.split(" ")[0]}, tu nueva contraseña de FitoTV es ${clave}. Tu usuario sigue siendo ${u.usuario}.`, telefono: telefono(u.telefono) });
+    }
+  }
+
+  mm = p.match(/^\/admin\/api\/teles\/([\w-]+)$/);
+  if (mm && m === "DELETE") {
+    await env.DB.prepare("DELETE FROM teles WHERE id = ?").bind(mm[1]).run();
+    return json({ ok: true });
+  }
+
+  if (p === "/admin/api/listas" && m === "POST") {
+    const b = await body(req);
+    const nombre = String(b.nombre || "").trim().slice(0, 60);
+    const link = String(b.url || "").trim();
+    if (!nombre || !/^https?:\/\//i.test(link)) return err("Pon un nombre y un link que empiece con http.");
+    const id = crypto.randomUUID();
+    const orden = (await env.DB.prepare("SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM listas").first()).o;
+    await env.DB.prepare("INSERT INTO listas (id, nombre, url, publicada, orden, creada) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, nombre, link, b.publicada === false ? 0 : 1, orden, now).run();
+    const r = await revisarLista(env, { id, url: link, canales: 0 });
+    return json({ id, ...r });
+  }
+
+  mm = p.match(/^\/admin\/api\/listas\/([\w-]+)$/);
+  if (mm && m === "PATCH") {
+    const b = await body(req);
+    const l = await env.DB.prepare("SELECT * FROM listas WHERE id = ?").bind(mm[1]).first();
+    if (!l) return err("No existe esa lista.", 404);
+    const link = b.url != null ? String(b.url).trim() : l.url;
+    if (!/^https?:\/\//i.test(link)) return err("El link debe empezar con http.");
+    await env.DB.prepare("UPDATE listas SET nombre = ?, url = ?, publicada = ? WHERE id = ?")
+      .bind(b.nombre != null ? String(b.nombre).trim().slice(0, 60) || l.nombre : l.nombre, link, b.publicada != null ? (b.publicada ? 1 : 0) : l.publicada, l.id).run();
+    if (link !== l.url) await revisarLista(env, { ...l, url: link });
+    return json({ ok: true });
+  }
+  if (mm && m === "DELETE") {
+    await env.DB.prepare("DELETE FROM listas WHERE id = ?").bind(mm[1]).run();
+    await env.DB.prepare("DELETE FROM usuario_listas WHERE lista_id = ?").bind(mm[1]).run();
+    return json({ ok: true });
+  }
+  mm = p.match(/^\/admin\/api\/listas\/([\w-]+)\/revisar$/);
+  if (mm && m === "POST") {
+    const l = await env.DB.prepare("SELECT * FROM listas WHERE id = ?").bind(mm[1]).first();
+    if (!l) return err("No existe esa lista.", 404);
+    return json(await revisarLista(env, l));
+  }
+
+  if (p === "/admin/api/avisos" && m === "GET") {
+    const activos = await avisosActivos(env);
+    const desde = now - 30 * DIA;
+    const mes = (await env.DB.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado IN ('enviado', 'leido') AND enviado > ?").bind(desde).first()).n;
+    const pendientes = (await env.DB.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado = 'pendiente'").first()).n;
+    const ejemplo = { nombre: "Ana", usuario: "ana.robles", clave: "mora-tigre-421", acceso: "Tu acceso es hasta el 31 de diciembre de 2026", fecha: "31 de diciembre de 2026" };
+    return json({
+      whatsapp: waListo(env),
+      numero: env.WA_NUMERO || "",
+      mes, pendientes,
+      tipos: Object.entries(AVISOS).map(([tipo, a]) => ({ tipo, titulo: a.titulo, cuando: a.cuando, activo: activos[tipo], ejemplo: a.texto(ejemplo), plantilla: `fitotv_${tipo}` })),
+    });
+  }
+  mm = p.match(/^\/admin\/api\/avisos\/(\w+)$/);
+  if (mm && m === "PATCH" && AVISOS[mm[1]]) {
+    const b = await body(req);
+    await env.DB.prepare("INSERT INTO avisos_config (tipo, activo) VALUES (?, ?) ON CONFLICT(tipo) DO UPDATE SET activo = excluded.activo")
+      .bind(mm[1], b.activo ? 1 : 0).run();
+    return json({ ok: true });
+  }
+  mm = p.match(/^\/admin\/api\/avisos\/([\w-]+)\/hecho$/);
+  if (mm && m === "POST") {
+    // Lo mandaste tú desde tu WhatsApp.
+    await env.DB.prepare("UPDATE avisos SET estado = 'enviado', enviado = ?, error = NULL WHERE id = ?").bind(now, mm[1]).run();
+    await olvidarClave(env, mm[1]);
+    return json({ ok: true });
+  }
+
+  return err("No encontrado", 404);
+}
+
+// GitHub prepara las guías de estas listas (ver .github/scripts/guias_listas.py).
+async function listasParaGuias(req, env) {
+  const auth = req.headers.get("authorization") || "";
+  if (!env.GUIA_TOKEN || !igual(auth, `Bearer ${env.GUIA_TOKEN}`)) return err("No autorizado", 401);
+  const rows = (await env.DB.prepare("SELECT url FROM listas WHERE publicada = 1").all()).results;
+  return new Response(rows.map((r) => r.url).join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
+
+// Estados de los mensajes de WhatsApp (entregado, leído).
+async function webhook(req, env, url) {
+  if (req.method === "GET") {
+    const ok = env.WA_VERIFICAR && url.searchParams.get("hub.verify_token") === env.WA_VERIFICAR;
+    return ok ? new Response(url.searchParams.get("hub.challenge") || "") : new Response("no", { status: 403 });
+  }
+  const b = await body(req);
+  for (const e of b.entry || []) for (const c of e.changes || []) for (const s of c.value?.statuses || []) {
+    const estado = s.status === "read" ? "leido" : s.status === "failed" ? "error" : null;
+    if (estado) await env.DB.prepare("UPDATE avisos SET estado = ?, error = ? WHERE wa_id = ?").bind(estado, s.errors?.[0]?.title || null, s.id).run();
+  }
+  return json({ ok: true });
+}
+
+// ---------------------------------------------------------------- cada 15 minutos
+
+export async function tareas(env, now = Date.now()) {
+  // Recordatorios 7 días y 1 día antes de vencer.
+  const porVencer = (await env.DB.prepare("SELECT * FROM usuarios WHERE estado = 'activo' AND prueba = 0 AND vence > ? AND vence <= ?")
+    .bind(now, now + 7 * DIA).all()).results;
+  for (const u of porVencer) {
+    for (const dias of [7, 1]) {
+      if (u.vence - now <= dias * DIA && u.vence - now > (dias === 7 ? 1 : 0) * DIA) {
+        await avisar(env, u, "recordatorio", await datosAviso(env, u, "recordatorio"), `recordatorio-${dias}-${u.id}-${u.vence}`);
+      }
+    }
+  }
+  // Pruebas que ya terminaron.
+  const pruebas = (await env.DB.prepare("SELECT * FROM usuarios WHERE estado = 'activo' AND prueba = 1 AND prueba_inicio IS NOT NULL AND prueba_inicio <= ?")
+    .bind(now - PRUEBA).all()).results;
+  for (const u of pruebas) await avisar(env, u, "fin_prueba", await datosAviso(env, u, "fin_prueba"), `fin_prueba-${u.id}-${u.prueba_inicio}`);
+
+  await mandarPendientes(env);
+
+  // Revisar las listas cada 4 horas (unas cuantas por vuelta).
+  const listas = (await env.DB.prepare("SELECT * FROM listas WHERE revisada IS NULL OR revisada < ? ORDER BY revisada LIMIT 3").bind(now - 4 * HORA).all()).results;
+  for (const l of listas) await revisarLista(env, l);
+
+  await env.DB.prepare("DELETE FROM intentos WHERE desde < ?").bind(now - DIA).run();
+  await env.DB.prepare("DELETE FROM codigos_tele WHERE creado < ?").bind(now - HORA).run();
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const ip = req.headers.get("cf-connecting-ip") || "local";
+    try {
+      if (url.pathname.startsWith("/api/")) return await api(req, env, url, ip);
+      if (url.pathname.startsWith("/admin/api/")) return await admin(req, env, url, ip);
+      if (url.pathname === "/guias/listas.txt") return await listasParaGuias(req, env);
+      if (url.pathname === "/whatsapp") return await webhook(req, env, url);
+      if (url.pathname === "/tele") return html(TELE);
+      if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);
+      return new Response("No encontrado", { status: 404 });
+    } catch (e) {
+      console.error(e);
+      return err("Algo falló en el servidor. Vuelve a intentar.", 500);
+    }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(tareas(env));
+  },
+};
