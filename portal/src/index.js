@@ -253,11 +253,25 @@ async function mandarPendientes(env) {
 // ---------------------------------------------------------------- listas
 
 /** Baja la lista y cuenta sus canales en vivo (sin guardarla). */
+/**
+ * Pide una lista. Las de nuestro Worker fitotv-playlist van por el Service Binding PLAYLIST:
+ * un Worker no puede pedirle a otro de la misma cuenta por su dirección workers.dev.
+ * Las demás listas, como siempre.
+ */
+function pedirLista(env, url) {
+  const headers = { "user-agent": "FitoTV/1.0 (Linux; Android TV)" };
+  try {
+    const h = new URL(url).hostname;
+    if (env.PLAYLIST && h.startsWith("fitotv-playlist.") && h.endsWith(".workers.dev")) return env.PLAYLIST.fetch(new Request(url, { headers }));
+  } catch {}
+  return fetch(url, { headers, cf: { cacheTtl: 0 } });
+}
+
 async function revisarLista(env, l) {
   let estado = "no responde";
   let canales = 0;
   try {
-    const res = await fetch(l.url, { headers: { "user-agent": "FitoTV/1.0 (Linux; Android TV)" }, cf: { cacheTtl: 0 } });
+    const res = await pedirLista(env, l.url);
     if (res.ok) {
       const reader = res.body.getReader();
       const dec = new TextDecoder();

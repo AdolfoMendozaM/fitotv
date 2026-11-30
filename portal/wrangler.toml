@@ -16,6 +16,11 @@ database_name = "fitotv"
 database_id = "00000000-0000-0000-0000-000000000000"  # lo cambia el flujo de GitHub al publicar
 migrations_dir = "migrations"
 
+# Las listas que arma nuestro Worker fitotv-playlist se piden por aquí (ver pedirLista en src/index.js).
+[[services]]
+binding = "PLAYLIST"
+service = "fitotv-playlist"
+
 [triggers]
 crons = ["*/15 * * * *"]
 
