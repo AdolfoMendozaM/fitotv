@@ -47,6 +47,8 @@ US_GUIDE = "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.
 COUNTRY_GUIDES = [
     ("mx", "MX1"), ("ar", "AR1"), ("cl", "CL1"), ("co", "CO1"), ("pe", "PE1"), ("ec", "EC1"),
     ("es", "ES1"), ("uy", "UY1"), ("cr", "CR1"), ("pa", "PA1"), ("do", "DO1"), ("sv", "SV1"),
+    # Aquí (no en la tele) también se revisan Brasil y Países Bajos: las listas traen Premiere, Sportv y ESPN NL.
+    ("br", "BR1"), ("nl", "NL1"),
 ]
 
 # ---------------------------------------------------------------- nombres (como en EpgNames.kt)
