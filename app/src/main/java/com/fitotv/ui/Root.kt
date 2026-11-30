@@ -60,6 +60,9 @@ fun Root(vm: AppViewModel) {
             saved.SaveableStateProvider(screenKey(s)) {
             when (s) {
                 Screen.Splash -> SplashScreen(vm)
+                Screen.Login -> com.fitotv.ui.screens.LoginScreen(vm)
+                Screen.NoAccess -> com.fitotv.ui.screens.NoAccessScreen(vm)
+                Screen.NewPassword -> com.fitotv.ui.screens.NewPasswordScreen(vm)
                 Screen.Tutorial -> TutorialScreen(vm)
                 is Screen.CreateProfile -> CreateProfileScreen(vm, s)
                 is Screen.AddList -> AddListScreen(vm, s)
@@ -69,7 +72,7 @@ fun Root(vm: AppViewModel) {
                 Screen.Tv -> com.fitotv.ui.screens.TvScreen(vm)
                 Screen.Recents -> com.fitotv.ui.screens.RecentsScreen(vm)
                 Screen.Guide -> GuideScreen(vm)
-                Screen.Lists -> ListsScreen(vm)
+                Screen.Lists -> if (vm.lanzamiento) com.fitotv.ui.screens.AccountListsScreen(vm) else ListsScreen(vm)
                 Screen.Groups -> GroupsScreen(vm)
                 is Screen.Catalog -> CatalogScreen(vm, s)
                 Screen.Search -> SearchScreen(vm)

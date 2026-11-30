@@ -684,7 +684,12 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow("Animaciones", "Movimientos suaves al cambiar de sección y abrir canales. Apágalas si tu tele es lenta", onClick = { vm.setAnimations(!d.settings.animations) }) {
                 Switch(d.settings.animations)
             }
-            SettingRow("Mis listas", "${vm.listsOf(d).size} de ${profile?.name ?: "este perfil"}", onClick = { vm.go(Screen.Lists) }) {
+            if (vm.lanzamiento) {
+                val c = vm.cuenta
+                SettingRow("Tu cuenta y tus listas", listOfNotNull(c?.usuario?.usuario, accesoTexto(c?.acceso)).joinToString(" · "), onClick = { vm.go(Screen.Lists) }) {
+                    T("Abrir", size = 16.sp, color = Fc.Muted)
+                }
+            } else SettingRow("Mis listas", "${vm.listsOf(d).size} de ${profile?.name ?: "este perfil"}", onClick = { vm.go(Screen.Lists) }) {
                 T("Abrir", size = 16.sp, color = Fc.Muted)
             }
             if (list != null && vm.hasAccountInfo(list)) {

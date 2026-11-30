@@ -177,6 +177,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         vm.sounds.play(Sfx.TICK)
     }
 
+    // Versión de lanzamiento: el portal de Fito ve qué tele está viendo qué (y la tele sabe si se acabó su acceso).
+    LaunchedEffect(current?.id) { vm.watching(current?.name) }
+    DisposableEffect(Unit) { onDispose { vm.watching(null) } }
+
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {

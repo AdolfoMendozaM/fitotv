@@ -35,6 +35,12 @@ import java.util.Locale
 
 sealed interface Screen {
     data object Splash : Screen
+    /** Versión de lanzamiento: entrar con usuario y contraseña (o con el celular). */
+    data object Login : Screen
+    /** Versión de lanzamiento: el acceso venció, está en pausa o se dio de baja. */
+    data object NoAccess : Screen
+    /** Versión de lanzamiento: cambiar la contraseña que dio Fito por una propia. */
+    data object NewPassword : Screen
     data object Tutorial : Screen
     data class CreateProfile(val firstTime: Boolean, val editId: String? = null) : Screen
     data class AddList(val firstTime: Boolean, val editId: String? = null) : Screen
@@ -174,6 +180,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Al volver a FitoTV (del instalador, de Ajustes del sistema o de otra app). */
     fun onAppResumed() {
+        syncAccount()
         if (profileId == null) return
         if (update != null) {
             if (updateProgress == null) updatePrompt = true
@@ -236,7 +243,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun profileData(d: AppData = data.value): ProfileData = d.profileData[profileId] ?: ProfileData()
 
     fun listsOf(d: AppData = data.value, pid: String? = profileId): List<Playlist> =
-        d.playlists.filter { it.profileId == pid }.sortedBy { it.addedAt }
+        d.playlists.filter { it.profileId == pid || it.profileId == SHARED }.sortedBy { it.addedAt }
 
     fun activeList(d: AppData = data.value): Playlist? {
         val p = profile(d) ?: return null
@@ -246,6 +253,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startSession(id: String) {
         profileId = id
+        if (lanzamiento) viewModelScope.launch { pullData(id) }
         checkUpdate()
         store.update { it.copy(settings = it.settings.copy(lastProfileId = id)) }
         viewModelScope.launch {
@@ -378,7 +386,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshActive(quietWhenSame: Boolean = false) {
         val list = activeList() ?: return
         viewModelScope.launch {
-            when (val r = repo.refresh(list)) {
+            // Una lista que todavía no se baja (las de la cuenta, la primera vez): se ve cargando, no vacía.
+            val firstTime = lib.all.isEmpty()
+            if (firstTime) loading = true
+            val r = try { repo.refresh(list) } finally { if (firstTime) loading = false }
+            when (r) {
                 is RefreshResult.Ok -> {
                     if (r.remap.isNotEmpty()) keepFavoritesAndRecents(list.id, r.remap)
                     if (activeList()?.id != list.id) return@launch
@@ -682,6 +694,266 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ----- Cuenta (versión de lanzamiento) -----
+
+    val lanzamiento: Boolean = com.fitotv.BuildConfig.LANZAMIENTO
+    val account = container.account
+
+    /** Lo último que dijo el servidor de la cuenta de esta tele. */
+    var cuenta by mutableStateOf(if (lanzamiento) account.cached else null)
+        private set
+
+    /** Si eligió "Ahora no" al cambiar la contraseña, no se vuelve a pedir hasta que abra otra vez. */
+    var passwordLater = false
+
+    private val profileJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+    /** A dónde ir después de la pantalla de carga. */
+    suspend fun nextAfterSplash(): Screen {
+        if (lanzamiento) {
+            if (!account.loggedIn) return Screen.Login
+            val c = try {
+                kotlinx.coroutines.withTimeout(6_000) { account.cuenta() }
+            } catch (e: com.fitotv.data.AccountException) {
+                if (e.code == 401) {
+                    clearAccountData()
+                    return Screen.Login
+                }
+                account.cached
+            } catch (e: Exception) {
+                account.cached
+            }
+            if (c != null) {
+                applyCuenta(c)
+                if (!c.acceso.ok) return Screen.NoAccess
+                if (c.usuario.cambiarClave && !passwordLater) return Screen.NewPassword
+            }
+        }
+        return afterAccount()
+    }
+
+    /** Con la cuenta lista: elegir perfil (o crear el primero). */
+    fun afterAccount(): Screen {
+        val profiles = data.value.profiles
+        return when {
+            profiles.isEmpty() -> if (lanzamiento) Screen.CreateProfile(firstTime = true) else Screen.Tutorial
+            profiles.size == 1 -> {
+                startSession(profiles.first().id)
+                Screen.Hola
+            }
+            else -> Screen.Profiles
+        }
+    }
+
+    /** Acaba de entrar (con usuario y contraseña o con el celular). */
+    fun loggedIn(c: com.fitotv.data.Cuenta) {
+        applyCuenta(c)
+        replaceAll(
+            when {
+                !c.acceso.ok -> Screen.NoAccess
+                c.usuario.cambiarClave && !passwordLater -> Screen.NewPassword
+                else -> afterAccount()
+            }
+        )
+    }
+
+    /**
+     * Pone en la tele lo que dice la cuenta: sus listas (las que le asignó Fito) y sus perfiles.
+     * Las listas de la cuenta las ven todos los perfiles; cada perfil elige cuál está viendo.
+     */
+    private fun applyCuenta(c: com.fitotv.data.Cuenta) {
+        cuenta = c
+        if (!c.acceso.ok) return
+        val before = data.value
+        val wanted = c.listas.mapIndexed { i, l -> "s" + l.id to (l to i) }.toMap()
+        val gone = before.playlists.filter { it.profileId == SHARED && it.id !in wanted }
+        gone.forEach { repo.forget(it.id); epgRepo.forget(it.id) }
+        val activeBefore = activeList(before)
+        // Perfiles creados en la tele que el servidor todavía no tiene (sin internet): se suben.
+        val serverIds = c.perfiles.map { it.id }.toSet()
+        val toPush = before.profiles.filter { it.id !in serverIds }
+        store.update { d ->
+            val existing = d.playlists.associateBy { it.id }
+            val shared = wanted.map { (id, pair) ->
+                val (l, i) = pair
+                val old = existing[id]
+                old?.copy(name = l.nombre, url = l.url, addedAt = i + 1L, updatedAt = if (old.url != l.url) 0L else old.updatedAt)
+                    ?: Playlist(id = id, profileId = SHARED, name = l.nombre, kind = ListKind.URL, url = l.url, addedAt = i + 1L)
+            }
+            val local = d.profiles.associateBy { it.id }
+            val profiles = c.perfiles.filterNot { it.borrado }.map { sp ->
+                val lp = local[sp.id]
+                Profile(
+                    id = sp.id,
+                    name = sp.nombre,
+                    avatar = sp.avatar.ifEmpty { lp?.avatar ?: com.fitotv.data.AvatarId.entries.first().key },
+                    kids = sp.infantil,
+                    activeListId = (sp.listaId ?: lp?.activeListId)?.takeIf { it in wanted },
+                    createdAt = sp.creado,
+                )
+            } + toPush
+            val keepIds = profiles.map { it.id }.toSet()
+            d.copy(
+                playlists = d.playlists.filterNot { it.profileId == SHARED } + shared,
+                profiles = profiles.sortedBy { it.createdAt },
+                profileData = d.profileData.filterKeys { it in keepIds },
+            )
+        }
+        toPush.forEach { pushProfile(it.id) }
+        val pid = profileId
+        if (pid != null && data.value.profiles.none { it.id == pid }) {
+            // Borraron este perfil desde otra tele.
+            profileId = null
+            replaceAll(Screen.Profiles)
+            return
+        }
+        val activeNow = activeList()
+        if (pid != null && (activeNow?.id != activeBefore?.id || (activeNow != null && activeNow.url != activeBefore?.url))) {
+            viewModelScope.launch {
+                loadActive()
+                refreshActive(quietWhenSame = true)
+            }
+        }
+    }
+
+    /** Revisa la cuenta con el servidor (al volver a la app y cada 10 minutos). */
+    fun syncAccount() {
+        if (!lanzamiento || !account.loggedIn) return
+        viewModelScope.launch {
+            try {
+                val c = account.cuenta()
+                applyCuenta(c)
+                if (!c.acceso.ok) showNoAccess()
+                profileId?.let { pullData(it) }
+            } catch (e: com.fitotv.data.AccountException) {
+                if (e.code == 401) sessionClosed()
+            } catch (e: Exception) {
+                // Sin internet: sigue con lo que ya tenía.
+            }
+        }
+    }
+
+    private fun showNoAccess() {
+        if (screen != Screen.NoAccess) replaceAll(Screen.NoAccess)
+    }
+
+    /** El servidor cerró la sesión de esta tele (Fito la cerró, cambió la contraseña o lo dio de baja). */
+    private fun sessionClosed() {
+        clearAccountData()
+        replaceAll(Screen.Login)
+        toast = Toast("Se cerró la sesión de esta tele", "Vuelve a entrar con tu usuario y contraseña.", warn = true)
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            account.salir()
+            clearAccountData()
+            replaceAll(Screen.Login)
+        }
+    }
+
+    /** Sin cuenta, la tele no guarda perfiles ni listas de nadie. */
+    private fun clearAccountData() {
+        account.olvidar()
+        profileId = null
+        cuenta = null
+        passwordLater = false
+        data.value.playlists.filter { it.profileId == SHARED }.forEach { repo.forget(it.id); epgRepo.forget(it.id) }
+        store.update { d ->
+            d.copy(
+                profiles = emptyList(),
+                playlists = d.playlists.filterNot { it.profileId == SHARED },
+                profileData = emptyMap(),
+                settings = d.settings.copy(lastProfileId = null),
+            )
+        }
+        viewModelScope.launch { applyChannels(emptyList()) }
+    }
+
+    private fun pushProfile(id: String) {
+        if (!lanzamiento || !account.loggedIn) return
+        val p = data.value.profiles.firstOrNull { it.id == id } ?: return
+        viewModelScope.launch {
+            try {
+                account.guardarPerfil(p, System.currentTimeMillis())
+            } catch (e: com.fitotv.data.AccountException) {
+                if (e.code == 401) sessionClosed() else toast = Toast("No se guardó el perfil en tu cuenta", e.message ?: "", warn = true)
+            } catch (e: Exception) {
+                // Sin internet: se sube en la próxima revisión de la cuenta.
+            }
+        }
+    }
+
+    private val pushJobs = HashMap<String, kotlinx.coroutines.Job>()
+
+    /** Favoritos, recientes y lo que dejó a medias suben a la cuenta unos segundos después de cambiar. */
+    private fun schedulePush(pid: String) {
+        if (!lanzamiento || !account.loggedIn) return
+        pushJobs[pid]?.cancel()
+        pushJobs[pid] = viewModelScope.launch {
+            kotlinx.coroutines.delay(12_000)
+            pushData(pid)
+        }
+    }
+
+    private suspend fun pushData(pid: String) {
+        val pd = data.value.profileData[pid] ?: return
+        runCatching { account.guardarDatos(pid, profileJson.encodeToString(ProfileData.serializer(), pd), pd.updatedAt) }
+    }
+
+    /** Si otra tele guardó algo más nuevo de este perfil, se usa aquí; si lo de aquí es más nuevo, se sube. */
+    private suspend fun pullData(pid: String) {
+        if (!lanzamiento || !account.loggedIn) return
+        val (raw, at) = runCatching { account.datos(pid) }.getOrNull() ?: return
+        val local = data.value.profileData[pid]
+        if (raw != null && at > (local?.updatedAt ?: 0L)) {
+            val pd = runCatching { profileJson.decodeFromString(ProfileData.serializer(), raw) }.getOrNull() ?: return
+            store.update { d -> d.copy(profileData = d.profileData + (pid to pd.copy(updatedAt = at))) }
+        } else if (local != null && local.updatedAt > at) {
+            pushData(pid)
+        }
+    }
+
+    private var watchJob: kotlinx.coroutines.Job? = null
+
+    /** Lo que está viendo esta tele (para "Viendo ahora" en el portal); null al salir del video. */
+    fun watching(name: String?) {
+        if (!lanzamiento || !account.loggedIn) return
+        watchJob?.cancel()
+        watchJob = viewModelScope.launch {
+            if (name == null) {
+                runCatching { account.viendo("") }
+                return@launch
+            }
+            while (true) {
+                try {
+                    if (!account.viendo(name)) {
+                        // Se le acabó el acceso mientras veía.
+                        syncAccount()
+                        return@launch
+                    }
+                } catch (e: com.fitotv.data.AccountException) {
+                    if (e.code == 401) {
+                        sessionClosed()
+                        return@launch
+                    }
+                } catch (e: Exception) {
+                    // sin internet: se vuelve a intentar
+                }
+                kotlinx.coroutines.delay(60_000)
+            }
+        }
+    }
+
+    init {
+        if (lanzamiento) viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(10 * 60_000L)
+                syncAccount()
+            }
+        }
+    }
+
     // ----- Perfiles -----
 
     fun createProfile(name: String, avatar: String, kids: Boolean): String {
@@ -689,6 +961,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { d ->
             d.copy(profiles = d.profiles + Profile(id, name.trim().ifEmpty { "Yo" }, avatar, kids, createdAt = System.currentTimeMillis()))
         }
+        pushProfile(id)
         return id
     }
 
@@ -696,6 +969,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { d ->
             d.copy(profiles = d.profiles.map { if (it.id == id) it.copy(name = name.trim().ifEmpty { it.name }, avatar = avatar, kids = kids) else it })
         }
+        pushProfile(id)
         if (id == profileId) viewModelScope.launch { loadActive() }
     }
 
@@ -711,6 +985,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         if (profileId == id) profileId = null
+        if (lanzamiento && account.loggedIn) viewModelScope.launch { runCatching { account.borrarPerfil(id) } }
     }
 
     fun finishOnboarding() {
@@ -776,6 +1051,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setActiveList(listId: String) {
         val pid = profileId ?: return
         store.update { d -> d.copy(profiles = d.profiles.map { if (it.id == pid) it.copy(activeListId = listId) else it }) }
+        pushProfile(pid)
         viewModelScope.launch {
             loadActive()
             refreshActive(quietWhenSame = true)
@@ -798,7 +1074,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun updateProfileData(transform: (ProfileData) -> ProfileData) {
         val pid = profileId ?: return
-        store.update { d -> d.copy(profileData = d.profileData + (pid to transform(d.profileData[pid] ?: ProfileData()))) }
+        val now = System.currentTimeMillis()
+        store.update { d -> d.copy(profileData = d.profileData + (pid to transform(d.profileData[pid] ?: ProfileData()).copy(updatedAt = now))) }
+        schedulePush(pid)
     }
 
     fun recordRecent(channel: Channel, positionMs: Long = 0, durationMs: Long = 0) {
@@ -942,6 +1220,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     companion object {
         /** Grupo especial con los favoritos del perfil. */
         const val FAVORITES = "\u0000favoritos"
+
+        /** Versión de lanzamiento: las listas de la cuenta las ven todos los perfiles. */
+        const val SHARED = "*"
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
         const val EPG_VERSION = 6

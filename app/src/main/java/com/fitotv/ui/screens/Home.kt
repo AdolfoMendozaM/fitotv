@@ -78,6 +78,12 @@ fun HomeScreen(vm: AppViewModel) {
     val profile = vm.profile(d)
     MainScaffold(vm, Tab.HOME) {
         when {
+            list == null && vm.lanzamiento -> EmptyState(
+                "Todavía no tienes listas",
+                "Fito te las agrega desde su portal. En cuanto lo haga, aparecen aquí solas.",
+                null,
+                null,
+            )
             list == null -> EmptyState(
                 "Agrega tu primera lista",
                 "Con un enlace, un archivo o el usuario y contraseña de tu proveedor.",

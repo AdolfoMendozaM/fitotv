@@ -63,7 +63,7 @@ fun GuideScreen(vm: AppViewModel) {
         val group = vm.selectedGroup
         val channels = remember(vm.channels, group, d) { vm.channelsOf(group) }
         if (list == null || channels.isEmpty()) {
-            EmptyState("La guía está vacía", "Agrega una lista para ver qué están pasando.", "Agregar una lista", { vm.go(Screen.AddList(false)) }, Icons.GUIDE)
+            if (vm.lanzamiento) EmptyState("La guía está vacía", "Cuando Fito te agregue una lista, aquí ves qué están pasando.", null, null, Icons.GUIDE) else EmptyState("La guía está vacía", "Agrega una lista para ver qué están pasando.", "Agregar una lista", { vm.go(Screen.AddList(false)) }, Icons.GUIDE)
         } else {
             GuideContent(vm, channels, if (group == AppViewModel.FAVORITES) "Favoritos" else group ?: "Canales")
         }

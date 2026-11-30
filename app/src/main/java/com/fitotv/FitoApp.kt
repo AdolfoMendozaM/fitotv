@@ -12,6 +12,8 @@ class AppContainer(context: Context) {
     val playlists = PlaylistRepository(store)
     val epg = EpgRepository(store)
     val sounds = Sounds(context).apply { enabled = store.data.value.settings.sound }
+    /** Versión de lanzamiento: la sesión de esta tele con el servidor de FitoTV. */
+    val account = com.fitotv.data.Account(context)
 }
 
 class FitoApp : Application() {

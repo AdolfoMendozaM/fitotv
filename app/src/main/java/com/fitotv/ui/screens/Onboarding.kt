@@ -171,16 +171,7 @@ fun SplashScreen(vm: AppViewModel) {
         delay(revealAt - 400)
         textOut = true
         delay(330)
-        val profiles = vm.data.value.profiles
-        val next = when {
-            profiles.isEmpty() -> Screen.Tutorial
-            profiles.size == 1 -> {
-                vm.startSession(profiles.first().id)
-                Screen.Hola
-            }
-            else -> Screen.Profiles
-        }
-        vm.beginReveal(next)
+        vm.beginReveal(vm.nextAfterSplash())
     }
     SplashArt(fill.value, textAlpha, if (returning) "Hola de nuevo" else "Preparando todo")
 }
@@ -517,7 +508,7 @@ fun ProfilesScreen(vm: AppViewModel) {
             SecondaryButton(if (manage) "Listo" else "Administrar perfiles", onClick = { manage = !manage }, icon = if (manage) Icons.CHECK else Icons.EDIT)
         }
         T(
-            "Cada perfil guarda sus propias listas, favoritos y lo último que vio.",
+            if (vm.lanzamiento) "Los perfiles se guardan en tu cuenta: en otra tele aparecen igual." else "Cada perfil guarda sus propias listas, favoritos y lo último que vio.",
             size = 16.sp,
             color = Fc.Muted,
             modifier = Modifier
@@ -586,7 +577,11 @@ fun CreateProfileScreen(vm: AppViewModel, s: Screen.CreateProfile) {
                 val id = vm.createProfile(name, avatar, kids)
                 vm.startSession(id)
                 vm.sounds.play(Sfx.SUCCESS)
-                vm.go(Screen.AddList(firstTime = true))
+                if (vm.lanzamiento) {
+                    // Las listas llegan de la cuenta: directo a su inicio.
+                    vm.finishOnboarding()
+                    vm.replaceAll(Screen.Hola)
+                } else vm.go(Screen.AddList(firstTime = true))
             }
             else -> {
                 vm.createProfile(name, avatar, kids)

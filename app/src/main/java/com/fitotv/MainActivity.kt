@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Pruebas en el emulador: de dónde bajar las guías preparadas (solo en la versión de prueba).
         if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("guias")?.let { com.fitotv.data.EpgRepository.readyOverride = it }
+        // Pruebas de la versión de lanzamiento: el servidor de FitoTV corriendo en la compu.
+        if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("portal")?.let { (application as FitoApp).container.account.baseOverride = it }
         setContent {
             val vm = appVm
             BoxWithConstraints(

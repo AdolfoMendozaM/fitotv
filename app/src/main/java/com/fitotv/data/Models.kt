@@ -159,6 +159,8 @@ data class ProfileData(
     val favorites: List<String> = emptyList(),
     /** Último grupo elegido en cada lista. */
     val lastGroup: Map<String, String> = emptyMap(),
+    /** Cuándo cambió por última vez (versión de lanzamiento: gana el cambio más nuevo entre teles). */
+    val updatedAt: Long = 0,
 )
 
 @Serializable
