@@ -80,7 +80,9 @@ curl -s -m 30 --data-urlencode "tipo=enlace" --data-urlencode "nombre=Cambiante"
 wait_text "Ver mis canales" && key KEYCODE_DPAD_CENTER
 sleep 6; shot C01-inicio
 
-# 1) Se ve con la dirección de la versión 1.
+# 1) Inicio está vacío: "Ver canales" lleva a TV; ahí OK abre el canal. Se ve con la dirección 1.
+key KEYCODE_DPAD_CENTER
+sleep 4; shot C01b-tv
 key KEYCODE_DPAD_CENTER
 sleep 10; shot C02-se-ve-v1
 key KEYCODE_BACK; sleep 3
@@ -108,4 +110,4 @@ if [ "$pedidos_v2" -gt 0 ] && ! grep -q "no respondió\|no está disponible\|ya 
 else
   echo "RESULTADO: FALLÓ, no usó la dirección nueva" | tee -a "$R"
 fi
-adb logcat -d | grep -i "fitotv\|ExoPlayer" | tail -80 > "$OUT/canales-logcat.txt"
+adb logcat -d | grep -i "ExoPlayer\|FitoTV\|AndroidRuntime" | grep -v "Finsky\|GCM\|BroadcastQueue\|ActivityManager" | tail -120 > "$OUT/canales-logcat.txt"
