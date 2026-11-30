@@ -138,6 +138,17 @@ async function pedir(u, max, extra = {}, cupo = { n: 5 }) {
 const texto = (b) => new TextDecoder().decode(b);
 const senalDe = (r) => (r.ok === null ? "sin_revisar" : r.ok ? "ok" : "falla");
 
+/** El link trae una llave (token, firma o vencimiento), como los que solo sirven un rato o en una conexión. */
+const conLlaveDeAcceso = (u) => /[?&](token|hdnts|hdnea|auth|sig|signature|st|wmsauthsign|key|expires?|exp|e)=/i.test(u);
+
+/** Qué decir cuando el servidor contesta con un error: 401/403 es que negó el acceso. */
+function contesto(quien, status, url) {
+  if (status !== 401 && status !== 403) return `${quien} contestó ${status}`;
+  return conLlaveDeAcceso(url)
+    ? `${quien} negó el acceso (${status}): el link trae una llave que ya venció o que solo sirve en la conexión donde se sacó. Pide un link vigente a quien te da la señal`
+    : `${quien} negó el acceso (${status}): no deja ver la señal desde fuera`;
+}
+
 /** ¿Se ve? Pide la señal y, si es HLS, también un pedazo de video. Máximo 4 pedidos por canal. */
 export async function probarSenal(url) {
   if (!urlPublica(url)) return { ok: false, detalle: "Dirección no permitida" };
@@ -147,7 +158,7 @@ export async function probarSenal(url) {
   const seg = () => ((Date.now() - t0) / 1000).toFixed(1);
   let r = await pedir(url, 256 * 1024, {}, cupo);
   if (r.error) return { ok: false, detalle: r.error };
-  if (r.res.status >= 400) return { ok: false, detalle: `El servidor contestó ${r.res.status}` };
+  if (r.res.status >= 400) return { ok: false, detalle: contesto("El servidor", r.res.status, url) };
   let cuerpo = texto(r.bytes.subarray(0, 4096)).trimStart();
   const tipo = (r.res.headers.get("content-type") || "").toLowerCase();
   if (cuerpo.startsWith("#EXTM3U")) {
@@ -161,7 +172,7 @@ export async function probarSenal(url) {
       if (!v) return { ok: false, detalle: "La lista HLS no trae calidades" };
       r = await pedir(new URL(v.trim(), base).toString(), 256 * 1024, {}, cupo);
       if (r.error) return { ok: false, detalle: "La calidad del video: " + r.error.toLowerCase() };
-      if (r.res.status >= 400) return { ok: false, detalle: `La calidad del video contestó ${r.res.status}` };
+      if (r.res.status >= 400) return { ok: false, detalle: contesto("La calidad del video", r.res.status, url) };
       lista = texto(r.bytes);
       base = r.url;
     }
@@ -171,7 +182,7 @@ export async function probarSenal(url) {
     const p = lista.includes("#EXT-X-ENDLIST") ? pedazos[0] : pedazos[Math.max(0, pedazos.length - 3)];
     r = await pedir(new URL(p.trim(), base).toString(), 32 * 1024, { range: "bytes=0-32767" }, cupo);
     if (r.error) return { ok: false, detalle: "El video: " + r.error.toLowerCase() };
-    if (r.res.status >= 400) return { ok: false, detalle: `El video contestó ${r.res.status}` };
+    if (r.res.status >= 400) return { ok: false, detalle: contesto("El video", r.res.status, url) };
     if (!r.bytes.length) return { ok: false, detalle: "El video llegó vacío" };
     return { ok: true, detalle: `Respondió en ${seg()} s con video HLS` };
   }
