@@ -35,6 +35,8 @@ class Updater(private val context: Context) {
         private const val BASE = "https://github.com/AdolfoMendozaM/fitotv/releases/latest/download"
         const val VERSION_URL = "$BASE/version.json"
         const val APK_URL = "$BASE/FitoTV.apk"
+        /** La versión de lanzamiento se baja con otro nombre para no instalarse encima de la BETA. */
+        const val FAMILIA_APK_URL = "$BASE/FitoTV-Familia.apk"
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -55,7 +57,8 @@ class Updater(private val context: Context) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "FitoTV-${info.versionName}.apk")
-        Http.client.newCall(Request.Builder().url(info.apk).build()).execute().use { res ->
+        val url = if (BuildConfig.LANZAMIENTO) FAMILIA_APK_URL else info.apk
+        Http.client.newCall(Request.Builder().url(url).build()).execute().use { res ->
             if (!res.isSuccessful) error("GitHub respondió ${res.code}")
             val body = res.body ?: error("Descarga vacía")
             val total = body.contentLength()

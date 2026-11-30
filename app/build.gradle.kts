@@ -8,16 +8,27 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Dos versiones de la misma app, del mismo código (todo lo de pantallas, guía y ajustes es compartido):
+// - BETA (la de siempre): cada quien agrega y administra sus listas.
+// - Lanzamiento (-Pfitotv.lanzamiento=true): se entra con el usuario y la contraseña que da Fito,
+//   las listas llegan del portal y los perfiles se guardan en la cuenta.
+val lanzamiento = (findProperty("fitotv.lanzamiento") as String?) == "true"
+
 android {
     namespace = "com.fitotv"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.fitotv.app"
+        // Cada versión con su propio nombre de paquete: se pueden tener las dos instaladas en la misma tele.
+        applicationId = if (lanzamiento) "com.fitotv.familia" else "com.fitotv.app"
         minSdk = 22
         targetSdk = 36
         versionCode = (System.getenv("FITOTV_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("FITOTV_VERSION_NAME") ?: "1.0.0"
+        buildConfigField("boolean", "LANZAMIENTO", lanzamiento.toString())
+        // Dirección del portal (cuentas y listas). Se cambia al publicar sin tocar el código.
+        buildConfigField("String", "PORTAL_URL", "\"" + (System.getenv("FITOTV_PORTAL_URL") ?: "https://fitotv-portal.workers.dev") + "\"")
+        manifestPlaceholders["appName"] = if (lanzamiento) "FitoTV" else "FitoTV Beta"
     }
 
     // Firma de la familia: llave privada guardada en los secretos de GitHub (nunca en el repositorio).
