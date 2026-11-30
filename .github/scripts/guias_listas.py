@@ -609,7 +609,7 @@ def main():
         with open(os.path.join(OUT, f"reporte-{code}.txt"), "w") as f:
             f.write("\n".join(lines) + "\n")
         ok = sum(1 for l in lines if l.startswith("OK"))
-        estado["listas"].append({"codigo": code, "canales": len(lines), "con_guia_ahora": ok,
+        estado["listas"].append({"codigo": code, "canales": len(lines), "en_vivo": len(chans), "con_guia_ahora": ok,
                                  "sin_guia": sum(1 for l in lines if l.startswith("SIN GUÍA")),
                                  "kb": round(os.path.getsize(os.path.join(OUT, code + ".json.gz")) / 1024)})
         print(f"lista {code}: {ok} de {len(lines)} con guía ahora; {len(data) // 1024} KB → {os.path.getsize(os.path.join(OUT, code + '.json.gz')) // 1024} KB")
@@ -623,7 +623,7 @@ def avisar_portal(estado):
     dest, tok = os.environ.get("PORTAL_ESTADO", ""), os.environ.get("PORTAL_TOKEN", "")
     if not dest or not tok:
         return
-    rep = [{"codigo": x["codigo"], "canales": x.get("canales", 0), "error": bool(x.get("error"))} for x in estado["listas"]]
+    rep = [{"codigo": x["codigo"], "canales": x.get("en_vivo", x.get("canales", 0)), "error": bool(x.get("error"))} for x in estado["listas"]]
     try:
         req = urllib.request.Request(dest, data=json.dumps({"listas": rep}).encode(), method="POST",
                                      headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json", "User-Agent": "FitoTV-guias"})
