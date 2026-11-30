@@ -15,6 +15,8 @@ on:
       - ".github/workflows/portal.yml"
       - "playlist/**"
       - ".github/workflows/playlist.yml"
+      - ".github/workflows/guias-listas.yml"
+      - ".github/scripts/guias_listas.py"
       - ".github/workflows/guias.yml"
       - ".github/workflows/guia.yml"
       - ".github/tienda/**"

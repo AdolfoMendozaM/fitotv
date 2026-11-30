@@ -614,6 +614,24 @@ def main():
                                  "kb": round(os.path.getsize(os.path.join(OUT, code + ".json.gz")) / 1024)})
         print(f"lista {code}: {ok} de {len(lines)} con guía ahora; {len(data) // 1024} KB → {os.path.getsize(os.path.join(OUT, code + '.json.gz')) // 1024} KB")
     json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
+    avisar_portal(estado)
+
+
+def avisar_portal(estado):
+    """Le dice al portal cuántos canales trae cada lista (por su código, nunca su dirección).
+    Le sirve para las listas con IP o puerto propio, que Cloudflare no deja abrir desde el portal."""
+    dest, tok = os.environ.get("PORTAL_ESTADO", ""), os.environ.get("PORTAL_TOKEN", "")
+    if not dest or not tok:
+        return
+    rep = [{"codigo": x["codigo"], "canales": x.get("canales", 0), "error": bool(x.get("error"))} for x in estado["listas"]]
+    try:
+        req = urllib.request.Request(dest, data=json.dumps({"listas": rep}).encode(), method="POST",
+                                     headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json", "User-Agent": "FitoTV-guias"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            print("portal avisado:", json.loads(r.read().decode()).get("actualizadas", 0), "listas por fuera actualizadas")
+    except Exception as e:
+        print("no se pudo avisar al portal:", type(e).__name__)
+
 
 if __name__ == "__main__":
     main()

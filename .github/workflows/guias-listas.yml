@@ -44,6 +44,8 @@ jobs:
             if [ -n "$sub" ]; then
               del_portal=$(curl -fsS -H "Authorization: Bearer $tok" "https://fitotv-portal.$sub.workers.dev/guias/listas.txt" || true)
               GUIA_LISTAS="$GUIA_LISTAS"$'\n'"$del_portal"
+              # Para que el portal sepa si funcionan las listas que Cloudflare no le deja abrir (IP o puerto propio).
+              export PORTAL_ESTADO="https://fitotv-portal.$sub.workers.dev/guias/estado" PORTAL_TOKEN="$tok"
               echo "Listas del portal: $(printf '%s\n' "$del_portal" | grep -c http || true)"
             fi
           fi
