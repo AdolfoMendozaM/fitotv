@@ -45,6 +45,11 @@ export const AVISOS = {
     texto: (d) => `Hola ${d.nombre}, tu cuenta de FitoTV se dio de baja. Gracias por ver con nosotros.`,
     huecos: (d) => [d.nombre],
   },
+  ilimitado: {
+    titulo: "Acceso ilimitado", cuando: "Al darle acceso ilimitado",
+    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV ya no tiene fecha de vencimiento. ¡Que lo disfrutes!`,
+    huecos: (d) => [d.nombre],
+  },
   fin_prueba: {
     titulo: "Fin de la prueba", cuando: "Cuando se acaba su hora de prueba",
     texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV. Si te gustó, avísale a Fito.`,
@@ -141,6 +146,7 @@ function sumar(desde, cuanto) {
 export function acceso(u, now = Date.now()) {
   if (u.estado === "baja") return { ok: false, motivo: "baja" };
   if (u.estado === "pausado") return { ok: false, motivo: "pausado" };
+  if (u.ilimitado) return { ok: true, ilimitado: true, hasta: null };
   if (u.prueba) {
     if (!u.prueba_inicio) return { ok: true, prueba: true, hasta: null };
     const fin = u.prueba_inicio + PRUEBA;
@@ -499,7 +505,7 @@ function resumenUsuario(u, extra = {}) {
   else if (a.ok && a.hasta && a.hasta - Date.now() < 7 * DIA) estado = "vence_pronto";
   return {
     id: u.id, nombre: u.nombre, usuario: u.usuario, telefono: u.telefono, avisos: !!u.avisos,
-    estado, acceso: a, vence: u.vence, prueba: !!u.prueba, prueba_inicio: u.prueba_inicio,
+    estado, acceso: a, vence: u.vence, prueba: !!u.prueba, prueba_inicio: u.prueba_inicio, ilimitado: !!u.ilimitado,
     teles: u.teles, todas_listas: !!u.todas_listas, creado: u.creado, ...extra,
   };
 }
@@ -508,7 +514,8 @@ async function datosAviso(env, u, tipo, extra = {}) {
   const a = acceso(u);
   const d = { nombre: u.nombre.split(" ")[0], usuario: u.usuario, ...extra };
   if (tipo === "bienvenida") {
-    d.acceso = u.prueba ? "Tienes una hora de prueba desde que entres" : `Tu acceso es hasta el ${fecha(u.vence)}`;
+    d.acceso = u.ilimitado ? "Tu acceso no tiene fecha de vencimiento"
+      : u.prueba ? "Tienes una hora de prueba desde que entres" : `Tu acceso es hasta el ${fecha(u.vence)}`;
   }
   if (tipo === "renovacion" || tipo === "recordatorio") d.fecha = fecha(a.hasta || u.vence);
   return d;
@@ -571,11 +578,12 @@ async function admin(req, env, url, ip) {
     const sal = randomToken();
     const id = crypto.randomUUID();
     const prueba = b.acceso === "prueba" ? 1 : 0;
-    const vence = prueba ? null : sumar(now, b.acceso || "1m");
+    const ilimitado = b.acceso === "ilimitado" ? 1 : 0;
+    const vence = prueba || ilimitado ? null : sumar(now, b.acceso || "1m");
     const todas = b.listas === "todas" || !Array.isArray(b.listas) ? 1 : 0;
     await env.DB.prepare(
-      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, teles, todas_listas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?)",
-    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, Number(b.teles) || 2, todas, now).run();
+      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, ilimitado, teles, todas_listas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, ?)",
+    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, ilimitado, Number(b.teles) || 2, todas, now).run();
     if (!todas) for (const l of b.listas) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(id, String(l)).run();
     const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
     await avisar(env, u, "bienvenida", await datosAviso(env, u, "bienvenida", { clave }), `bienvenida-${id}`);
@@ -604,6 +612,24 @@ async function admin(req, env, url, ip) {
     return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, whatsapp: waListo(env) });
   }
 
+  if (mm && m === "DELETE") {
+    // Borrar para siempre: hay que escribir su usuario para confirmar.
+    const b = await body(req);
+    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
+    if (!u) return err("No existe ese usuario.", 404);
+    if (String(b.confirmar || "").trim().toLowerCase() !== u.usuario) return err(`Escribe ${u.usuario} para confirmar.`);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM perfil_datos WHERE perfil_id IN (SELECT id FROM perfiles WHERE usuario_id = ?)").bind(u.id),
+      env.DB.prepare("DELETE FROM perfiles WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM teles WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM codigos_tele WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM usuario_listas WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM avisos WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(u.id),
+    ]);
+    return json({ ok: true });
+  }
+
   if (mm && m === "PATCH") {
     const b = await body(req);
     const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
@@ -624,18 +650,23 @@ async function admin(req, env, url, ip) {
 
     if (que === "acceso") {
       const a = acceso(u, now);
-      if (b.suma === "prueba") {
+      if (b.suma === "ilimitado") {
+        if (u.ilimitado) return json({ ok: true });
+        await env.DB.prepare("UPDATE usuarios SET ilimitado = 1, prueba = 0, prueba_inicio = NULL, vence = NULL WHERE id = ?").bind(u.id).run();
+        await avisar(env, u, "ilimitado", await datosAviso(env, u, "ilimitado"), `ilimitado-${u.id}-${now}`);
+        await mandarPendientes(env).catch(() => {});
+      } else if (b.suma === "prueba") {
         if (a.ok && !a.prueba && a.hasta) {
           await env.DB.prepare("UPDATE usuarios SET vence = ? WHERE id = ?").bind(a.hasta + PRUEBA, u.id).run();
         } else {
-          await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = NULL, vence = NULL, estado = 'activo' WHERE id = ?").bind(u.id).run();
+          await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = NULL, vence = NULL, ilimitado = 0, estado = 'activo' WHERE id = ?").bind(u.id).run();
         }
       } else {
-        // Se suma a lo que ya tiene; si ya venció (o estaba a prueba), desde hoy.
+        // Se suma a lo que ya tiene; si ya venció (o estaba a prueba o era ilimitado), desde hoy.
         const desde = a.ok && !a.prueba && a.hasta ? a.hasta : now;
         const vence = sumar(desde, b.suma);
-        await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL WHERE id = ?").bind(vence, u.id).run();
-        const nu = { ...u, vence, prueba: 0 };
+        await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(vence, u.id).run();
+        const nu = { ...u, vence, prueba: 0, ilimitado: 0 };
         await avisar(env, nu, "renovacion", await datosAviso(env, nu, "renovacion"), `renovacion-${u.id}-${vence}`);
         await mandarPendientes(env).catch(() => {});
       }

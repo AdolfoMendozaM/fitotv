@@ -24,7 +24,7 @@ data class CuentaUsuario(val nombre: String = "", val usuario: String = "", val 
 
 /** Si puede ver; si no, [motivo]: vencido, pausado, baja o prueba_terminada. [hasta] en ms. */
 @Serializable
-data class CuentaAcceso(val ok: Boolean = false, val motivo: String? = null, val hasta: Long? = null, val prueba: Boolean = false)
+data class CuentaAcceso(val ok: Boolean = false, val motivo: String? = null, val hasta: Long? = null, val prueba: Boolean = false, val ilimitado: Boolean = false)
 
 @Serializable
 data class CuentaLista(val id: String, val nombre: String, val url: String)

@@ -69,6 +69,7 @@ fun accesoTexto(a: CuentaAcceso?): String? {
         "prueba_terminada" -> "Tu prueba terminó"
         else -> "Tu acceso terminó"
     }
+    if (a.ilimitado) return "Acceso ilimitado"
     val hasta = a.hasta ?: return if (a.prueba) "Prueba de 1 hora" else null
     if (a.prueba) {
         val min = ((hasta - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1)

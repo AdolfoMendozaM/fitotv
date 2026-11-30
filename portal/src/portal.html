@@ -94,6 +94,9 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
 .entrar{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .entrar form{background:#fff;border:1px solid var(--linea);border-radius:20px;padding:32px;width:min(380px,100%);display:flex;flex-direction:column;gap:18px}
 .error{color:var(--mal);font-weight:700;font-size:14px}
+.card.peligro{border-color:#F4C7C3;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.dato{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;border-radius:12px;background:var(--fondo);padding:6px 8px 6px 14px}
+.dato b{font-size:17px}
 .cuadro{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .nota{font-size:12.5px;color:#8A95BC}
 @media (max-width:900px){
@@ -107,6 +110,9 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
   main{padding:20px 16px 50px}
   .tarjetas{grid-template-columns:1fr 1fr}
   .dos,.cuadro{grid-template-columns:1fr}
+  .dos.usuario{display:flex;flex-direction:column;gap:18px}
+  .dos.usuario>.col{display:contents}
+  .dos.usuario .peligro{order:9}
   .tabla .cab{display:none}
   .tabla .fila{grid-template-columns:1fr auto!important}
   .tabla .fila .opc{display:none}
@@ -135,7 +141,9 @@ const cuando = (ms) => {
   if (dif < 2 * 86400e3) return `ayer ${hora(ms)}`;
   return corta(ms);
 };
-const TIEMPOS = [["prueba", "Prueba 1 h"], ["1m", "1 mes"], ["3m", "3 meses"], ["6m", "6 meses"], ["9m", "9 meses"], ["1a", "1 año"]];
+const TIEMPOS = [["prueba", "Prueba 1 h"], ["1m", "1 mes"], ["3m", "3 meses"], ["6m", "6 meses"], ["9m", "9 meses"], ["1a", "1 año"], ["ilimitado", "Ilimitado"]];
+/** En un usuario que ya existe los plazos se suman ("+1 mes"); la prueba y el ilimitado no. */
+const etiquetaTiempo = (k, t) => (k === "prueba" || k === "ilimitado" ? t : "+" + t);
 function sumar(desde, c) {
   if (c === "prueba") return desde + 3600e3;
   const m = { "1m": 1, "3m": 3, "6m": 6, "9m": 9, "1a": 12 }[c];
@@ -164,6 +172,9 @@ const ICO = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.2h-4.2"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9l1-12.2"/><path d="M10.2 10.5v5.5M13.8 10.5v5.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
 const LOGO = '<span class="logo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span>';
@@ -250,10 +261,12 @@ const ESTADOS = {
 function pillEstado(u) {
   let [t, k] = ESTADOS[u.estado] || [u.estado, "off"];
   if (u.estado === "prueba" && u.acceso?.hasta) t = `Quedan ${Math.max(1, Math.round((u.acceso.hasta - Date.now()) / 60e3))} min`;
+  if (u.estado === "activo" && u.ilimitado) [t, k] = ["Ilimitado", "azul"];
   return `<span class="pill ${k}">${esc(t)}</span>`;
 }
 function textoAcceso(u) {
   if (u.estado === "baja") return "De baja";
+  if (u.ilimitado) return "Ilimitado";
   if (u.prueba) return u.prueba_inicio ? "Prueba de 1 h" : "Prueba de 1 h (sin empezar)";
   if (!u.vence) return "—";
   return (u.vence < Date.now() ? "Venció el " : "Hasta ") + corta(u.vence);
@@ -332,7 +345,7 @@ async function vistaNuevo() {
           <span class="t" style="margin-top:6px">Acceso</span>
           <div class="chips" id="tiempos"></div>
           <b id="hasta"></b>
-          <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 1 hora empieza cuando entra por primera vez en su tele.</span>
+          <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 1 hora empieza cuando entra por primera vez en su tele. Ilimitado no vence.</span>
         </div>
       </div>
       <div class="col">
@@ -348,11 +361,11 @@ async function vistaNuevo() {
   const pintarTiempos = () => {
     $("#tiempos").innerHTML = TIEMPOS.map(([k, t]) => `<button type="button" class="chip ${k === st.acceso ? "on" : ""}" data-k="${k}" aria-pressed="${k === st.acceso}">${t}</button>`).join("");
     for (const b of document.querySelectorAll("#tiempos .chip")) b.onclick = () => { st.acceso = b.dataset.k; pintarTiempos(); pintarMsg(); };
-    $("#hasta").textContent = st.acceso === "prueba" ? "Una hora desde que entre" : "Hasta el " + larga(sumar(Date.now(), st.acceso));
+    $("#hasta").textContent = st.acceso === "prueba" ? "Una hora desde que entre" : st.acceso === "ilimitado" ? "Sin fecha de vencimiento" : "Hasta el " + larga(sumar(Date.now(), st.acceso));
   };
   const pintarMsg = () => {
     const n = (f.nombre.value.trim().split(" ")[0]) || "Ana";
-    const acc = st.acceso === "prueba" ? "Tienes una hora de prueba desde que entres" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
+    const acc = st.acceso === "prueba" ? "Tienes una hora de prueba desde que entres" : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
     $("#msg").textContent = `Hola ${n}, ya tienes FitoTV. Entra en tu tele con tu usuario ${f.usuario.value || "…"} y la contraseña ${f.clave.value}. ${acc}. Guarda este número como FitoTV para recibir tus avisos.`;
     $("#msgnota").textContent = !f.avisos.checked || !f.telefono.value.trim() ? "Sin WhatsApp o sin permiso: no se manda nada; pásale tú los datos."
       : datos.whatsapp ? "Se manda solo desde la cuenta FitoTV al crear el usuario."
@@ -383,11 +396,25 @@ async function vistaNuevo() {
 
 // ---------------------------------------------------------------- un usuario
 
+/** "Se borran su cuenta, sus 3 perfiles con favoritos…, su tele conectada y sus avisos." */
+function textoBorrar(d) {
+  const partes = ["su cuenta"];
+  const p = d.perfiles.length, t = d.teles.length;
+  if (p) partes.push(`${p === 1 ? "su perfil" : `sus ${p} perfiles`} con favoritos y lo que dejó a medias`);
+  if (t) partes.push(p === 0 && t === 1 ? "su tele conectada" : t === 1 ? "su tele conectada" : `sus ${t} teles conectadas`);
+  partes.push("sus avisos");
+  const lista = partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1];
+  return `Se borran ${lista}.${t ? ` ${t === 1 ? "Su tele se cierra" : "Sus teles se cierran"} al momento.` : ""}`;
+}
+
 async function vistaUsuario(id) {
   const [d] = await Promise.all([pedir(`/admin/api/usuarios/${id}`), datos ? null : recargar()]);
   const u = d.usuario;
   let accesoTxt, accesoSub;
-  if (u.prueba) {
+  if (u.ilimitado) {
+    accesoTxt = "Acceso ilimitado";
+    accesoSub = "No vence y no le llegan recordatorios. Si eliges un plazo, cuenta desde hoy.";
+  } else if (u.prueba) {
     accesoTxt = !u.prueba_inicio ? "Prueba de 1 hora" : u.acceso.ok ? `Prueba: quedan ${Math.max(1, Math.round((u.acceso.hasta - Date.now()) / 60e3))} min` : "Su prueba terminó";
     accesoSub = !u.prueba_inicio ? "La hora empieza cuando entre por primera vez en su tele." : "Dale tiempo con los botones para que siga viendo.";
   } else {
@@ -399,12 +426,11 @@ async function vistaUsuario(id) {
     <a class="link" href="#/usuarios" style="font-weight:600;color:var(--gris)">‹ Usuarios</a>
     <div class="persona"><span class="avatar" style="background:${color(u.nombre)}">${esc(u.nombre[0] || "?")}</span>
       <div style="flex:1;min-width:200px"><h1>${esc(u.nombre)}</h1><div class="sub">${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""} · desde ${esc(MESES_L[mx(u.creado).getUTCMonth()])} ${mx(u.creado).getUTCFullYear()}</div></div>
-      <button class="btn sec chico" id="editar" type="button">Editar datos</button>
-      <button class="btn sec chico" id="clave" type="button">${ico("refresh", 16)}Contraseña nueva</button>${pillEstado(u)}</div>
-    <div class="dos">
+      <button class="btn sec chico" id="editar" type="button">Editar datos</button>${pillEstado(u)}</div>
+    <div class="dos usuario">
       <div class="col">
         <div class="card"><span class="t">Acceso</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
-          ${baja ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => `<button type="button" class="chip" data-suma="${k}">${k === "prueba" ? t : "+" + t}</button>`).join("")}</div>`}
+          ${baja ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}</div>`}
           <div class="chips">${baja ? `<button type="button" class="btn sec chico" data-estado="activo">Volver a dar de alta</button>`
             : `<button type="button" class="btn mal chico" data-estado="${pausado ? "activo" : "pausado"}">${pausado ? "Quitar la pausa" : "Pausar"}</button>
                <button type="button" class="btn mal chico" data-estado="baja">Dar de baja</button>`}</div></div>
@@ -414,12 +440,21 @@ async function vistaUsuario(id) {
         <div class="card"><span class="t">Perfiles · ${d.perfiles.length} de 6</span>
           ${d.perfiles.length ? `<div class="perfiles">${d.perfiles.map((p) => `<span class="perfil"><i style="background:${color(p.nombre)}">${esc(p.nombre[0])}</i><span><b>${esc(p.nombre)}</b><small style="display:block;color:var(--gris2)">${p.infantil ? "Solo infantil" : "Perfil"}</small></span></span>`).join("")}</div>`
             : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}</div>
+        <div class="card peligro"><span style="display:flex;flex-direction:column;gap:3px;min-width:220px;flex:1"><b style="font-size:15px">Borrar usuario</b><span class="ayuda">Se borra su cuenta con perfiles, favoritos y teles. No se puede deshacer.</span></span>
+          <button type="button" class="btn mal chico" id="borrar">${ico("trash", 16)}Borrar para siempre</button></div>
       </div>
       <div class="col">
         <div class="card"><span class="t" style="display:flex;justify-content:space-between;align-items:center">Teles conectadas · ${d.teles.length} de ${u.teles}
           <span style="display:flex;align-items:center;gap:6px;font-weight:600">Máximo <button class="chip" style="height:30px;padding:0 10px" id="menos" aria-label="Menos teles">−</button><b>${u.teles}</b><button class="chip" style="height:30px;padding:0 10px" id="mas" aria-label="Más teles">+</button></span></span>
           ${d.teles.length ? d.teles.map((t) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center">${ico("tv", 18)}<span><b>${esc(t.nombre)}</b>${t.modelo ? ` · ${esc(t.modelo)}` : ""}<small>${t.viendo ? "Viendo ahora " + esc(t.viendo) : "Abierta " + cuando(t.vista)}</small></span></span>
-            <button class="link rojo" data-cerrar="${t.id}">Cerrar sesión</button></div>`).join("") : `<span class="ayuda">Todavía no entra en ninguna tele.</span>`}</div>
+            <button class="link rojo" data-cerrar="${t.id}">Cerrar sesión</button></div>`).join("") : `<span class="ayuda">Todavía no entra en ninguna tele.</span>`}
+          <span class="ayuda">Con ${u.teles} de ${u.teles}, si entra en otra tele le pide cerrar una. Una tele que lleva 60 días sin abrirse se cierra sola.</span></div>
+        <div class="card"><span class="t" style="display:flex;align-items:center;gap:8px">${ico("lock", 16)}Para entrar en su tele</span>
+          <span class="t" style="font-size:12.5px">Usuario</span>
+          <div class="dato"><b>${esc(u.usuario)}</b><button type="button" class="btn sec chico" id="copiarUsuario">${ico("copy", 16)}Copiar</button></div>
+          <span class="t" style="font-size:12.5px">Contraseña</span>
+          <div class="dato"><span style="color:var(--gris)">Solo ${esc(u.nombre.split(" ")[0])} la conoce</span><button type="button" class="btn sec chico" id="clave">${ico("refresh", 16)}Restablecer</button></div>
+          <span class="ayuda">Si la olvida, restablécela: le mandas por WhatsApp una contraseña temporal y, al entrar, su tele le pide poner una suya. Sus teles se cierran.</span></div>
         <div class="card"><span class="t">Avisos por WhatsApp</span>
           ${!u.telefono ? `<span class="ayuda">No tiene WhatsApp guardado.</span>` : !u.avisos ? `<span class="ayuda">No aceptó recibir avisos.</span>` : ""}
           ${d.proximos.map((a) => `<div class="renglon"><span><b>Recordatorio</b><small>${corta(a.programado)}, ${a.dias === 1 ? "1 día" : "7 días"} antes de vencer</small></span><span class="pill off">Programado</span></div>`).join("")}
@@ -455,13 +490,32 @@ async function vistaUsuario(id) {
   };
   $("#todas").onchange = guardarListas;
   for (const c of document.querySelectorAll(".lst")) c.onchange = guardarListas;
-  $("#clave").onclick = () => modal(`<h2>¿Contraseña nueva para ${esc(u.nombre)}?</h2><p class="sub" style="margin:0">Se le cierra la sesión en sus teles y entra otra vez con la contraseña nueva.</p>
-    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Generar</button></div>`, (v, cerrar) => {
+  $("#copiarUsuario").onclick = () => copiar(u.usuario);
+  $("#borrar").onclick = () => modal(`<h2>¿Borrar a ${esc(u.nombre)} para siempre?</h2>
+    <p class="sub" style="margin:0">${textoBorrar(d)} <b style="color:var(--tinta)">No se puede deshacer.</b></p>
+    ${baja ? "" : `<div class="aviso" style="font-size:13.5px"><span style="flex-shrink:0;display:flex">${ico("info", 18)}</span><span>Si solo quieres que ya no entre, mejor dale de baja: así lo puedes volver a activar con todo y sus perfiles.</span></div>`}
+    <label class="campo">Escribe ${esc(u.usuario)} para confirmar<input id="confirmar" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <div class="error" id="borrarError" role="alert"></div>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si disabled>${ico("trash", 16)}Borrar para siempre</button></div>`, (v, cerrar) => {
+    const inp = v.querySelector("#confirmar"), si = v.querySelector("[data-si]");
+    inp.oninput = () => { si.disabled = inp.value.trim().toLowerCase() !== u.usuario; };
+    v.querySelector("[data-no]").onclick = cerrar;
+    si.onclick = async () => {
+      si.disabled = true;
+      try {
+        await pedir(`/admin/api/usuarios/${id}`, "DELETE", { confirmar: inp.value });
+        cerrar(); datos = null; toast(`${u.nombre} se borró`); location.hash = "#/usuarios";
+      } catch (e) { v.querySelector("#borrarError").textContent = e.message; si.disabled = false; }
+    };
+    setTimeout(() => inp.focus(), 0);
+  });
+  $("#clave").onclick = () => modal(`<h2>¿Restablecer la contraseña de ${esc(u.nombre)}?</h2><p class="sub" style="margin:0">Se le cierra la sesión en sus teles. Le mandas la contraseña temporal y, al entrar, su tele le pide poner una suya.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Restablecer</button></div>`, (v, cerrar) => {
     v.querySelector("[data-no]").onclick = cerrar;
     v.querySelector("[data-si]").onclick = async () => {
       try {
         const r = await pedir(`/admin/api/usuarios/${id}/clave`, "POST");
-        v.querySelector(".modal").innerHTML = `<h2>Contraseña nueva</h2><div class="grande">${esc(r.clave)}</div>
+        v.querySelector(".modal").innerHTML = `<h2>Contraseña temporal</h2><div class="grande">${esc(r.clave)}</div>
           <div class="burbuja">${esc(r.mensaje)}</div>
           <div class="acciones"><button class="btn sec" data-copiar>${ico("copy", 16)}Copiar mensaje</button>
           ${r.telefono ? `<a class="btn" href="https://wa.me/${esc(r.telefono)}?text=${encodeURIComponent(r.mensaje)}" target="_blank" rel="noopener">Mandar por WhatsApp</a>` : ""}
@@ -550,13 +604,14 @@ async function vistaVigencias() {
     ["Vencen esta semana", us.filter((u) => !u.prueba && u.vence > now && u.vence <= now + 7 * 864e5 && u.estado !== "pausado")],
     ["Vencen este mes", us.filter((u) => !u.prueba && u.vence > now + 7 * 864e5 && u.vence < finMes && u.estado !== "pausado")],
     ["Más adelante", us.filter((u) => !u.prueba && u.vence >= finMes && u.estado !== "pausado").sort((a, b) => a.vence - b.vence)],
+    ["Ilimitados", us.filter((u) => u.ilimitado && !["pausado", "baja"].includes(u.estado))],
     ["En pausa", us.filter((u) => u.estado === "pausado")],
   ].filter(([, l]) => l.length);
   armazon("vigencias", `<div><h1>Vigencias</h1><div class="sub">Quién vence y cuándo. Los botones suman tiempo a su fecha actual.</div></div>
     ${grupos.length ? grupos.map(([t, l]) => `<div class="grupo"><h2>${t} · ${l.length}</h2><div class="tabla">${l.map((u) => `<div class="fila" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;cursor:default">
       <span style="min-width:0"><a class="link" href="#/usuarios/${u.id}" style="font-size:15px">${esc(u.nombre)}</a><small>${esc(u.usuario)}</small></span>
       <span>${esc(textoAcceso(u))}</span>
-      <span class="chips">${u.estado === "pausado" ? `<button class="chip" data-activar="${u.id}">Quitar la pausa</button>` : [["1m", "+1 mes"], ["3m", "+3 meses"], ["1a", "+1 año"]].map(([k, t]) => `<button class="chip" data-id="${u.id}" data-suma="${k}">${t}</button>`).join("")}</span></div>`).join("")}</div></div>`).join("")
+      <span class="chips">${u.estado === "pausado" ? `<button class="chip" data-activar="${u.id}">Quitar la pausa</button>` : u.ilimitado ? "" : [["1m", "+1 mes"], ["3m", "+3 meses"], ["1a", "+1 año"]].map(([k, t]) => `<button class="chip" data-id="${u.id}" data-suma="${k}">${t}</button>`).join("")}</span></div>`).join("")}</div></div>`).join("")
       : `<div class="card"><span class="sub" style="margin:0">Todavía no hay usuarios.</span></div>`}`);
   for (const b of document.querySelectorAll("[data-suma]")) b.onclick = async () => {
     try { await pedir(`/admin/api/usuarios/${b.dataset.id}/acceso`, "POST", { suma: b.dataset.suma }); toast("Acceso actualizado"); vistaVigencias(); } catch (e) { toast(e.message); }

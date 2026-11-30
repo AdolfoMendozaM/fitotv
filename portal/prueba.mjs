@@ -124,6 +124,35 @@ await req(`/admin/api/usuarios/${ana}/estado`, "POST", { estado: "baja" });
 r = await req("/api/entrar", "POST", { usuario: "ana.robles", clave: "lo-que-sea", tele: {} });
 ok(r.status === 401, "de baja: no entra");
 
+// Acceso ilimitado
+r = await req("/admin/api/usuarios", "POST", { nombre: "Beto Sin Fin", telefono: "5511112222", acceso: "ilimitado", listas: "todas" });
+const beto = r.data.id;
+r = await req(`/admin/api/usuarios/${beto}`);
+ok(r.data.usuario.ilimitado && r.data.usuario.acceso.ok && !r.data.usuario.vence && r.data.proximos.length === 0, "ilimitado: no vence y sin recordatorios");
+ok(r.data.avisos[0].texto.includes("no tiene fecha de vencimiento"), "la bienvenida dice que no vence");
+const claveBeto = r.data.avisos[0].texto.match(/contraseña ([a-z]+-[a-z]+-\d+)/)[1];
+r = await req("/api/entrar", "POST", { usuario: "beto.sin", clave: claveBeto, tele: { nombre: "Sala" } });
+const tb = r.data.token;
+ok(r.status === 200 && r.data.cuenta.acceso.ilimitado, "la tele sabe que es ilimitado");
+await req(`/admin/api/usuarios/${beto}/acceso`, "POST", { suma: "1m" });
+r = await req(`/admin/api/usuarios/${beto}`);
+ok(!r.data.usuario.ilimitado && r.data.usuario.vence > Date.now() + 27 * 86400e3 && r.data.usuario.vence < Date.now() + 32 * 86400e3, "de ilimitado a +1 mes: cuenta desde hoy");
+await req(`/admin/api/usuarios/${beto}/acceso`, "POST", { suma: "ilimitado" });
+r = await req(`/admin/api/usuarios/${beto}`);
+ok(r.data.usuario.ilimitado && r.data.avisos.some((a) => a.tipo === "ilimitado"), "otra vez ilimitado, con su aviso");
+
+// Borrar para siempre
+r = await req(`/admin/api/usuarios/${beto}`, "DELETE", { confirmar: "otro" });
+ok(r.status === 400, "borrar sin escribir su usuario: no");
+r = await req(`/admin/api/usuarios/${beto}`, "DELETE", { confirmar: "beto.sin" });
+ok(r.status === 200, "borrado para siempre");
+r = await req(`/admin/api/usuarios/${beto}`);
+ok(r.status === 404, "ya no existe");
+r = await req("/api/cuenta", "GET", null, tele(tb));
+ok(r.status === 401, "su tele se cierra");
+r = await req("/admin/api/inicio");
+ok(!r.data.usuarios.some((u) => u.usuario === "beto.sin"), "ya no sale en la lista");
+
 // Las guías preparadas leen las listas del portal
 r = await fetch(BASE + "/guias/listas.txt", { headers: { authorization: "Bearer token-local" } });
 const txt = await r.text();
@@ -132,7 +161,7 @@ r = await fetch(BASE + "/guias/listas.txt");
 ok(r.status === 401, "sin el token, no");
 
 r = await req("/admin/api/avisos");
-ok(r.data.tipos.length === 7 && !r.data.whatsapp && r.data.pendientes > 0, `avisos: 7 tipos, ${r.data.pendientes} pendientes sin WhatsApp`);
+ok(r.data.tipos.length === 8 && !r.data.whatsapp && r.data.pendientes > 0, `avisos: 8 tipos, ${r.data.pendientes} pendientes sin WhatsApp`);
 await req("/admin/api/avisos/pausa", "PATCH", { activo: false });
 r = await req("/admin/api/avisos");
 ok(!r.data.tipos.find((t) => t.tipo === "pausa").activo, "se puede apagar un aviso");
