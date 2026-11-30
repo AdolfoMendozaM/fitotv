@@ -1,1 +1,1 @@
-La BETA ahora aparece como "FitoTV Beta" en la lista de apps de la tele, para distinguirla de la versión familiar. Tus perfiles, listas y guías siguen igual.
+Canales que dejaban de abrir: tu lista se vuelve a bajar sola cada 2 horas y al regresar a FitoTV (los partidos del día cambian a la medianoche). Si un canal no abre, FitoTV revisa la lista en ese momento y, si cambió de dirección, lo abre con la nueva sin que hagas nada. Si el servidor de un canal pide esperar, FitoTV espera en lugar de insistir.
