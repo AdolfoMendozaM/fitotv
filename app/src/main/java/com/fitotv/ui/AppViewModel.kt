@@ -851,6 +851,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Con la cuenta lista: elegir perfil (o crear el primero). */
     fun afterAccount(): Screen {
+        // Versión con cuenta: la primera vez en esta tele, el tutorial (una sola vez).
+        if (lanzamiento && !data.value.settings.tutorialVisto) return Screen.Tutorial
         val profiles = data.value.profiles
         return when {
             profiles.isEmpty() -> if (lanzamiento) Screen.CreateProfile(firstTime = true) else Screen.Tutorial
@@ -1108,6 +1110,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun finishOnboarding() {
         store.update { it.copy(settings = it.settings.copy(onboarded = true)) }
+    }
+
+    /** Versión con cuenta: el tutorial ya se vio (o se saltó); sigue a elegir o crear perfil. */
+    fun finishTutorial() {
+        store.update { it.copy(settings = it.settings.copy(tutorialVisto = true)) }
+        replaceAll(afterAccount())
     }
 
     fun setAnimations(on: Boolean) {

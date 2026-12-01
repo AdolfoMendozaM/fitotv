@@ -1,7 +1,10 @@
 // Arma la lista M3U de FitoTV. La usan el Worker fitotv-playlist y el botón "Exportar" del portal.
 
-/** Canales activos, por el orden de su categoría y luego el suyo. Los que no tienen categoría, al final. */
-export const SQL_ACTIVOS = `SELECT c.nombre, c.url, c.logo, c.tvg_id, c.pais, cat.nombre AS categoria
+/**
+ * Canales activos, por el orden de su categoría y luego el suyo. Los que no tienen categoría, al final.
+ * Sin logo propio se usa el automático: el real del canal que encontró GitHub en otra lista o en su guía.
+ */
+export const SQL_ACTIVOS = `SELECT c.nombre, c.url, COALESCE(NULLIF(c.logo, ''), c.logo_auto) AS logo, c.tvg_id, c.pais, cat.nombre AS categoria
   FROM canales c LEFT JOIN categorias cat ON cat.id = c.categoria_id
   WHERE c.activo = 1
   ORDER BY CASE WHEN cat.orden IS NULL THEN 1 ELSE 0 END, cat.orden, c.orden, c.creado`;

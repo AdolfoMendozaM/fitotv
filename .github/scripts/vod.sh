@@ -95,6 +95,20 @@ key KEYCODE_DPAD_CENTER
 wait_text "Pon una contraseña tuya" 30; sleep 1
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1
 key KEYCODE_DPAD_CENTER
+
+# ---------------------------------------------------------------- tutorial (la primera vez en esta tele)
+if wait_text "Tus canales ya están aquí" 20; then
+  note "OK: sale el tutorial al entrar por primera vez"
+  sleep 1; shot T01-tutorial-listas
+  note "Tutorial 1: $(texts)"
+  key KEYCODE_DPAD_CENTER; sleep 1; key KEYCODE_DPAD_CENTER; sleep 2; shot T03-tutorial-peliculas
+  note "Tutorial 3: $(texts)"
+  key KEYCODE_DPAD_CENTER; sleep 2; shot T04-tutorial-canales
+  if screen_has "Empezar"; then note "OK: el último paso dice «Empezar»"; else note "FALTA: el último paso no dice «Empezar»"; fi
+  key KEYCODE_DPAD_CENTER
+else
+  note "FALTA: no salió el tutorial"
+fi
 wait_text "Hola, Ana" 20
 sleep 14; shot V01-inicio
 note "Inicio: $(texts)"

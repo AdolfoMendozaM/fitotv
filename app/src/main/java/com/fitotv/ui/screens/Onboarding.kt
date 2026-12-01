@@ -295,6 +295,14 @@ fun ListChip(name: String, sub: String?, height: Int = 52) {
 
 private data class Step(val title: String, val text: String)
 
+// Versión con cuenta: las listas las pone Fito, y hay películas y series del portal.
+private val stepsCuenta = listOf(
+    Step("Tus canales ya están aquí", "Fito ya te dejó tus listas. Si tienes dos, cambias entre ellas con los botones de arriba en Inicio."),
+    Step("Un perfil para cada quien", "Cada quien con su avatar, sus favoritos y lo que va viendo. Los peques pueden tener un perfil solo con canales infantiles."),
+    Step("Películas y series", "Lo que Fito sube sale en Películas y Series, con «Recién agregado» en lo nuevo. Lo que quieras ver después, guárdalo en «Mi lista»."),
+    Step("Cambia de canal como siempre", "Muévete por grupos con el control, ve qué pasan ahora y qué sigue, y con ◀ regresa a los canales que viste antes."),
+)
+
 private val steps = listOf(
     Step("Trae tus listas", "Agrega las listas que ya tienes: con un enlace, un archivo o el usuario y contraseña que te dio tu proveedor."),
     Step("Un perfil para cada quien", "Cada quien con su avatar, sus listas y sus favoritos. Los peques pueden tener un perfil solo con canales infantiles."),
@@ -305,11 +313,14 @@ private val steps = listOf(
 fun TutorialScreen(vm: AppViewModel) {
     var step by remember { mutableIntStateOf(0) }
     val nextFr = rememberAutoFocus()
+    val cuenta = vm.lanzamiento
+    val pasos = if (cuenta) stepsCuenta else steps
+    fun done() = if (cuenta) vm.finishTutorial() else vm.go(Screen.CreateProfile(firstTime = true))
     fun next() {
-        if (step < steps.lastIndex) {
+        if (step < pasos.lastIndex) {
             step += 1
             vm.sounds.play(Sfx.STEP)
-        } else vm.go(Screen.CreateProfile(firstTime = true))
+        } else done()
     }
     Box(
         Modifier
@@ -318,7 +329,7 @@ fun TutorialScreen(vm: AppViewModel) {
     ) {
         LogoFull(44.dp, Modifier.offset(56.dp, 40.dp))
         Box(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 56.dp)) {
-            SecondaryButton("Saltar", onClick = { vm.go(Screen.CreateProfile(firstTime = true)) }, height = 44.dp)
+            SecondaryButton("Saltar", onClick = { done() }, height = 44.dp)
         }
         Crossfade(targetState = step, animationSpec = tween(260), label = "paso") { s ->
             Box(Modifier.fillMaxSize()) {
@@ -327,11 +338,11 @@ fun TutorialScreen(vm: AppViewModel) {
                         .offset(96.dp, 196.dp)
                         .width(520.dp)
                 ) {
-                    T("Paso ${s + 1} de 3", size = 16.sp, color = Fc.Menta, weight = FontWeight.Bold)
+                    T("Paso ${s + 1} de ${pasos.size}", size = 16.sp, color = Fc.Menta, weight = FontWeight.Bold)
                     Gap(h = 14.dp)
-                    T(steps[s].title, size = 50.sp, display = true, maxLines = 2, lineHeight = 56.sp, letterSpacing = (-1).sp)
+                    T(pasos[s].title, size = 50.sp, display = true, maxLines = 2, lineHeight = 56.sp, letterSpacing = (-1).sp)
                     Gap(h = 18.dp)
-                    T(steps[s].text, size = 21.sp, color = Fc.Muted2, maxLines = 4, lineHeight = 31.sp)
+                    T(pasos[s].text, size = 21.sp, color = Fc.Muted2, maxLines = 4, lineHeight = 31.sp)
                 }
                 Box(
                     Modifier
@@ -339,9 +350,11 @@ fun TutorialScreen(vm: AppViewModel) {
                         .size(480.dp, 400.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    when (s) {
-                        0 -> TutorialLists()
-                        1 -> TutorialProfiles()
+                    when {
+                        cuenta && s == 0 -> TutorialListasCuenta(vm)
+                        cuenta && s == 2 -> TutorialPelis()
+                        s == 0 -> TutorialLists()
+                        s == 1 -> TutorialProfiles()
                         else -> TutorialChannels()
                     }
                 }
@@ -353,9 +366,9 @@ fun TutorialScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (step > 0) SecondaryButton("Atrás", onClick = { step -= 1 })
-            PrimaryButton(if (step < steps.lastIndex) "Siguiente" else "Crear mi perfil", onClick = { next() }, focusRequester = nextFr)
+            PrimaryButton(if (step < pasos.lastIndex) "Siguiente" else if (cuenta) "Empezar" else "Crear mi perfil", onClick = { next() }, focusRequester = nextFr)
             Gap(w = 18.dp)
-            steps.indices.forEach { i ->
+            pasos.indices.forEach { i ->
                 Box(
                     Modifier
                         .size(if (i == step) 26.dp else 10.dp, 10.dp)
@@ -392,6 +405,64 @@ private fun TutorialLists() {
                     }
                 }
             }
+    }
+}
+
+/** Las listas de la cuenta como los botones de arriba en Inicio (la abierta llena; la otra con su borde). */
+@Composable
+private fun TutorialListasCuenta(vm: AppViewModel) {
+    val nombres = vm.listsOf().map { it.name }.take(2).ifEmpty { listOf("TV gratis", "FitoTV") }.let { if (it.size == 1) it + "Otra lista" else it }
+    Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            nombres.forEachIndexed { i, n ->
+                val on = i == 0
+                Row(
+                    Modifier
+                        .height(54.dp)
+                        .then(if (i == 1) Modifier.border(3.dp, Color.White, RoundedCornerShape(27.dp)) else Modifier)
+                        .clip(RoundedCornerShape(27.dp))
+                        .background(if (on) Fc.S2 else Fc.Noche)
+                        .padding(start = 9.dp, end = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(if (on) Fc.Menta else Fc.S3), contentAlignment = Alignment.Center) {
+                        T(n.take(1).uppercase(), size = 17.sp, color = if (on) Fc.Noche else Fc.Muted, weight = FontWeight.ExtraBold)
+                    }
+                    T(n, size = 19.sp, weight = FontWeight.SemiBold, color = if (on) Fc.Text else Fc.Muted)
+                }
+            }
+        }
+        T("▶ para pasar a la otra · OK para cambiar", size = 16.sp, color = Fc.Muted)
+    }
+}
+
+/** Tres portadas como en Películas: una con «Recién agregado», otra con «Nuevo episodio» y una con su sello HD. */
+@Composable
+private fun TutorialPelis() {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+        listOf(Triple("Faro del Norte", "Recién agregado", "4K"), Triple("Barrio Norte", "Nuevo episodio", null), Triple("Ruta 57", null, "HD")).forEachIndexed { i, (n, cinta, q) ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier
+                        .size(136.dp, 204.dp)
+                        .then(if (i == 0) Modifier.border(3.dp, Color.White, RoundedCornerShape(14.dp)) else Modifier)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Brush.verticalGradient(listOf(Fc.tileFor(n), Fc.Noche))),
+                ) {
+                    if (q != null) Box(
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC70A1747)).padding(horizontal = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
+                    if (cinta != null) Box(
+                        Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp))
+                            .background(if (cinta == "Nuevo episodio") Fc.Azul else Fc.Menta),
+                        contentAlignment = Alignment.Center,
+                    ) { T(cinta, size = 12.5.sp, weight = FontWeight.ExtraBold, color = if (cinta == "Nuevo episodio") Fc.Text else Fc.Noche) }
+                }
+                T(n, size = 15.sp, weight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 

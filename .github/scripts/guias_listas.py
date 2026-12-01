@@ -302,7 +302,8 @@ def parse_m3u(text):
             nm = (name or attrs.get("tvg-name") or line.rsplit("/", 1)[-1]).strip() or "Canal"
             grp = (attrs.get("group-title") or group).strip() or "Sin grupo"
             if is_live(line, grp, attrs.get("tvg-type") or attrs.get("type") or ""):
-                out.append({"name": nm, "tvg": (attrs.get("tvg-id") or "").strip(), "group": grp, "url": line})
+                out.append({"name": nm, "tvg": (attrs.get("tvg-id") or "").strip(), "group": grp, "url": line,
+                            "logo": (attrs.get("tvg-logo") or "").strip()})
             attrs, name, group = {}, None, ""
     return out, epg
 
@@ -380,6 +381,9 @@ def parse_time(s):
     return t
 
 # ---------------------------------------------------------------- buscar los canales en una guía (como match() en Epg.kt)
+
+# El ícono de cada canal en cada guía (su logo real): (dirección de la guía, id) → imagen.
+ICONOS = {}
 
 class Want:
     def __init__(self, k, name, tvg, country):
@@ -459,6 +463,10 @@ def match_source(path, wants, src_url, guide_country, order):
                 gid = el.get("id") or ""
                 if gid:
                     on_channel(gid, [(d.text or "").strip() for d in el.findall("display-name")])
+                    ic = el.find("icon")
+                    src = (ic.get("src") or "").strip() if ic is not None else ""
+                    if src.startswith(("http://", "https://")):
+                        ICONOS[(src_url, gid)] = src
             else:
                 if not started:
                     started = True
@@ -510,8 +518,11 @@ def main():
     lists = []
     wants = {}
     provider = []
+    del_portal = set()  # la lista de FitoTV (fitotv-playlist): a sus canales se les busca logo y se le cuenta al portal
     for u in urls:
         code = hashlib.sha256(u.encode()).hexdigest()[:24]
+        if (urllib.parse.urlsplit(u).hostname or "").startswith("fitotv-playlist."):
+            del_portal.add(code)
         try:
             with open(fetch(u, 120), "rb") as f:
                 raw = f.read()
@@ -581,10 +592,15 @@ def main():
                 picked.append(c)
         w.alts = picked[:10]
 
+    logos = logos_por_nombre(lists)
+    del_portal_canales = []
+
     for code, keys, chans in lists:
         canales = {}
         lines = []
         done = set()
+        if code in del_portal:
+            del_portal_canales += para_el_portal(code, keys, chans, wants, sources, logos)
         for (k, wk), c in zip(keys, chans):
             if k in done:
                 continue
@@ -616,6 +632,58 @@ def main():
         print(f"lista {code}: {ok} de {len(lines)} con guía ahora; {len(data) // 1024} KB → {os.path.getsize(os.path.join(OUT, code + '.json.gz')) // 1024} KB")
     json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
     avisar_portal(estado)
+    avisar_canales(del_portal_canales)
+
+
+def logos_por_nombre(lists):
+    """El logo de cada canal en tus listas, por su nombre limpio (el primero que aparezca). Así un canal
+    de la lista de FitoTV sin logo toma el del mismo canal en otra lista (los blancos de «TV gratis»)."""
+    out = defaultdict(list)  # variante del nombre → [(qué tan suelta, logo, lista)]
+    for code, keys, chans in lists:
+        for c, clean in zip(chans, clean_names(chans)):
+            if c.get("logo", "").startswith(("http://", "https://")):
+                for k, loose in variants(clean):
+                    out[k].append((loose, c["logo"], code))
+    return out
+
+
+def para_el_portal(code, keys, chans, wants, sources, logos):
+    """Por cada canal de la lista de FitoTV: su guía (y si la encontró por el nombre o por su id) y el logo
+    real que le toca si no trae uno propio. Va por un código de su dirección, nunca la dirección."""
+    out = []
+    for (k, wk), c, clean in zip(keys, chans, clean_names(chans)):
+        w = wants[wk]
+        b = w.best
+        ent = {"h": hashlib.sha256(c["url"].strip().encode("utf-8")).hexdigest()[:24]}
+        if b is not None:
+            ent["guia"] = b[3]
+            ent["fuente"] = next((s[0] for s in sources if s[1] == b[2]), "otra guía")
+            ent["como"] = "tvg" if c["tvg"] and b[0] >= 900 else "nombre"
+        # Logo: el del mismo canal en otra de tus listas; si no hay, el ícono de su guía.
+        otros = [(loose + l2, lg) for k, loose in variants(clean) for l2, lg, de in logos.get(k, ()) if de != code]
+        if otros:
+            ent["logo"], ent["logo_de"] = min(otros, key=lambda x: x[0])[1], "lista"
+        elif b is not None and ICONOS.get((b[2], b[3])):
+            ent["logo"], ent["logo_de"] = ICONOS[(b[2], b[3])], "guia"
+        out.append(ent)
+    return out
+
+
+def avisar_canales(canales):
+    """Le cuenta al portal la guía y el logo de cada canal de la lista de FitoTV (por el código de su dirección)."""
+    dest, tok = os.environ.get("PORTAL_ESTADO", ""), os.environ.get("PORTAL_TOKEN", "")
+    if not dest or not tok or not canales:
+        return
+    try:
+        req = urllib.request.Request(dest.rsplit("/", 1)[0] + "/canales", data=json.dumps({"canales": canales}).encode(), method="POST",
+                                     headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json", "User-Agent": "FitoTV-guias"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.loads(r.read().decode())
+        con_logo = sum(1 for x in canales if x.get("logo"))
+        con_guia = sum(1 for x in canales if x.get("guia"))
+        print(f"portal: {res.get('actualizados', 0)} canales de FitoTV al día ({con_guia} con guía, {con_logo} con logo encontrado)")
+    except Exception as e:
+        print("no se pudo avisar al portal de los canales:", type(e).__name__)
 
 
 def avisar_portal(estado):

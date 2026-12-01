@@ -179,6 +179,8 @@ data class Settings(
     val sound: Boolean = true,
     val lastProfileId: String? = null,
     val onboarded: Boolean = false,
+    /** Versión con cuenta: ya vio el tutorial en esta tele (sale una vez, antes de elegir o crear perfil). */
+    val tutorialVisto: Boolean = false,
     /** Idioma de audio y de subtítulos que elegiste la última vez (código como "spa" o "es"; "off" sin subtítulos). */
     val audioLang: String = "",
     val subLang: String = "",

@@ -19,6 +19,7 @@ wait_text() {
   done
   note "NO apareció: '$1'"; return 1
 }
+pasar_tutorial() { if wait_text "Tus canales ya están aquí" 20; then for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; sleep 1; done; fi; }
 type_in() { key KEYCODE_DPAD_CENTER; sleep 1; adb shell input text "$1"; sleep 0.6; key KEYCODE_BACK; sleep 0.6; }
 
 # ---------------------------------------------------------------- servidor y lista de prueba
@@ -59,6 +60,8 @@ wait_text "Pon una contraseña tuya" 30; sleep 1; shot L03-contrasena-propia
 note "Contraseña propia: $(texts)"
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1; shot L03b-ahora-no
 key KEYCODE_DPAD_CENTER
+# La primera vez en esta tele sale el tutorial (4 pasos): se pasa con OK.
+pasar_tutorial
 # Ya tenía un perfil (creado en "otra tele"): va directo a su inicio.
 wait_text "Hola, Ana" 20 && shot L04-hola
 sleep 12; shot L05-inicio
@@ -93,6 +96,7 @@ CODE=$(texts | grep -oE '[A-Z0-9]{3}-[A-Z0-9]{3}' | head -1)
 shot L10-codigo
 note "Código en la tele: $CODE"
 note "El celular aprueba: $(curl -s -X POST -H 'content-type: application/json' -d '{"usuario":"ana.robles","clave":"mora-tigre-421"}' http://127.0.0.1:8787/api/codigo/$CODE/aprobar)"
+pasar_tutorial
 wait_text "Hola, Ana" 25 || wait_text "contraseña tuya" 5
 sleep 2; shot L11-entro-con-celular
 note "Después del código: $(texts)"
