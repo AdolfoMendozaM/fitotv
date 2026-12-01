@@ -142,7 +142,7 @@ export const senalDe = (r) => (r.ok === null ? "sin_revisar" : r.ok ? "ok" : "fa
  * 401/403: el servidor de la señal no deja entrar a Cloudflare. Muchos solo aceptan ciertas conexiones
  * (la casa donde se sacó el link, o solo México), así que desde aquí no se sabe si sirve: no es una falla.
  */
-const NEGADO = (status) => `No se pudo revisar desde fuera: el servidor solo deja ver la señal desde ciertas conexiones, como la de tu casa (${status}). Si en VLC o en tu tele se ve, está bien; si no se ve en ningún lado, el link ya no sirve.`;
+const NEGADO = (status) => `El portal no pudo revisarlo porque este servidor no lo deja entrar (${status}), aunque en las teles sí puede verse. Si se ve en tu tele o en VLC, está bien; si no se ve en ningún lado, el link ya no sirve.`;
 
 /** Qué pasó cuando el servidor contestó con un error. */
 function contesto(quien, status) {
