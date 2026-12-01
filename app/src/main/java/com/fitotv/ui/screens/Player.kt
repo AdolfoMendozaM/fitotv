@@ -113,10 +113,16 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val textOpts = remember(tracks) { trackOptions(tracks, C.TRACK_TYPE_TEXT) }
     val hasOptions = audioOpts.size > 1 || textOpts.isNotEmpty()
     val maxScreens = vm.activeList(d)?.maxScreens ?: 0
+    /** La cuenta con límite contestó que ya no hay lugar: el aviso, sin reintentos solos. */
+    var limite by remember { mutableStateOf(false) }
+    /** En el aviso: 0 «Volver», 1 «Intentar de nuevo». */
+    var limiteBoton by remember { mutableIntStateOf(0) }
+    /** Ya se abrió un canal en esta pantalla (los siguientes son cambios de canal). */
+    var opened by remember { mutableStateOf(false) }
 
-    // El idioma y los subtítulos que elegiste la última vez se usan en todas las películas y series.
+    // El idioma y los subtítulos que eligió este perfil se usan en todas sus películas y series.
     LaunchedEffect(Unit) {
-        val st = vm.data.value.settings
+        val st = vm.trackPrefs()
         player.exo.trackSelectionParameters = player.exo.trackSelectionParameters.buildUpon().apply {
             if (st.audioLang.isNotBlank()) setPreferredAudioLanguage(st.audioLang)
             when {
@@ -165,7 +171,19 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     fun exit() {
         snapshot()
         saveProgress()
+        vm.flushData()
         vm.back()
+    }
+
+    /** Desde el aviso de pantallas: un intento más, solo porque lo pediste. */
+    fun retryLimit() {
+        val ch = current ?: return
+        limite = false
+        error = null
+        retried = true
+        attempts = 0
+        buffering = true
+        player.play(ch, if (ch.kind != ContentKind.LIVE) player.exo.currentPosition else 0L)
     }
 
     fun bumpInfo() {
@@ -188,6 +206,27 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     // Versión de lanzamiento: el portal de Fito ve qué tele está viendo qué (y la tele sabe si se acabó su acceso).
     LaunchedEffect(current?.id) { vm.watching(current?.name) }
     DisposableEffect(Unit) { onDispose { vm.watching(null) } }
+
+    // Botón Inicio, reposo u otra app encima: se guarda dónde ibas, se sube y la conexión se suelta
+    // (la suelta SegundoPlano). Al volver, la película queda en pausa ahí mismo y el canal se reabre.
+    val onBackground = androidx.compose.runtime.rememberUpdatedState {
+        snapshot()
+        saveProgress()
+        vm.flushData()
+        vm.watching(null)
+    }
+    val onForeground = androidx.compose.runtime.rememberUpdatedState {
+        vm.watching(current?.name)
+        bumpInfo()
+    }
+    DisposableEffect(Unit) {
+        val l = object : com.fitotv.player.SegundoPlano.Listener {
+            override fun alIrse() = onBackground.value()
+            override fun alVolver() = onForeground.value()
+        }
+        com.fitotv.player.SegundoPlano.listen(l)
+        onDispose { com.fitotv.player.SegundoPlano.unlisten(l) }
+    }
 
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
@@ -222,6 +261,25 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 if (player.recoverAudio(e)) return
                 val code = httpCode(e)
                 val ch = current
+                // Cuenta con límite de pantallas que contesta que ya no hay lugar: un solo intento y el
+                // aviso. Insistir solo ocupa al proveedor (y no es que el link esté roto: no se avisa al portal).
+                if (ch != null && code in com.fitotv.player.Conexiones.CODIGOS_LIMITE && com.fitotv.player.Conexiones.limitada(ch.url)) {
+                    android.util.Log.i("FitoConexiones", "el proveedor no dejó abrir (HTTP $code): aviso de pantallas")
+                    buffering = false
+                    retried = true
+                    retryAt = 0L
+                    limiteBoton = 0
+                    limite = true
+                    error = LIMIT_TITLE
+                    // Si en realidad la cuenta venció o está suspendida, se dice eso en lugar del aviso.
+                    scope.launch {
+                        if (vm.cuentaActiva() == false && limite && current?.id == ch.id) {
+                            limite = false
+                            error = "Tu proveedor dice que la cuenta está vencida o suspendida."
+                        }
+                    }
+                    return
+                }
                 // La dirección del canal ya no sirve (las listas gratis la cambian seguido): antes de
                 // reintentar, se vuelve a bajar la lista y, si el canal tiene dirección nueva, se usa esa.
                 if (ch != null && ch.kind == ContentKind.LIVE && healedFor != ch.name && healable(e, code)) {
@@ -256,6 +314,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         player.exo.addListener(listener)
         onDispose {
             saveProgress()
+            vm.flushData()
             player.exo.removeListener(listener)
             player.release()
         }
@@ -270,11 +329,20 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             return@LaunchedEffect
         }
         error = null
+        limite = false
         retried = false
         attempts = 0
         retryAt = 0L
         tracks = Tracks.EMPTY
         buffering = true
+        if (opened) {
+            // Cambio de canal: el anterior se suelta ya y el nuevo se abre solo si te quedas en él
+            // un momento. Así, al pasar rápido por varios, la cuenta nunca tiene más de uno abierto.
+            player.stop()
+            bumpInfo()
+            delay(ZAP_WAIT_MS)
+        }
+        opened = true
         if (useHanded && ch.id == s.channelId) {
             useHanded = false
             android.util.Log.i("FitoDetalle", "sigue en ${player.exo.currentPosition / 1000} s (sin empezar de nuevo)")
@@ -330,7 +398,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             duration = player.exo.duration.coerceAtLeast(0L)
             delay(500)
             ticks += 1
-            if (ticks % 30 == 0) saveProgress()
+            if (ticks % 30 == 0 && player.exo.isPlaying) saveProgress()
         }
     }
 
@@ -344,10 +412,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         player.play(ch, pos)
     }
 
-    // Un reintento automático si el canal falla.
+    // Un reintento automático si el canal falla sin haber reintentado antes (nunca más de 3 en total).
     LaunchedEffect(error) {
         val ch = current
-        if (error != null && !retried && ch != null) {
+        if (error != null && !retried && !limite && attempts == 0 && ch != null) {
             delay(2_500)
             retried = true
             player.play(ch)
@@ -372,6 +440,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
 
     BackHandler {
         when {
+            limite -> exit()
             prevPanel -> {
                 prevPanel = false
                 runCatching { fr.requestFocus() }
@@ -421,6 +490,16 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     return@onPreviewKeyEvent false
                 }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (limite) {
+                    when (code) {
+                        AndroidKey.KEYCODE_DPAD_LEFT -> limiteBoton = 0
+                        AndroidKey.KEYCODE_DPAD_RIGHT -> limiteBoton = 1
+                        AndroidKey.KEYCODE_DPAD_CENTER, AndroidKey.KEYCODE_ENTER, AndroidKey.KEYCODE_NUMPAD_ENTER ->
+                            if (limiteBoton == 0) exit() else retryLimit()
+                        else -> return@onPreviewKeyEvent code != AndroidKey.KEYCODE_BACK
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 when {
                     hasOptions && (code == AndroidKey.KEYCODE_MENU || code == AndroidKey.KEYCODE_CAPTIONS ||
                         code == AndroidKey.KEYCODE_MEDIA_AUDIO_TRACK || (isVod && code == AndroidKey.KEYCODE_DPAD_DOWN) ||
@@ -443,7 +522,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     code == AndroidKey.KEYCODE_DPAD_CENTER || code == AndroidKey.KEYCODE_ENTER ||
                         code == AndroidKey.KEYCODE_NUMPAD_ENTER || code == AndroidKey.KEYCODE_MEDIA_PLAY_PAUSE -> {
                         if (isVod) {
-                            if (player.exo.isPlaying) player.exo.pause() else player.exo.play()
+                            if (player.exo.isPlaying) {
+                                player.exo.pause()
+                                saveProgress()
+                                vm.flushData()
+                            } else player.exo.play()
                             bumpInfo()
                         } else if (error != null) {
                             current?.let { player.play(it) }
@@ -485,7 +568,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(56.dp) }
         }
 
-        error?.let { msg ->
+        if (limite) {
+            LimitScreen(current, vm.activeList(d)?.name.orEmpty(), limiteBoton)
+        }
+
+        error?.takeIf { !limite }?.let { msg ->
             Column(
                 Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -507,7 +594,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         }
 
         val ch = current
-        AnimatedVisibility(visible = !panel && !prevPanel && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(visible = !panel && !prevPanel && !limite && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null, enter = fadeIn(), exit = fadeOut()) {
             if (ch != null) {
                 if (isVod) VodBanner(ch, position, duration, playing, hasOptions)
                 else LiveBanner(vm, ch, vm.profile(d)?.avatar, vm.profile(d)?.name ?: "", vm.activeList(d)?.name ?: "", hasOptions)
@@ -546,6 +633,86 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 T(digits, size = 56.sp, display = true, color = Fc.Num)
             }
         }
+    }
+}
+
+/** Cuánto hay que quedarse en un canal al cambiar para que se abra (al pasar rápido no se abre ninguno). */
+private const val ZAP_WAIT_MS = 400L
+
+/** El aviso aprobado cuando la cuenta ya está en su máximo de reproducciones. */
+private const val LIMIT_TITLE = "Has alcanzado el máximo de reproducciones simultáneas de tu cuenta"
+private const val LIMIT_TEXT = "Finaliza la reproducción en otro dispositivo e inténtalo nuevamente."
+
+/**
+ * El aviso de pantallas (diseño aprobado en el lienzo): qué se quería ver arriba a la izquierda, el
+ * aviso al centro y dos botones (◀ ▶ y OK). «Volver» regresa; «Intentar de nuevo» hace un solo intento.
+ */
+@Composable
+private fun LimitScreen(ch: Channel?, listName: String, selected: Int) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(Color(0xFF1A2F7A), Fc.Noche, Color(0xFF050C2B)), center = androidx.compose.ui.geometry.Offset(380f, 140f), radius = 1500f))
+    ) {
+        if (ch != null) {
+            Row(
+                Modifier
+                    .padding(start = 64.dp, top = 48.dp)
+                    .graphicsLayer { alpha = 0.55f },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                if (ch.kind == ContentKind.LIVE && ch.num > 0) {
+                    Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Fc.Azul), contentAlignment = Alignment.Center) {
+                        T(ch.num.toString(), size = 26.sp, display = true)
+                    }
+                } else {
+                    ChannelLogo(ch.name, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 14f)
+                }
+                Column {
+                    T(ch.name, size = 22.sp, weight = FontWeight.Bold)
+                    if (listName.isNotBlank()) T(listName, size = 15.sp, color = Fc.Muted)
+                }
+            }
+        }
+        Column(
+            Modifier
+                .align(Alignment.Center)
+                .width(820.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(Color(0x29FFC53D)), contentAlignment = Alignment.Center) {
+                Ico(Icons.TV, 32.dp, Fc.Ambar, stroke = 2.2f)
+            }
+            T(LIMIT_TITLE, size = 38.sp, display = true, letterSpacing = (-0.5).sp, maxLines = 3)
+            T(LIMIT_TEXT, size = 21.sp, color = Fc.Muted2, maxLines = 2)
+            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LimitButton("Volver", selected == 0)
+                LimitButton("Intentar de nuevo", selected == 1)
+            }
+        }
+        T(
+            "Puedes seguir navegando, ver la guía y cambiar de perfil. No se cierra nada en las otras teles.",
+            size = 16.sp,
+            color = Fc.Dim,
+            align = TextAlign.Center,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 34.dp),
+        )
+    }
+}
+
+@Composable
+private fun LimitButton(label: String, on: Boolean) {
+    Box(
+        Modifier
+            .height(56.dp)
+            .then(if (on) Modifier.background(Color(0x8C3DE0BE), RoundedCornerShape(32.dp)).padding(4.dp) else Modifier.padding(4.dp))
+            .clip(RoundedCornerShape(28.dp))
+            .background(if (on) Fc.Text else Color(0x14FFFFFF))
+            .padding(horizontal = 30.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        T(label, size = 19.sp, weight = FontWeight.ExtraBold, color = if (on) Fc.Noche else Fc.Text)
     }
 }
 

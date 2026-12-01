@@ -8,8 +8,10 @@ get.php (la lista M3U equivalente, con un renglón por episodio) y xmltv.php (gu
 Todo se genera al vuelo y se manda por partes para no llenar la memoria de la compu.
 """
 import base64
+import json
 import os
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -44,6 +46,50 @@ if REAL:
     LIVE_CATS = [c[0] for c in REAL_LIVE]
     VOD_CATS = REAL_VOD
     SER_CATS = REAL_SER
+
+
+# ---------------------------------------------------------------- contar conexiones (FALSO_CONTAR=1)
+# Como muchos servidores: cada video abierto ocupa una conexión de la cuenta; al pasar del máximo
+# (FALSO_PANTALLAS) contesta 403. Los canales en TS son una conexión que dura todo el video; en HLS
+# (FALSO_FORMATOS=m3u8) es una sesión que caduca FALSO_HLS_TTL segundos después del último pedido.
+CONTAR = os.environ.get("FALSO_CONTAR") == "1"
+FORMATOS = [f for f in os.environ.get("FALSO_FORMATOS", "m3u8,ts").split(",") if f]
+HLS_TTL = float(os.environ.get("FALSO_HLS_TTL", "30"))
+HLS_SEG = 6.0
+REGISTRO = os.environ.get("FALSO_REGISTRO", "")
+INICIO = time.time()
+LOCK = threading.Lock()
+ABIERTAS = {}  # id -> {tipo, stream, desde}
+HLS = {}  # stream -> {desde, visto}
+SEQ = [0]
+
+
+def maximo():
+    return int(os.environ.get("FALSO_PANTALLAS", "2"))
+
+
+def anotar(evento, tipo, stream, **extra):
+    """Una línea por evento (sin usuarios ni contraseñas): para medir cuánto tarda cada conexión en soltarse."""
+    if not REGISTRO:
+        return
+    d = {"t": round(time.time(), 2), "evento": evento, "tipo": tipo, "stream": stream, "activas": len(ABIERTAS) + len(HLS)}
+    d.update(extra)
+    with open(REGISTRO, "a") as f:
+        f.write(json.dumps(d) + "\n")
+
+
+def limpiar_hls(now=None):
+    now = now or time.time()
+    for k, v in list(HLS.items()):
+        if now - v["visto"] > HLS_TTL:
+            del HLS[k]
+            anotar("caduca", "hls", k, dur=round(now - v["desde"], 1))
+
+
+def activas():
+    with LOCK:
+        limpiar_hls()
+        return len(ABIERTAS) + len(HLS)
 
 
 def cats(names):
@@ -83,8 +129,10 @@ class H(BaseHTTPRequestHandler):
             if a is None:
                 self.start()
                 exp = int(time.time()) + 90 * 86400
+                formatos = ",".join(f'"{f}"' for f in FORMATOS)
                 self.wfile.write(('{"user_info":{"username":"prueba","auth":1,"status":"Active","exp_date":"%d",'
-                                  '"max_connections":"%s","active_cons":"0","is_trial":"0","allowed_output_formats":["m3u8","ts"]},"server_info":{"url":"falso","port":"%d"}}' % (exp, os.environ.get("FALSO_PANTALLAS", "2"), PORT)).encode())
+                                  '"max_connections":"%s","active_cons":"%d","is_trial":"0","allowed_output_formats":[%s]},"server_info":{"url":"falso","port":"%d"}}'
+                                  % (exp, os.environ.get("FALSO_PANTALLAS", "2"), activas() if CONTAR else 0, formatos, PORT)).encode())
             elif a == "get_live_categories":
                 self.start(); self.wfile.write(cats(LIVE_CATS).encode())
             elif a == "get_vod_categories":
@@ -164,8 +212,30 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+        elif u.path == "/_marca":
+            # El recorrido marca dónde empieza cada paso; así cada conexión queda ligada al paso que la abrió.
+            with LOCK:
+                limpiar_hls()
+                anotar("marca", "-", q.get("paso", ""), desc=q.get("desc", ""))
+            self.start()
+            self.wfile.write(b"{}")
+        elif u.path == "/_estado":
+            # Para el recorrido: cuántas conexiones hay abiertas ahora (desde la compu, no desde la tele).
+            with LOCK:
+                limpiar_hls()
+                d = {"activas": len(ABIERTAS) + len(HLS), "max": maximo(),
+                     "abiertas": [dict(id=k, **v) for k, v in ABIERTAS.items()], "hls": [dict(stream=k, **v) for k, v in HLS.items()]}
+            self.start()
+            self.wfile.write(json.dumps(d).encode())
+        elif CONTAR and u.path.startswith("/hls/"):
+            self.hls_segmento(u.path)
+        elif CONTAR and u.path.endswith(".m3u8"):
+            self.hls_lista(u.path)
         elif u.path.startswith(("/live/", "/movie/", "/series/")) or (REAL and u.path.count("/") == 3):
-            self.media(u.path)
+            if CONTAR:
+                self.media_contada(u.path)
+            else:
+                self.media(u.path)
         else:
             self.send_response(404)
             self.end_headers()
@@ -205,6 +275,119 @@ class H(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     left -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def rechazar(self, tipo, stream):
+        anotar("rechaza", tipo, stream)
+        body = b"max connections reached"
+        self.send_response(403)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def media_contada(self, path):
+        """Igual que media(), pero cuenta la conexión mientras está abierta. Los canales en vivo van al ritmo real."""
+        vivo = not path.startswith(("/movie/", "/series/"))
+        tipo = "vivo-ts" if vivo else "pelicula"
+        stream = os.path.basename(path).split(".")[0]
+        with LOCK:
+            limpiar_hls()
+            if len(ABIERTAS) + len(HLS) >= maximo():
+                lleno = True
+            else:
+                lleno = False
+                SEQ[0] += 1
+                cid = SEQ[0]
+                ABIERTAS[cid] = {"tipo": tipo, "stream": stream, "desde": round(time.time(), 2)}
+                anotar("abre", tipo, stream, id=cid)
+        if lleno:
+            self.rechazar(tipo, stream)
+            return
+        try:
+            if vivo:
+                self.vivo_al_ritmo()
+            else:
+                self.media(path)
+        finally:
+            with LOCK:
+                v = ABIERTAS.pop(cid, None)
+                anotar("cierra", tipo, stream, id=cid, dur=round(time.time() - v["desde"], 1) if v else None)
+
+    def vivo_al_ritmo(self):
+        """Un canal en vivo: el TS largo al ritmo real, sin fin (vuelve a empezar), hasta que la tele corta."""
+        f = os.path.join(MEDIA, "aac.ts")
+        size = os.path.getsize(f)
+        dur = float(os.environ.get("FALSO_TS_DURACION", "900"))
+        bps = size / dur
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp2t")
+        self.end_headers()
+        t0 = time.time()
+        sent = 0
+        rafaga = bps * 3  # como los servidores de verdad: unos segundos de golpe y luego al ritmo
+        try:
+            with open(f, "rb") as fh:
+                while True:
+                    chunk = fh.read(65536)
+                    if not chunk:
+                        fh.seek(0)
+                        continue
+                    self.wfile.write(chunk)
+                    sent += len(chunk)
+                    adelanto = (sent - rafaga) / bps - (time.time() - t0)
+                    if adelanto > 0:
+                        time.sleep(adelanto)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+
+    def hls_lista(self, path):
+        """Lista HLS en vivo: una ventana de 5 pedazos que avanza con el reloj. La sesión es por canal."""
+        stream = os.path.basename(path).split(".")[0]
+        now = time.time()
+        with LOCK:
+            limpiar_hls(now)
+            ses = HLS.get(stream)
+            if ses is None:
+                if len(ABIERTAS) + len(HLS) >= maximo():
+                    lleno = True
+                else:
+                    lleno = False
+                    HLS[stream] = {"desde": round(now, 2), "visto": now}
+                    anotar("abre", "hls", stream)
+            else:
+                lleno = False
+                ses["visto"] = now
+        if lleno:
+            self.rechazar("hls", stream)
+            return
+        idx = int((now - INICIO) / HLS_SEG)
+        primero = max(0, idx - 4)
+        lines = ["#EXTM3U", "#EXT-X-VERSION:3", f"#EXT-X-TARGETDURATION:{int(HLS_SEG)}", f"#EXT-X-MEDIA-SEQUENCE:{primero}"]
+        for n in range(primero, idx + 1):
+            lines += [f"#EXTINF:{HLS_SEG:.1f},", f"/hls/{stream}/{n}.ts"]
+        body = ("\n".join(lines) + "\n").encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def hls_segmento(self, path):
+        parts = path.strip("/").split("/")
+        stream, n = parts[1], int(parts[2].split(".")[0])
+        with LOCK:
+            if stream in HLS:
+                HLS[stream]["visto"] = time.time()
+        segs = sorted(x for x in os.listdir(os.path.join(MEDIA, "hls")) if x.endswith(".ts"))
+        f = os.path.join(MEDIA, "hls", segs[n % len(segs)])
+        data = open(f, "rb").read()
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp2t")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        try:
+            self.wfile.write(data)
         except (BrokenPipeError, ConnectionResetError):
             pass
 

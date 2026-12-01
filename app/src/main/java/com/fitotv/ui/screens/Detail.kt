@@ -90,6 +90,9 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     val det = vm.vodDetails[id]
     val recents = vm.profileData(d).recents
     val byId = remember(recents) { recents.associateBy { it.channelId } }
+    // Lo que este perfil ya terminó (en esta tele o en otra): id → cuándo.
+    val vistos = vm.profileData(d).vistos
+    val doneAt = remember(vistos) { vistos.entries.groupBy({ it.key.substringAfter('|') }, { it.value }).mapValues { (_, v) -> v.max() } }
 
     // Serie: temporadas y capítulos.
     var info by remember(id) { mutableStateOf<XtreamApi.SeriesInfo?>(null) }
@@ -105,13 +108,16 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     val allEps = remember(info) { seasons.flatMap { it.episodes } }
 
     // Lo que se ve: la película, o el capítulo que dejaste a medias (si no, el primero).
-    val target: Channel? = remember(item, allEps, recents) {
+    val target: Channel? = remember(item, allEps, recents, doneAt) {
         when {
             !item.isShow -> item
             allEps.isEmpty() -> null
             else -> {
                 val last = recents.firstOrNull { r -> allEps.any { it.id == r.channelId } }
-                if (last == null) allEps.first() else {
+                // Si lo último fue terminar un capítulo, sigue el que viene.
+                val done = allEps.withIndex().mapNotNull { (i, ep) -> doneAt[ep.id]?.let { i to it } }.maxByOrNull { it.second }
+                if (done != null && (last == null || done.second > last.at)) allEps.getOrNull(done.first + 1) ?: allEps[done.first]
+                else if (last == null) allEps.first() else {
                     val i = allEps.indexOfFirst { it.id == last.channelId }
                     if (vodFraction(last) >= 0.95f) allEps.getOrNull(i + 1) ?: allEps[i] else allEps[i]
                 }
@@ -142,6 +148,8 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     LaunchedEffect(target?.id) {
         val t = target ?: return@LaunchedEffect
         firstFrame = false
+        // Cuenta con límite de pantallas: no empieza sola de fondo (se queda la foto); se abre al elegir verla.
+        if (com.fitotv.player.Conexiones.limitada(t.url)) return@LaunchedEffect
         delay(400)
         val at = if (started) tr!!.positionMs else 0L
         bg.play(t, if (at > 30_000) at - 3_000 else 0L)

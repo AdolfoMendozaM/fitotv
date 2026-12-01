@@ -29,6 +29,21 @@ class MainActivity : ComponentActivity() {
         appVm.onAppResumed()
     }
 
+    /**
+     * FitoTV pasa a segundo plano (botón Inicio, reposo, otra app): se guarda lo que estabas viendo y
+     * se sueltan todas las conexiones de video. Al volver, todo sigue donde iba.
+     */
+    override fun onStop() {
+        super.onStop()
+        com.fitotv.player.SegundoPlano.irse()
+        appVm.onAppStopped()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        com.fitotv.player.SegundoPlano.volver()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

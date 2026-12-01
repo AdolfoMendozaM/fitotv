@@ -342,7 +342,8 @@ fun OpeningPoster(
             if (open > 0f) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = wide }) {
                     val url = det?.previewUrl.orEmpty()
-                    if (playing && !useTrailer && url.isNotEmpty()) {
+                    // Con una cuenta con límite de pantallas el fragmento no se abre solo (los tráilers sí: son de YouTube).
+                    if (playing && !useTrailer && url.isNotEmpty() && !com.fitotv.player.Conexiones.limitada(url)) {
                         // Sin tráiler: un fragmento avanzado de la película, con sonido. Mientras
                         // suena, el cuadro grande de Inicio se pausa (es otra pantalla de la cuenta).
                         DisposableEffect(Unit) {

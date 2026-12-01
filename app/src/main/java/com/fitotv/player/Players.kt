@@ -106,6 +106,9 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     private var noAudio = false
     private var playing = ""
 
+    @Volatile
+    private var playingUrl = ""
+
     init {
         val extractors = DefaultExtractorsFactory()
             .setTsExtractorFlags(
@@ -113,7 +116,9 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             )
             .setConstantBitrateSeekingEnabled(true)
+        // Si el proveedor dice que la cuenta ya no tiene lugar, no se insiste por dentro: un solo intento.
         val sources = DefaultMediaSourceFactory(dataSource, extractors)
+            .setLoadErrorHandlingPolicy(LimitPolicy { playingUrl })
         // La vista previa arranca con medio segundo de video: es chica y lo que importa es que se vea ya.
         val load = DefaultLoadControl.Builder()
             .apply {
@@ -140,7 +145,15 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         if (muted) exo.volume = 0f
         exo.addAnalyticsListener(AudioLog { playing })
         if (preview) previews.add(this) else mains += 1
+        SegundoPlano.register(this)
     }
+
+    /** Película o episodio (al volver de segundo plano queda en pausa donde iba; un canal se vuelve a abrir). */
+    var vod = false
+        private set
+
+    var released = false
+        private set
 
     private var isPreview = preview
 
@@ -196,6 +209,8 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         if (isPreview && mains > 0) return
         if (!isPreview) previews.toList().forEach { it.exo.stop() }
         playing = channel.name
+        playingUrl = channel.url
+        vod = channel.kind != com.fitotv.data.ContentKind.LIVE
         if (noAudio) {
             noAudio = false
             selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false))
@@ -206,8 +221,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         dataSource.setUserAgent(channel.userAgent.ifBlank { Http.USER_AGENT })
         exo.stop()
         exo.setMediaItem(item(channel), startMs.coerceAtLeast(0))
-        exo.prepare()
         exo.playWhenReady = true
+        // Con FitoTV en segundo plano no se conecta: se abre al volver.
+        if (SegundoPlano.hold(this)) return
+        exo.prepare()
     }
 
     fun stop() {
@@ -216,7 +233,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     }
 
     fun release() {
+        if (released) return
+        released = true
         if (isPreview) previews.remove(this) else mains = (mains - 1).coerceAtLeast(0)
+        SegundoPlano.unregister(this)
         exo.release()
     }
 
@@ -338,6 +358,125 @@ fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolea
 }
 
 /**
+ * Las reglas de conexiones de la lista abierta. Las cuentas con usuario y contraseña (Xtream) dicen
+ * cuántas pantallas permiten; con esas no se abren vistas previas solas (cada una ocupa una pantalla
+ * de la cuenta) y, si el proveedor contesta que ya no hay lugar, no se insiste. Las listas sin límite
+ * siguen como siempre. Las películas y series del portal de Fito no cuentan: van por otro servidor.
+ */
+object Conexiones {
+    /** Lo que contestan los proveedores cuando la cuenta ya está en su máximo (o no deja entrar). */
+    val CODIGOS_LIMITE = setOf(401, 403, 406, 458, 509, 512, 551, 552)
+
+    private var hosts by androidx.compose.runtime.mutableStateOf(emptySet<String>())
+
+    /** Cuántas pantallas permite la cuenta de la lista abierta (0 si no tiene límite o no se sabe). */
+    var maximo by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    fun host(url: String): String = runCatching { java.net.URI(url.substringBefore('|').trim()).host?.lowercase() }.getOrNull().orEmpty()
+
+    /** Se llama cuando cambia la lista abierta (o lo que dice su cuenta). */
+    fun usar(list: com.fitotv.data.Playlist?) {
+        val limite = list?.maxScreens ?: 0
+        val nuevos = if (list == null || limite <= 0) emptySet<String>() else setOf(host(list.server), host(list.url)).filter { it.isNotEmpty() }.toSet()
+        if (nuevos != hosts) hosts = nuevos
+        if (maximo != (if (nuevos.isEmpty()) 0 else limite)) maximo = if (nuevos.isEmpty()) 0 else limite
+    }
+
+    /** El video sale de una cuenta con límite de pantallas. */
+    fun limitada(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val h = hosts
+        return h.isNotEmpty() && host(url) in h
+    }
+}
+
+/**
+ * FitoTV en segundo plano (botón Inicio, la tele en reposo, otra app encima): todos los
+ * reproductores se detienen y sueltan su conexión. Al volver, la película queda en pausa donde iba
+ * y el canal se vuelve a abrir. Así ninguna tele ocupa una pantalla de la cuenta sin que nadie vea.
+ */
+object SegundoPlano {
+    private val all = java.util.Collections.newSetFromMap(java.util.WeakHashMap<FitoPlayer, Boolean>())
+    private val paused = LinkedHashSet<FitoPlayer>()
+    private val listeners = LinkedHashSet<Listener>()
+
+    interface Listener {
+        fun alIrse()
+        fun alVolver()
+    }
+
+    @Volatile
+    var fuera = false
+        private set
+
+    fun register(p: FitoPlayer) {
+        all.add(p)
+    }
+
+    fun unregister(p: FitoPlayer) {
+        all.remove(p)
+        paused.remove(p)
+    }
+
+    fun listen(l: Listener) {
+        listeners.add(l)
+    }
+
+    fun unlisten(l: Listener) {
+        listeners.remove(l)
+    }
+
+    /** Un reproductor que quiere arrancar mientras FitoTV está en segundo plano: espera a que vuelva. */
+    fun hold(p: FitoPlayer): Boolean {
+        if (!fuera) return false
+        paused.add(p)
+        return true
+    }
+
+    /** La app se fue a segundo plano: primero cada pantalla guarda lo suyo y luego se corta todo. */
+    fun irse() {
+        if (fuera) return
+        fuera = true
+        listeners.toList().forEach { runCatching { it.alIrse() } }
+        all.toList().forEach { p ->
+            if (p.released) return@forEach
+            val active = p.exo.mediaItemCount > 0 && (p.exo.playbackState != Player.STATE_IDLE || p.exo.playWhenReady)
+            if (active) {
+                paused.add(p)
+                p.exo.stop()
+                Log.i("FitoConexiones", "segundo plano: se suelta ${if (p.vod) "la película" else "el canal"}")
+            }
+        }
+        TrailerHost.pausar()
+    }
+
+    fun volver() {
+        if (!fuera) return
+        fuera = false
+        paused.toList().forEach { p ->
+            if (p.released || p.exo.mediaItemCount == 0) return@forEach
+            if (p.vod) p.exo.playWhenReady = false
+            p.exo.prepare()
+        }
+        paused.clear()
+        listeners.toList().forEach { runCatching { it.alVolver() } }
+    }
+}
+
+/** Reintentos por dentro del reproductor: con «ya no hay lugar» de una cuenta con límite, ninguno. */
+@OptIn(UnstableApi::class)
+private class LimitPolicy(private val url: () -> String) : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(info: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+        val e = info.exception
+        if (e is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException &&
+            e.responseCode in Conexiones.CODIGOS_LIMITE && Conexiones.limitada(url())
+        ) return C.TIME_UNSET
+        return super.getRetryDelayMsFor(info)
+    }
+}
+
+/**
  * Servidores que contestaron "demasiados pedidos" (HTTP 429). Muchas listas gratis bloquean un
  * rato a la casa que abre muchos canales seguidos (al recorrer la lista con vistas previas, por
  * ejemplo). Mientras dura, las vistas previas no le piden nada a ese servidor y el canal en grande
@@ -400,6 +539,49 @@ fun LivePreview(
     small: Boolean = false,
     /** Para que varios cuadros no arranquen todos al mismo tiempo. */
     startDelayMs: Long = 0L,
+) {
+    // Cuenta con límite de pantallas: sin video, la última imagen que viste de ese canal o su logo.
+    if (Conexiones.limitada(channel?.url)) {
+        StillPreview(channel, modifier, quietLoading)
+        return
+    }
+    LivePlaying(channel, modifier, muted, quietLoading, small, startDelayMs)
+}
+
+/** La vista previa sin conectar: la última imagen que viste del canal o, si no hay, su logo. */
+@Composable
+private fun StillPreview(channel: Channel?, modifier: Modifier, quietLoading: Boolean) {
+    val context = LocalContext.current
+    Box(modifier.background(Fc.S3), contentAlignment = Alignment.Center) {
+        if (channel == null) return@Box
+        val still = remember(channel.id) { Frames.file(context, channel.id).takeIf { it.exists() } }
+        if (still != null) {
+            coil.compose.AsyncImage(
+                model = Frames.request(context, still),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
+                if (!quietLoading) {
+                    Spacer(Modifier.height(12.dp))
+                    T("Presiona OK para verlo", size = 14.sp, color = Fc.Muted)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LivePlaying(
+    channel: Channel?,
+    modifier: Modifier,
+    muted: Boolean,
+    quietLoading: Boolean,
+    small: Boolean,
+    startDelayMs: Long,
 ) {
     val context = LocalContext.current
     val player = remember { FitoPlayer(context, muted = muted, preview = true, small = small) }
@@ -734,6 +916,14 @@ object TrailerHost {
         listener = null
         pending = null
         js("stopV()")
+    }
+
+    /** FitoTV se fue a segundo plano: el tráiler se calla y la portada vuelve a su foto. */
+    fun pausar() {
+        val l = listener ?: return
+        pending = null
+        js("stopV()")
+        l.ended()
     }
 
     private fun js(code: String) {

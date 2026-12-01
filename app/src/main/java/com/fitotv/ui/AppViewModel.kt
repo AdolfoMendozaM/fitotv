@@ -227,6 +227,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updateFailed = false
     }
 
+    /** FitoTV se fue a segundo plano: lo que cambió del perfil se sube ya (la tele puede apagarse). */
+    fun onAppStopped() {
+        flushData()
+    }
+
     /** Al volver a FitoTV (del instalador, de Ajustes del sistema o de otra app). */
     fun onAppResumed() {
         syncAccount()
@@ -303,7 +308,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startSession(id: String) {
+        profileId?.takeIf { it != id }?.let { flushData(it) }
         profileId = id
+        com.fitotv.player.Conexiones.usar(activeList())
         if (lanzamiento) viewModelScope.launch { pullData(id) }
         checkUpdate()
         store.update { it.copy(settings = it.settings.copy(lastProfileId = id)) }
@@ -747,7 +754,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             d.copy(profileData = d.profileData.mapValues { (_, pd) ->
                 pd.copy(
                     favorites = pd.favorites.map { remap[it] ?: it }.distinct(),
+                    favAt = pd.favAt.mapKeys { (k, _) -> remap[k] ?: k },
                     recents = pd.recents.map { if (it.listId == listId) it.copy(channelId = remap[it.channelId] ?: it.channelId) else it },
+                    vistos = pd.vistos.mapKeys { (k, _) ->
+                        val id = k.removePrefix("$listId|")
+                        if (id != k) com.fitotv.data.PerfilMezcla.clave(listId, remap[id] ?: id) else k
+                    },
                 )
             })
         }
@@ -970,6 +982,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logout() {
         viewModelScope.launch {
+            profileId?.let { pid ->
+                pushJobs.remove(pid)?.let { job ->
+                    job.cancel()
+                    pushData(pid)
+                }
+            }
             account.salir()
             clearAccountData()
             replaceAll(Screen.Login)
@@ -1016,25 +1034,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pushJobs[pid]?.cancel()
         pushJobs[pid] = viewModelScope.launch {
             kotlinx.coroutines.delay(12_000)
+            pushJobs.remove(pid)
             pushData(pid)
         }
     }
 
-    private suspend fun pushData(pid: String) {
-        val pd = data.value.profileData[pid] ?: return
-        runCatching { account.guardarDatos(pid, profileJson.encodeToString(ProfileData.serializer(), pd), pd.updatedAt) }
+    /** Sube lo de este perfil a la cuenta (primero se mezcla con lo que ya tenga: ver [syncData]). */
+    private suspend fun pushData(pid: String) = syncData(pid, push = true)
+
+    /**
+     * Sube ya lo que cambió (al salir del video, pausar, cambiar de perfil, cerrar sesión o mandar
+     * la app a segundo plano), sin esperar los segundos de costumbre.
+     */
+    fun flushData(pid: String? = profileId) {
+        if (pid == null || !lanzamiento || !account.loggedIn) return
+        val pending = pushJobs.remove(pid) ?: return
+        pending.cancel()
+        viewModelScope.launch { pushData(pid) }
     }
 
-    /** Si otra tele guardó algo más nuevo de este perfil, se usa aquí; si lo de aquí es más nuevo, se sube. */
-    private suspend fun pullData(pid: String) {
+    /** Trae lo que otra tele guardó de este perfil y lo mezcla con lo de aquí. */
+    private suspend fun pullData(pid: String) = syncData(pid, push = false)
+
+    /**
+     * Lo de otra tele con el mismo perfil se mezcla con lo de aquí, elemento por elemento (gana lo más
+     * nuevo de cada uno), antes de guardar y antes de subir: así ninguna tele borra lo que hizo la otra.
+     * Se sube la mezcla si aquí había algo que la cuenta no tenía (o si se pidió subir y cambió algo).
+     */
+    private suspend fun syncData(pid: String, push: Boolean) {
         if (!lanzamiento || !account.loggedIn) return
-        val (raw, at) = runCatching { account.datos(pid) }.getOrNull() ?: return
+        val got = runCatching { account.datos(pid) }.getOrNull() ?: return
+        val (raw, at) = got
         val local = data.value.profileData[pid]
-        if (raw != null && at > (local?.updatedAt ?: 0L)) {
-            val pd = runCatching { profileJson.decodeFromString(ProfileData.serializer(), raw) }.getOrNull() ?: return
-            store.update { d -> d.copy(profileData = d.profileData + (pid to pd.copy(updatedAt = at))) }
-        } else if (local != null && local.updatedAt > at) {
-            pushData(pid)
+        val remote = raw?.let { runCatching { profileJson.decodeFromString(ProfileData.serializer(), it) }.getOrNull() }?.copy(updatedAt = at)
+        val now = System.currentTimeMillis()
+        val base = remote ?: ProfileData()
+        val merged = com.fitotv.data.PerfilMezcla.mezclar(base, local ?: ProfileData(), now)
+        val traeAlgo = local != null && (remote == null || !com.fitotv.data.PerfilMezcla.mismoContenido(merged, com.fitotv.data.PerfilMezcla.mezclar(base, ProfileData(), now)))
+        val result = if (traeAlgo) merged.copy(updatedAt = maxOf(now, at + 1)) else merged
+        if (local == null || !com.fitotv.data.PerfilMezcla.mismoContenido(result, local) || result.updatedAt != local.updatedAt) {
+            // Por si cambió algo aquí mientras llegaba la respuesta: también entra en la mezcla.
+            store.update { d ->
+                val cur = d.profileData[pid]
+                d.copy(profileData = d.profileData + (pid to if (cur == null || cur == local) result else com.fitotv.data.PerfilMezcla.mezclar(result, cur, now)))
+            }
+        }
+        if (traeAlgo || (push && remote == null && local != null)) {
+            val up = data.value.profileData[pid] ?: return
+            runCatching { account.guardarDatos(pid, profileJson.encodeToString(ProfileData.serializer(), up), up.updatedAt) }
         }
     }
 
@@ -1076,6 +1123,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 syncAccount()
             }
         }
+    }
+
+    init {
+        // Las reglas de conexiones siguen a la lista abierta: con límite de pantallas, sin vistas previas solas.
+        viewModelScope.launch { data.collect { d -> com.fitotv.player.Conexiones.usar(activeList(d)) } }
     }
 
     // ----- Perfiles -----
@@ -1216,10 +1268,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val snap = if (lib.byId[channel.id] == null) channel else null
         val item = RecentItem(channel.id, listId, channel.kind, System.currentTimeMillis(), positionMs, durationMs, snap)
         updateProfileData { pd ->
-            // Si ya casi terminó una película o episodio, lo quitamos de "Continuar viendo".
+            // Si ya casi terminó una película o episodio, sale de "Continuar viendo" y queda como visto
+            // (así otra tele con el mismo perfil tampoco lo muestra a medias).
             val finished = channel.kind != ContentKind.LIVE && durationMs > 0 && positionMs > durationMs * 0.95
             val rest = pd.recents.filterNot { it.channelId == channel.id && it.listId == listId }
-            pd.copy(recents = (if (finished) rest else listOf(item) + rest).take(60))
+            if (finished) pd.copy(recents = rest, vistos = pd.vistos + (com.fitotv.data.PerfilMezcla.clave(listId, channel.id) to item.at))
+            else pd.copy(recents = (listOf(item) + rest).take(com.fitotv.data.PerfilMezcla.MAX_RECIENTES))
         }
     }
 
@@ -1249,15 +1303,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Quita un canal de "Viste hace poco" y de Recientes. */
     fun removeRecent(channelId: String) {
         val listId = activeList()?.id
-        updateProfileData { pd -> pd.copy(recents = pd.recents.filterNot { it.channelId == channelId && (it.listId == listId || it.listId == com.fitotv.data.CatalogoFito.LISTA) }) }
+        val now = System.currentTimeMillis()
+        updateProfileData { pd ->
+            val gone = pd.recents.filter { it.channelId == channelId && (it.listId == listId || it.listId == com.fitotv.data.CatalogoFito.LISTA) }
+            pd.copy(
+                recents = pd.recents - gone.toSet(),
+                quitados = pd.quitados + gone.map { com.fitotv.data.PerfilMezcla.quitadoReciente(it.listId, it.channelId) to now },
+            )
+        }
         com.fitotv.player.Frames.forget(getApplication(), channelId)
     }
 
     fun isFavorite(channelId: String): Boolean = channelId in profileData().favorites
 
     fun toggleFavorite(channelId: String) {
+        val now = System.currentTimeMillis()
         updateProfileData { pd ->
-            pd.copy(favorites = if (channelId in pd.favorites) pd.favorites - channelId else listOf(channelId) + pd.favorites)
+            if (channelId in pd.favorites) pd.copy(
+                favorites = pd.favorites - channelId,
+                favAt = pd.favAt - channelId,
+                quitados = pd.quitados + (com.fitotv.data.PerfilMezcla.quitadoFavorito(channelId) to now),
+            ) else pd.copy(favorites = listOf(channelId) + pd.favorites, favAt = pd.favAt + (channelId to now))
         }
     }
 
@@ -1328,7 +1394,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ya = enMiLista(ch)
         updateProfileData { pd ->
             val rest = pd.miLista.filterNot { it.channelId == ch.id && it.listId == listId }
-            pd.copy(miLista = if (ya) rest else (listOf(com.fitotv.data.MiListaItem(ch.id, listId, ch.kind, System.currentTimeMillis())) + rest).take(200))
+            val now = System.currentTimeMillis()
+            if (ya) pd.copy(miLista = rest, quitados = pd.quitados + (com.fitotv.data.PerfilMezcla.quitadoMiLista(listId, ch.id) to now))
+            else pd.copy(miLista = (listOf(com.fitotv.data.MiListaItem(ch.id, listId, ch.kind, now)) + rest).take(com.fitotv.data.PerfilMezcla.MAX_MI_LISTA))
         }
         return !ya
     }
@@ -1385,6 +1453,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun hasAccountInfo(list: Playlist): Boolean = repo.credsOf(list) != null
 
+    /**
+     * Cuando el proveedor no deja abrir un video: ¿la cuenta sigue activa? Una sola pregunta ligera a la
+     * cuenta (no abre video). null si no se pudo saber.
+     */
+    suspend fun cuentaActiva(): Boolean? {
+        val list = activeList() ?: return null
+        val info = repo.account(list) ?: return null
+        val vencida = info.expiresAt > 0 && info.expiresAt < System.currentTimeMillis()
+        return !vencida && (info.status.isBlank() || info.status.equals("Active", ignoreCase = true))
+    }
+
     // ----- Editar una lista -----
 
     /**
@@ -1440,13 +1519,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- Subtítulos e idioma -----
 
+    /** Idioma y subtítulos del perfil; si nunca eligió, los que se usaban en la tele. */
+    fun trackPrefs(): com.fitotv.data.TrackPrefs =
+        profileData().prefs ?: data.value.settings.let { com.fitotv.data.TrackPrefs(it.audioLang, it.subLang) }
+
     fun setTrackPrefs(audioLang: String? = null, subLang: String? = null) {
-        store.update { d ->
-            d.copy(settings = d.settings.copy(
-                audioLang = audioLang ?: d.settings.audioLang,
-                subLang = subLang ?: d.settings.subLang,
-            ))
-        }
+        val cur = trackPrefs()
+        val now = System.currentTimeMillis()
+        updateProfileData { pd -> pd.copy(prefs = com.fitotv.data.TrackPrefs(audioLang ?: cur.audioLang, subLang ?: cur.subLang, now)) }
     }
 
     companion object {

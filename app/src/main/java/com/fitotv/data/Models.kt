@@ -172,6 +172,22 @@ data class ProfileData(
     val lastGroup: Map<String, String> = emptyMap(),
     /** Cuándo cambió por última vez (versión de lanzamiento: gana el cambio más nuevo entre teles). */
     val updatedAt: Long = 0,
+    /** Películas y episodios que terminó: «lista|id» → cuándo (ya no salen en «Seguir viendo»). */
+    val vistos: Map<String, Long> = emptyMap(),
+    /** Cuándo se agregó cada favorito (para mezclar lo de dos teles). */
+    val favAt: Map<String, Long> = emptyMap(),
+    /** Lo que se quitó y cuándo («f:id», «r:lista|id», «m:lista|id»): así otra tele no lo regresa. */
+    val quitados: Map<String, Long> = emptyMap(),
+    /** Idioma y subtítulos de este perfil (antes eran de toda la tele). */
+    val prefs: TrackPrefs? = null,
+)
+
+/** Idioma de audio y de subtítulos que eligió un perfil ("off" sin subtítulos) y cuándo. */
+@Serializable
+data class TrackPrefs(
+    val audioLang: String = "",
+    val subLang: String = "",
+    val at: Long = 0,
 )
 
 @Serializable
