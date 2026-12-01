@@ -307,13 +307,14 @@ def parse_m3u(text):
     return out, epg
 
 def url_key(u):
-    """Cómo se reconoce un canal sin id de guía: su dirección, sin .ts ni .m3u8 (igual que en la app)."""
+    """Cómo se reconoce un canal sin id de guía: un código (sha-256) de su dirección sin .ts ni .m3u8,
+    igual que en la app (Epg.readyKey). La dirección nunca va en el archivo: la rama es pública."""
     base, sep, q = u.partition("?")
     for ext in (".m3u8", ".ts"):
         if base.lower().endswith(ext):
             base = base[: -len(ext)]
             break
-    return "u:" + base + sep + q
+    return "h:" + hashlib.sha256((base + sep + q).encode("utf-8")).hexdigest()[:20]
 
 CATEGORY = re.compile(r"^\s*([^|│┃»]{2,24}?)\s*[|│┃»]+\s*(?=\S)")
 CODE_TAG = re.compile(r"^\s*[\[(]?([A-Za-z0-9]{1,6})[\])]?\s*[:\-–]\s*(?=\S)")

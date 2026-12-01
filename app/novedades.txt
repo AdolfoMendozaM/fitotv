@@ -1,1 +1,1 @@
-Nuevo: las portadas de Películas y Series traen etiqueta: «Recién agregado», «Nuevo episodio» y la calidad (HD o 4K), como las pone Fito en su portal. Arriba en Inicio y en TV, tus listas ahora son botones: con OK cambias de una a otra ahí mismo.
+Ajuste en la guía de programación: los canales se reconocen de forma más segura. Actualiza para que la guía siga saliendo en todos tus canales.

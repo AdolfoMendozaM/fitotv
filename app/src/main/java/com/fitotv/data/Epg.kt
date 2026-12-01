@@ -283,10 +283,14 @@ class EpgRepository(private val store: Store) {
     private fun useReady(p: Playlist, wants: Map<String, Want>): Boolean {
         val code = readyCode(p) ?: return false
         val t0 = System.currentTimeMillis()
-        // En el archivo cada canal va por su id de guía ("i:…") o por su dirección ("u:…").
+        // En el archivo cada canal va por su id de guía ("i:…") o por un código de su dirección ("h:…";
+        // la dirección nunca va en el archivo, que es público). Los archivos viejos traían "u:" + la dirección.
         // Varios canales pueden compartir guía (mismo nombre): se busca por cada uno.
         val byReady = HashMap<String, Want>()
-        for (w in wants.values) byReady.putIfAbsent(readyKey(w.ch), w)
+        for (w in wants.values) {
+            byReady.putIfAbsent(readyKey(w.ch), w)
+            if (w.ch.tvgId.isBlank()) byReady.putIfAbsent(oldReadyKey(w.ch), w)
+        }
         var at = 0L
         val found = HashMap<String, ReadyCh>()
         fun read(input: InputStream) {
@@ -648,18 +652,27 @@ class EpgRepository(private val store: Store) {
         fun storeKey(ch: Channel): String = if (ch.tvgId.isNotBlank()) ch.tvgId.lowercase() else EpgNames.mapKey(ch.name)
 
         /**
-         * Cómo viene cada canal en la guía preparada: por su id de guía o, si no trae, por su
-         * dirección sin .ts ni .m3u8 (los nombres aquí ya van limpios; la dirección no cambia).
+         * Cómo viene cada canal en la guía preparada: por su id de guía o, si no trae, por un código
+         * (sha-256) de su dirección sin .ts ni .m3u8. La dirección no va en el archivo: es público.
          */
         fun readyKey(ch: Channel): String {
             if (ch.tvgId.isNotBlank()) return "i:" + ch.tvgId.lowercase()
-            var base = ch.url.substringBefore('?')
-            val query = ch.url.substring(base.length)
+            val d = MessageDigest.getInstance("SHA-256").digest(urlBase(ch.url).toByteArray(Charsets.UTF_8))
+            return "h:" + d.joinToString("") { "%02x".format(it) }.take(20)
+        }
+
+        /** Como venía en los archivos de antes (con la dirección); solo mientras GitHub los vuelve a armar. */
+        fun oldReadyKey(ch: Channel): String = "u:" + urlBase(ch.url)
+
+        /** La dirección sin .ts ni .m3u8 (lo demás igual), como la toma GitHub (guias_listas.py). */
+        private fun urlBase(url: String): String {
+            var base = url.substringBefore('?')
+            val query = url.substring(base.length)
             for (ext in listOf(".m3u8", ".ts")) if (base.endsWith(ext, ignoreCase = true)) {
                 base = base.dropLast(ext.length)
                 break
             }
-            return "u:$base$query"
+            return base + query
         }
 
         /**
