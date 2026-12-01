@@ -525,11 +525,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * listas enormes piden la guía del proveedor canal por canal, pero también usan la pública.
      */
     private fun refreshEpgIfOld(list: Playlist) {
-        val fresh = list.epgVersion >= EPG_VERSION && lastEpgAt > 0 && System.currentTimeMillis() - lastEpgAt < 4 * 3600_000L
+        // La guía preparada en GitHub es un archivo chiquito y se arma cada hora: se revisa cada 30 min
+        // (así un canal que corregiste en el portal agarra su guía pronto). La que se arma aquí, cada 4 horas.
+        val ready = epgRepo.readyAt(list.id) > 0
+        val window = if (ready) 30 * 60_000L else 4 * 3600_000L
+        val fresh = list.epgVersion >= EPG_VERSION && lastEpgAt > 0 && System.currentTimeMillis() - lastEpgAt < window
         if (fresh && (epg.isNotEmpty() || hugeList)) return
         viewModelScope.launch {
-            // Que primero se acomode la pantalla.
-            kotlinx.coroutines.delay(15_000)
+            // Que primero se acomode la pantalla (poquito si todavía no hay guía).
+            kotlinx.coroutines.delay(if (epg.isEmpty()) 2_000 else if (ready) 5_000 else 15_000)
             if (activeList()?.id != list.id) return@launch
             updateEpg(list, lib.live)
         }

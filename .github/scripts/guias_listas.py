@@ -504,6 +504,105 @@ def match_source(path, wants, src_url, guide_country, order):
 def covers(progs):
     return any(p[0] <= NOW + 1800 and p[1] > NOW for p in progs)
 
+# ---------------------------------------------------------------- limpiar guías revueltas
+
+NOALNUM = re.compile(r"[^a-z0-9]+")
+
+
+def tkey(title):
+    """El título reducido, para comparar el mismo programa entre guías ("Ed Stafford: Rituales…" = "ed staffor")."""
+    return NOALNUM.sub("", fold(title or ""))[:9]
+
+
+def chains(progs):
+    """Algunas guías traen dos horarios del mismo canal revueltos (dos señales con el mismo id): los separa
+    en tiras sin programas encimados. Cada programa va a la tira que termina más cerca de donde él empieza."""
+    out = []
+    for p in sorted(progs):
+        best, gap = None, None
+        for ch in out:
+            d = p[0] - ch[-1][1]
+            if d >= -120 and (gap is None or abs(d) < gap):
+                best, gap = ch, abs(d)
+        if best is None:
+            out.append([p])
+        else:
+            best.append(p)
+    return out
+
+
+def agreement(progs, index, lo=None, hi=None):
+    """Cuántos programas coinciden (mismo título, ±5 min) con lo que dicen las otras guías."""
+    lo = NOW - 3 * 3600 if lo is None else lo
+    hi = NOW + 18 * 3600 if hi is None else hi
+    n = 0
+    for p in progs:
+        if p[1] < lo or p[0] > hi:
+            continue
+        k = tkey(p[2])
+        if k and any((k, (p[0] + d) // 300) in index for d in (-300, 0, 300)):
+            n += 1
+    return n
+
+
+def make_index(cands, skip):
+    idx = set()
+    for c in cands:
+        if (c[2], c[3]) == skip:
+            continue
+        for p in c[6]:
+            k = tkey(p[2])
+            if k:
+                idx.add((k, p[0] // 300))
+    return idx
+
+
+def clean_cands(w):
+    """Deja cada señal con un solo horario: si venía revuelta, se queda la tira que más coincide con las
+    otras guías (y si ninguna coincide, la más larga que traiga lo de ahora)."""
+    fixed = []
+    for c in w.cands:
+        tiras = chains(c[6])
+        tiras = [t for t in tiras if sum(p[1] - p[0] for p in t) >= 1800] or tiras
+        if len(tiras) > 1:
+            idx = make_index(w.cands, (c[2], c[3]))
+            tiras.sort(key=lambda t: (-agreement(t, idx), -int(covers(t)), -sum(p[1] - p[0] for p in t)))
+            c = c[:6] + (tiras[0],)
+            REVUELTAS[0] += 1
+        fixed.append(c)
+    w.cands = fixed
+
+
+REVUELTAS = [0]
+
+
+def support(cands):
+    """En cuántas otras guías (otra fuente) sale el mismo horario que en cada señal."""
+    sets = []
+    for c in cands:
+        sets.append({(tkey(p[2]), p[0] // 300) for p in c[6] if NOW - 3 * 3600 < p[0] < NOW + 18 * 3600 and tkey(p[2])})
+    out = {}
+    for i, c in enumerate(cands):
+        mine = sets[i]
+        n = 0
+        if len(mine) >= 3:
+            seen = set()
+            for j, o in enumerate(cands):
+                if j == i or o[2] == c[2] or (o[2], o[3]) in seen:
+                    continue
+                idx = sets[j]
+                hit = sum(1 for (k, b) in mine if (k, b) in idx or (k, b - 1) in idx or (k, b + 1) in idx)
+                if hit >= max(3, len(mine) // 3):
+                    n += 1
+                    seen.add((o[2], o[3]))
+        out[id(c)] = n
+    return out
+
+
+def fingerprint(progs):
+    """Para no ofrecer dos veces la misma señal (varios países comparten el mismo horario)."""
+    return tuple((p[0] // 300, tkey(p[2])) for p in progs if p[1] > NOW - 3600 and p[0] < NOW + 6 * 3600)
+
 # ---------------------------------------------------------------- principal
 
 def main():
@@ -574,23 +673,39 @@ def main():
         print(f"{label}: {msg} en {time.time() - t:.0f} s", flush=True)
 
     # La mejor señal de cada canal, entre todas las guías: puntaje, que traiga lo de ahora, el orden de la guía.
+    # Primero se limpian las guías revueltas (dos horarios en el mismo canal). Luego, con el mismo
+    # puntaje, gana la señal cuyo horario confirman más guías distintas.
     for w in wl:
-        w.cands.sort(key=lambda c: (-c[0], -int(covers(c[6])), c[1], -len(c[6])))
+        clean_cands(w)
+        sup = support(w.cands) if len(w.cands) > 1 else {}
+        w.cands.sort(key=lambda c: (-c[0], -int(covers(c[6])), -sup.get(id(c), 0), c[1], -len(c[6])))
         live = [c for c in w.cands if covers(c[6])]
         w.best = (live or w.cands or [None])[0]
-        # Otras señales: primero una por guía y país, luego las que sigan; hasta 10.
-        picked, groups = [], set()
-        for c in w.cands:
-            g = (c[2], c[5])
-            if g not in groups:
+        # Otras señales: sin repetir el mismo horario (varios países lo comparten); primero una por guía
+        # y país, luego las que sigan; hasta 10.
+        picked, groups, prints = [], set(), set()
+        if w.best is not None:
+            picked.append(w.best)
+            groups.add((w.best[2], w.best[5]))
+            prints.add(fingerprint(w.best[6]))
+        for pase in (0, 1):
+            for c in w.cands:
+                if len(picked) >= 10:
+                    break
+                if c in picked:
+                    continue
+                fp = fingerprint(c[6])
+                if fp and fp in prints:
+                    continue
+                g = (c[2], c[5])
+                if pase == 0 and g in groups:
+                    continue
                 groups.add(g)
-                picked.append(c)
-        for c in w.cands:
-            if len(picked) >= 10:
-                break
-            if c not in picked:
+                prints.add(fp)
                 picked.append(c)
         w.alts = picked[:10]
+    if REVUELTAS[0]:
+        print(f"guías revueltas limpiadas: {REVUELTAS[0]} señales", flush=True)
 
     logos = logos_por_nombre(lists)
     del_portal_canales = []

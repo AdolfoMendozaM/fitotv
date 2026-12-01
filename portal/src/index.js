@@ -6,6 +6,7 @@
 import { canalesApi, porFuera } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
 import { senalTele } from "./senal.js";
+import { dispararGuias, guiasEnTareas } from "./guias.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -589,6 +590,8 @@ async function admin(req, env, url, ip) {
 
   if (p.startsWith("/admin/api/canales") || p.startsWith("/admin/api/categorias")) {
     const r = await canalesApi(req, env, url, now, { json, err, body, demasiados, pedirLista });
+    // Cambió algún canal: que GitHub vuelva a buscar sus guías y logos ya (no en 3 horas).
+    if (r && m !== "GET" && r.status < 300 && !p.endsWith("/probar")) await dispararGuias(env, now);
     if (r) return r;
   }
   if (/^\/admin\/api\/(peliculas|series|temporadas|episodios|vod)(\/|$)/.test(p)) {
@@ -925,6 +928,9 @@ export async function tareas(env, now = Date.now()) {
 
   await env.DB.prepare("DELETE FROM intentos WHERE desde < ?").bind(now - DIA).run();
   await env.DB.prepare("DELETE FROM codigos_tele WHERE creado < ?").bind(now - HORA).run();
+
+  // Guías al día: cada 30 min, o ya si cambiaste canales hace poco.
+  await guiasEnTareas(env, now);
 }
 
 export default {

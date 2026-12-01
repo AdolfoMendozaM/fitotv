@@ -56,6 +56,9 @@ class EpgRepository(private val store: Store) {
 
     fun savedAt(listId: String): Long = store.epgSavedAt(listId)
 
+    /** Cuándo armó GitHub la guía que se está usando (0 si se armó aquí). */
+    fun readyAt(listId: String): Long = store.readyAt(listId)
+
     fun guideUrl(p: Playlist): String = when {
         p.kind == ListKind.XTREAM -> Xtream.epgUrl(p.server, p.user, p.pass)
         else -> p.epgUrl
@@ -221,6 +224,7 @@ class EpgRepository(private val store: Store) {
 
         // (La pantalla busca primero por id y luego por nombre: más abajo se guarda en los dos.)
         if (!ok) return@withContext false
+        store.saveReadyAt(p.id, 0L)
         lastPartial = "guía FitoTV" in failed || "guía pública" in failed
         // Si alguna guía no se pudo bajar esta vez, los canales que se quedarían sin guía conservan
         // la que ya tenían (mientras siga sirviendo), y sus otras señales también.
@@ -325,8 +329,9 @@ class EpgRepository(private val store: Store) {
             return false
         }
         val now = System.currentTimeMillis()
-        // Una guía preparada de hace más de un día ya no sirve (GitHub dejó de armarla): se arma aquí.
-        if (at < now - 24 * 3600_000L || found.isEmpty()) {
+        // GitHub la arma cada hora y trae 36 h de programas: aunque se haya saltado varias vueltas sigue
+        // sirviendo. Solo si ya tiene más de 30 h (o no trae nada) se arma aquí, que tarda mucho más.
+        if (at < now - 30 * 3600_000L || found.isEmpty()) {
             Log.w("FitoEPG", "guía preparada vieja o vacía (${(now - at) / 3600_000L} h, ${found.size} canales); se arma aquí")
             return false
         }
@@ -365,7 +370,8 @@ class EpgRepository(private val store: Store) {
             if (byName.isNotEmpty() && byName != w.store) map.putIfAbsent(byName, progs)
         }
         // Si la guía preparada ya tiene unas horas, se vuelve a revisar pronto.
-        lastPartial = at < now - 5 * 3600_000L
+        lastPartial = at < now - 3 * 3600_000L
+        store.saveReadyAt(p.id, at)
         store.saveEpg(p.id, map)
         cache[p.id] = map
         store.saveEpg("${p.id}.alt", encodeAlts(alts))
@@ -426,7 +432,7 @@ class EpgRepository(private val store: Store) {
             out.add(Programme(start, stop, title, desc))
         }
         r.endArray()
-        return out
+        return untangle(out)
     }
 
     fun forget(listId: String) {
@@ -618,11 +624,12 @@ class EpgRepository(private val store: Store) {
             event = parser.next()
         }
         if (!programmesStarted) beforeProgrammes()
-        // Algunas guías repiten un programa (dos fuentes del mismo canal): uno por hora de inicio.
+        // Algunas guías repiten un programa (dos fuentes del mismo canal): uno por hora de inicio. Y si
+        // traen dos horarios revueltos, se queda uno solo.
         for ((k, list) in out) {
             if (list.size < 2) continue
             val seen = HashSet<Long>()
-            out[k] = list.filterTo(ArrayList()) { seen.add(it.start) }
+            out[k] = ArrayList(untangle(list.filterTo(ArrayList()) { seen.add(it.start) }))
         }
         return out
     }
@@ -647,6 +654,36 @@ class EpgRepository(private val store: Store) {
 
     companion object {
         private const val SEP = "\u0001"
+
+        /**
+         * Algunas guías traen dos horarios del mismo canal revueltos (dos señales con el mismo id) y en la
+         * tele salen programas encimados. Se separan en tiras sin encimarse (cada programa va a la tira que
+         * termina más cerca de donde él empieza) y se queda la que trae lo de ahora y cubre más tiempo.
+         */
+        fun untangle(list: List<Programme>, now: Long = System.currentTimeMillis()): List<Programme> {
+            if (list.size < 2) return list
+            val sorted = list.sortedWith(compareBy<Programme>({ it.start }, { it.stop }))
+            var overlap = false
+            for (i in 1 until sorted.size) if (sorted[i].start < sorted[i - 1].stop - 120_000L) { overlap = true; break }
+            if (!overlap) return sorted
+            val tiras = ArrayList<ArrayList<Programme>>()
+            for (p in sorted) {
+                var best: ArrayList<Programme>? = null
+                var gap = Long.MAX_VALUE
+                for (t in tiras) {
+                    val d = p.start - t.last().stop
+                    if (d >= -120_000L && kotlin.math.abs(d) < gap) {
+                        best = t
+                        gap = kotlin.math.abs(d)
+                    }
+                }
+                if (best == null) tiras.add(arrayListOf(p)) else best.add(p)
+            }
+            return tiras.maxWithOrNull(compareBy<ArrayList<Programme>>(
+                { t -> if (t.any { it.start <= now && it.stop > now }) 1 else 0 },
+                { t -> t.sumOf { it.stop - it.start } },
+            )) ?: sorted
+        }
 
         /** Dónde se guardan los programas de un canal: su id de guía o la clave de su nombre. */
         fun storeKey(ch: Channel): String = if (ch.tvgId.isNotBlank()) ch.tvgId.lowercase() else EpgNames.mapKey(ch.name)
