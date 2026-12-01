@@ -269,6 +269,28 @@ r = await fetch(BASE + "/guias/estado", { method: "POST", headers: { "content-ty
 ok((await r.json()).actualizadas === 1, "GitHub avisa cuántos canales trae");
 r = await fetch(BASE + "/guias/estado", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
 ok(r.status === 401, "sin el token, GitHub no puede avisar");
+// GitHub cuenta la guía y el logo real de cada canal de la lista de FitoTV (por un código de su dirección)
+const h24 = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 24);
+r = await req("/admin/api/canales", "POST", { nombre: "Canal Cinco", url: "https://senal.ejemplo/cinco/index.m3u8" });
+const cinco = r.data.id;
+r = await fetch(BASE + "/guias/canales", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer token-local" },
+  body: JSON.stringify({ canales: [{ h: await h24("https://senal.ejemplo/cinco/index.m3u8"), guia: "Canal5.mx", fuente: "guía FitoTV", como: "nombre", logo: "https://logos.ejemplo/canal5-blanco.png" }, { h: "otro", guia: "X" }] }) });
+ok((await r.json()).actualizados === 1, "GitHub cuenta la guía y el logo de cada canal (solo los de la lista)");
+r = await fetch(BASE + "/guias/canales", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+ok(r.status === 401, "sin el token, GitHub no puede contar guías ni logos");
+r = await req("/admin/api/canales");
+let c5 = r.data.canales.find((x) => x.id === cinco);
+ok(c5.guia_auto === "Canal5.mx" && c5.guia_como === "nombre" && c5.logo_auto === "https://logos.ejemplo/canal5-blanco.png" && c5.auto_revisado > 0, "el canal guarda su guía y su logo automático");
+let m3u = await (await fetch(PL)).text();
+ok(m3u.includes('tvg-logo="https://logos.ejemplo/canal5-blanco.png"'), "sin logo propio, la lista lleva el logo automático");
+await req(`/admin/api/canales/${cinco}`, "PATCH", { logo: "https://logos.ejemplo/el-mio.png" });
+m3u = await (await fetch(PL)).text();
+ok(m3u.includes('tvg-logo="https://logos.ejemplo/el-mio.png"') && !m3u.includes("canal5-blanco"), "con logo propio, se usa el tuyo");
+await req(`/admin/api/canales/${cinco}`, "PATCH", { url: "https://senal.ejemplo/cinco/nueva.m3u8" });
+r = await req("/admin/api/canales");
+c5 = r.data.canales.find((x) => x.id === cinco);
+ok(!c5.guia_auto && !c5.logo_auto, "al cambiar el link se olvida lo que encontró GitHub del viejo");
+await req(`/admin/api/canales/${cinco}`, "DELETE");
 r = await req("/admin/api/inicio");
 let li = r.data.listas.find((l) => l.id === ipLista);
 ok(li.estado === "funciona" && li.canales === 57 && li.revisada_por === "github", "la lista con IP ya sale 'Funciona · 57 canales · GitHub'");

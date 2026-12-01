@@ -824,8 +824,9 @@ function duplicados(canales) {
 
 function logoCanal(c, tam = 36) {
   const ini = esc(String(c.nombre || "?").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase());
-  const fondo = color(c.nombre);
-  const img = c.logo ? `<img src="${esc(c.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  const src = c.logo || c.logo_auto || "";
+  const fondo = !c.logo && c.logo_auto ? "#0A1747" : color(c.nombre);
+  const img = src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
   return `<span class="logoc" style="width:${tam}px;height:${tam}px;border-radius:${Math.round(tam / 3.6)}px;background:${fondo};font-size:${Math.round(tam * 0.36)}px">${img || ini}</span>`;
 }
 
@@ -866,6 +867,15 @@ function lineasTele(t) {
 }
 const teleDe = (x) => ({ ok: x?.tele_ok || null, falla: x?.tele_falla || null, det: x?.tele_falla_detalle || "" });
 const historialTele = (x) => `<br>Se vio bien en una tele: ${x.tele_ok ? esc(cuando(x.tele_ok)) : "nunca"}<br>Última falla en una tele: ${x.tele_falla ? esc(cuando(x.tele_falla)) : "nunca"}`;
+
+/** La guía de un canal según la última revisión de GitHub (cada 3 horas, por el nombre o por su TVG-ID). */
+function guiaAuto(c) {
+  if (!c.auto_revisado) return { k: "off", t: "Por revisar", d: "GitHub revisa cada 3 horas y busca su guía por el nombre; los canales nuevos entran solos." };
+  if (!c.guia_auto) return { k: "off", t: "Sin guía", d: `No encontró su guía por el nombre (revisado ${cuando(c.auto_revisado)}). Si sabes su TVG-ID, ponlo aquí.` };
+  const tvg = c.guia_como === "tvg";
+  return { k: "ok", t: tvg ? "Guía por su TVG-ID" : "Guía por el nombre",
+    d: `La encontró ${tvg ? "con su TVG-ID" : "sola"}: «${c.guia_auto}» en la ${c.guia_fuente || "guía"}. Revisado ${cuando(c.auto_revisado)}.${tvg ? "" : " Si algún día sale la guía de otro canal, pon aquí su TVG-ID."}` };
+}
 
 /** Arrastrar filas para cambiar el orden. [alSoltar] recibe los ids en el orden nuevo. */
 function arrastrable(cont, sel, alSoltar) {
@@ -1091,11 +1101,13 @@ async function vistaCanal(id) {
           <div id="resSenal" style="display:flex;align-items:center;gap:10px;margin-top:-6px;flex-wrap:wrap"></div>
           <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Logo</span><div id="logoCampo"></div>
             <input type="file" id="logoArchivo" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-            <span class="ayuda">PNG, JPG o WebP. Se ajusta sola a 512 px y se guarda en tu lista; las teles la ven en su siguiente actualización.</span></div>
+            <span class="ayuda">PNG, JPG o WebP. Se ajusta sola a 512 px y se guarda en tu lista; las teles la ven en su siguiente actualización.</span>
+            <div id="logoAuto"></div></div>
           <div class="fila2" style="grid-template-columns:1fr 180px 140px">
-            <label class="campo">TVG-ID (para la guía)<input name="tvg_id" maxlength="120" value="${esc(c.tvg_id)}" autocomplete="off" spellcheck="false" placeholder="canalonce.mx"><span class="ayuda">Así la guía sabe qué programación ponerle.</span></label>
+            <label class="campo">TVG-ID (para la guía)<input name="tvg_id" maxlength="120" value="${esc(c.tvg_id)}" autocomplete="off" spellcheck="false" placeholder="Casi nunca hace falta"><span class="ayuda">La guía se busca sola por el nombre; esto es solo si agarra la de otro canal.</span></label>
             <label class="campo">País<input name="pais" maxlength="2" value="${esc(c.pais)}" list="paises" autocomplete="off" style="text-transform:uppercase" placeholder="MX"><datalist id="paises">${PAISES.map((p) => `<option value="${p}">`).join("")}</datalist></label>
             <label class="campo">Lugar en la lista<input name="lugar" type="number" min="1" value="${c.lugar}"></label></div>
+          ${nuevo ? "" : (() => { const g = guiaAuto(c); return `<div class="res-linea" style="background:#F4F6FC;border-radius:12px;padding:12px 14px;margin-top:-4px"><span class="pill ${g.k}">${esc(g.t)}</span><span class="ayuda">${esc(g.d)}</span></div>`; })()}
         </div>
         <div class="card" style="gap:14px"><span class="t" style="font-size:13.5px;color:#4A5785">Origen y autorización</span>
           <div class="chips" id="origenes">${ORIGENES.map(([k, t]) => `<button type="button" class="chip ${st.origen === k ? "on" : ""}" data-origen="${k}" aria-pressed="${st.origen === k}">${t}</button>`).join("")}</div>
@@ -1104,6 +1116,9 @@ async function vistaCanal(id) {
       </div>
       <div class="col">
         <div class="card"><span class="t">Así sale en la lista</span><div class="codigo" id="vista"></div></div>
+        <div class="card" style="gap:8px"><span class="t">Así quedan tus canales</span>
+          <div style="display:flex;flex-direction:column;gap:6px">${d.canales.map((x) => { const g = guiaAuto(x); return `<span style="display:flex;align-items:center;gap:8px;font-size:13.5px;min-width:0"><span class="pill ${g.k}" style="flex-shrink:0">${esc(g.t)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nombre)}</span></span>`; }).join("")}</div>
+          <span class="ayuda">GitHub revisa cada 3 horas: los canales nuevos entran solos.</span></div>
         ${nuevo ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Creado: ${esc(larga(c.creado))}, ${esc(hora(c.creado))}<br>Último cambio: ${esc(cuando(c.cambiado))}<br>Última prueba: ${c.revisado ? esc(cuando(c.revisado)) : "nunca"}${historialTele(c)}</span></div>`}
         <div class="error" id="error" role="alert"></div>
         <button class="btn" type="submit" style="height:48px;border-radius:24px">${nuevo ? "Agregar canal" : "Guardar cambios"}</button>
@@ -1176,13 +1191,16 @@ async function vistaCanal(id) {
   const pintarVista = () => {
     const a = (s) => String(s || "").replace(/[\u0000-\u001f]+/g, " ").replace(/"/g, "'").trim();
     const partes = [`tvg-id="${a(f.tvg_id.value)}"`, `tvg-name="${a(f.nombre.value)}"`];
-    const lg = st.logoModo === "nuevo" ? (d.lista.base.replace(/\/playlist\.m3u$/, "") + "/logos/…") : logoAhora();
+    const lg = st.logoModo === "nuevo" ? (d.lista.base.replace(/\/playlist\.m3u$/, "") + "/logos/…") : logoAhora() || c.logo_auto;
     if (lg) partes.push(`tvg-logo="${a(lg)}"`);
     if (f.pais.value.trim()) partes.push(`tvg-country="${a(f.pais.value.toUpperCase())}"`);
     partes.push(`group-title="${a(catNombre())}"`);
     $("#vista").textContent = `#EXTINF:-1 ${partes.join(" ")},${f.nombre.value.trim()}\n${f.url.value.trim() || "https://…"}`;
     $("#titulo").textContent = f.nombre.value.trim() || "Agregar canal";
-    $("#logoGrande").innerHTML = logoCanal({ nombre: f.nombre.value || "?", logo: logoAhora() }, 56);
+    $("#logoGrande").innerHTML = logoCanal({ nombre: f.nombre.value || "?", logo: logoAhora(), logo_auto: c.logo_auto }, 56);
+    // Sin logo propio: el real del canal que encontró GitHub (de otra de tus listas o de su guía).
+    $("#logoAuto").innerHTML = !logoAhora() && st.logoModo !== "nuevo" && c.logo_auto
+      ? `<div class="res-linea" style="background:#F4F6FC;border-radius:12px;padding:10px 14px;margin-top:4px">${logoCanal({ nombre: c.nombre, logo_auto: c.logo_auto }, 40)}<span class="pill azul">Logo automático</span><span class="ayuda">Como no tiene logo propio, se usa el del mismo canal en otra de tus listas (o el de su guía). Si subes uno o pegas un link, se usa el tuyo.</span></div>` : "";
   };
   f.addEventListener("input", (e) => {
     if (e.target.id === "logoArchivo") return;

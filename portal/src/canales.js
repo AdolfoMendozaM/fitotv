@@ -446,7 +446,7 @@ export async function canalesApi(req, env, url, now, h) {
     const campos = Object.keys(c);
     if (campos.length) {
       // Si cambia la señal, su prueba anterior ya no vale.
-      if (c.url && c.url !== antes.url) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null, tele_ok: null, tele_falla: null, tele_falla_detalle: null });
+      if (c.url && c.url !== antes.url) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null, tele_ok: null, tele_falla: null, tele_falla_detalle: null, logo_auto: null, guia_auto: null, guia_fuente: null, guia_como: null, auto_revisado: null });
       // Si ahora usa un link (o ninguno), la imagen que se había subido ya no hace falta.
       if (c.logo !== undefined && !esLogoNuestro(c.logo, env, url)) await env.DB.prepare("DELETE FROM logos WHERE canal_id = ?").bind(antes.id).run();
       const ks = Object.keys(c);

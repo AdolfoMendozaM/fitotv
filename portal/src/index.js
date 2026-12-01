@@ -853,6 +853,29 @@ async function estadoDesdeGuias(req, env) {
   return json({ ok: true, actualizadas: st.length });
 }
 
+/**
+ * GitHub (cada 3 horas) cuenta lo que encontró para cada canal de la lista de FitoTV: su guía (por el
+ * nombre o por su TVG-ID) y su logo real. Llega por un código de la dirección de cada canal, nunca la dirección.
+ */
+async function canalesDesdeGuias(req, env) {
+  const auth = req.headers.get("authorization") || "";
+  if (!env.GUIA_TOKEN || !igual(auth, `Bearer ${env.GUIA_TOKEN}`)) return err("No autorizado", 401);
+  const b = await body(req);
+  const res = new Map((Array.isArray(b.canales) ? b.canales.slice(0, 5000) : []).map((x) => [String(x?.h || ""), x]));
+  const t = Date.now();
+  const st = [];
+  for (const c of (await env.DB.prepare("SELECT id, url FROM canales").all()).results) {
+    const x = res.get((await sha256(String(c.url || "").trim())).slice(0, 24));
+    if (!x) continue;
+    const logo = typeof x.logo === "string" && /^https?:\/\/\S+$/i.test(x.logo.trim()) && x.logo.length <= 2000 ? x.logo.trim() : null;
+    const txt = (v, n) => (typeof v === "string" && v.trim() ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) : null);
+    st.push(env.DB.prepare("UPDATE canales SET logo_auto = ?, guia_auto = ?, guia_fuente = ?, guia_como = ?, auto_revisado = ? WHERE id = ?")
+      .bind(logo, txt(x.guia, 160), txt(x.fuente, 60), x.como === "tvg" || x.como === "nombre" ? x.como : null, t, c.id));
+  }
+  if (st.length) await env.DB.batch(st);
+  return json({ ok: true, actualizados: st.length });
+}
+
 async function listasParaGuias(req, env) {
   const auth = req.headers.get("authorization") || "";
   if (!env.GUIA_TOKEN || !igual(auth, `Bearer ${env.GUIA_TOKEN}`)) return err("No autorizado", 401);
@@ -913,6 +936,7 @@ export default {
       if (url.pathname.startsWith("/admin/api/")) return await admin(req, env, url, ip);
       if (url.pathname === "/guias/listas.txt") return await listasParaGuias(req, env);
       if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
+      if (url.pathname === "/guias/canales" && req.method === "POST") return await canalesDesdeGuias(req, env);
       if (url.pathname === "/whatsapp") return await webhook(req, env, url);
       if (url.pathname === "/tele") return html(TELE);
       if (url.pathname.startsWith("/img/") && req.method === "GET") return (await vodImagen(env, url)) || new Response("No encontrado", { status: 404 });
