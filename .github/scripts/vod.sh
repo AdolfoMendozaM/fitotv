@@ -82,7 +82,7 @@ sleep 14; shot V01-inicio
 note "Inicio: $(texts)"
 
 # ---------------------------------------------------------------- Películas
-menu 3; shot V02-peliculas
+menu 4; shot V02-peliculas
 note "Películas: $(texts)"
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4; shot V03-ficha-pelicula
 note "Ficha: $(texts)"
@@ -91,24 +91,24 @@ note "Reproduciendo: $(texts)"
 key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
 
 # ---------------------------------------------------------------- Series
-menu 4; shot V05-series
+menu 5; shot V05-series
 note "Series: $(texts)"
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 5; shot V06-ficha-serie
 note "Ficha serie: $(texts)"
 key KEYCODE_BACK; sleep 2
 
 # ---------------------------------------------------------------- Inicio: «Sigue viendo» y recién añadidas
-menu 0; sleep 6; shot V07-inicio-sigue-viendo
+menu 1; sleep 6; shot V07-inicio-sigue-viendo
 note "Inicio después de ver: $(texts)"
 
 # ---------------------------------------------------------------- una película nueva llega sola (al volver a la app)
 note "Nueva: $(admin POST /admin/api/peliculas "{\"titulo\":\"Película Recién Subida\",\"anio\":2026,\"categoria_id\":\"estrenos\",\"video\":\"$V/movie/u/p/100009.mkv\"}")"
-key KEYCODE_HOME; sleep 3; launch; sleep 10
-menu 3; sleep 2; shot V08-peliculas-con-la-nueva
+key KEYCODE_HOME; sleep 3; launch; sleep 15
+menu 4; sleep 2; shot V08-peliculas-con-la-nueva
 if screen_has "Película Recién Subida"; then note "OK: la película nueva ya sale en la tele"; else note "FALTA: la película nueva no salió"; fi
 
 # ---------------------------------------------------------------- Buscar
-menu 5; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; adb shell input text "Barrio"; sleep 3; shot V09-buscar
+menu 6; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; adb shell input text "Barrio"; sleep 3; shot V09-buscar
 note "Buscar: $(texts)"
 
 adb logcat -d | grep -E "FitoTV|AndroidRuntime|FATAL" | tail -80 > "$OUT/logcat-vod.txt"
