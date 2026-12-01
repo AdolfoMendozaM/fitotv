@@ -144,6 +144,13 @@ class Store(private val dir: File) {
 
     fun epgSavedAt(listId: String): Long = File(listsDir, "$listId.epg.bin").lastModified()
 
+    /** Cuándo armó GitHub la guía preparada que se usó (0: la guía se armó aquí en la tele). */
+    fun readyAt(listId: String): Long = runCatching { File(listsDir, "$listId.ready").readText().trim().toLong() }.getOrDefault(0L)
+
+    fun saveReadyAt(listId: String, at: Long) {
+        runCatching { File(listsDir, "$listId.ready").writeText(at.toString()) }
+    }
+
     fun loadEpg(listId: String): Map<String, List<Programme>>? {
         val f = File(listsDir, "$listId.epg.bin")
         if (!f.exists()) return null

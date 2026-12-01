@@ -1,1 +1,1 @@
-Nuevo: la primera vez que entras en una tele sale un tutorial corto (tus listas, perfiles, películas y series, y cómo cambiar de canal). Los canales de la lista de FitoTV sin logo propio ahora traen el logo real del canal.
+Guías arregladas: algunos canales (como TNT, Discovery y Tlnovelas) traían dos horarios revueltos y por eso no cuadraban; ahora se queda el que confirman las demás guías. La tele revisa la guía cada 30 minutos, así los cambios del portal llegan pronto. Al abrir un canal desde la guía o la vista previa, sigue tal cual, sin repetirse ni cortarse.

@@ -1,11 +1,11 @@
 name: Guías listas por lista
 
-# Cada 3 horas revisa todas las guías de todos los países para cada lista de Fito (secreto
+# Cada hora (y cuando el portal avisa que cambiaste canales) revisa todas las guías de todos los países para cada lista de Fito (secreto
 # GUIA_LISTAS, una dirección por renglón) y deja en la rama "guias-listas" un archivo chiquito por
 # lista. La tele baja solo ese archivo: las guías salen en segundos, también en el Fire Stick.
 on:
   schedule:
-    - cron: "23 */3 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
   push:
     branches: [prueba-rediseno-guias]
