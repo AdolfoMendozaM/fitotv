@@ -41,6 +41,10 @@ data class CuentaPerfil(
     val borrado: Boolean = false,
 )
 
+/** Películas y Series del portal: la tele vuelve a bajar el catálogo solo cuando cambia [version]. */
+@Serializable
+data class CuentaCatalogo(val version: Long = 0)
+
 @Serializable
 data class Cuenta(
     val ahora: Long = 0,
@@ -48,6 +52,7 @@ data class Cuenta(
     val acceso: CuentaAcceso = CuentaAcceso(),
     val listas: List<CuentaLista> = emptyList(),
     val perfiles: List<CuentaPerfil> = emptyList(),
+    val catalogo: CuentaCatalogo? = null,
 )
 
 @Serializable
@@ -160,6 +165,12 @@ class Account(context: Context) {
         cached = c
         return c
     }
+
+    /** Películas y Series del portal (JSON), con la sesión de esta tele. */
+    suspend fun catalogo(): String = call("GET", "/api/catalogo")
+
+    /** Temporadas y episodios de una serie del portal (JSON). */
+    suspend fun catalogoSerie(id: String): String = call("GET", "/api/catalogo/serie/$id")
 
     /** Lo que está viendo esta tele ("" al dejar de ver); contesta si sigue teniendo acceso. */
     suspend fun viendo(canal: String): Boolean {

@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Recorrido de Películas y Series del portal en la versión de lanzamiento: el portal en la compu (wrangler)
+# con películas y series cargadas, y la app mostrándolas en Inicio, Películas, Series y Buscar,
+# reproduciendo una, guardando «Sigue viendo» y recibiendo una película nueva sin reinstalar nada.
+set -u
+OUT=recorrido
+mkdir -p "$OUT"
+PKG=com.fitotv.familia.dev
+F="$OUT/vod.txt"
+: > "$F"
+note() { echo "$*" | tee -a "$F"; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+key() { adb shell input keyevent "$@"; sleep 0.9; }
+texts() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' | tr '\n' '|'; echo; }
+screen_has() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "$1"; }
+wait_text() {
+  for i in $(seq 1 "${2:-60}"); do
+    if screen_has "$1"; then note "En pantalla: '$1' (${i} s)"; return 0; fi
+    sleep 1
+  done
+  note "NO apareció: '$1'"; return 1
+}
+type_in() { key KEYCODE_DPAD_CENTER; sleep 1; adb shell input text "$1"; sleep 0.6; key KEYCODE_BACK; sleep 0.6; }
+menu() { for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done; for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done; for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER; sleep 3; }
+
+# ---------------------------------------------------------------- portadas y fondos de prueba
+colores=("0x3de0be:0x0d2d5e" "0xff9a3d:0x5b1e6e" "0xff4a4a:0x1a0a14" "0x9db2ff:0x1b2a6b" "0xffc53d:0x3d2a0a" "0xf48fb1:0x2b0d1e" "0xaed581:0x10301a" "0x7fb3d5:0x12355b")
+for i in 0 1 2 3 4 5 6 7; do
+  a=${colores[$i]%%:*}; b=${colores[$i]##*:}
+  ffmpeg -y -loglevel error -f lavfi -i "gradients=s=1280x720:c0=$a:c1=$b:x0=900:y0=180:x1=120:y1=700" -frames:v 1 /tmp/pistas/fondo$i.jpg \
+    || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 /tmp/pistas/fondo$i.jpg
+  ffmpeg -y -loglevel error -f lavfi -i "gradients=s=400x600:c0=$a:c1=$b:x0=280:y0=120:x1=60:y1=560" -frames:v 1 /tmp/pistas/portada$i.jpg \
+    || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=400x600" -frames:v 1 /tmp/pistas/portada$i.jpg
+done
+
+# ---------------------------------------------------------------- servidor: una lista solo con canales (como la de FitoTV)
+FALSO_MEDIA=/tmp/pistas nohup python3 .github/scripts/xtream_falso.py 8769 30 0 0 >/dev/null 2>&1 &
+(
+  cd portal
+  npm install --no-audit --no-fund --loglevel=error >/dev/null 2>&1
+  printf 'ADMIN_CLAVE="prueba-emulador"\n' > .dev.vars
+  npx wrangler d1 migrations apply fitotv --local >/dev/null 2>&1
+  nohup npx wrangler dev --port 8787 --ip 0.0.0.0 --local > /tmp/wrangler.log 2>&1 &
+)
+for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8787/ && break; sleep 2; done
+note "Servidor: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/)"
+LISTA="http://10.0.2.2:8769/get.php?username=prueba&password=1234&type=m3u_plus&output=ts"
+SEM=$(cd portal && node semilla.mjs http://127.0.0.1:8787 "$LISTA")
+COOKIE=$(echo "$SEM" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).cookie))')
+admin() { curl -s -X "$1" -H "content-type: application/json" -H "x-fitotv: 1" -H "cookie: $COOKIE" "http://127.0.0.1:8787$2" ${3:+-d "$3"}; echo; }
+
+# ---------------------------------------------------------------- películas y series en el portal
+V="http://10.0.2.2:8769"
+n=0
+for t in "La Casa del Lago|2019|112|estrenos|drama" "Ruta 57|2021|98|accion|accion" "Marea Alta|2018|124|suspenso|suspenso" "El Último Verano|2022|107|comedia|comedia" "Cielo de Papel|2020|89|infantiles-vod|animacion"; do
+  n=$((n + 1))
+  IFS='|' read -r tit anio dur cat gen <<< "$t"
+  note "Película $tit: $(admin POST /admin/api/peliculas "{\"titulo\":\"$tit\",\"anio\":$anio,\"duracion\":$dur,\"categoria_id\":\"$cat\",\"generos\":[\"$gen\"],\"sinopsis\":\"Sinopsis de $tit, cargada desde el portal de FitoTV.\",\"portada\":\"$V/img/portada$n.jpg\",\"fondo\":\"$V/img/fondo$n.jpg\",\"video\":\"$V/movie/u/p/$((100000 + n)).mkv\"}")"
+done
+note "Serie Barrio Norte: $(admin POST /admin/api/series/lote "{\"origen\":\"propia\",\"serie\":{\"titulo\":\"Barrio Norte\",\"anio\":2023,\"categoria_id\":\"drama\",\"generos\":[\"Drama\"],\"sinopsis\":\"Mateo regresa al barrio donde creció.\",\"portada\":\"$V/img/portada6.jpg\",\"fondo\":\"$V/img/fondo6.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"titulo\":\"El regreso\",\"duracion\":48,\"video\":\"$V/series/u/p/111.mkv\"},{\"temporada\":1,\"numero\":2,\"titulo\":\"La tienda\",\"video\":\"$V/series/u/p/112.mkv\"},{\"temporada\":2,\"numero\":1,\"titulo\":\"Otra vez\",\"video\":\"$V/series/u/p/121.mkv\"}]}")"
+note "Serie Expedición Sierra: $(admin POST /admin/api/series/lote "{\"serie\":{\"titulo\":\"Expedición Sierra\",\"anio\":2022,\"categoria_id\":\"documentales-vod\",\"portada\":\"$V/img/portada7.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"video\":\"$V/series/u/p/211.mkv\"}]}")"
+
+adb wait-for-device
+adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
+adb shell pm clear "$PKG" >/dev/null
+adb logcat -c
+launch() { adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" >/dev/null; }
+launch
+
+# ---------------------------------------------------------------- entrar
+wait_text "Inicia sesión" 40; sleep 4
+type_in "ana.robles"
+key KEYCODE_DPAD_DOWN
+type_in "mora-tigre-421"
+key KEYCODE_DPAD_DOWN
+key KEYCODE_DPAD_CENTER
+wait_text "Pon una contraseña tuya" 30; sleep 1
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1
+key KEYCODE_DPAD_CENTER
+wait_text "Hola, Ana" 20
+sleep 14; shot V01-inicio
+note "Inicio: $(texts)"
+
+# ---------------------------------------------------------------- Películas
+menu 3; shot V02-peliculas
+note "Películas: $(texts)"
+key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4; shot V03-ficha-pelicula
+note "Ficha: $(texts)"
+key KEYCODE_DPAD_CENTER; sleep 12; shot V04-reproduciendo
+note "Reproduciendo: $(texts)"
+key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
+
+# ---------------------------------------------------------------- Series
+menu 4; shot V05-series
+note "Series: $(texts)"
+key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 5; shot V06-ficha-serie
+note "Ficha serie: $(texts)"
+key KEYCODE_BACK; sleep 2
+
+# ---------------------------------------------------------------- Inicio: «Sigue viendo» y recién añadidas
+menu 0; sleep 6; shot V07-inicio-sigue-viendo
+note "Inicio después de ver: $(texts)"
+
+# ---------------------------------------------------------------- una película nueva llega sola (al volver a la app)
+note "Nueva: $(admin POST /admin/api/peliculas "{\"titulo\":\"Película Recién Subida\",\"anio\":2026,\"categoria_id\":\"estrenos\",\"video\":\"$V/movie/u/p/100009.mkv\"}")"
+key KEYCODE_HOME; sleep 3; launch; sleep 10
+menu 3; sleep 2; shot V08-peliculas-con-la-nueva
+if screen_has "Película Recién Subida"; then note "OK: la película nueva ya sale en la tele"; else note "FALTA: la película nueva no salió"; fi
+
+# ---------------------------------------------------------------- Buscar
+menu 5; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; adb shell input text "Barrio"; sleep 3; shot V09-buscar
+note "Buscar: $(texts)"
+
+adb logcat -d | grep -E "FitoTV|AndroidRuntime|FATAL" | tail -80 > "$OUT/logcat-vod.txt"
+grep -q "FATAL" "$OUT/logcat-vod.txt" && note "ERROR: la app se cerró (ver logcat-vod.txt)" || note "Sin cierres de la app"
+tail -40 /tmp/wrangler.log > "$OUT/wrangler.txt"

@@ -130,6 +130,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Episodios que no vienen en la lista guardada (series de Xtream, se piden al abrirlas). */
     private val extra = java.util.concurrent.ConcurrentHashMap<String, Channel>()
 
+    // ----- Películas y Series del portal (versión de lanzamiento) -----
+
+    private val catalogoGuardado = com.fitotv.data.CatalogoGuardado(getApplication<Application>().filesDir)
+    /** La copia guardada abre al instante; se vuelve a bajar cuando el portal dice que cambió. */
+    @Volatile
+    private var catalogo: com.fitotv.data.Catalogo? = if (com.fitotv.BuildConfig.LANZAMIENTO) catalogoGuardado.load() else null
+    private val catalogoMutex = kotlinx.coroutines.sync.Mutex()
+    private val seriesCatalogo = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, com.fitotv.data.XtreamApi.SeriesInfo>>()
+
+    private fun catalogoCanales(kids: Boolean): List<Channel> =
+        catalogo?.let { com.fitotv.data.CatalogoFito.canales(it, kids) } ?: emptyList()
+
+    /** Baja el catálogo si cambió su versión y vuelve a armar la biblioteca (sin tocar la lista de canales). */
+    private suspend fun actualizarCatalogo(version: Long) = catalogoMutex.withLock {
+        if (catalogo?.version == version) return@withLock
+        val texto = try {
+            account.catalogo()
+        } catch (e: Exception) {
+            return@withLock
+        }
+        val nuevo = try {
+            com.fitotv.data.CatalogoFito.json.decodeFromString(com.fitotv.data.Catalogo.serializer(), texto)
+        } catch (e: Exception) {
+            return@withLock
+        }
+        withContext(Dispatchers.IO) { catalogoGuardado.save(texto) }
+        catalogo = nuevo
+        seriesCatalogo.clear()
+        vodDetails.keys.filter { it.startsWith("fp") || it.startsWith("fs") }.forEach { vodDetails.remove(it); detailsAsked.remove(it) }
+        val list = activeList()
+        applyChannels(if (list != null) repo.channels(list.id) else emptyList())
+    }
+
+    /** Temporadas y episodios de una serie del portal (se piden al abrirla y se recuerdan un rato). */
+    private suspend fun catalogoSerie(show: Channel): com.fitotv.data.XtreamApi.SeriesInfo = withContext(Dispatchers.IO) {
+        val id = com.fitotv.data.CatalogoFito.serieId(show)
+        seriesCatalogo[id]?.let { (at, info) -> if (System.currentTimeMillis() - at < 30 * 60_000L) return@withContext info }
+        val texto = try {
+            account.catalogoSerie(id)
+        } catch (e: com.fitotv.data.AccountException) {
+            throw IOException(e.message ?: "Esta serie ya no está")
+        } catch (e: IOException) {
+            throw IOException("No pudimos conectarnos con FitoTV. Revisa el internet de la tele")
+        }
+        val info = com.fitotv.data.CatalogoFito.serieInfo(catalogo, com.fitotv.data.CatalogoFito.json.decodeFromString(com.fitotv.data.CatSerieInfo.serializer(), texto), show)
+        seriesCatalogo[id] = System.currentTimeMillis() to info
+        info
+    }
+
     fun channel(id: String): Channel? = lib.byId[id] ?: extra[id]
 
     /**
@@ -306,7 +355,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Los nombres ya vienen limpios desde que se bajó la lista; aquí solo se indexa, fuera de la pantalla. */
     private suspend fun applyChannels(raw: List<Channel>) {
         val kids = profile()?.kids == true
-        lib = withContext(Dispatchers.Default) { Library.build(raw, kids) }
+        val delPortal = catalogoCanales(kids)
+        lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
         // Proveedores enormes de Xtream: la guía completa (XMLTV) pesa cientos de megas y llenaría la
         // memoria; se pide canal por canal lo que está en pantalla.
         val list = activeList()
@@ -632,6 +682,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val creds = shortEpgCreds
         val ctx = getApplication<Application>()
         return when {
+            ch.kind == ContentKind.MOVIE && com.fitotv.data.CatalogoFito.esDelCatalogo(ch) ->
+                catalogo?.let { com.fitotv.data.CatalogoFito.detallesPelicula(it, ch) } ?: com.fitotv.data.VodDetails(previewUrl = ch.url)
             ch.isShow -> {
                 val info = detailsMutex.withLock { seriesInfo(ch).getOrNull() } ?: return null
                 info.details.copy(plot = info.details.plot.ifEmpty { info.plot }).also {
@@ -725,6 +777,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Temporadas y episodios de una serie: del proveedor (Xtream) o de los episodios sueltos de la lista. */
     suspend fun seriesInfo(show: Channel): Result<com.fitotv.data.XtreamApi.SeriesInfo> {
+        if (com.fitotv.data.CatalogoFito.esSerie(show)) return try {
+            val info = catalogoSerie(show)
+            info.seasons.forEach { s -> s.episodes.forEach { e -> if (lib.byId[e.id] == null) extra[e.id] = e } }
+            Result.success(info)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
         val list = activeList() ?: return Result.failure(IOException("No hay una lista abierta"))
         return try {
             val info = if (show.seriesId.startsWith("x:")) {
@@ -822,6 +881,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun applyCuenta(c: com.fitotv.data.Cuenta) {
         cuenta = c
         if (!c.acceso.ok) return
+        c.catalogo?.version?.let { v -> if (v != catalogo?.version) viewModelScope.launch { actualizarCatalogo(v) } }
         val before = data.value
         val wanted = c.listas.mapIndexed { i, l -> "s" + l.id to (l to i) }.toMap()
         val gone = before.playlists.filter { it.profileId == SHARED && it.id !in wanted }
@@ -1138,22 +1198,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun recordRecent(channel: Channel, positionMs: Long = 0, durationMs: Long = 0) {
-        val list = activeList() ?: return
+        // Películas y series del portal: no dependen de la lista abierta.
+        val listId = if (com.fitotv.data.CatalogoFito.esDelCatalogo(channel)) com.fitotv.data.CatalogoFito.LISTA else activeList()?.id ?: return
         // Los episodios de Xtream no están en la lista guardada: se guarda una copia para "Continuar viendo".
         val snap = if (lib.byId[channel.id] == null) channel else null
-        val item = RecentItem(channel.id, list.id, channel.kind, System.currentTimeMillis(), positionMs, durationMs, snap)
+        val item = RecentItem(channel.id, listId, channel.kind, System.currentTimeMillis(), positionMs, durationMs, snap)
         updateProfileData { pd ->
             // Si ya casi terminó una película o episodio, lo quitamos de "Continuar viendo".
             val finished = channel.kind != ContentKind.LIVE && durationMs > 0 && positionMs > durationMs * 0.95
-            val rest = pd.recents.filterNot { it.channelId == channel.id && it.listId == list.id }
+            val rest = pd.recents.filterNot { it.channelId == channel.id && it.listId == listId }
             pd.copy(recents = (if (finished) rest else listOf(item) + rest).take(60))
         }
     }
 
     fun recents(kindLive: Boolean): List<Pair<Channel, RecentItem>> {
-        val list = activeList() ?: return emptyList()
+        val listId = activeList()?.id
+        if (listId == null && kindLive) return emptyList()
         return profileData().recents.asSequence()
-            .filter { it.listId == list.id && (it.kind == ContentKind.LIVE) == kindLive }
+            .filter { (it.listId == listId || (!kindLive && it.listId == com.fitotv.data.CatalogoFito.LISTA)) && (it.kind == ContentKind.LIVE) == kindLive }
             .mapNotNull { r ->
                 val ch = lib.byId[r.channelId] ?: r.snapshot?.also { extra[it.id] = it }
                 ch?.let { it to r }
@@ -1174,8 +1236,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Quita un canal de "Viste hace poco" y de Recientes. */
     fun removeRecent(channelId: String) {
-        val list = activeList() ?: return
-        updateProfileData { pd -> pd.copy(recents = pd.recents.filterNot { it.channelId == channelId && it.listId == list.id }) }
+        val listId = activeList()?.id
+        updateProfileData { pd -> pd.copy(recents = pd.recents.filterNot { it.channelId == channelId && (it.listId == listId || it.listId == com.fitotv.data.CatalogoFito.LISTA) }) }
         com.fitotv.player.Frames.forget(getApplication(), channelId)
     }
 

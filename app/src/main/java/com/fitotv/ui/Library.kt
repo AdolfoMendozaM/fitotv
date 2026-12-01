@@ -70,7 +70,11 @@ class Library private constructor(
             return if (tail.isNotEmpty() && tail.length <= 12 && tail.all { it.isDigit() }) tail.toLong() else 0L
         }
 
-        fun build(raw: List<Channel>, kids: Boolean): Library {
+        /**
+         * [extra]: películas y series del portal de FitoTV. Ya vienen filtradas para perfiles infantiles
+         * y en el orden que se les dio en el portal; van antes que las de la lista.
+         */
+        fun build(raw: List<Channel>, kids: Boolean, extra: List<Channel> = emptyList()): Library {
             val visible = if (kids) raw.filter { Fold.isKidsGroup(it.group) } else raw
             val live = ArrayList<Channel>()
             val liveByGroup = LinkedHashMap<String, MutableList<Channel>>()
@@ -121,13 +125,19 @@ class Library private constructor(
             val showsByDate = shows.map { s ->
                 s to (if (s.isShow && s.seriesId.startsWith("m:")) showRecency[s.seriesId] ?: 0L else recency(s))
             }.sortedByDescending { it.second }.map { it.first }
-            val byId = HashMap<String, Channel>(visible.size + shows.size)
+            val extraMovies = extra.filter { it.kind == ContentKind.MOVIE && seen.add(it.id) }
+            val extraShows = extra.filter { it.kind == ContentKind.SERIES && it.isShow && seen.add(it.id) }
+            val allMovies = extraMovies + moviesByDate
+            val allShows = extraShows + showsByDate
+            val byId = HashMap<String, Channel>(visible.size + shows.size + extra.size)
             visible.forEach { byId[it.id] = it }
             shows.forEach { byId[it.id] = it }
-            val searchItems = ArrayList<Channel>(live.size + movies.size + shows.size)
+            extraMovies.forEach { byId[it.id] = it }
+            extraShows.forEach { byId[it.id] = it }
+            val searchItems = ArrayList<Channel>(live.size + allMovies.size + allShows.size)
             searchItems.addAll(live)
-            searchItems.addAll(movies)
-            searchItems.addAll(shows)
+            searchItems.addAll(allMovies)
+            searchItems.addAll(allShows)
             val keys = Array(searchItems.size) { Fold.fold(searchItems[it].name) }
             return Library(
                 all = visible,
@@ -135,8 +145,8 @@ class Library private constructor(
                 live = live,
                 groups = liveByGroup.map { Group(it.key, it.value.size) },
                 liveByGroup = liveByGroup,
-                movies = Catalog.of(moviesByDate),
-                shows = Catalog.of(showsByDate),
+                movies = Catalog.of(allMovies),
+                shows = Catalog.of(allShows),
                 episodesByShow = episodes,
                 searchItems = searchItems,
                 searchKeys = keys,
