@@ -200,6 +200,20 @@ paso M16 "Terminan las teles simuladas"
 espera 3
 note "Al terminar las teles simuladas: $(activas)"
 
+# Cuenta llena con esta tele viendo: cambiar de canal no debe dar el aviso (el proveedor tarda en notar que se soltó el anterior).
+paso M17a "Otras 2 teles (simuladas) viendo y esta tele viendo un canal (3 de 3)"
+for s in 9 10; do (curl -s -o /dev/null --max-time 80 "$B/live/prueba/1234/$s.ts" &); done
+espera 2
+ver_canal
+note "Con esta tele viendo: $(activas) de 3"
+paso M17 "Cambiar de canal 3 veces con la cuenta llena (uno cada 5 s)"
+for i in 1 2 3; do adb shell input keyevent KEYCODE_DPAD_UP; espera 5; done
+espera 4
+shot F17-cambio-con-cuenta-llena
+note "Tras cambiar con la cuenta llena: $(texts)"
+adb shell am force-stop "$PKG"
+espera 40
+
 # ================================================================ 2) Canales en HLS
 note ""
 note "=== Canales en HLS (sesión que caduca 30 s después del último pedido) ==="

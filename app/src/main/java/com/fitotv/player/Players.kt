@@ -456,7 +456,9 @@ object SegundoPlano {
         fuera = false
         paused.toList().forEach { p ->
             if (p.released || p.exo.mediaItemCount == 0) return@forEach
-            if (p.vod) p.exo.playWhenReady = false
+            // La película sigue en pausa donde iba; el canal en vivo se abre en lo que pasa ahora (no en el
+            // punto viejo: pedirlo abriría una segunda conexión de golpe).
+            if (p.vod) p.exo.playWhenReady = false else p.exo.seekToDefaultPosition()
             p.exo.prepare()
             Log.i("FitoConexiones", "al volver: " + if (p.vod) "la película queda en pausa en ${p.exo.currentPosition / 1000} s" else "el canal se vuelve a abrir")
         }

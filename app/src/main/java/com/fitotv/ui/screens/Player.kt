@@ -119,6 +119,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     var limiteBoton by remember { mutableIntStateOf(0) }
     /** Ya se abrió un canal en esta pantalla (los siguientes son cambios de canal). */
     var opened by remember { mutableStateOf(false) }
+    /** Cuándo se soltó el canal anterior al cambiar (el proveedor tarda un poco en notarlo). */
+    var releasedAt by remember { mutableLongStateOf(0L) }
+    var limitRetried by remember { mutableStateOf(false) }
 
     // El idioma y los subtítulos que eligió este perfil se usan en todas sus películas y series.
     LaunchedEffect(Unit) {
@@ -264,6 +267,15 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 // Cuenta con límite de pantallas que contesta que ya no hay lugar: un solo intento y el
                 // aviso. Insistir solo ocupa al proveedor (y no es que el link esté roto: no se avisa al portal).
                 if (ch != null && code in com.fitotv.player.Conexiones.CODIGOS_LIMITE && com.fitotv.player.Conexiones.limitada(ch.url)) {
+                    // Recién se soltó el canal anterior: el proveedor puede seguir contándolo un momento.
+                    // Un solo reintento callado antes del aviso (solo en ese caso).
+                    if (!limitRetried && System.currentTimeMillis() - releasedAt < 6_000L) {
+                        limitRetried = true
+                        buffering = true
+                        android.util.Log.i("FitoConexiones", "el proveedor no dejó abrir (HTTP $code) justo después de cambiar: un reintento en 2.5 s")
+                        retryAt = System.currentTimeMillis() + 2_500L
+                        return
+                    }
                     android.util.Log.i("FitoConexiones", "el proveedor no dejó abrir (HTTP $code): aviso de pantallas")
                     buffering = false
                     retried = true
@@ -330,6 +342,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         }
         error = null
         limite = false
+        limitRetried = false
         retried = false
         attempts = 0
         retryAt = 0L
@@ -339,6 +352,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             // Cambio de canal: el anterior se suelta ya y el nuevo se abre solo si te quedas en él
             // un momento. Así, al pasar rápido por varios, la cuenta nunca tiene más de uno abierto.
             player.stop()
+            releasedAt = System.currentTimeMillis()
             bumpInfo()
             delay(ZAP_WAIT_MS)
         }
