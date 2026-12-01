@@ -1,5 +1,5 @@
 // Pedirle a GitHub que vuelva a armar las guías (flujo guias-listas.yml), sin esperar a su reloj,
-// que a veces se salta horas. Solo funciona si Fito guardó el secreto GITHUB_GUIAS en el portal
+// que a veces se salta horas. Solo funciona si Fito guardó el secreto GUIAS_GITHUB en el portal
 // (un token de GitHub con permiso de Actions en el repo fitotv). Sin él, todo sigue como antes.
 
 const FLUJO = "https://api.github.com/repos/AdolfoMendozaM/fitotv/actions/workflows/guias-listas.yml/dispatches";
@@ -16,7 +16,7 @@ async function poner(env, clave, valor) {
 
 /** Arma las guías ya, si la última vez fue hace más de [cada] ms. Si no toca todavía, queda pendiente. */
 export async function dispararGuias(env, now = Date.now(), cada = 2 * 60_000, fetchFn = fetch) {
-  if (!env.GITHUB_GUIAS) return "sin-secreto";
+  if (!env.GUIAS_GITHUB) return "sin-secreto";
   const ultima = await leer(env, "guias_disparo");
   if (now - ultima < cada) {
     await poner(env, "guias_pendiente", now);
@@ -28,7 +28,7 @@ export async function dispararGuias(env, now = Date.now(), cada = 2 * 60_000, fe
     const r = await fetchFn(FLUJO, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${env.GITHUB_GUIAS}`,
+        authorization: `Bearer ${env.GUIAS_GITHUB}`,
         accept: "application/vnd.github+json",
         "content-type": "application/json",
         "user-agent": "fitotv-portal",
@@ -49,7 +49,7 @@ export async function dispararGuias(env, now = Date.now(), cada = 2 * 60_000, fe
 
 /** En la tarea de cada 15 min: si quedó algo pendiente, o cada 30 min para tener la guía al día. */
 export async function guiasEnTareas(env, now = Date.now(), fetchFn = fetch) {
-  if (!env.GITHUB_GUIAS) return "sin-secreto";
+  if (!env.GUIAS_GITHUB) return "sin-secreto";
   const pendiente = await leer(env, "guias_pendiente");
   const ultima = await leer(env, "guias_disparo");
   if (pendiente > ultima || now - ultima >= 29 * 60_000) return dispararGuias(env, now, 0, fetchFn);

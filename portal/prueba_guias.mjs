@@ -22,7 +22,7 @@ function igual(a, b, txt) {
 const t0 = 1_800_000_000_000;
 igual(await dispararGuias({ DB }, t0, 120000, fakeFetch), "sin-secreto", "sin secreto no hace nada");
 igual(llamadas.length, 0, "sin secreto no llama");
-const env = { DB, GITHUB_GUIAS: "token-de-prueba" };
+const env = { DB, GUIAS_GITHUB: "token-de-prueba" };
 igual(await dispararGuias(env, t0, 120000, fakeFetch), "ok", "primer cambio dispara");
 igual(llamadas.length, 1, "una llamada");
 igual(llamadas[0].url.endsWith("/workflows/guias-listas.yml/dispatches"), true, "flujo correcto");
