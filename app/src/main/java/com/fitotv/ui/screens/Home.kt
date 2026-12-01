@@ -254,7 +254,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
 @Composable
 private fun TopBar(vm: AppViewModel, list: Playlist, now: Long) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ListPill(list.name, "${vm.lib.live.size} canales") { vm.go(Screen.Lists) }
+        ListSwitcher(vm, list)
         Box(Modifier.weight(1f))
         T(dayFmt.format(Date(now)).replaceFirstChar { it.uppercase() }, size = 15.sp, color = Fc.Muted)
         Gap(w = 12.dp)

@@ -52,13 +52,21 @@ admin() { curl -s -X "$1" -H "content-type: application/json" -H "x-fitotv: 1" -
 # ---------------------------------------------------------------- películas y series en el portal
 V="http://10.0.2.2:8769"
 n=0
-for t in "La Casa del Lago|2019|112|estrenos|drama" "Ruta 57|2021|98|accion|accion" "Marea Alta|2018|124|suspenso|suspenso" "El Último Verano|2022|107|comedia|comedia" "Cielo de Papel|2020|89|infantiles-vod|animacion"; do
+# Algunas con etiqueta en la portada («Recién agregado») y calidad (HD o 4K).
+for t in "La Casa del Lago|2019|112|estrenos|drama|nuevo|4K" "Ruta 57|2021|98|accion|accion|nuevo|HD" "Marea Alta|2018|124|suspenso|suspenso||HD" "El Último Verano|2022|107|comedia|comedia||" "Cielo de Papel|2020|89|infantiles-vod|animacion||"; do
   n=$((n + 1))
-  IFS='|' read -r tit anio dur cat gen <<< "$t"
-  note "Película $tit: $(admin POST /admin/api/peliculas "{\"titulo\":\"$tit\",\"anio\":$anio,\"duracion\":$dur,\"categoria_id\":\"$cat\",\"generos\":[\"$gen\"],\"sinopsis\":\"Sinopsis de $tit, cargada desde el portal de FitoTV.\",\"portada\":\"$V/img/portada$n.jpg\",\"fondo\":\"$V/img/fondo$n.jpg\",\"video\":\"$V/movie/u/p/$((100000 + n)).mkv\"}")"
+  IFS='|' read -r tit anio dur cat gen etq cal <<< "$t"
+  note "Película $tit: $(admin POST /admin/api/peliculas "{\"titulo\":\"$tit\",\"anio\":$anio,\"duracion\":$dur,\"categoria_id\":\"$cat\",\"generos\":[\"$gen\"],\"sinopsis\":\"Sinopsis de $tit, cargada desde el portal de FitoTV.\",\"portada\":\"$V/img/portada$n.jpg\",\"fondo\":\"$V/img/fondo$n.jpg\",\"video\":\"$V/movie/u/p/$((100000 + n)).mkv\",\"etiqueta\":\"$etq\",\"calidad\":\"$cal\"}")"
 done
-note "Serie Barrio Norte: $(admin POST /admin/api/series/lote "{\"origen\":\"propia\",\"serie\":{\"titulo\":\"Barrio Norte\",\"anio\":2023,\"categoria_id\":\"drama\",\"generos\":[\"Drama\"],\"sinopsis\":\"Mateo regresa al barrio donde creció.\",\"portada\":\"$V/img/portada6.jpg\",\"fondo\":\"$V/img/fondo6.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"titulo\":\"El regreso\",\"duracion\":48,\"video\":\"$V/series/u/p/111.mkv\"},{\"temporada\":1,\"numero\":2,\"titulo\":\"La tienda\",\"video\":\"$V/series/u/p/112.mkv\"},{\"temporada\":2,\"numero\":1,\"titulo\":\"Otra vez\",\"video\":\"$V/series/u/p/121.mkv\"}]}")"
+BN=$(admin POST /admin/api/series/lote "{\"origen\":\"propia\",\"serie\":{\"titulo\":\"Barrio Norte\",\"anio\":2023,\"categoria_id\":\"drama\",\"generos\":[\"Drama\"],\"sinopsis\":\"Mateo regresa al barrio donde creció.\",\"portada\":\"$V/img/portada6.jpg\",\"fondo\":\"$V/img/fondo6.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"titulo\":\"El regreso\",\"duracion\":48,\"video\":\"$V/series/u/p/111.mkv\"},{\"temporada\":1,\"numero\":2,\"titulo\":\"La tienda\",\"video\":\"$V/series/u/p/112.mkv\"},{\"temporada\":2,\"numero\":1,\"titulo\":\"Otra vez\",\"video\":\"$V/series/u/p/121.mkv\"}]}")
+note "Serie Barrio Norte: $BN"
+BN_ID=$(echo "$BN" | python3 -c 'import json,sys; print(json.load(sys.stdin)["serie_id"])')
+# Un episodio más después: la serie se pone sola «Nuevo episodio».
+note "Episodio nuevo de Barrio Norte: $(admin POST /admin/api/series/lote "{\"serie_id\":\"$BN_ID\",\"episodios\":[{\"temporada\":2,\"numero\":2,\"titulo\":\"De vuelta\",\"video\":\"$V/series/u/p/122.mkv\"}]}")"
 note "Serie Expedición Sierra: $(admin POST /admin/api/series/lote "{\"serie\":{\"titulo\":\"Expedición Sierra\",\"anio\":2022,\"categoria_id\":\"documentales-vod\",\"portada\":\"$V/img/portada7.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"video\":\"$V/series/u/p/211.mkv\"}]}")"
+
+# Una segunda lista para la cuenta: arriba salen las dos como botones.
+note "Segunda lista: $(admin POST /admin/api/listas "{\"nombre\":\"FitoTV\",\"url\":\"http://10.0.2.2:8769/get.php?username=otra&password=5678&type=m3u_plus&output=ts\",\"publicada\":true}" | head -c 160)"
 
 # Los canales de la lista de prueba también están en el portal (como los de la lista de FitoTV), con
 # la dirección que arma la app (la lista de prueba es Xtream):
@@ -94,6 +102,8 @@ note "Inicio: $(texts)"
 # ---------------------------------------------------------------- Películas
 menu 4; shot V02-peliculas
 note "Películas: $(texts)"
+if screen_has "Recién agregado"; then note "OK: las portadas traen «Recién agregado»"; else note "FALTA: no salió «Recién agregado» en las portadas"; fi
+if screen_has '"4K"\|"HD"'; then note "OK: las portadas traen su sello de calidad"; else note "FALTA: no salió el sello HD/4K"; fi
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4; shot V03-ficha-pelicula
 note "Ficha: $(texts)"
 # Mi lista en la película: el último botón; el mismo botón la quita.
@@ -113,6 +123,7 @@ key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
 # ---------------------------------------------------------------- Series
 menu 5; shot V05-series
 note "Series: $(texts)"
+if screen_has "Nuevo episodio"; then note "OK: Barrio Norte trae «Nuevo episodio» (se puso sola)"; else note "FALTA: no salió «Nuevo episodio»"; fi
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 5; shot V06-ficha-serie
 note "Ficha serie: $(texts)"
 
@@ -166,6 +177,18 @@ FALLA=$(db "SELECT nombre, tele_falla_detalle FROM canales WHERE tele_falla IS N
 note "Falló en una tele (según el portal): $FALLA"
 case "$FALLA" in *"404"*) note "OK: el portal sabe que ese canal falló en una tele";; *) note "FALTA: el portal no recibió la falla del canal";; esac
 note "Avisos en el registro: $(adb logcat -d -s FitoSenal | grep 'aviso al portal' | sed 's/.*aviso/aviso/' | tr '\n' '|')"
+
+# ---------------------------------------------------------------- las listas como botones (arriba en Inicio)
+menu 1; sleep 5; key KEYCODE_DPAD_RIGHT; sleep 1
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done
+sleep 1; shot V12-listas-botones
+note "Inicio arriba: $(texts)"
+if screen_has "FitoTV"; then note "OK: las dos listas salen como botones"; else note "FALTA: no salió la segunda lista arriba"; fi
+key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 10; shot V13-cambio-de-lista
+note "Después de cambiar de lista: $(texts)"
+LISTA_PERFIL=$(db "SELECT l.nombre FROM perfiles p JOIN listas l ON p.lista_id IN (l.id, 's' || l.id)")
+note "Lista del perfil en la cuenta: $LISTA_PERFIL"
+case "$LISTA_PERFIL" in *FitoTV*) note "OK: con OK cambió a la otra lista ahí mismo";; *) note "FALTA: no cambió de lista";; esac
 
 # ---------------------------------------------------------------- Buscar
 menu 6; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; adb shell input text "Barrio"; sleep 3; shot V09-buscar

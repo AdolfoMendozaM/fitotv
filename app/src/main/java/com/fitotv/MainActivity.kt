@@ -60,6 +60,8 @@ class MainActivity : ComponentActivity() {
                     LocalDensity provides design,
                     LocalSounds provides vm.sounds,
                     com.fitotv.ui.components.LocalMotion provides settings.settings.animations,
+                    // Cambia junto con la biblioteca (cuando llega un catálogo nuevo, las portadas se vuelven a pintar).
+                    com.fitotv.ui.screens.LocalEtiquetas provides androidx.compose.runtime.remember(vm.lib) { { ch: com.fitotv.data.Channel -> vm.etiquetaDe(ch) } },
                 ) {
                     Root(vm)
                 }

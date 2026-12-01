@@ -211,7 +211,7 @@ private fun TvHero(
                 .weight(1f)
                 .fillMaxHeight()
         ) {
-            ListPill(list.name, "${vm.lib.live.size} canales") { vm.go(Screen.Lists) }
+            ListSwitcher(vm, list)
             Gap(h = 16.dp)
             if (ch != null) {
                 val (cur, next) = vm.epgFor(ch)
@@ -301,6 +301,57 @@ fun ListPill(name: String, sub: String, onClick: () -> Unit) {
             T(name, size = 15.sp, weight = FontWeight.SemiBold)
             T(sub, size = 15.sp, color = Fc.Muted)
             Ico(Icons.CHEVRON_DOWN, 18.dp, Fc.Muted, stroke = 2.2f)
+        }
+    }
+}
+
+/**
+ * Las listas como botones: con dos o tres se cambia de lista ahí mismo (sin abrir otra pantalla).
+ * Con una sola, o con más de tres, se queda el botón que abre tus listas.
+ */
+@Composable
+fun ListSwitcher(vm: AppViewModel, list: Playlist) {
+    val lists = vm.listsOf()
+    if (lists.size !in 2..3) {
+        ListPill(list.name, "${vm.lib.live.size} canales") { vm.go(Screen.Lists) }
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        lists.forEach { l ->
+            val on = l.id == list.id
+            val count = if (on) vm.lib.live.size else l.channelCount
+            ListButton(l.name, if (count > 0) "$count canales" else "", on) { if (!on) vm.setActiveList(l.id) }
+        }
+    }
+}
+
+/** Un botón de lista: la abierta va llena (con su letra en menta); las demás, solo con su borde. */
+@Composable
+private fun ListButton(name: String, sub: String, on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(21.dp)
+    FocusBox(
+        onClick = onClick,
+        modifier = Modifier.height(42.dp),
+        shape = shape,
+        radius = 21.dp,
+        bg = if (on) Fc.S2 else Color.Transparent,
+    ) {
+        Row(
+            Modifier
+                .height(42.dp)
+                .then(if (on) Modifier else Modifier.border(1.5.dp, Fc.S3, shape))
+                .padding(start = 7.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier.size(28.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Fc.Menta else Fc.S3),
+                contentAlignment = Alignment.Center,
+            ) {
+                T(name.take(1).uppercase(), size = 14.sp, color = if (on) Fc.Noche else Fc.Muted, weight = FontWeight.Bold)
+            }
+            T(name, size = 15.sp, weight = FontWeight.SemiBold, color = if (on) Fc.Text else Fc.Muted)
+            if (sub.isNotEmpty()) T(sub, size = 15.sp, color = Fc.Muted)
         }
     }
 }

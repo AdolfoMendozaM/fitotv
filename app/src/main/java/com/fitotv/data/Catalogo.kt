@@ -24,6 +24,10 @@ data class CatPelicula(
     val video: String,
     /** Cuándo se agregó (segundos): para «Películas recién añadidas». */
     val agregado: Long = 0,
+    /** Etiqueta en la portada («nuevo»), hasta cuándo dura (segundos) y calidad («HD» o «4K»). */
+    val etiqueta: String? = null,
+    @SerialName("etiqueta_hasta") val etiquetaHasta: Long? = null,
+    val calidad: String? = null,
 )
 
 @Serializable
@@ -40,6 +44,10 @@ data class CatSerie(
     val temporadas: Int = 0,
     /** Cuándo se agregó su último episodio (segundos): las series con capítulos nuevos salen primero. */
     val agregado: Long = 0,
+    /** Etiqueta en la portada («nuevo» o «episodio»), hasta cuándo dura (segundos) y calidad («HD» o «4K»). */
+    val etiqueta: String? = null,
+    @SerialName("etiqueta_hasta") val etiquetaHasta: Long? = null,
+    val calidad: String? = null,
 )
 
 @Serializable
@@ -73,6 +81,9 @@ data class CatSerieInfo(val id: String, val temporadas: List<CatTemporada> = emp
  * y nunca sale en TV ni en la Guía. Los ids no cambian aunque se edite el título, el video o la imagen,
  * así que «Sigue viendo» y lo que cada quien lleva visto se conservan.
  */
+/** Lo que se pinta en la portada: la cinta («Recién agregado» o «Nuevo episodio») y el sello de calidad. */
+data class EtiquetaPortada(val cinta: String?, val episodio: Boolean, val calidad: String?)
+
 object CatalogoFito {
     /** Los recientes de películas y series del portal se guardan con esta lista, para que no dependan de la lista abierta. */
     const val LISTA = "fitotv-catalogo"
@@ -96,6 +107,27 @@ object CatalogoFito {
             "pelicula" to ch.id.removePrefix(PELI)
         ch.kind == ContentKind.SERIES && ch.id.startsWith(EPISODIO) && ch.seriesId.startsWith(SERIE_ID) -> "episodio" to ch.id.removePrefix(EPISODIO)
         else -> null
+    }
+
+    /** Etiqueta y calidad tal como vienen del portal; [ahora] dice qué se pinta en este momento. */
+    data class Etiqueta(val etiqueta: String?, val hasta: Long?, val calidad: String?) {
+        fun ahora(segundos: Long): EtiquetaPortada? {
+            val cinta = when (etiqueta) {
+                "nuevo" -> "Recién agregado"
+                "episodio" -> "Nuevo episodio"
+                else -> null
+            }?.takeIf { hasta == null || hasta > segundos } // se quita sola a las 2 semanas
+            val q = calidad?.trim()?.takeIf { it.isNotEmpty() }
+            return if (cinta == null && q == null) null else EtiquetaPortada(cinta, etiqueta == "episodio", q)
+        }
+    }
+
+    /** Etiquetas de las películas y series del catálogo, por id de canal. */
+    fun etiquetas(c: Catalogo): Map<String, Etiqueta> {
+        val out = HashMap<String, Etiqueta>()
+        c.peliculas.forEach { p -> if (p.etiqueta != null || p.calidad != null) out[PELI + p.id] = Etiqueta(p.etiqueta, p.etiquetaHasta, p.calidad) }
+        c.series.forEach { s -> if (s.etiqueta != null || s.calidad != null) out[SERIE + s.id] = Etiqueta(s.etiqueta, s.etiquetaHasta, s.calidad) }
+        return out
     }
 
     fun esSerie(ch: Channel) = ch.seriesId.startsWith(SERIE_ID)

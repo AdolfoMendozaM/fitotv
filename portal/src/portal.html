@@ -116,6 +116,16 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
 .dupn{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--warn)}
 .sen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .pill.conico{gap:5px;padding-left:8px}
+.etq-fila{display:flex;gap:18px;align-items:flex-start}
+.etq-campos{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+.etq-vista{width:128px;flex-shrink:0;background:#0A1747;border-radius:14px;padding:12px;display:flex;justify-content:center;box-sizing:border-box}
+.portada-tele{position:relative;width:104px;height:156px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px}
+.portada-tele img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.portada-tele .cinta{position:absolute;left:6px;right:6px;bottom:6px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;white-space:nowrap}
+.cinta.nuevo{background:#3DE0BE;color:#0A1747}.cinta.episodio{background:#2350E0;color:#F5F7FF}
+.portada-tele .sello{position:absolute;right:6px;top:6px;height:18px;border-radius:5px;background:rgba(10,23,71,.78);color:#F5F7FF;padding:0 5px;display:flex;align-items:center;font-size:10px;font-weight:800}
+.etq-mini{display:inline-flex;align-items:center;height:18px;border-radius:5px;padding:0 6px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:1px}
+.etq-mini.nuevo{background:#D9FBF2;color:#0E7C62}.etq-mini.episodio{background:var(--suave);color:var(--azul)}.etq-mini.cal{background:#EEF0F6;color:#33406B}
 .res-teles{flex-basis:100%;display:flex;flex-direction:column;gap:10px;background:#F4F6FC;border-radius:12px;padding:14px 16px}
 .res-linea{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .res-linea .ayuda{flex:1;min-width:200px}
@@ -224,6 +234,7 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
   .dos.usuario .peligro{order:9}
   .seis{grid-template-columns:1fr 1fr}
   .canales .cab{display:none}
+  .etq-fila{flex-direction:column}
   .tabla.canales .fila{grid-template-columns:40px minmax(0,1fr) auto!important;grid-template-areas:"asa nom act" ". sen sen" ". acc acc";row-gap:8px}
   .canales .fila .cat,.canales .fila .pais{display:none}
   .canales .fila .asa{grid-area:asa}.canales .fila .nomc{grid-area:nom}.canales .fila .switch{grid-area:act}
@@ -1429,6 +1440,42 @@ function posterDe(t, w = 40, h = 60) {
   return `<span class="poster" style="width:${w}px;height:${h}px;background:${color(t.titulo || "?")}">${img || ini}</span>`;
 }
 
+// Etiqueta en la portada y calidad, como salen en la tele (la etiqueta se quita sola a las 2 semanas).
+const ETIQUETAS = { nuevo: "Recién agregado", episodio: "Nuevo episodio" };
+const etqMini = (x) => `${x.etiqueta ? `<span class="etq-mini ${esc(x.etiqueta)}">${ETIQUETAS[x.etiqueta] || ""}</span>` : ""}${x.calidad ? `<span class="etq-mini cal">${esc(x.calidad)}</span>` : ""}`;
+function portadaTele(t) {
+  const ini = esc(String(t.titulo || "?").replace(/^(el|la|los|las|the)\s+/i, "").slice(0, 2).toUpperCase());
+  const img = t.portada ? `<img src="${esc(t.portada)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  return `<span class="portada-tele" style="background:${color(t.titulo || "?")}">${ini}${img}${t.calidad ? `<span class="sello">${esc(t.calidad)}</span>` : ""}${t.etiqueta ? `<span class="cinta ${esc(t.etiqueta)}">${ETIQUETAS[t.etiqueta]}</span>` : ""}</span>`;
+}
+function cardEtiqueta(st, serie) {
+  const ops = [["", "Ninguna"], ["nuevo", "Recién agregado"], ...(serie ? [["episodio", "Nuevo episodio"]] : [])];
+  const cal = [["", "Sin marcar"], ["HD", "HD"], ["4K", "4K"]];
+  const b = (attr, k, t, on) => `<button type="button" class="chip ${on ? "on" : ""}" data-${attr}="${k}" aria-pressed="${on}">${t}</button>`;
+  return `<div class="card" style="gap:12px"><div class="etq-fila"><div class="etq-campos">
+    <span class="tcampo">Etiqueta en la portada</span>
+    <div class="chips">${ops.map(([k, t]) => b("etq", k, t, st.etiqueta === k)).join("")}</div>
+    <span class="ayuda" id="etqAyuda"></span>
+    <span class="tcampo" style="margin-top:6px">Calidad</span>
+    <div class="chips">${cal.map(([k, t]) => b("cal", k, t, st.calidad === k)).join("")}</div>
+    <span class="ayuda">Un sello chiquito arriba a la derecha de la portada.</span></div>
+    <div class="etq-vista" id="etqVista" aria-label="Así sale la portada en la tele"></div></div></div>`;
+}
+/** Botones de etiqueta y calidad; devuelve con qué volver a pintar la portada (si cambia la imagen o el título). */
+function armarEtiqueta(st, serie, datos) {
+  const pintar = () => {
+    for (const x of document.querySelectorAll("[data-etq]")) { const on = x.dataset.etq === st.etiqueta; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }
+    for (const x of document.querySelectorAll("[data-cal]")) { const on = x.dataset.cal === st.calidad; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }
+    $("#etqAyuda").textContent = (serie ? "«Nuevo episodio» se pone sola cuando le agregas episodios. " : "")
+      + (st.etiqueta && st.hasta ? `Se quita sola el ${corta(st.hasta)}.` : "Se quita sola a las 2 semanas.");
+    $("#etqVista").innerHTML = portadaTele({ ...datos(), etiqueta: st.etiqueta, calidad: st.calidad });
+  };
+  for (const b of document.querySelectorAll("[data-etq]")) b.onclick = () => { if (st.etiqueta !== b.dataset.etq) { st.etiqueta = b.dataset.etq; st.hasta = null; } pintar(); };
+  for (const b of document.querySelectorAll("[data-cal]")) b.onclick = () => { st.calidad = b.dataset.cal; pintar(); };
+  pintar();
+  return pintar;
+}
+
 function pillVideo(x) {
   const { e, html } = pillEstado(x, "Video OK");
   return e.k === "tele" || e.k === "tfalla" ? `${html}<small>${esc(cuando(e.t))}</small>` : html;
@@ -1737,7 +1784,7 @@ async function vistaPeliculas() {
       ${ver.map((x, i) => { const dup = dups.get(x.id); return `<div class="fila ${dup ? "dup" : ""}" data-id="${esc(x.id)}">
         <span class="asa" title="${f.orden === "tele" ? "Arrastra para cambiar el orden" : ""}">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
         <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b>
-          ${dup ? `<span class="dupn">${ico("info", 14)}Parece repetida de «${esc(dup.titulo)}»</span>` : `<small>${[x.anio, minutos(x.duracion)].filter(Boolean).join(" · ") || "sin año"}</small>`}</span></span>
+          ${dup ? `<span class="dupn">${ico("info", 14)}Parece repetida de «${esc(dup.titulo)}»</span>` : `<small>${[x.anio, minutos(x.duracion)].filter(Boolean).join(" · ") || "sin año"}${etqMini(x)}</small>`}</span></span>
         <span class="cat vcat">${esc(x.categoria || "Sin categoría")}</span>
         <span class="vgen">${(x.generos || []).length ? `<span class="gen">${esc(genNombre[x.generos[0]] || "")}</span>${x.generos.length > 1 ? `<small style="display:inline;margin-left:4px;font-weight:800">+${x.generos.length - 1}</small>` : ""}` : `<small>—</small>`}</span>
         <span class="sen" data-sen="${esc(x.id)}">${pillVideo(x)}</span>
@@ -1792,7 +1839,7 @@ async function vistaPelicula(id) {
   const x = nueva ? { titulo: "", anio: null, duracion: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", video: "", activo: true, origen: "", origen_nota: "", senal: "sin_revisar" }
     : d.peliculas.find((p) => p.id === id);
   if (!x) { toast("Esa película ya no existe"); location.hash = "#/peliculas"; return; }
-  const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado, tele: teleDe(x) };
+  const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado, tele: teleDe(x), etiqueta: x.etiqueta || "", calidad: x.calidad || "", hasta: x.etiqueta_hasta || null };
   armazon("peliculas", `
     <a class="link" href="#/peliculas" style="font-weight:600;color:var(--gris)">‹ Películas</a>
     <div class="persona"><span id="posterGrande">${posterDe(x, 44, 66)}</span>
@@ -1819,6 +1866,7 @@ async function vistaPelicula(id) {
           <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Fondo (horizontal)</span><div id="campoFondo"></div></div>
           <span class="ayuda">Sube una imagen o pega un link (también de Drive o Dropbox: el portal la trae sola). Se ajustan solas: la portada a 400 × 600 y el fondo a 1280 × 720.</span>
         </div>
+        ${cardEtiqueta(st, false)}
         <div class="card" style="gap:14px"><span class="tcampo">Origen y autorización</span>
           <div class="chips" id="origenes">${ORIGENES_VOD.map(([k, t]) => `<button type="button" class="chip ${st.origen === k ? "on" : ""}" data-origen="${k}" aria-pressed="${st.origen === k}">${t}</button>`).join("")}</div>
           <textarea class="nota" name="origen_nota" maxlength="500" placeholder="De dónde sale el video y por qué lo puedes usar.">${esc(x.origen_nota || "")}</textarea>
@@ -1833,6 +1881,7 @@ async function vistaPelicula(id) {
       </div>
     </form>`);
   const f = $("#f");
+  let pintarEtq = () => {};
   const gens = campoGeneros($("#generos"), d.generos, x.generos, () => pintarTele());
   const portada = campoImagen($("#campoPortada"), { forma: "portada", valor: x.portada, info: x.portada_img, alCambiar: () => pintarTele() });
   const fondo = campoImagen($("#campoFondo"), { forma: "fondo", valor: x.fondo, info: x.fondo_img, alCambiar: () => pintarTele() });
@@ -1843,6 +1892,7 @@ async function vistaPelicula(id) {
     $("#resVideo").innerHTML = tele ? `<div class="res-teles">${tele}${portal}</div>` : portal;
   };
   const pintarTele = () => {
+    pintarEtq();
     const nombres = gens.valor().map((g) => d.generos.find((x) => x.id === g)?.nombre).filter(Boolean);
     const meta = [f.anio.value.trim(), minutos(Number(f.duracion.value) || 0), nombres[0]].filter(Boolean).join(" · ");
     $("#tele").innerHTML = vistaTele({ fondo: fondo.ver(), portada: portada.ver(), titulo: f.titulo.value.trim(), meta, sinopsis: f.sinopsis.value.trim(), boton: "Ver película" });
@@ -1882,7 +1932,7 @@ async function vistaPelicula(id) {
     const datos = {
       titulo: f.titulo.value, anio: f.anio.value.trim() || null, duracion: f.duracion.value.trim() || null, sinopsis: f.sinopsis.value,
       categoria_id: f.categoria_id.value || null, generos: gens.valor(), video: f.video.value.trim(), activo: $("#activo").checked,
-      origen: st.origen, origen_nota: f.origen_nota.value,
+      origen: st.origen, origen_nota: f.origen_nota.value, etiqueta: st.etiqueta || null, calidad: st.calidad || null,
     };
     // Las imágenes solo se mandan si son link (o se quitaron); las subidas se quedan o se suben después.
     for (const [k, c] of [["portada", portada], ["fondo", fondo]]) if (c.dato() !== undefined) datos[k] = c.dato();
@@ -1900,6 +1950,7 @@ async function vistaPelicula(id) {
       location.hash = "#/peliculas";
     } catch (er) { if (er.message !== "sesión") $("#error").textContent = er.message; btn.disabled = false; }
   });
+  pintarEtq = armarEtiqueta(st, false, () => ({ titulo: f.titulo.value || "?", portada: portada.ver() }));
   pintarVideo(); pintarTele();
 }
 
@@ -2095,7 +2146,7 @@ async function vistaSeries() {
       <div class="cab"><span></span><span>Serie</span><span>Categoría</span><span>Contenido</span><span>Último episodio</span><span>Videos</span><span>Activa</span><span></span></div>
       ${ver.map((x, i) => `<div class="fila" data-id="${esc(x.id)}">
         <span class="asa">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
-        <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b><small>${esc(anios(x) || "sin año")}</small></span></span>
+        <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b><small>${esc(anios(x) || "sin año")}${etqMini(x)}</small></span></span>
         <span class="cat vcat">${esc(x.categoria || "Sin categoría")}</span>
         <span class="vcont" style="font-size:13.5px"><b>${x.temporadas}</b> ${x.temporadas === 1 ? "temporada" : "temporadas"} · <b>${x.episodios}</b> ep.</span>
         <span class="vfecha"><small>${x.ultimo_episodio ? esc(cuando(x.ultimo_episodio)) : "—"}</small></span>
@@ -2121,7 +2172,7 @@ async function vistaSerieDatos(id) {
   const nueva = id === "nueva";
   const d = nueva ? await pedir("/admin/api/series") : await pedir(`/admin/api/series/${id}`);
   const x = nueva ? { titulo: "", anio: null, anio_fin: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", activo: true, origen: "", origen_nota: "" } : d.serie;
-  const st = { origen: x.origen || "" };
+  const st = { origen: x.origen || "", etiqueta: x.etiqueta || "", calidad: x.calidad || "", hasta: x.etiqueta_hasta || null };
   const volver = nueva ? "#/series" : `#/series/${id}`;
   armazon("series", `
     <a class="link" href="${volver}" style="font-weight:600;color:var(--gris)">‹ ${nueva ? "Series" : esc(x.titulo)}</a>
@@ -2143,6 +2194,7 @@ async function vistaSerieDatos(id) {
           <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Fondo (horizontal)</span><div id="campoFondo"></div></div>
           <span class="ayuda">Sube una imagen o pega un link (también de Drive o Dropbox: el portal la trae sola). Si un episodio no tiene imagen, la tele usa este fondo.</span>
         </div>
+        ${cardEtiqueta(st, true)}
         <div class="card" style="gap:14px"><span class="tcampo">Origen y autorización</span>
           <div class="chips" id="origenes">${ORIGENES_VOD.map(([k, t]) => `<button type="button" class="chip ${st.origen === k ? "on" : ""}" data-origen="${k}" aria-pressed="${st.origen === k}">${t}</button>`).join("")}</div>
           <textarea class="nota" name="origen_nota" maxlength="500" placeholder="De dónde salen los videos y por qué los puedes usar.">${esc(x.origen_nota || "")}</textarea>
@@ -2155,6 +2207,7 @@ async function vistaSerieDatos(id) {
       </div>
     </form>`);
   const f = $("#f");
+  let pintarEtq = () => {};
   const gens = campoGeneros($("#generos"), d.generos, x.generos, () => pintar());
   const portada = campoImagen($("#campoPortada"), { forma: "portada", valor: x.portada, info: x.portada_img, alCambiar: () => pintar() });
   const fondo = campoImagen($("#campoFondo"), { forma: "fondo", valor: x.fondo, info: x.fondo_img, alCambiar: () => pintar() });
@@ -2162,6 +2215,7 @@ async function vistaSerieDatos(id) {
     const nombre = gens.valor().map((g) => d.generos.find((y) => y.id === g)?.nombre).filter(Boolean)[0];
     const n = x.lista?.length || 0;
     const meta = [anios({ anio: Number(f.anio.value) || null, anio_fin: Number(f.anio_fin.value) || null }), n ? `${n} ${n === 1 ? "temporada" : "temporadas"}` : "", nombre].filter(Boolean).join(" · ");
+    pintarEtq();
     $("#tele").innerHTML = vistaTele({ fondo: fondo.ver(), portada: portada.ver(), titulo: f.titulo.value.trim(), meta, sinopsis: f.sinopsis.value.trim(), boton: "Ver T1 E1" });
     $("#posterGrande").innerHTML = posterDe({ titulo: f.titulo.value || "?", portada: portada.ver() }, 44, 66);
   };
@@ -2173,7 +2227,7 @@ async function vistaSerieDatos(id) {
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     $("#error").textContent = "";
-    const datos = { titulo: f.titulo.value, anio: f.anio.value.trim() || null, anio_fin: f.anio_fin.value.trim() || null, sinopsis: f.sinopsis.value, categoria_id: f.categoria_id.value || null, generos: gens.valor(), origen: st.origen, origen_nota: f.origen_nota.value };
+    const datos = { titulo: f.titulo.value, anio: f.anio.value.trim() || null, anio_fin: f.anio_fin.value.trim() || null, sinopsis: f.sinopsis.value, categoria_id: f.categoria_id.value || null, generos: gens.valor(), origen: st.origen, origen_nota: f.origen_nota.value, etiqueta: st.etiqueta || null, calidad: st.calidad || null };
     for (const [k, c] of [["portada", portada], ["fondo", fondo]]) if (c.dato() !== undefined) datos[k] = c.dato();
     if (!datos.titulo.trim()) { $("#error").textContent = "Escribe el título de la serie."; f.titulo.focus(); return; }
     const btn = f.querySelector('[type="submit"]');
@@ -2188,6 +2242,7 @@ async function vistaSerieDatos(id) {
       location.hash = `#/series/${sid}`;
     } catch (er) { if (er.message !== "sesión") $("#error").textContent = er.message; btn.disabled = false; }
   });
+  pintarEtq = armarEtiqueta(st, true, () => ({ titulo: f.titulo.value || "?", portada: portada.ver() }));
   pintar();
 }
 

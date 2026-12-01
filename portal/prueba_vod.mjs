@@ -174,6 +174,43 @@ await req(`/admin/api/peliculas/${p2}`, "PATCH", { activo: false });
 r = await req("/api/cuenta", "GET", null, tele(tk));
 ok(r.data.catalogo.version > v1, "cada cambio sube la versión (las teles lo vuelven a bajar)");
 
+// ---- etiqueta en la portada y calidad
+r = await req(`/admin/api/peliculas/${p1}`, "PATCH", { etiqueta: "cam" });
+ok(r.status === 400, "una etiqueta que no existe: no");
+r = await req(`/admin/api/peliculas/${p1}`, "PATCH", { calidad: "CAM" });
+ok(r.status === 400, "solo HD o 4K de calidad");
+r = await req(`/admin/api/peliculas/${p1}`, "PATCH", { etiqueta: "episodio" });
+ok(r.status === 400, "«Nuevo episodio» es solo para series");
+await req(`/admin/api/peliculas/${p1}`, "PATCH", { etiqueta: "nuevo", calidad: "hd" });
+r = await req("/admin/api/peliculas");
+pe = r.data.peliculas.find((x) => x.id === p1);
+const hasta1 = pe.etiqueta_hasta;
+ok(pe.etiqueta === "nuevo" && pe.calidad === "HD" && hasta1 > Date.now() + 13 * 86400e3 && hasta1 < Date.now() + 15 * 86400e3, "«Recién agregado» y HD; se quita sola en 2 semanas");
+await new Promise((ok) => setTimeout(ok, 30));
+await req(`/admin/api/peliculas/${p1}`, "PATCH", { titulo: "La Casa del Lago (2019)", etiqueta: "nuevo", calidad: "HD" });
+r = await req("/admin/api/peliculas");
+ok(r.data.peliculas.find((x) => x.id === p1).etiqueta_hasta === hasta1, "guardar otra vez la misma etiqueta no vuelve a contar las 2 semanas");
+r = await req("/api/catalogo", "GET", null, tele(tk));
+let cpe = r.data.peliculas.find((x) => x.id === p1);
+ok(cpe.etiqueta === "nuevo" && cpe.calidad === "HD" && cpe.etiqueta_hasta === Math.floor(hasta1 / 1000), "la tele recibe la etiqueta, hasta cuándo dura y la calidad");
+await req(`/admin/api/peliculas/${p1}`, "PATCH", { etiqueta: null, calidad: null });
+r = await req("/api/catalogo", "GET", null, tele(tk));
+cpe = r.data.peliculas.find((x) => x.id === p1);
+ok(cpe.etiqueta === null && cpe.calidad === null, "quitar la etiqueta y la calidad");
+r = await req(`/admin/api/series/${s1}`, "PATCH", { etiqueta: null, calidad: "4K" });
+r = await req(`/admin/api/series/${s1}`);
+ok(!r.data.serie.etiqueta && r.data.serie.calidad === "4K", "serie con 4K y sin etiqueta");
+r = await req(`/admin/api/temporadas/${t1}/episodios`, "POST", { numero: 9, titulo: "Estreno", video: "https://videos.ejemplo/bn/s1e9.mp4" });
+r = await req(`/admin/api/series/${s1}`);
+ok(r.data.serie.etiqueta === "episodio" && r.data.serie.etiqueta_hasta > Date.now(), "al agregarle un episodio, la serie se pone sola «Nuevo episodio»");
+r = await req("/api/catalogo", "GET", null, tele(tk));
+ok(r.data.series.find((x) => x.id === s1)?.etiqueta === "episodio", "y la tele lo recibe");
+r = await req("/admin/api/series/lote", "POST", { serie: { titulo: "Serie Estreno", categoria_id: "drama" }, episodios: [{ temporada: 1, numero: 1, video: "https://videos.ejemplo/se/1.mp4" }] });
+const sNueva = r.data.serie_id;
+r = await req(`/admin/api/series/${sNueva}`);
+ok(!r.data.serie.etiqueta, "una serie nueva con sus primeros episodios no se marca «Nuevo episodio»");
+await req(`/admin/api/series/${sNueva}`, "DELETE");
+
 // ---- las teles avisan si se ve (o si el servidor falla)
 r = await req("/api/senal", "POST", { tipo: "pelicula", id: p1, url: "https://videos.ejemplo/casa.mp4", ok: true });
 ok(r.status === 401, "aviso sin sesión de tele: no");

@@ -1,1 +1,1 @@
-Mejora: cuando un canal, una película o un episodio se ve bien (o no abre por su servidor), la tele le avisa al portal de FitoTV para que Fito sepa qué links funcionan. Solo se avisa que se vio y cuándo, no quién lo vio. Todo lo demás sigue igual.
+Nuevo: las portadas de Películas y Series traen etiqueta: «Recién agregado», «Nuevo episodio» y la calidad (HD o 4K), como las pone Fito en su portal. Arriba en Inicio y en TV, tus listas ahora son botones: con OK cambias de una a otra ahí mismo.

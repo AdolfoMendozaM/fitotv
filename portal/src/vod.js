@@ -58,6 +58,24 @@ const ponerGeneros = (env, tituloId, ids) => [
 
 // ---------------------------------------------------------------- validar
 
+// Etiqueta en la portada («Recién agregado» o, en series, «Nuevo episodio») y su calidad. La etiqueta se
+// quita sola a las 2 semanas de ponerse; las teles reciben hasta cuándo dura (no depende de que cambie el catálogo).
+const ETIQUETA_MS = 14 * 86400e3;
+const ETIQUETAS = { pelicula: ["nuevo"], serie: ["nuevo", "episodio"] };
+const CALIDADES = ["HD", "4K"];
+/** La etiqueta si todavía no se vence (o null). */
+const etiquetaVigente = (x, now = Date.now()) => (x.etiqueta && x.etiqueta_desde && x.etiqueta_desde > now - ETIQUETA_MS ? x.etiqueta : null);
+/** Para el portal: la etiqueta vencida ya no se muestra; y hasta cuándo dura la que sigue. */
+function conEtiqueta(r, now = Date.now()) {
+  r.etiqueta = etiquetaVigente(r, now);
+  r.etiqueta_hasta = r.etiqueta ? r.etiqueta_desde + ETIQUETA_MS : null;
+  return r;
+}
+/** Al editar: si la etiqueta es la misma que sigue puesta, se queda con su fecha (no vuelve a contar 2 semanas). */
+function etiquetaSinCambio(c, antes, now) {
+  if (c.etiqueta !== undefined && c.etiqueta === etiquetaVigente(antes, now)) { delete c.etiqueta; delete c.etiqueta_desde; }
+}
+
 /** Lo común de películas y series. [parcial]: solo los campos que vienen. */
 async function validarTitulo(env, b, parcial, cual) {
   const c = {};
@@ -86,6 +104,15 @@ async function validarTitulo(env, b, parcial, cual) {
     if (!ORIGENES.includes(c.origen)) return { error: "Origen no válido." };
   }
   if (tiene("origen_nota")) c.origen_nota = linea(b.origen_nota, 500);
+  if (tiene("etiqueta")) {
+    c.etiqueta = b.etiqueta ? String(b.etiqueta) : null;
+    if (c.etiqueta && !ETIQUETAS[cual === "serie" ? "serie" : "pelicula"].includes(c.etiqueta)) return { error: "Esa etiqueta no existe." };
+    c.etiqueta_desde = c.etiqueta ? Date.now() : null;
+  }
+  if (tiene("calidad")) {
+    c.calidad = b.calidad ? String(b.calidad).toUpperCase() : null;
+    if (c.calidad && !CALIDADES.includes(c.calidad)) return { error: "La calidad puede ser HD o 4K." };
+  }
   return { c };
 }
 
@@ -158,7 +185,7 @@ const conJson = (r, ...ks) => { for (const k of ks) r[k] = r[k] ? JSON.parse(r[k
 
 async function peliculas(env) {
   return (await env.DB.prepare(`SELECT x.*, cat.nombre AS categoria, ${GENEROS_DE} AS generos, ${IMG_DE("portada")} AS portada_img, ${IMG_DE("fondo")} AS fondo_img
-    FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conJson(r, "generos", "portada_img", "fondo_img"));
+    FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conEtiqueta(conJson(r, "generos", "portada_img", "fondo_img")));
 }
 
 // El estado de un episodio es lo más reciente entre la prueba del portal y lo que avisaron las teles.
@@ -173,7 +200,7 @@ async function series(env) {
       (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id AND ${ULTIMO_OK}) AS videos_ok,
       (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id AND ${ULTIMO_MAL}) AS videos_mal,
       (SELECT MAX(creado) FROM episodios e WHERE e.serie_id = x.id) AS ultimo_episodio
-    FROM series x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conJson(r, "generos", "portada_img", "fondo_img"));
+    FROM series x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conEtiqueta(conJson(r, "generos", "portada_img", "fondo_img")));
 }
 
 async function serieCompleta(env, id) {
@@ -201,6 +228,10 @@ function sqlUpdate(tabla, c, now, id) {
   return [`UPDATE ${tabla} SET ${ks.map((k) => `${k} = ?`).join(", ")}${ks.length ? ", " : ""}cambiado = ? WHERE id = ?`, [...ks.map((k) => c[k]), now, id]];
 }
 const st = (env, [sql, args]) => env.DB.prepare(sql).bind(...args);
+/** La serie cambió; si le llegaron episodios nuevos (y ya tenía), se pone sola «Nuevo episodio». */
+const cambioSerie = (env, id, nuevos, now) => nuevos
+  ? env.DB.prepare("UPDATE series SET cambiado = ?1, etiqueta = 'episodio', etiqueta_desde = ?1 WHERE id = ?2").bind(now, id)
+  : env.DB.prepare("UPDATE series SET cambiado = ? WHERE id = ?").bind(now, id);
 
 /** Prueba videos de [tabla] de 3 en 3 y guarda el resultado. */
 async function probar(env, tabla, ids) {
@@ -400,6 +431,7 @@ export async function vodApi(req, env, url, now, h) {
     const v = await validarPelicula(env, b, true);
     if (v.error) return err(v.error);
     const c = v.c;
+    etiquetaSinCambio(c, antes, now);
     if (c.video && c.video !== antes.video) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null, tele_ok: null, tele_falla: null, tele_falla_detalle: null });
     const sts = [];
     for (const rol of ["portada", "fondo"]) if (c[rol] !== undefined && !esImagenNuestra(c[rol], url)) sts.push(env.DB.prepare("DELETE FROM imagenes WHERE id = ?").bind(`${antes.id}:${rol}`));
@@ -457,6 +489,7 @@ export async function vodApi(req, env, url, now, h) {
     }
     const temps = (await env.DB.prepare("SELECT id, numero FROM temporadas WHERE serie_id = ?").bind(serieId).all()).results;
     const ya = (await env.DB.prepare("SELECT e.numero, e.video, t.numero AS temporada FROM episodios e JOIN temporadas t ON t.id = e.temporada_id WHERE e.serie_id = ?").bind(serieId).all()).results;
+    const habia = ya.length;
     const tempDe = new Map(temps.map((t) => [t.numero, t.id]));
     let ordenT = temps.length;
     const out = [];
@@ -475,7 +508,7 @@ export async function vodApi(req, env, url, now, h) {
       ya.push({ temporada: nt, numero: v.c.numero, video: v.c.video });
       out.push({ id });
     }
-    if (sts.length) await env.DB.batch([...sts, env.DB.prepare("UPDATE series SET cambiado = ? WHERE id = ?").bind(now, serieId), tocar(env, now)]);
+    if (sts.length) await env.DB.batch([...sts, cambioSerie(env, serieId, habia && out.some((x) => x.id), now), tocar(env, now)]);
     return json({ serie_id: serieId, resultados: out });
   }
   if (p === "/admin/api/series/exportar" && m === "GET") {
@@ -508,6 +541,7 @@ export async function vodApi(req, env, url, now, h) {
     const v = await validarSerie(env, b, true);
     if (v.error) return err(v.error);
     const c = v.c;
+    etiquetaSinCambio(c, antes, now);
     const sts = [];
     for (const rol of ["portada", "fondo"]) if (c[rol] !== undefined && !esImagenNuestra(c[rol], url)) sts.push(env.DB.prepare("DELETE FROM imagenes WHERE id = ?").bind(`${antes.id}:${rol}`));
     if (c.categoria_id !== undefined && c.categoria_id !== antes.categoria_id) c.orden = await ultimoLugar(env, "series", c.categoria_id);
@@ -585,6 +619,7 @@ export async function vodApi(req, env, url, now, h) {
     const b = await body(req);
     const items = (Array.isArray(b.episodios) ? b.episodios : [b]).slice(0, LOTE);
     const ya = (await env.DB.prepare("SELECT numero, video FROM episodios WHERE temporada_id = ?").bind(t.id).all()).results;
+    const habia = (await env.DB.prepare("SELECT COUNT(*) AS n FROM episodios WHERE serie_id = ?").bind(t.serie_id).first()).n;
     const sts = [];
     const out = [];
     for (const it of items) {
@@ -599,7 +634,7 @@ export async function vodApi(req, env, url, now, h) {
       ya.push({ numero: v.c.numero, video: v.c.video });
       out.push({ id });
     }
-    if (sts.length) await env.DB.batch([...sts, env.DB.prepare("UPDATE series SET cambiado = ? WHERE id = ?").bind(now, t.serie_id), tocar(env, now)]);
+    if (sts.length) await env.DB.batch([...sts, cambioSerie(env, t.serie_id, habia > 0, now), tocar(env, now)]);
     return json(items.length === 1 && !Array.isArray(b.episodios) ? out[0] : { resultados: out });
   }
   mm = p.match(/^\/admin\/api\/temporadas\/([\w-]+)\/episodios\/orden$/);
@@ -683,17 +718,19 @@ export async function catalogo(env) {
   const cats = (await env.DB.prepare("SELECT id, nombre, orden, infantil FROM vod_categorias ORDER BY orden, nombre").all()).results.map((c) => ({ ...c, infantil: !!c.infantil }));
   const gens = Object.fromEntries((await env.DB.prepare("SELECT id, nombre FROM generos").all()).results.map((g) => [g.id, g.nombre]));
   const nombres = (j) => (j ? JSON.parse(j) : []).map((g) => gens[g]).filter(Boolean);
-  const pelis = (await env.DB.prepare(`SELECT x.id, x.titulo, x.anio, x.duracion, x.sinopsis, x.categoria_id, x.portada, x.fondo, x.video, x.creado, ${GENEROS_DE} AS generos
+  const now = Date.now();
+  const hasta = (x) => (etiquetaVigente(x, now) ? segundos(x.etiqueta_desde + ETIQUETA_MS) : null);
+  const pelis = (await env.DB.prepare(`SELECT x.id, x.titulo, x.anio, x.duracion, x.sinopsis, x.categoria_id, x.portada, x.fondo, x.video, x.creado, x.etiqueta, x.etiqueta_desde, x.calidad, ${GENEROS_DE} AS generos
     FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id WHERE x.activo = 1 ${ORDEN}`).all()).results;
-  const sers = (await env.DB.prepare(`SELECT x.id, x.titulo, x.anio, x.anio_fin, x.sinopsis, x.categoria_id, x.portada, x.fondo, ${GENEROS_DE} AS generos,
+  const sers = (await env.DB.prepare(`SELECT x.id, x.titulo, x.anio, x.anio_fin, x.sinopsis, x.categoria_id, x.portada, x.fondo, x.etiqueta, x.etiqueta_desde, x.calidad, ${GENEROS_DE} AS generos,
       (SELECT COUNT(DISTINCT e.temporada_id) FROM episodios e WHERE e.serie_id = x.id AND e.activo = 1) AS temporadas,
       (SELECT MAX(e.creado) FROM episodios e WHERE e.serie_id = x.id AND e.activo = 1) AS ultimo
     FROM series x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id WHERE x.activo = 1 ${ORDEN}`).all()).results.filter((s) => s.ultimo);
   return {
     version,
     categorias: cats,
-    peliculas: pelis.map((x) => ({ id: x.id, titulo: x.titulo, anio: x.anio, duracion: x.duracion, sinopsis: x.sinopsis, categoria: x.categoria_id, generos: nombres(x.generos), portada: x.portada, fondo: x.fondo, video: x.video, agregado: segundos(x.creado) })),
-    series: sers.map((x) => ({ id: x.id, titulo: x.titulo, anio: x.anio, anio_fin: x.anio_fin, sinopsis: x.sinopsis, categoria: x.categoria_id, generos: nombres(x.generos), portada: x.portada, fondo: x.fondo, temporadas: x.temporadas, agregado: segundos(x.ultimo) })),
+    peliculas: pelis.map((x) => ({ id: x.id, titulo: x.titulo, anio: x.anio, duracion: x.duracion, sinopsis: x.sinopsis, categoria: x.categoria_id, generos: nombres(x.generos), portada: x.portada, fondo: x.fondo, video: x.video, agregado: segundos(x.creado), etiqueta: etiquetaVigente(x, now), etiqueta_hasta: hasta(x), calidad: x.calidad || null })),
+    series: sers.map((x) => ({ id: x.id, titulo: x.titulo, anio: x.anio, anio_fin: x.anio_fin, sinopsis: x.sinopsis, categoria: x.categoria_id, generos: nombres(x.generos), portada: x.portada, fondo: x.fondo, temporadas: x.temporadas, agregado: segundos(x.ultimo), etiqueta: etiquetaVigente(x, now), etiqueta_hasta: hasta(x), calidad: x.calidad || null })),
   };
 }
 

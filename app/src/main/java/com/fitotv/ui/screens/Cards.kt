@@ -90,14 +90,47 @@ fun epgFor(epg: Map<String, List<Programme>>, ch: Channel): Pair<Programme?, Pro
 
 // ----- Tarjetas -----
 
-/** Imagen de una película o serie; si no trae, sus iniciales sobre un color. */
+/** De dónde sacan las portadas su etiqueta (la app la da con lo que puso Fito en el portal). */
+val LocalEtiquetas = androidx.compose.runtime.compositionLocalOf<(Channel) -> com.fitotv.data.EtiquetaPortada?> { { null } }
+
+/** Imagen de una película o serie; si no trae, sus iniciales sobre un color. Con su cinta y su sello, si los tiene. */
 @Composable
-fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f) {
+fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f, etiqueta: Boolean = true) {
     Box(modifier.background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
         T(initials(ch.name), size = fontSize.sp, display = true, color = Color.White.copy(alpha = 0.9f))
         if (ch.logo.isNotBlank()) {
             AsyncImage(model = ch.logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
+        if (etiqueta) LocalEtiquetas.current(ch)?.let { EtiquetaSobre(it) }
+    }
+}
+
+/** «Recién agregado» (menta) o «Nuevo episodio» (azul) abajo, y el sello HD/4K arriba a la derecha. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fitotv.data.EtiquetaPortada) {
+    e.calidad?.let { q ->
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(Color(0xC70A1747))
+                .padding(horizontal = 7.dp),
+            contentAlignment = Alignment.Center,
+        ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
+    }
+    e.cinta?.let { t ->
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(8.dp)
+                .fillMaxWidth()
+                .height(28.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (e.episodio) Fc.Azul else Fc.Menta),
+            contentAlignment = Alignment.Center,
+        ) { T(t, size = 13.sp, weight = FontWeight.ExtraBold, color = if (e.episodio) Fc.Text else Fc.Noche, maxLines = 1) }
     }
 }
 
@@ -117,7 +150,7 @@ fun VodCard(
                     .fillMaxWidth()
                     .height(84.dp)
             ) {
-                PosterArt(ch, Modifier.fillMaxSize())
+                PosterArt(ch, Modifier.fillMaxSize(), etiqueta = false)
                 Box(
                     Modifier
                         .padding(8.dp)

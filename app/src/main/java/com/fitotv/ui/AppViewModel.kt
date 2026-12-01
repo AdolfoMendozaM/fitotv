@@ -1249,6 +1249,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ----- Etiquetas en las portadas (las pone Fito en el portal) -----
+
+    private var etiquetasCache: Pair<com.fitotv.data.Catalogo, Map<String, com.fitotv.data.CatalogoFito.Etiqueta>>? = null
+
+    /** «Recién agregado», «Nuevo episodio» y la calidad de una película o serie del portal (null si no tiene). */
+    fun etiquetaDe(ch: Channel): com.fitotv.data.EtiquetaPortada? {
+        val c = catalogo ?: return null
+        val map = etiquetasCache?.takeIf { it.first === c }?.second
+            ?: com.fitotv.data.CatalogoFito.etiquetas(c).also { etiquetasCache = c to it }
+        return map[ch.id]?.ahora(System.currentTimeMillis() / 1000)
+    }
+
     // ----- Las teles le avisan al portal si algo se ve bien (o si su servidor falla) -----
 
     /** Cuándo avisó esta tele por última vez de cada cosa (así avisa como mucho cada pocas horas). */
