@@ -1448,7 +1448,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val LIST_STALE_MS = 2 * 3600_000L
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
-        const val EPG_VERSION = 6
+        const val EPG_VERSION = 7
 
         fun fold(s: String): String = com.fitotv.data.Fold.fold(s)
 

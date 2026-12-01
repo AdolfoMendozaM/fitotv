@@ -1,1 +1,1 @@
-Ajuste en la guía de programación: los canales se reconocen de forma más segura. Actualiza para que la guía siga saliendo en todos tus canales.
+Arreglo: la guía de programación vuelve a salir en todos tus canales al actualizar (se vuelve a bajar sola).
