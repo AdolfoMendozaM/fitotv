@@ -248,6 +248,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 }
                 buffering = false
                 error = describe(e, maxScreens)
+                // Si fue el servidor del video (404, 403…), el portal se entera de que ese link falló.
+                ch?.let { vm.avisarSenal(it, ok = false, codigo = code) }
             }
         }
         player.exo.addListener(listener)
@@ -289,6 +291,14 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         player.play(ch, if (start > 30_000) start - 3_000 else 0L)
         if (ch.kind == ContentKind.LIVE) vm.recordRecent(ch)
         bumpInfo()
+    }
+
+    // Si se ve bien unos segundos, la tele le avisa al portal que ese link sirve.
+    LaunchedEffect(current?.id, playing) {
+        val ch = current ?: return@LaunchedEffect
+        if (!playing) return@LaunchedEffect
+        delay(8_000)
+        if (player.exo.isPlaying) vm.avisarSenal(ch, ok = true)
     }
 
     // Mientras ves un canal se guarda de vez en cuando cómo se ve (para "Viste hace poco").

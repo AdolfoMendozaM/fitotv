@@ -172,6 +172,20 @@ class Account(context: Context) {
     /** Temporadas y episodios de una serie del portal (JSON). */
     suspend fun catalogoSerie(id: String): String = call("GET", "/api/catalogo/serie/$id")
 
+    /**
+     * Le avisa al portal que un canal, una película o un episodio se vio bien ([ok]) o con qué error
+     * contestó su servidor ([codigo]). El portal solo guarda cuándo, no qué tele ni quién lo vio.
+     */
+    suspend fun senal(tipo: String, id: String?, url: String, ok: Boolean, codigo: Int?) {
+        call("POST", "/api/senal", buildJsonObject {
+            put("tipo", tipo)
+            if (id != null) put("id", id)
+            put("url", url)
+            put("ok", ok)
+            if (codigo != null) put("codigo", codigo)
+        }.toString())
+    }
+
     /** Lo que está viendo esta tele ("" al dejar de ver); contesta si sigue teniendo acceso. */
     suspend fun viendo(canal: String): Boolean {
         val r = call("POST", "/api/viendo", buildJsonObject { put("canal", canal.take(80)) }.toString())

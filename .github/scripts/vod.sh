@@ -60,6 +60,15 @@ done
 note "Serie Barrio Norte: $(admin POST /admin/api/series/lote "{\"origen\":\"propia\",\"serie\":{\"titulo\":\"Barrio Norte\",\"anio\":2023,\"categoria_id\":\"drama\",\"generos\":[\"Drama\"],\"sinopsis\":\"Mateo regresa al barrio donde creció.\",\"portada\":\"$V/img/portada6.jpg\",\"fondo\":\"$V/img/fondo6.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"titulo\":\"El regreso\",\"duracion\":48,\"video\":\"$V/series/u/p/111.mkv\"},{\"temporada\":1,\"numero\":2,\"titulo\":\"La tienda\",\"video\":\"$V/series/u/p/112.mkv\"},{\"temporada\":2,\"numero\":1,\"titulo\":\"Otra vez\",\"video\":\"$V/series/u/p/121.mkv\"}]}")"
 note "Serie Expedición Sierra: $(admin POST /admin/api/series/lote "{\"serie\":{\"titulo\":\"Expedición Sierra\",\"anio\":2022,\"categoria_id\":\"documentales-vod\",\"portada\":\"$V/img/portada7.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"video\":\"$V/series/u/p/211.mkv\"}]}")"
 
+# Los canales de la lista de prueba también están en el portal (como los de la lista de FitoTV):
+# así el portal reconoce por su dirección el canal que la tele no pudo abrir.
+CANALES=$(python3 -c 'import json; print(json.dumps({"origen": "otro", "canales": [{"nombre": f"Canal {i} HD", "url": f"http://10.0.2.2:8769/u/p/{i}.ts"} for i in range(1, 31)]}))')
+note "Canales en el portal: $(admin POST /admin/api/canales/lote "$CANALES" | head -c 120)"
+db() { (cd portal && npx wrangler d1 execute fitotv --local --json --command "$1" 2>/dev/null) | python3 -c 'import json,sys
+try:
+  d = json.load(sys.stdin); print("; ".join(" · ".join(str(v) for v in r.values()) for r in d[0]["results"]) or "nada")
+except Exception as e: print("sin respuesta", e)'; }
+
 adb wait-for-device
 adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
 adb shell pm clear "$PKG" >/dev/null
@@ -128,12 +137,26 @@ key KEYCODE_BACK; sleep 2
 sleep 14
 GUARDADA=$(cd portal && npx wrangler d1 execute fitotv --local --json --command "SELECT datos FROM perfil_datos" 2>/dev/null | grep -o 'miLista[^]]*' | grep -o 'channelId' | wc -l)
 note "Mi lista en la cuenta: $GUARDADA títulos"
+# La película que se vio 12 s: la tele ya le avisó al portal que se ve bien.
+VISTA=$(db "SELECT titulo FROM peliculas WHERE tele_ok IS NOT NULL")
+note "Se vio bien en una tele (según el portal): $VISTA"
+case "$VISTA" in *"Ruta 57"*) note "OK: el portal sabe que Ruta 57 se ve en las teles";; *) note "FALTA: el portal no recibió el aviso de Ruta 57";; esac
 
 # ---------------------------------------------------------------- una película nueva llega sola (al volver a la app)
 note "Nueva: $(admin POST /admin/api/peliculas "{\"titulo\":\"Película Recién Subida\",\"anio\":2026,\"categoria_id\":\"estrenos\",\"video\":\"$V/movie/u/p/100009.mkv\"}")"
 key KEYCODE_HOME; sleep 3; launch; sleep 15
 menu 4; sleep 2; shot V08-peliculas-con-la-nueva
 if screen_has "Película Recién Subida"; then note "OK: la película nueva ya sale en la tele"; else note "FALTA: la película nueva no salió"; fi
+
+# ---------------------------------------------------------------- un canal que no abre: la tele le avisa al portal
+# En esta prueba los canales en vivo contestan 404: tras sus reintentos, la tele avisa la falla.
+menu 2; sleep 4; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 35; shot V10-canal-no-abre
+note "Canal que no abre: $(texts)"
+key KEYCODE_BACK; sleep 3
+FALLA=$(db "SELECT nombre, tele_falla_detalle FROM canales WHERE tele_falla IS NOT NULL")
+note "Falló en una tele (según el portal): $FALLA"
+case "$FALLA" in *"404"*) note "OK: el portal sabe que ese canal falló en una tele";; *) note "FALTA: el portal no recibió la falla del canal";; esac
+note "Avisos en el registro: $(adb logcat -d -s FitoSenal | grep -c 'aviso al portal')"
 
 # ---------------------------------------------------------------- Buscar
 menu 6; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; adb shell input text "Barrio"; sleep 3; shot V09-buscar

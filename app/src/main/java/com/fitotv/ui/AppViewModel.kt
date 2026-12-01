@@ -1249,6 +1249,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ----- Las teles le avisan al portal si algo se ve bien (o si su servidor falla) -----
+
+    /** Cuándo avisó esta tele por última vez de cada cosa (así avisa como mucho cada pocas horas). */
+    private val avisosSenal = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Qué es para el portal: un canal de una lista de la cuenta, o una película o episodio del portal. */
+    private fun senalPortal(ch: Channel): Triple<String, String?, String>? {
+        val url = ch.url.trim().takeIf { it.startsWith("http", ignoreCase = true) } ?: return null
+        com.fitotv.data.CatalogoFito.portalDe(ch, catalogo)?.let { (tipo, id) -> return Triple(tipo, id, url) }
+        // Canales: solo los de las listas que da la cuenta (el portal los reconoce por su dirección).
+        if (ch.kind == ContentKind.LIVE && activeList()?.profileId == SHARED) return Triple("canal", null, url)
+        return null
+    }
+
+    /**
+     * La tele vio bien [ch] unos segundos ([ok]) o su servidor contestó con error [codigo] (404, 403…).
+     * Se le avisa al portal para que Fito sepa si el link sirve aunque el portal no lo pueda revisar.
+     * Sin internet o con un error de la casa (sin código del servidor) no se avisa nada.
+     */
+    fun avisarSenal(ch: Channel, ok: Boolean, codigo: Int? = null) {
+        if (!lanzamiento || !account.loggedIn) return
+        if (!ok && (codigo == null || codigo !in 400..599 || codigo == 429)) return
+        val (tipo, id, url) = senalPortal(ch) ?: return
+        val cosa = tipo + ":" + (id ?: url)
+        val key = (if (ok) "ok:" else "mal:") + cosa
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = avisosSenal[key]
+        if (last != null && now - last < (if (ok) 6 * 3_600_000L else 3_600_000L)) return
+        avisosSenal[key] = now
+        // Si cambió (falló y luego se vio, o al revés), el aviso contrario vuelve a valer.
+        avisosSenal.remove((if (ok) "mal:" else "ok:") + cosa)
+        viewModelScope.launch {
+            runCatching { account.senal(tipo, id, url, ok, codigo) }
+                .onSuccess { android.util.Log.i("FitoSenal", "aviso al portal: $tipo ${if (ok) "se ve" else "falló ($codigo)"}") }
+                .onFailure { avisosSenal.remove(key) } // sin internet: se intenta la próxima vez
+        }
+    }
+
     // ----- Mi lista -----
 
     /** La lista a la que pertenece una película o serie (las del portal no dependen de la lista abierta). */

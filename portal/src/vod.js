@@ -161,12 +161,17 @@ async function peliculas(env) {
     FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conJson(r, "generos", "portada_img", "fondo_img"));
 }
 
+// El estado de un episodio es lo más reciente entre la prueba del portal y lo que avisaron las teles.
+const ULTIMO = "MAX(CASE WHEN e.senal IN ('ok', 'falla') THEN COALESCE(e.revisado, 0) ELSE 0 END, COALESCE(e.tele_ok, 0), COALESCE(e.tele_falla, 0))";
+const ULTIMO_OK = `(${ULTIMO} > 0 AND (${ULTIMO} = COALESCE(e.tele_ok, 0) OR (e.senal = 'ok' AND ${ULTIMO} = COALESCE(e.revisado, 0))))`;
+const ULTIMO_MAL = `(${ULTIMO} > 0 AND NOT ${ULTIMO_OK})`;
+
 async function series(env) {
   return (await env.DB.prepare(`SELECT x.*, cat.nombre AS categoria, ${GENEROS_DE} AS generos, ${IMG_DE("portada")} AS portada_img, ${IMG_DE("fondo")} AS fondo_img,
       (SELECT COUNT(*) FROM temporadas t WHERE t.serie_id = x.id) AS temporadas,
       (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id) AS episodios,
-      (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id AND e.senal = 'ok') AS videos_ok,
-      (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id AND e.senal = 'falla') AS videos_mal,
+      (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id AND ${ULTIMO_OK}) AS videos_ok,
+      (SELECT COUNT(*) FROM episodios e WHERE e.serie_id = x.id AND ${ULTIMO_MAL}) AS videos_mal,
       (SELECT MAX(creado) FROM episodios e WHERE e.serie_id = x.id) AS ultimo_episodio
     FROM series x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conJson(r, "generos", "portada_img", "fondo_img"));
 }
@@ -395,7 +400,7 @@ export async function vodApi(req, env, url, now, h) {
     const v = await validarPelicula(env, b, true);
     if (v.error) return err(v.error);
     const c = v.c;
-    if (c.video && c.video !== antes.video) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null });
+    if (c.video && c.video !== antes.video) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null, tele_ok: null, tele_falla: null, tele_falla_detalle: null });
     const sts = [];
     for (const rol of ["portada", "fondo"]) if (c[rol] !== undefined && !esImagenNuestra(c[rol], url)) sts.push(env.DB.prepare("DELETE FROM imagenes WHERE id = ?").bind(`${antes.id}:${rol}`));
     if (c.categoria_id !== undefined && c.categoria_id !== antes.categoria_id) c.orden = await ultimoLugar(env, "peliculas", c.categoria_id);
@@ -625,7 +630,7 @@ export async function vodApi(req, env, url, now, h) {
     const tid = c.temporada_id || antes.temporada_id;
     const num = c.numero ?? antes.numero;
     if ((c.numero !== undefined || c.temporada_id) && (await env.DB.prepare("SELECT 1 FROM episodios WHERE temporada_id = ? AND numero = ? AND id != ?").bind(tid, num, antes.id).first())) return err(`Ya hay un episodio ${num} en esa temporada.`, 409);
-    if (c.video && c.video !== antes.video) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null });
+    if (c.video && c.video !== antes.video) Object.assign(c, { senal: "sin_revisar", senal_detalle: "", revisado: null, tele_ok: null, tele_falla: null, tele_falla_detalle: null });
     const sts = [st(env, sqlUpdate("episodios", c, now, antes.id))];
     if (c.imagen !== undefined && !esImagenNuestra(c.imagen, url)) sts.push(env.DB.prepare("DELETE FROM imagenes WHERE id = ?").bind(`${antes.id}:imagen`));
     await env.DB.batch([...sts, tocar(env, now)]);

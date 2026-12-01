@@ -87,6 +87,17 @@ object CatalogoFito {
     fun esDelCatalogo(ch: Channel): Boolean =
         ch.id.startsWith(PELI) || ch.id.startsWith(SERIE) || ch.id.startsWith(EPISODIO) || ch.seriesId.startsWith(SERIE_ID)
 
+    /**
+     * Para avisarle al portal cómo se vio: ("pelicula", id) o ("episodio", id); null si no es del portal.
+     * La película tiene que estar en el catálogo (así un canal de otra lista con un id parecido no cuenta).
+     */
+    fun portalDe(ch: Channel, c: Catalogo?): Pair<String, String>? = when {
+        ch.kind == ContentKind.MOVIE && ch.id.startsWith(PELI) && c?.peliculas?.any { it.id == ch.id.removePrefix(PELI) } == true ->
+            "pelicula" to ch.id.removePrefix(PELI)
+        ch.kind == ContentKind.SERIES && ch.id.startsWith(EPISODIO) && ch.seriesId.startsWith(SERIE_ID) -> "episodio" to ch.id.removePrefix(EPISODIO)
+        else -> null
+    }
+
     fun esSerie(ch: Channel) = ch.seriesId.startsWith(SERIE_ID)
     fun serieId(ch: Channel) = ch.seriesId.removePrefix(SERIE_ID)
 

@@ -99,7 +99,7 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
 .filtros .buscar{flex:1;min-width:160px;width:auto}
 .filtros select{height:40px;border-radius:12px;border:1px solid #D6DDF2;background:#fff;padding:0 10px;font-weight:600;font-size:14px;max-width:200px}
 .vodf select{max-width:150px}
-.tabla.canales .cab,.tabla.canales .fila{grid-template-columns:52px minmax(0,1fr) 170px 40px 180px 50px 116px}
+.tabla.canales .cab,.tabla.canales .fila{grid-template-columns:52px minmax(0,1fr) 160px 40px 230px 50px 116px}
 .canales .fila{cursor:default;padding:10px 18px}
 .canales .fila.dup{background:#FFFBF0}
 .canales .fila.arrastrando{opacity:.4}
@@ -115,6 +115,10 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
 .nomc .apagado{color:#8A95BC}
 .dupn{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--warn)}
 .sen{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill.conico{gap:5px;padding-left:8px}
+.res-teles{flex-basis:100%;display:flex;flex-direction:column;gap:10px;background:#F4F6FC;border-radius:12px;padding:14px 16px}
+.res-linea{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.res-linea .ayuda{flex:1;min-width:200px}
 .sen small{font-size:12px!important}
 .accs{display:flex;gap:6px;justify-content:flex-end}
 .mini{height:34px;border-radius:10px;border:0;background:var(--suave);color:var(--azul);padding:0 10px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;text-decoration:none}
@@ -143,7 +147,7 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
 .canales .top-t{flex:1;min-width:280px}
 .poster{border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--tinta);flex-shrink:0;overflow:hidden}
 .poster img{width:100%;height:100%;object-fit:cover}
-.tabla.vod .cab,.tabla.vod .fila{grid-template-columns:52px minmax(0,1fr) 120px 150px 130px 92px 50px 80px}
+.tabla.vod .cab,.tabla.vod .fila{grid-template-columns:52px minmax(0,1fr) 110px 140px 175px 92px 50px 80px}
 .vod .fila{cursor:default;padding:10px 18px}
 .vod .fila.dup{background:#FFFBF0}
 .vod .fila.arrastrando{opacity:.4}
@@ -181,7 +185,7 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
 .temp .asa{color:inherit;opacity:.55}
 .temp.nueva{border:1.5px dashed #9DB2FF;padding:0 14px}
 .temp.antes{box-shadow:-3px 0 0 var(--azul)}.temp.despues{box-shadow:3px 0 0 var(--azul)}.temp.arrastrando{opacity:.4}
-.tabla.eps .cab,.tabla.eps .fila{grid-template-columns:18px 34px 56px minmax(0,1fr) 120px 46px 34px;gap:10px}
+.tabla.eps .cab,.tabla.eps .fila{grid-template-columns:18px 34px 56px minmax(0,1fr) 165px 46px 34px;gap:10px}
 .eps .fila{cursor:default;padding:10px 18px}
 .eps .fila.mala{background:#FFF7F6}
 .eps .fila.arrastrando{opacity:.4}.eps .fila.antes{box-shadow:inset 0 3px 0 var(--azul)}.eps .fila.despues{box-shadow:inset 0 -3px 0 var(--azul)}
@@ -814,10 +818,43 @@ function logoCanal(c, tam = 36) {
   return `<span class="logoc" style="width:${tam}px;height:${tam}px;border-radius:${Math.round(tam / 3.6)}px;background:${fondo};font-size:${Math.round(tam * 0.36)}px">${img || ini}</span>`;
 }
 
-function pillSenal(c) {
-  const [t, k] = c.senal === "ok" ? ["Señal OK", "ok"] : c.senal === "falla" ? ["No responde", "mal"] : ["Sin revisar", "off"];
-  return `<span class="pill ${k}" title="${esc(c.senal_detalle || "")}">${t}</span><small>${c.revisado ? esc(cuando(c.revisado)) : "nunca"}</small>`;
+/**
+ * Lo más reciente entre la prueba del portal y lo que avisan las teles al reproducir:
+ * ok (la prueba pasó), tele (se vio bien en una tele), mal (la prueba falló), tfalla (falló en una tele) o sin.
+ */
+function estadoSenal(x) {
+  const ev = [];
+  if (x.revisado && (x.senal === "ok" || x.senal === "falla")) ev.push({ k: x.senal === "ok" ? "ok" : "mal", t: x.revisado });
+  if (x.tele_ok) ev.push({ k: "tele", t: x.tele_ok });
+  if (x.tele_falla) ev.push({ k: "tfalla", t: x.tele_falla });
+  ev.sort((a, b) => b.t - a.t);
+  return ev[0] || { k: "sin", t: null };
 }
+/** Para contar y filtrar: ok, falla o sin. */
+const grupoSenal = (x) => ({ ok: "ok", tele: "ok", mal: "falla", tfalla: "falla", sin: "sin" })[estadoSenal(x).k];
+function detalleSenal(x, e) {
+  if (e.k === "tele") return `Se reprodujo bien en una tele ${cuando(e.t)}.${x.senal === "sin_revisar" && x.senal_detalle ? " El portal no pudo revisarlo desde fuera porque este servidor no lo deja entrar." : ""}`;
+  if (e.k === "tfalla") return `Una tele no pudo abrirlo ${cuando(e.t)}: ${x.tele_falla_detalle || "el servidor contestó con error"}. Si vuelve a verse bien en una tele, se quita.`;
+  return x.senal_detalle || "";
+}
+function pillEstado(x, okTxt) {
+  const e = estadoSenal(x);
+  const [t, k, tv] = { ok: [okTxt, "ok"], tele: ["Se ve en las teles", "ok", 1], mal: ["No responde", "mal"], tfalla: ["Falló en una tele", "warn", 1], sin: ["Sin revisar", "off"] }[e.k];
+  return { e, html: `<span class="pill ${k}${tv ? " conico" : ""}" title="${esc(detalleSenal(x, e))}">${tv ? ico("tv", 14) : ""}${t}</span>` };
+}
+function pillSenal(c) {
+  const { e, html } = pillEstado(c, "Señal OK");
+  return `${html}<small>${e.t ? esc(cuando(e.t)) : "nunca"}</small>`;
+}
+/** Lo que avisaron las teles, para la ficha (lo más reciente primero). */
+function lineasTele(t) {
+  if (!t || (!t.ok && !t.falla)) return "";
+  const ok = t.ok ? `<div class="res-linea"><span class="pill ok conico">${ico("tv", 14)}Se ve en las teles</span><span class="ayuda">Una tele lo reprodujo bien ${esc(cuando(t.ok))}.</span></div>` : "";
+  const mal = t.falla ? `<div class="res-linea"><span class="pill warn conico">${ico("tv", 14)}Falló en una tele</span><span class="ayuda">Una tele no pudo abrirlo ${esc(cuando(t.falla))}: ${esc(t.det || "el servidor contestó con error")}.</span></div>` : "";
+  return (t.falla || 0) > (t.ok || 0) ? mal + ok : ok + mal;
+}
+const teleDe = (x) => ({ ok: x?.tele_ok || null, falla: x?.tele_falla || null, det: x?.tele_falla_detalle || "" });
+const historialTele = (x) => `<br>Se vio bien en una tele: ${x.tele_ok ? esc(cuando(x.tele_ok)) : "nunca"}<br>Última falla en una tele: ${x.tele_falla ? esc(cuando(x.tele_falla)) : "nunca"}`;
 
 /** Arrastrar filas para cambiar el orden. [alSoltar] recibe los ids en el orden nuevo. */
 function arrastrable(cont, sel, alSoltar) {
@@ -850,14 +887,14 @@ async function vistaCanales() {
   const dups = duplicados(cs);
   const res = {
     total: cs.length, activos: cs.filter((c) => c.activo).length,
-    ok: cs.filter((c) => c.senal === "ok").length, falla: cs.filter((c) => c.senal === "falla").length,
+    ok: cs.filter((c) => grupoSenal(c) === "ok").length, falla: cs.filter((c) => grupoSenal(c) === "falla").length,
   };
   const malos = cs.filter((c) => !c.logo_peso && servicioLogo(c.logo));
   const f = filtroCanales;
   const ver = cs.filter((c) => (!f.q || plano(c.nombre).includes(plano(f.q)))
     && (!f.cat || (f.cat === "-" ? !c.categoria_id : c.categoria_id === f.cat))
     && (!f.estado || (f.estado === "activos" ? c.activo : !c.activo))
-    && (!f.senal || (f.senal === "sin" ? c.senal === "sin_revisar" : c.senal === f.senal)));
+    && (!f.senal || grupoSenal(c) === f.senal));
   const filtrado = f.q || f.cat || f.estado || f.senal;
   const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
   armazon("canales", `
@@ -869,8 +906,8 @@ async function vistaCanales() {
       <div class="card stat"><span class="t">Canales</span><span class="num">${res.total}</span><small>en ${d.categorias.filter((c) => c.canales).length} categorías</small></div>
       <div class="card stat"><span class="t">Activos</span><span class="num">${res.activos}</span><small>salen en la lista</small></div>
       <div class="card stat"><span class="t">Inactivos</span><span class="num" style="color:var(--gris)">${res.total - res.activos}</span><small>no salen</small></div>
-      <div class="card stat"><span class="t">Señal OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la última prueba</small></div>
-      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>no respondieron</small></div>
+      <div class="card stat"><span class="t">Señal OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la prueba o en las teles</small></div>
+      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>en la prueba o en una tele</small></div>
       <div class="card stat"><span class="t">Categorías</span><span class="num" style="color:var(--azul)">${d.categorias.length}</span><small><button class="link" id="admCats" type="button">Administrar ›</button></small></div>
     </div>
     <div class="aviso" style="flex-wrap:wrap">${ico("link", 18)}<span style="flex:1;min-width:240px;word-break:break-all">Tu lista: <b>${esc(d.lista.url.replace(/^https?:\/\//, ""))}</b>
@@ -951,7 +988,9 @@ async function vistaCanales() {
       const r = await pedir("/admin/api/canales/probar", "POST", { ids });
       for (const x of r.resultados) {
         const el = document.querySelector(`[data-sen="${x.id}"]`);
-        if (el) el.innerHTML = pillSenal({ senal: x.ok === null ? "sin_revisar" : x.ok ? "ok" : "falla", senal_detalle: x.detalle, revisado: x.ok === null ? null : x.revisado });
+        const c = cs.find((y) => y.id === x.id) || {};
+        Object.assign(c, { senal: x.ok === null ? "sin_revisar" : x.ok ? "ok" : "falla", senal_detalle: x.detalle, revisado: x.ok === null ? null : x.revisado });
+        if (el) el.innerHTML = pillSenal(c);
       }
       return r.resultados;
     } finally { if (btn) btn.disabled = false; }
@@ -1023,7 +1062,7 @@ async function vistaCanal(id) {
   const c = nuevo ? { nombre: "", url: "", logo: "", categoria_id: d.categorias[0]?.id || "", tvg_id: "", pais: "MX", activo: true, origen: "", origen_nota: "", senal: "sin_revisar", lugar: d.canales.length + 1 }
     : d.canales.find((x) => x.id === id);
   if (!c) { toast("Ese canal ya no existe"); location.hash = "#/canales"; return; }
-  const st = { origen: c.origen || "", senal: c.senal, detalle: c.senal_detalle, revisado: c.revisado, activo: !!c.activo };
+  const st = { origen: c.origen || "", senal: c.senal, detalle: c.senal_detalle, revisado: c.revisado, activo: !!c.activo, tele: teleDe(c) };
   // Logo: "subido" (imagen guardada aquí), "nuevo" (elegida, se sube al guardar) o "link".
   Object.assign(st, { logoModo: c.logo_peso ? "subido" : "link", link: c.logo_peso ? "" : (c.logo || ""), archivo: null });
   armazon("canales", `
@@ -1054,7 +1093,7 @@ async function vistaCanal(id) {
       </div>
       <div class="col">
         <div class="card"><span class="t">Así sale en la lista</span><div class="codigo" id="vista"></div></div>
-        ${nuevo ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Creado: ${esc(larga(c.creado))}, ${esc(hora(c.creado))}<br>Último cambio: ${esc(cuando(c.cambiado))}<br>Última prueba: ${c.revisado ? esc(cuando(c.revisado)) : "nunca"}</span></div>`}
+        ${nuevo ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Creado: ${esc(larga(c.creado))}, ${esc(hora(c.creado))}<br>Último cambio: ${esc(cuando(c.cambiado))}<br>Última prueba: ${c.revisado ? esc(cuando(c.revisado)) : "nunca"}${historialTele(c)}</span></div>`}
         <div class="error" id="error" role="alert"></div>
         <button class="btn" type="submit" style="height:48px;border-radius:24px">${nuevo ? "Agregar canal" : "Guardar cambios"}</button>
         ${nuevo ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar canal</button></div>`}
@@ -1063,8 +1102,11 @@ async function vistaCanal(id) {
   const f = $("#f");
   const catNombre = () => f.categoria_id.selectedOptions[0]?.textContent || "Otros";
   const pintarSenal = () => {
-    $("#resSenal").innerHTML = st.senal === "sin_revisar" ? `<span class="ayuda">${esc(st.detalle || "Todavía no se prueba esta señal.")}</span>`
-      : `${pillSenal({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda">${esc(st.detalle || "")}</span>`;
+    const tele = lineasTele(st.tele);
+    const portal = st.senal === "sin_revisar"
+      ? (tele && st.detalle ? `<div class="res-linea"><span class="pill off">Sin revisar</span><span class="ayuda">${esc(st.detalle)}</span></div>` : `<span class="ayuda">${esc(st.detalle || "Todavía no se prueba esta señal.")}</span>`)
+      : `<div class="res-linea">${pillSenal({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda">${esc(st.detalle || "")}</span></div>`;
+    $("#resSenal").innerHTML = tele ? `<div class="res-teles">${tele}${portal}</div>` : portal;
   };
   const logoAhora = () => st.logoModo === "link" ? (f.logo ? f.logo.value.trim() : st.link) : st.logoModo === "nuevo" ? st.archivo.url : c.logo;
   const pintarLogo = () => {
@@ -1133,7 +1175,7 @@ async function vistaCanal(id) {
   };
   f.addEventListener("input", (e) => {
     if (e.target.id === "logoArchivo") return;
-    if (e.target.name === "url" && st.senal !== "sin_revisar") { st.senal = "sin_revisar"; pintarSenal(); }
+    if (e.target.name === "url" && (st.senal !== "sin_revisar" || st.tele.ok || st.tele.falla)) { st.senal = "sin_revisar"; st.tele = {}; pintarSenal(); }
     pintarVista();
   });
   f.categoria_id.onchange = pintarVista;
@@ -1388,8 +1430,8 @@ function posterDe(t, w = 40, h = 60) {
 }
 
 function pillVideo(x) {
-  const [t, k] = x.senal === "ok" ? ["Video OK", "ok"] : x.senal === "falla" ? ["No responde", "mal"] : ["Sin revisar", "off"];
-  return `<span class="pill ${k}" title="${esc(x.senal_detalle || "")}">${t}</span>`;
+  const { e, html } = pillEstado(x, "Video OK");
+  return e.k === "tele" || e.k === "tfalla" ? `${html}<small>${esc(cuando(e.t))}</small>` : html;
 }
 
 /** Achica la imagen en el navegador (sin agrandarla) y la deja en WebP, o JPG si el navegador no sabe WebP. */
@@ -1656,11 +1698,11 @@ async function vistaPeliculas() {
   const ps = d.peliculas;
   const dups = duplicadosVod(ps);
   const f = filtroPelis;
-  const res = { total: ps.length, activas: ps.filter((x) => x.activo).length, ok: ps.filter((x) => x.senal === "ok").length, falla: ps.filter((x) => x.senal === "falla").length };
+  const res = { total: ps.length, activas: ps.filter((x) => x.activo).length, ok: ps.filter((x) => grupoSenal(x) === "ok").length, falla: ps.filter((x) => grupoSenal(x) === "falla").length };
   let ver = ps.filter((x) => (!f.q || plano(x.titulo).includes(plano(f.q)))
     && (!f.cat || (f.cat === "-" ? !x.categoria_id : x.categoria_id === f.cat))
     && (!f.gen || (x.generos || []).includes(f.gen))
-    && (!f.senal || (f.senal === "sin" ? x.senal === "sin_revisar" : f.senal === "inactivas" ? !x.activo : x.senal === f.senal)));
+    && (!f.senal || (f.senal === "inactivas" ? !x.activo : grupoSenal(x) === f.senal)));
   if (f.orden === "recientes") ver = [...ver].sort((a, b) => b.creado - a.creado);
   if (f.orden === "titulo") ver = [...ver].sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
   if (f.orden === "anio") ver = [...ver].sort((a, b) => (b.anio || 0) - (a.anio || 0));
@@ -1675,8 +1717,8 @@ async function vistaPeliculas() {
       <div class="card stat"><span class="t">Películas</span><span class="num">${res.total}</span><small>en ${new Set(ps.map((x) => x.categoria_id)).size} categorías</small></div>
       <div class="card stat"><span class="t">Activas</span><span class="num">${res.activas}</span><small>salen en las teles</small></div>
       <div class="card stat"><span class="t">Inactivas</span><span class="num" style="color:var(--gris)">${res.total - res.activas}</span><small>no salen</small></div>
-      <div class="card stat"><span class="t">Video OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la última prueba</small></div>
-      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>no respondieron</small></div>
+      <div class="card stat"><span class="t">Video OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la prueba o en las teles</small></div>
+      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>en la prueba o en una tele</small></div>
       <div class="card stat"><span class="t">Categorías</span><span class="num" style="color:var(--azul)">${d.categorias.length}</span><small><button class="link" id="admCats" type="button">y ${d.generos.length} géneros ›</button></small></div>
     </div>
     ${!ps.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay películas</b>
@@ -1717,7 +1759,11 @@ async function vistaPeliculas() {
     if (btn) btn.disabled = true;
     try {
       const r = await pedir("/admin/api/peliculas/probar", "POST", { ids });
-      for (const x of r.resultados) { const el = document.querySelector(`[data-sen="${x.id}"]`); if (el) el.innerHTML = pillVideo({ senal: x.senal, senal_detalle: x.detalle }); }
+      for (const x of r.resultados) {
+        const p = ps.find((y) => y.id === x.id) || {};
+        Object.assign(p, { senal: x.senal, senal_detalle: x.detalle, revisado: x.revisado });
+        const el = document.querySelector(`[data-sen="${x.id}"]`); if (el) el.innerHTML = pillVideo(p);
+      }
       return r.resultados;
     } finally { if (btn) btn.disabled = false; }
   };
@@ -1746,7 +1792,7 @@ async function vistaPelicula(id) {
   const x = nueva ? { titulo: "", anio: null, duracion: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", video: "", activo: true, origen: "", origen_nota: "", senal: "sin_revisar" }
     : d.peliculas.find((p) => p.id === id);
   if (!x) { toast("Esa película ya no existe"); location.hash = "#/peliculas"; return; }
-  const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado };
+  const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado, tele: teleDe(x) };
   armazon("peliculas", `
     <a class="link" href="#/peliculas" style="font-weight:600;color:var(--gris)">‹ Películas</a>
     <div class="persona"><span id="posterGrande">${posterDe(x, 44, 66)}</span>
@@ -1780,7 +1826,7 @@ async function vistaPelicula(id) {
       </div>
       <div class="col">
         <div class="card"><span class="t">Así se ve en la tele</span><div id="tele"></div><span class="ayuda" id="teleNota"></span></div>
-        ${nueva ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Agregada: ${esc(larga(x.creado))}, ${esc(hora(x.creado))}<br>Último cambio: ${esc(cuando(x.cambiado))}<br>Última prueba: ${x.revisado ? esc(cuando(x.revisado)) : "nunca"}</span></div>`}
+        ${nueva ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Agregada: ${esc(larga(x.creado))}, ${esc(hora(x.creado))}<br>Último cambio: ${esc(cuando(x.cambiado))}<br>Última prueba: ${x.revisado ? esc(cuando(x.revisado)) : "nunca"}${historialTele(x)}</span></div>`}
         <div class="error" id="error" role="alert"></div>
         <button class="btn" type="submit" style="height:48px;border-radius:24px">${nueva ? "Agregar película" : "Guardar cambios"}</button>
         ${nueva ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar película</button></div>`}
@@ -1791,8 +1837,10 @@ async function vistaPelicula(id) {
   const portada = campoImagen($("#campoPortada"), { forma: "portada", valor: x.portada, info: x.portada_img, alCambiar: () => pintarTele() });
   const fondo = campoImagen($("#campoFondo"), { forma: "fondo", valor: x.fondo, info: x.fondo_img, alCambiar: () => pintarTele() });
   const pintarVideo = () => {
-    $("#resVideo").innerHTML = st.senal === "sin_revisar" && !st.detalle ? `<span class="ayuda">Todavía no se prueba este video.</span>`
-      : `${pillVideo({ senal: st.senal, senal_detalle: st.detalle })}<span class="ayuda" style="flex:1;min-width:200px">${esc(st.detalle || "")}${st.revisado ? ` · ${esc(cuando(st.revisado))}` : ""}</span>`;
+    const tele = lineasTele(st.tele);
+    const portal = st.senal === "sin_revisar" && !st.detalle ? (tele ? "" : `<span class="ayuda">Todavía no se prueba este video.</span>`)
+      : `<div class="res-linea">${pillVideo({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda" style="flex:1;min-width:200px">${esc(st.detalle || "")}${st.revisado ? ` · ${esc(cuando(st.revisado))}` : ""}</span></div>`;
+    $("#resVideo").innerHTML = tele ? `<div class="res-teles">${tele}${portal}</div>` : portal;
   };
   const pintarTele = () => {
     const nombres = gens.valor().map((g) => d.generos.find((x) => x.id === g)?.nombre).filter(Boolean);
@@ -2030,7 +2078,7 @@ async function vistaSeries() {
       <div class="card stat"><span class="t">Activas</span><span class="num">${ss.filter((x) => x.activo).length}</span><small>salen en las teles</small></div>
       <div class="card stat"><span class="t">Temporadas</span><span class="num">${suma("temporadas")}</span><small>en total</small></div>
       <div class="card stat"><span class="t">Episodios</span><span class="num">${suma("episodios")}</span><small>${ss.filter((x) => x.ultimo_episodio > semana).length ? "con nuevos esta semana" : "en total"}</small></div>
-      <div class="card stat"><span class="t">Videos OK</span><span class="num" style="color:var(--ok)">${suma("videos_ok")}</span><small>en la última prueba</small></div>
+      <div class="card stat"><span class="t">Videos OK</span><span class="num" style="color:var(--ok)">${suma("videos_ok")}</span><small>en la prueba o en las teles</small></div>
       <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${suma("videos_mal")}</span><small>no respondieron</small></div>
     </div>
     ${!ss.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay series</b>
@@ -2168,7 +2216,7 @@ async function vistaSerie(id) {
             <span class="chips"><button type="button" class="mini" id="editarTemp">${ico("edit", 15)}Editar temporada</button><button type="button" class="mini" id="probarTemp" ${eps.length ? "" : "disabled"}>${ico("pulse", 15)}Probar temporada</button></span></div>
           <div class="chips"><button type="button" class="btn" id="nuevoEp">${ico("plus", 17)}Agregar episodio</button><button type="button" class="btn sec" id="variosEps">${ico("list", 17)}Agregar varios</button></div></div>
         ${eps.length ? `<div class="tabla eps" id="tablaEps"><div class="cab"><span></span><span>Nº</span><span></span><span>Episodio</span><span>Video</span><span>Activo</span><span></span></div>
-          ${eps.map((e) => `<div class="fila ${e.senal === "falla" ? "mala" : ""}" data-id="${esc(e.id)}">
+          ${eps.map((e) => `<div class="fila ${grupoSenal(e) === "falla" ? "mala" : ""}" data-id="${esc(e.id)}">
             <span class="asa" title="Arrastra para cambiar el orden">${ico("grip", 16)}</span><b class="num" style="font-size:14px;color:#4A5785">E${e.numero}</b>
             <span class="mini-img" style="${e.imagen || s.fondo ? `background-image:url('${esc(e.imagen || s.fondo).replace(/'/g, "%27")}')` : ""}"></span>
             <span class="nomc"><span><b class="${e.activo ? "" : "apagado"}">${esc(e.titulo || `Episodio ${e.numero}`)}</b><small>${esc([minutos(e.duracion), e.descripcion].filter(Boolean).join(" · ") || "—")}</small></span></span>
@@ -2264,7 +2312,7 @@ function modalTemporada(s, t, alGuardar) {
 function modalEpisodio(s, t, e, alGuardar) {
   const nuevo = !e;
   const sig = Math.max(0, ...t.episodios.map((x) => x.numero)) + 1;
-  const st = { senal: e?.senal || "sin_revisar", detalle: e?.senal_detalle || "", revisado: e?.revisado || null };
+  const st = { senal: e?.senal || "sin_revisar", detalle: e?.senal_detalle || "", revisado: e?.revisado || null, tele: teleDe(e) };
   modal(`<div><h2>${nuevo ? "Nuevo episodio" : `Episodio ${e.numero}`}</h2><span class="sub">${esc(s.titulo)}</span></div>
     <div class="fila2" style="grid-template-columns:170px 100px 110px">
       <label class="campo">Temporada<select name="temporada">${s.lista.map((x) => `<option value="${esc(x.id)}" ${x.id === t.id ? "selected" : ""}>${esc(x.nombre || `Temporada ${x.numero}`)}</option>`).join("")}</select></label>
@@ -2283,7 +2331,12 @@ function modalEpisodio(s, t, e, alGuardar) {
     v.querySelector(".modal").style.overflow = "auto";
     const img = campoImagen(v.querySelector("#campoEpImg"), { forma: "imagen", valor: e?.imagen || "", info: e?.imagen_img });
     const q = (n) => v.querySelector(`[name=${n}]`);
-    const pintarRes = () => { v.querySelector("#resEp").innerHTML = st.senal === "sin_revisar" && !st.detalle ? `<span class="ayuda">Todavía no se prueba este video.</span>` : `${pillVideo({ senal: st.senal, senal_detalle: st.detalle })}<span class="ayuda">${esc(st.detalle)}</span>`; };
+    const pintarRes = () => {
+      const tele = lineasTele(st.tele);
+      const portal = st.senal === "sin_revisar" && !st.detalle ? (tele ? "" : `<span class="ayuda">Todavía no se prueba este video.</span>`)
+        : `<div class="res-linea">${pillVideo({ senal: st.senal, senal_detalle: st.detalle, revisado: st.revisado })}<span class="ayuda">${esc(st.detalle)}</span></div>`;
+      v.querySelector("#resEp").innerHTML = tele ? `<div class="res-teles">${tele}${portal}</div>` : portal;
+    };
     pintarRes();
     v.querySelector("[data-no]").onclick = cerrar;
     v.querySelector("[data-probar]").onclick = async (ev) => {

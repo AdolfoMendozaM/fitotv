@@ -5,6 +5,7 @@
 
 import { canalesApi, porFuera } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
+import { senalTele } from "./senal.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -461,6 +462,12 @@ async function api(req, env, url, ip) {
     await env.DB.prepare("UPDATE teles SET vista = ?, viendo = ?, viendo_desde = CASE WHEN viendo = ? THEN viendo_desde ELSE ? END WHERE id = ?")
       .bind(now, canal, canal, canal ? now : null, u.tele_id).run();
     return json({ ok: true, acceso: acceso(u, now) });
+  }
+
+  // La tele avisa si un canal, una película o un episodio se vio bien (o si el servidor contestó con error).
+  if (p === "/api/senal" && m === "POST") {
+    if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
+    return json(await senalTele(env, await body(req), now));
   }
 
   if (p === "/api/clave" && m === "POST") {

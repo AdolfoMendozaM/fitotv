@@ -174,6 +174,42 @@ await req(`/admin/api/peliculas/${p2}`, "PATCH", { activo: false });
 r = await req("/api/cuenta", "GET", null, tele(tk));
 ok(r.data.catalogo.version > v1, "cada cambio sube la versión (las teles lo vuelven a bajar)");
 
+// ---- las teles avisan si se ve (o si el servidor falla)
+r = await req("/api/senal", "POST", { tipo: "pelicula", id: p1, url: "https://videos.ejemplo/casa.mp4", ok: true });
+ok(r.status === 401, "aviso sin sesión de tele: no");
+r = await req("/api/senal", "POST", { tipo: "pelicula", id: p1, url: "https://videos.ejemplo/casa.mp4", ok: true }, tele(tk));
+ok(r.status === 200 && r.data.guardado === 1, "la tele avisa que la película se vio bien");
+r = await req("/api/senal", "POST", { tipo: "pelicula", id: p1, url: "https://videos.ejemplo/casa.mp4", ok: true }, tele(tk));
+ok(r.data.guardado === 0, "el mismo aviso seguido no vuelve a escribir");
+r = await req("/api/senal", "POST", { tipo: "pelicula", id: p1, url: "https://videos.ejemplo/otro.mp4", ok: true }, tele(tk));
+ok(r.data.guardado === 0, "si el video ya es otro, el aviso no cuenta");
+r = await req("/admin/api/peliculas");
+pe = r.data.peliculas.find((x) => x.id === p1);
+ok(pe.tele_ok > 0 && !pe.tele_falla, "el portal guarda cuándo se vio bien en una tele");
+r = await req("/api/senal", "POST", { tipo: "pelicula", id: p1, url: "https://videos.ejemplo/casa.mp4", ok: false, codigo: 429 }, tele(tk));
+ok(r.data.ok === false, "«demasiados pedidos» (429) no cuenta como falla");
+r = await req("/api/senal", "POST", { tipo: "episodio", id: e1, url: "https://videos.ejemplo/bn/s1e1.mp4", ok: false, codigo: 404 }, tele(tk));
+ok(r.data.guardado === 1, "la tele avisa que el episodio falló (404)");
+r = await req(`/admin/api/series/${s1}`);
+const ep1 = r.data.serie.lista.flatMap((t) => t.episodios).find((x) => x.id === e1);
+ok(ep1.tele_falla > 0 && ep1.tele_falla_detalle === "el servidor contestó 404 (no lo encontró)", "el episodio guarda la falla con su motivo");
+r = await req("/admin/api/series");
+ok(r.data.series.find((x) => x.id === s1).videos_mal >= 1, "la serie cuenta el episodio que falló en una tele");
+r = await req("/admin/api/canales", "POST", { nombre: "Deportes 4", url: "https://senal.ejemplo/dep4/index.m3u8" });
+const dep = r.data.id;
+r = await req("/api/senal", "POST", { tipo: "canal", url: "https://senal.ejemplo/dep4/index.m3u8", ok: true }, tele(tk));
+ok(r.data.guardado === 1, "el canal se reconoce por su dirección");
+r = await req("/admin/api/canales");
+ok(r.data.canales.find((x) => x.id === dep).tele_ok > 0, "el portal guarda que el canal se vio bien");
+await req(`/admin/api/canales/${dep}`, "PATCH", { url: "https://senal.ejemplo/dep4/nuevo.m3u8" });
+r = await req("/admin/api/canales");
+ok(!r.data.canales.find((x) => x.id === dep).tele_ok, "al cambiar el link se olvida lo que dijeron las teles del viejo");
+r = await req("/api/senal", "POST", { tipo: "canal", url: "https://otra-lista.ejemplo/x.m3u8", ok: true }, tele(tk));
+ok(r.data.guardado === 0, "un canal que no es de tu lista no cambia nada");
+r = await req("/api/senal", "POST", { tipo: "usuarios", url: "https://x.ejemplo/a", ok: true }, tele(tk));
+ok(r.data.ok === false, "solo canales, películas y episodios");
+await req(`/admin/api/canales/${dep}`, "DELETE");
+
 // ---- borrar
 await req(`/admin/api/series/${s1}`, "DELETE");
 r = await req(`/admin/api/series/${s1}`);
