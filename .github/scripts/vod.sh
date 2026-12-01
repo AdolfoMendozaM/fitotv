@@ -184,7 +184,8 @@ for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done
 sleep 1; shot V12-listas-botones
 note "Inicio arriba: $(texts)"
 if screen_has "FitoTV"; then note "OK: las dos listas salen como botones"; else note "FALTA: no salió la segunda lista arriba"; fi
-key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 10; shot V13-cambio-de-lista
+# Al subir, el control queda en «FitoTV» (la que no está abierta): OK cambia de lista.
+key KEYCODE_DPAD_CENTER; sleep 10; shot V13-cambio-de-lista
 note "Después de cambiar de lista: $(texts)"
 LISTA_PERFIL=$(db "SELECT l.nombre FROM perfiles p JOIN listas l ON p.lista_id IN (l.id, 's' || l.id)")
 note "Lista del perfil en la cuenta: $LISTA_PERFIL"
