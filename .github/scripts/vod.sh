@@ -60,9 +60,10 @@ done
 note "Serie Barrio Norte: $(admin POST /admin/api/series/lote "{\"origen\":\"propia\",\"serie\":{\"titulo\":\"Barrio Norte\",\"anio\":2023,\"categoria_id\":\"drama\",\"generos\":[\"Drama\"],\"sinopsis\":\"Mateo regresa al barrio donde creció.\",\"portada\":\"$V/img/portada6.jpg\",\"fondo\":\"$V/img/fondo6.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"titulo\":\"El regreso\",\"duracion\":48,\"video\":\"$V/series/u/p/111.mkv\"},{\"temporada\":1,\"numero\":2,\"titulo\":\"La tienda\",\"video\":\"$V/series/u/p/112.mkv\"},{\"temporada\":2,\"numero\":1,\"titulo\":\"Otra vez\",\"video\":\"$V/series/u/p/121.mkv\"}]}")"
 note "Serie Expedición Sierra: $(admin POST /admin/api/series/lote "{\"serie\":{\"titulo\":\"Expedición Sierra\",\"anio\":2022,\"categoria_id\":\"documentales-vod\",\"portada\":\"$V/img/portada7.jpg\"},\"episodios\":[{\"temporada\":1,\"numero\":1,\"video\":\"$V/series/u/p/211.mkv\"}]}")"
 
-# Los canales de la lista de prueba también están en el portal (como los de la lista de FitoTV):
+# Los canales de la lista de prueba también están en el portal (como los de la lista de FitoTV), con
+# la dirección que arma la app (la lista de prueba es Xtream):
 # así el portal reconoce por su dirección el canal que la tele no pudo abrir.
-CANALES=$(python3 -c 'import json; print(json.dumps({"origen": "otro", "canales": [{"nombre": f"Canal {i} HD", "url": f"http://10.0.2.2:8769/u/p/{i}.ts"} for i in range(1, 31)]}))')
+CANALES=$(python3 -c 'import json; print(json.dumps({"origen": "otro", "canales": [{"nombre": f"Canal {i} HD", "url": f"http://10.0.2.2:8769/live/prueba/1234/{i}.ts"} for i in range(1, 31)]}))')
 note "Canales en el portal: $(admin POST /admin/api/canales/lote "$CANALES" | head -c 120)"
 db() { (cd portal && npx wrangler d1 execute fitotv --local --json --command "$1" 2>/dev/null) | python3 -c 'import json,sys
 try:
