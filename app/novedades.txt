@@ -1,1 +1,1 @@
-Nuevo: Películas y Series de FitoTV. Lo que Fito carga en su portal aparece solo en Películas, Series, Inicio y Buscar, con su sinopsis y su fondo, y lo que dejas a medias sigue en «Sigue viendo». Los canales siguen igual.
+Nuevo: Mi lista. En la ficha de cualquier película o serie aparece el botón «Mi lista» para guardarla y verla después; con el mismo botón se quita. Lo guardado sale en Inicio, después de «Sigue viendo». Cada perfil tiene su propia lista y se ve igual en todas tus teles.

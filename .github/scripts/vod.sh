@@ -86,6 +86,16 @@ menu 4; shot V02-peliculas
 note "Películas: $(texts)"
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4; shot V03-ficha-pelicula
 note "Ficha: $(texts)"
+# Mi lista en la película: el último botón; el mismo botón la quita.
+for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
+key KEYCODE_DPAD_CENTER; sleep 1; shot V03b-pelicula-en-mi-lista
+note "Película a Mi lista: $(texts)"
+if screen_has "En Mi lista"; then note "OK: la película quedó en Mi lista"; else note "FALTA: la película no cambió a «En Mi lista»"; fi
+sleep 3; key KEYCODE_DPAD_CENTER; sleep 1; shot V03c-pelicula-quitada
+note "Película quitada: $(texts)"
+if screen_has "Se quitó de la lista"; then note "OK: el mismo botón la quita"; else note "FALTA: no se quitó con el mismo botón"; fi
+sleep 3; key KEYCODE_DPAD_CENTER; sleep 3
+for i in 1 2 3; do key KEYCODE_DPAD_LEFT; done
 key KEYCODE_DPAD_CENTER; sleep 12; shot V04-reproduciendo
 note "Reproduciendo: $(texts)"
 key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
@@ -103,22 +113,16 @@ note "Serie a Mi lista: $(texts)"
 if screen_has "En Mi lista"; then note "OK: la serie quedó en Mi lista"; else note "FALTA: la serie no cambió a «En Mi lista»"; fi
 key KEYCODE_BACK; sleep 2
 
-menu 4; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4
-for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
-key KEYCODE_DPAD_CENTER; sleep 1; shot V06c-pelicula-en-mi-lista
-note "Película a Mi lista: $(texts)"
-key KEYCODE_DPAD_CENTER; sleep 1; shot V06d-pelicula-quitada
-note "Película quitada: $(texts)"
-if screen_has "Se quitó de la lista"; then note "OK: el mismo botón la quita"; else note "FALTA: no se quitó con el mismo botón"; fi
-sleep 3; key KEYCODE_DPAD_CENTER; sleep 3
-key KEYCODE_BACK; sleep 2
-
 # ---------------------------------------------------------------- Inicio: «Sigue viendo», «Mi lista» y recién añadidas
 menu 1; sleep 6; shot V07-inicio-sigue-viendo
 note "Inicio después de ver: $(texts)"
 key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 3; shot V07b-inicio-mi-lista
 note "Inicio con Mi lista: $(texts)"
-if screen_has "títulos guardados"; then note "OK: la fila Mi lista sale en Inicio"; else note "FALTA: no salió la fila Mi lista"; fi
+if screen_has "2 títulos guardados"; then note "OK: la fila Mi lista sale en Inicio con la película y la serie"; else note "FALTA: la fila Mi lista no trae los 2 títulos"; fi
+# Desde Mi lista se abre la ficha (la película ya empezada: Continuar, Desde el inicio y En Mi lista).
+key KEYCODE_DPAD_CENTER; sleep 4; shot V07c-ficha-desde-mi-lista
+note "Ficha desde Mi lista: $(texts)"
+key KEYCODE_BACK; sleep 2
 
 # Mi lista se guarda en la cuenta (para las demás teles): se sube unos segundos después de cambiar.
 sleep 14
