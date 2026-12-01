@@ -445,7 +445,7 @@ object SegundoPlano {
             if (active) {
                 paused.add(p)
                 p.exo.stop()
-                Log.i("FitoConexiones", "segundo plano: se suelta ${if (p.vod) "la película" else "el canal"}")
+                Log.i("FitoConexiones", "segundo plano: se suelta " + if (p.vod) "la película en ${p.exo.currentPosition / 1000} s" else "el canal")
             }
         }
         TrailerHost.pausar()
@@ -458,6 +458,7 @@ object SegundoPlano {
             if (p.released || p.exo.mediaItemCount == 0) return@forEach
             if (p.vod) p.exo.playWhenReady = false
             p.exo.prepare()
+            Log.i("FitoConexiones", "al volver: " + if (p.vod) "la película queda en pausa en ${p.exo.currentPosition / 1000} s" else "el canal se vuelve a abrir")
         }
         paused.clear()
         listeners.toList().forEach { runCatching { it.alVolver() } }

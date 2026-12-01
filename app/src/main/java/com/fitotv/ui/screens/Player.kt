@@ -355,6 +355,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             return@LaunchedEffect
         }
         val start = if (ch.id == s.channelId) s.resumeMs else 0L
+        if (ch.kind != ContentKind.LIVE) android.util.Log.i("FitoDetalle", "abre ${ch.id} en ${(if (start > 30_000) start - 3_000 else 0L) / 1000} s")
         // Si ese servidor pidió descansar (429), se espera lo que falta en lugar de que lo rechace otra vez.
         val rest = com.fitotv.player.Cooldown.left(ch.url)
         if (rest > 0) delay(rest)

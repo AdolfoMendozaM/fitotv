@@ -140,26 +140,32 @@ note ""
 note "=== Prueba 12: progreso en otra tele ==="
 note "$(otra avanzar perfilana1 "$MOVIE" 150000)"
 note "$(otra favorito perfilana1 xl5)"
+# La tele se entera al volver a FitoTV (revisa la cuenta). En Películas, «Sigue viendo» va primero.
 key KEYCODE_HOME; sleep 3; launch; sleep 10
-menu 4; sleep 2; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 6; shot P06-ficha-continuar
-note "Ficha: $(texts)"
-for i in 1 2 3; do key KEYCODE_DPAD_LEFT; done
-key KEYCODE_DPAD_CENTER; sleep 10
-key KEYCODE_DPAD_CENTER; sleep 2; shot P07-sigue-donde-iba
-T=$(texts); note "En pausa: $T"
-if echo "$T" | grep -qE '\|2:[2-5][0-9]\|'; then ok "prueba 12: siguió en el minuto de la otra tele (2:30)"; else falta "prueba 12: no siguió en el minuto de la otra tele"; fi
+adb logcat -c
+menu 4; sleep 3; shot P06-peliculas-sigue-viendo
+key KEYCODE_DPAD_CENTER; sleep 6
+if screen_has "Reproducir\|Continuar"; then note "Se abrió la ficha: $(texts)"; for i in 1 2 3; do key KEYCODE_DPAD_LEFT; done; key KEYCODE_DPAD_CENTER; fi
+sleep 12; shot P07-sigue-donde-iba
+ABRE=$(adb logcat -d -s FitoDetalle | grep -o "abre $MOVIE en [0-9]* s" | tail -1)
+note "La tele: $ABRE"
+S=$(echo "$ABRE" | grep -o '[0-9]* s' | tr -d ' s')
+if [ "${S:-0}" -ge 140 ] && [ "${S:-0}" -le 150 ]; then ok "prueba 12: siguió en el minuto de la otra tele (${S} s)"; else falta "prueba 12: no siguió en el minuto de la otra tele (${S:-?} s)"; fi
 
 note "--- Botón Inicio con la película: se guarda y se sube al momento"
-key KEYCODE_DPAD_CENTER; sleep 12
 note "Antes de Inicio: $(activas) conexión(es)"
 key KEYCODE_HOME; sleep 4
 note "4 s después de Inicio: $(activas) conexión(es)"
+SUELTA=$(adb logcat -d -s FitoConexiones | grep -o "se suelta la película en [0-9]* s" | tail -1)
+note "La tele: $SUELTA"
+EN=$(echo "$SUELTA" | grep -o '[0-9]* s' | tr -d ' s')
 R=$(resumen perfilana1); note "La cuenta tiene: $R"
 S=$(segundos "$R" "$MOVIE")
-if [ "${S:-0}" -ge 155 ]; then ok "al irse a segundo plano se subió dónde iba (${S} s)"; else falta "al irse a segundo plano no se subió dónde iba (${S:-?} s)"; fi
+if [ -n "$EN" ] && [ "${S:-0}" -ge $(( EN - 1 )) ] && [ "${S:-0}" -ge 150 ]; then ok "al irse a segundo plano se subió dónde iba (${S} s)"; else falta "al irse a segundo plano no se subió dónde iba (cuenta ${S:-?} s, tele ${EN:-?} s)"; fi
 launch; sleep 6; shot P08-al-volver
-T=$(texts); note "Al volver: $T"
-if echo "$T" | grep -q 'Seguir'; then ok "al volver, la película está en pausa donde iba"; else falta "al volver, la película no quedó en pausa"; fi
+VUELVE=$(adb logcat -d -s FitoConexiones | grep -o "la película queda en pausa en [0-9]* s" | tail -1)
+note "La tele: $VUELVE"
+if [ -n "$VUELVE" ] && echo "$VUELVE" | grep -q "en $EN s\|en $(( EN + 1 )) s"; then ok "al volver, la película está en pausa donde iba"; else falta "al volver, la película no quedó en pausa donde iba"; fi
 key KEYCODE_BACK; sleep 3; key KEYCODE_BACK; sleep 2
 
 note "--- Mezcla: la otra tele agrega un favorito mientras esta tiene un cambio sin subir"
