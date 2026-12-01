@@ -4,6 +4,7 @@
 // - Cada 15 minutos: recordatorios de vigencia, fin de las pruebas, avisos pendientes y revisar listas.
 
 import { canalesApi, porFuera } from "./canales.js";
+import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -341,6 +342,8 @@ async function cuenta(env, u) {
     usuario: { nombre: u.nombre, usuario: u.usuario, cambiarClave: !!u.cambiar_clave },
     acceso: a,
     listas: a.ok ? await listasDe(env, u) : [],
+    // Películas y Series: la tele vuelve a bajar /api/catalogo solo cuando cambia esta versión.
+    catalogo: a.ok ? { version: await versionCatalogo(env) } : null,
     perfiles,
   };
 }
@@ -439,6 +442,17 @@ async function api(req, env, url, ip) {
       u.prueba_inicio = now;
     }
     return json(await cuenta(env, u));
+  }
+
+  if (p === "/api/catalogo" && m === "GET") {
+    if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    return json(await catalogo(env), 200, { "cache-control": "no-store" });
+  }
+  const ms = p.match(/^\/api\/catalogo\/serie\/([\w-]{8,64})$/);
+  if (ms && m === "GET") {
+    if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    const s = await catalogoSerie(env, ms[1]);
+    return s ? json(s, 200, { "cache-control": "no-store" }) : err("Esa serie ya no está.", 404);
   }
 
   if (p === "/api/viendo" && m === "POST") {
@@ -568,6 +582,10 @@ async function admin(req, env, url, ip) {
 
   if (p.startsWith("/admin/api/canales") || p.startsWith("/admin/api/categorias")) {
     const r = await canalesApi(req, env, url, now, { json, err, body, demasiados, pedirLista });
+    if (r) return r;
+  }
+  if (/^\/admin\/api\/(peliculas|series|temporadas|episodios|vod)(\/|$)/.test(p)) {
+    const r = await vodApi(req, env, url, now, { json, err, body, demasiados });
     if (r) return r;
   }
 
@@ -890,6 +908,7 @@ export default {
       if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
       if (url.pathname === "/whatsapp") return await webhook(req, env, url);
       if (url.pathname === "/tele") return html(TELE);
+      if (url.pathname.startsWith("/img/") && req.method === "GET") return (await vodImagen(env, url)) || new Response("No encontrado", { status: 404 });
       if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);
       return new Response("No encontrado", { status: 404 });
     } catch (e) {

@@ -11,10 +11,10 @@ const LOGO_MAX = 600_000;        // tamaño máximo de un logo subido (el portal
 
 // ---------------------------------------------------------------- validar
 
-const linea = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
+export const linea = (s, max) => String(s ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
 
 /** Solo direcciones http(s) normales, sin espacios. */
-function direccion(s) {
+export function direccion(s) {
   const t = String(s ?? "").trim();
   if (!t || t.length > 2000 || /\s/.test(t) || !/^https?:\/\/[^/]/i.test(t)) return null;
   try { new URL(t); return t; } catch { return null; }
@@ -136,7 +136,7 @@ async function pedir(u, max, extra = {}, cupo = { n: 5 }) {
 }
 
 const texto = (b) => new TextDecoder().decode(b);
-const senalDe = (r) => (r.ok === null ? "sin_revisar" : r.ok ? "ok" : "falla");
+export const senalDe = (r) => (r.ok === null ? "sin_revisar" : r.ok ? "ok" : "falla");
 
 /**
  * 401/403: el servidor de la señal no deja entrar a Cloudflare. Muchos solo aceptan ciertas conexiones
@@ -212,7 +212,7 @@ const logosBase = (env, url) => listaBase(env, url).replace(/\/playlist\.m3u$/, 
 const esLogoNuestro = (u, env, url) => String(u || "").startsWith(logosBase(env, url));
 
 /** El tipo de imagen por sus primeros bytes (no por lo que diga el navegador). */
-function tipoImagen(b) {
+export function tipoImagen(b) {
   if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
   if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b.length > 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP") return "image/webp";

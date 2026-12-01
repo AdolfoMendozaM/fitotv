@@ -98,6 +98,7 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:#
 .filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .filtros .buscar{flex:1;min-width:160px;width:auto}
 .filtros select{height:40px;border-radius:12px;border:1px solid #D6DDF2;background:#fff;padding:0 10px;font-weight:600;font-size:14px;max-width:200px}
+.vodf select{max-width:150px}
 .tabla.canales .cab,.tabla.canales .fila{grid-template-columns:52px minmax(0,1fr) 170px 40px 180px 50px 116px}
 .canales .fila{cursor:default;padding:10px 18px}
 .canales .fila.dup{background:#FFFBF0}
@@ -140,6 +141,61 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
 .tcampo{font-size:13.5px;font-weight:800;color:#4A5785}
 .canales .cat{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
 .canales .top-t{flex:1;min-width:280px}
+.poster{border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--tinta);flex-shrink:0;overflow:hidden}
+.poster img{width:100%;height:100%;object-fit:cover}
+.tabla.vod .cab,.tabla.vod .fila{grid-template-columns:52px minmax(0,1fr) 120px 150px 130px 92px 50px 80px}
+.vod .fila{cursor:default;padding:10px 18px}
+.vod .fila.dup{background:#FFFBF0}
+.vod .fila.arrastrando{opacity:.4}
+.vod .fila.antes{box-shadow:inset 0 3px 0 var(--azul)}
+.vod .fila.despues{box-shadow:inset 0 -3px 0 var(--azul)}
+.vod .cat{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.gen{height:28px;border-radius:14px;background:var(--suave);color:#1B3BB0;padding:0 11px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.gen button{border:0;background:none;color:var(--gris2);cursor:pointer;padding:0 2px;font-size:15px;display:flex;align-items:center}
+.gen.gris{background:var(--fondo);border:1px solid var(--linea);color:var(--tinta);height:32px}
+.gen small{font-weight:600;color:var(--gris2);font-size:11.5px}
+.gen input{height:24px;border:1px solid #D6DDF2;border-radius:8px;padding:0 6px;width:110px}
+.generos{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:46px;border:1px solid #D6DDF2;border-radius:12px;padding:6px 8px;background:#fff}
+.generos select{border:0;background:none;color:var(--gris2);font-weight:700;font-size:13.5px;cursor:pointer;padding:4px}
+.campo-libre{display:flex;flex-direction:column;gap:7px;min-width:0}
+.img-subida{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.img-subida .marco{border-radius:14px;border:1px solid #D6DDF2;background:repeating-conic-gradient(#EEF1F8 0% 25%,#fff 0% 50%) 50%/14px 14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.img-subida .marco img{object-fit:contain;border-radius:6px}
+.img-subida small{display:block;color:var(--gris2);font-size:12.5px;margin:2px 0 8px}
+.tele-prev{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0B1640 center/cover no-repeat}
+.tele-velo{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,14,46,.94) 0%,rgba(6,14,46,.6) 60%,rgba(6,14,46,.1) 100%)}
+.tele-txt{position:absolute;left:16px;top:16px;right:60px;display:flex;flex-direction:column;gap:6px}
+.tele-txt b{font-family:var(--display);font-size:20px;color:#F5F7FF;line-height:1.05}
+.tele-meta{font-size:11px;color:#9DB2FF;font-weight:700}
+.tele-sin{font-size:10.5px;color:#DCE4FF;line-height:1.45}
+.tele-ver{margin-top:4px;height:26px;border-radius:13px;background:#3DE0BE;color:#06302A;font-size:11px;font-weight:800;padding:0 12px;display:inline-flex;align-self:flex-start;align-items:center}
+.soltar{display:flex;align-items:center;gap:10px;min-height:52px;border-radius:12px;border:1.5px dashed #9DB2FF;background:#F7F9FF;padding:0 16px;font-size:14px;color:#33406B;cursor:pointer;position:relative}
+.soltar input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.vodimp .cab,.vodimp .fila{grid-template-columns:24px minmax(0,1fr) 180px 230px 160px}
+.dos-cats{display:grid;grid-template-columns:1.1fr 1fr;gap:26px}
+.cats .renglon small{display:block}
+.temps{display:flex;gap:8px;flex-wrap:wrap}
+.temp{height:40px;border-radius:20px;padding:0 14px 0 10px;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800;background:#fff;color:var(--azul);border:1px solid #D6DDF2;cursor:pointer;white-space:nowrap}
+.temp.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.temp i{font-style:normal;font-weight:600;opacity:.75}
+.temp .asa{color:inherit;opacity:.55}
+.temp.nueva{border:1.5px dashed #9DB2FF;padding:0 14px}
+.temp.antes{box-shadow:-3px 0 0 var(--azul)}.temp.despues{box-shadow:3px 0 0 var(--azul)}.temp.arrastrando{opacity:.4}
+.tabla.eps .cab,.tabla.eps .fila{grid-template-columns:18px 34px 56px minmax(0,1fr) 120px 46px 34px;gap:10px}
+.eps .fila{cursor:default;padding:10px 18px}
+.eps .fila.mala{background:#FFF7F6}
+.eps .fila.arrastrando{opacity:.4}.eps .fila.antes{box-shadow:inset 0 3px 0 var(--azul)}.eps .fila.despues{box-shadow:inset 0 -3px 0 var(--azul)}
+.eps .mini-img{width:56px;height:32px;border-radius:6px;background:#0B1640 center/cover no-repeat;display:block}
+.eps .nomc small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabla.series .cab,.tabla.series .fila{grid-template-columns:52px minmax(0,1fr) 110px 150px 100px 150px 46px 40px}
+.series .fila{cursor:default;padding:10px 18px}
+.series .fila.arrastrando{opacity:.4}.series .fila.antes{box-shadow:inset 0 3px 0 var(--azul)}.series .fila.despues{box-shadow:inset 0 -3px 0 var(--azul)}
+.imp-serie{padding:14px 18px;border-top:1px solid #EEF1F8}
+.imp-serie.parecida{background:#FFFBF0}
+.imp-eps{display:flex;gap:10px;align-items:center;padding:8px 0 0 64px;flex-wrap:wrap}
+.imp-eps b{width:96px;font-size:13px;color:#4A5785}
+.ep-chip{height:28px;border-radius:8px;padding:0 9px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:800}
+.ep-chip.n{background:var(--okf);color:var(--ok)}.ep-chip.y{background:var(--offf);color:#8A95BC}.ep-chip.d{background:var(--warnf);color:var(--warn)}
 .entrar{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .entrar form{background:#fff;border:1px solid var(--linea);border-radius:20px;padding:32px;width:min(380px,100%);display:flex;flex-direction:column;gap:18px}
 .error{color:var(--mal);font-weight:700;font-size:14px}
@@ -176,6 +232,16 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
   .tabla .fila{grid-template-columns:1fr auto!important}
   .tabla .fila .opc{display:none}
   .fila2,.rejilla{grid-template-columns:1fr!important}
+  .tabla.vod .fila,.tabla.series .fila{grid-template-columns:40px minmax(0,1fr) auto!important;grid-template-areas:"asa nom act" ". sen sen" ". acc acc";row-gap:8px}
+  .vod .fila .vcat,.vod .fila .vgen,.vod .fila .vfecha,.series .fila .vcat,.series .fila .vcont,.series .fila .vfecha{display:none}
+  .vod .fila .asa,.series .fila .asa{grid-area:asa}.vod .fila .nomc,.series .fila .nomc{grid-area:nom}.vod .fila .switch,.series .fila .switch{grid-area:act}
+  .vod .fila .sen,.series .fila .sen{grid-area:sen}.vod .fila .accs,.series .fila .accs{grid-area:acc;justify-content:flex-start}
+  .tabla.eps .fila{grid-template-columns:34px minmax(0,1fr) auto!important;grid-template-areas:"num nom act" ". sen acc";row-gap:8px}
+  .eps .fila .asa,.eps .fila .mini-img,.eps .fila .vdur{display:none}
+  .eps .fila .num{grid-area:num}.eps .fila .nomc{grid-area:nom}.eps .fila .switch{grid-area:act}.eps .fila .sen{grid-area:sen}.eps .fila .accs{grid-area:acc}
+  .dos-cats{grid-template-columns:1fr}
+  .tabla.vodimp .fila{grid-template-columns:24px minmax(0,1fr)!important}
+  .imp-eps{padding-left:0}
 }
 </style>
 </head>
@@ -241,6 +307,8 @@ const ICO = {
   pulse: '<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>',
   edit: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  film: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/>',
+  series: '<rect x="3.5" y="7" width="13.5" height="13" rx="2.5"/><path d="M7 4h11.5a2 2 0 0 1 2 2v10.5"/><path d="M9 11.5v5l4-2.5z"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
 const LOGO = '<span class="logo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="#fff"/></svg></span>';
@@ -302,7 +370,7 @@ function pantallaEntrar(error = "") {
 
 // ---------------------------------------------------------------- armazón
 
-const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
+const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
 
 function armazon(activa, contenido) {
   $("#raiz").innerHTML = `<div class="app">
@@ -1125,12 +1193,12 @@ function servicioLogo(u) {
 }
 
 /** El portal baja la imagen del link de Drive/Dropbox; aquí se achica y queda lista para subir. */
-async function traerDeLink(u, serv) {
+async function traerDeLink(u, serv, preparar = prepararLogo) {
   const res = await fetch("/admin/api/canales/traer-imagen", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-fitotv": "1" }, body: JSON.stringify({ url: u }) });
   if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "No pude traer esa imagen.");
   const blob = await res.blob();
-  const a = await prepararLogo(new File([blob], `Imagen de ${serv}`, { type: res.headers.get("content-type") || "image/png" }));
+  const a = await preparar(new File([blob], `Imagen de ${serv}`, { type: res.headers.get("content-type") || "image/png" }));
   a.origen = serv;
   return a;
 }
@@ -1305,9 +1373,1169 @@ async function vistaImportar() {
   if (actual) $("#fLink").requestSubmit();
 }
 
+// ---------------------------------------------------------------- películas y series: piezas compartidas
+
+const ORIGENES_VOD = [["propia", "Producción propia"], ["permiso", "Permiso del titular"], ["dominio", "Dominio público"], ["licencia", "Licencia"], ["otro", "Otro"]];
+const minutos = (m) => !m ? "" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")} min` : ""}`;
+const pesoKB = (n) => n ? `${Math.max(1, Math.round(n / 1024))} KB` : "";
+/** Tamaño al que se achica cada imagen antes de subirla, y el de su cuadrito en el portal. */
+const FORMAS = { portada: { w: 400, h: 600, caja: [64, 96] }, fondo: { w: 1280, h: 720, caja: [160, 90] }, imagen: { w: 640, h: 360, caja: [160, 90] } };
+
+function posterDe(t, w = 40, h = 60) {
+  const ini = esc(String(t.titulo || "?").replace(/^(el|la|los|las|the)\s+/i, "").slice(0, 2).toUpperCase());
+  const img = t.portada ? `<img src="${esc(t.portada)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : "";
+  return `<span class="poster" style="width:${w}px;height:${h}px;background:${color(t.titulo || "?")}">${img || ini}</span>`;
+}
+
+function pillVideo(x) {
+  const [t, k] = x.senal === "ok" ? ["Video OK", "ok"] : x.senal === "falla" ? ["No responde", "mal"] : ["Sin revisar", "off"];
+  return `<span class="pill ${k}" title="${esc(x.senal_detalle || "")}">${t}</span>`;
+}
+
+/** Achica la imagen en el navegador (sin agrandarla) y la deja en WebP, o JPG si el navegador no sabe WebP. */
+async function prepararImagen(file, forma) {
+  const f = FORMAS[forma];
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error("Usa una imagen PNG, JPG, WebP o GIF.");
+  if (file.size > 25e6) throw new Error("La imagen es demasiado grande (máximo 25 MB).");
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error("No pude abrir esa imagen."); }
+  const k = Math.min(1, f.w / img.width, f.h / img.height);
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  const cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  cv.getContext("2d").drawImage(img, 0, 0, w, h);
+  let blob = await new Promise((r) => cv.toBlob(r, "image/webp", 0.85));
+  if (!blob || blob.type !== "image/webp") blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.86));
+  if (blob.size > 1e6) throw new Error("La imagen sigue muy pesada; prueba con otra.");
+  return { blob, nombre: file.name, ancho: w, alto: h, url: URL.createObjectURL(blob) };
+}
+
+async function subirImagen(ruta, a) {
+  const res = await fetch(ruta, {
+    method: "POST", body: a.blob, credentials: "same-origin",
+    headers: { "content-type": a.blob.type, "x-fitotv": "1", "x-nombre": encodeURIComponent(a.nombre), "x-ancho": String(a.ancho), "x-alto": String(a.alto) },
+  });
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
+  if (!res.ok) throw new Error(out.error || "No se pudo subir la imagen.");
+  return out;
+}
+
+/**
+ * Portada, fondo o imagen de episodio, como el logo de los canales: un link (los de Drive y Dropbox
+ * se traen solos) o una imagen subida. [info]: los datos de la imagen ya subida, si la hay.
+ */
+function campoImagen(cont, { forma, valor, info, alCambiar }) {
+  const st = { modo: info?.peso ? "subido" : "link", link: info?.peso ? "" : (valor || ""), archivo: null };
+  const [cw, ch] = FORMAS[forma].caja;
+  const archivo = document.createElement("input");
+  Object.assign(archivo, { type: "file", accept: "image/png,image/jpeg,image/webp,image/gif", hidden: true });
+  cont.after(archivo);
+  let espera, ultimo = "";
+  const pintar = () => {
+    if (st.modo === "link") {
+      cont.innerHTML = `<div style="display:flex;gap:10px;align-items:center"><input class="enlace" inputmode="url" value="${esc(st.link)}" autocomplete="off" spellcheck="false" placeholder="https://…/imagen.jpg" aria-label="Link de la imagen" style="flex:1;height:46px;border-radius:12px;border:1px solid #D6DDF2;padding:0 14px;font-weight:600;min-width:0">
+        <button type="button" class="btn sec chico" data-i="subir" style="height:46px">${ico("upload", 16)}Subir imagen</button></div>
+        <div class="aviso" hidden style="font-size:13.5px;padding:11px 14px;margin-top:8px"><span style="flex-shrink:0;display:flex">${ico("info", 18)}</span><span class="txt"></span></div>`;
+      const inp = cont.querySelector(".enlace"), av = cont.querySelector(".aviso");
+      const aviso = (txt, amarillo) => { av.hidden = !txt; av.classList.toggle("amarillo", !!amarillo); av.querySelector(".txt").innerHTML = txt || ""; inp.style.borderColor = amarillo ? "#E8A33D" : ""; };
+      const revisar = () => {
+        const v = inp.value.trim(), sv = servicioLogo(v);
+        clearTimeout(espera);
+        if (sv && !sv.auto) return aviso(`Ese link abre una página de <b>${sv.nombre}</b>, no la imagen, y las teles no la pueden mostrar. Descárgala y súbela con <b>Subir imagen</b>.`, true);
+        if (!sv) return aviso("");
+        if (v === ultimo) return;
+        aviso(`Trayendo la imagen de tu link de <b>${sv.nombre}</b>…`);
+        espera = setTimeout(async () => {
+          ultimo = v;
+          try {
+            st.archivo = await traerDeLink(v, sv.nombre, (f) => prepararImagen(f, forma));
+            st.modo = "nuevo";
+            pintar();
+          } catch (er) { if (er.message !== "sesión") aviso(esc(er.message).replace(/«(.+?)»/g, "<b>$1</b>"), true); }
+        }, 500);
+      };
+      inp.addEventListener("input", () => { st.link = inp.value; revisar(); alCambiar?.(); });
+      revisar();
+    } else {
+      const nueva = st.modo === "nuevo", a = st.archivo;
+      const ancho = nueva ? a.ancho : info?.ancho, alto = nueva ? a.alto : info?.alto;
+      cont.innerHTML = `<div class="img-subida"><span class="marco" style="width:${cw + 12}px;height:${ch + 12}px"><img src="${esc(nueva ? a.url : valor)}" alt="" style="max-width:${cw}px;max-height:${ch}px"></span>
+        <div style="flex:1;min-width:200px"><b style="font-size:14px;word-break:break-all">${esc(nueva ? a.nombre : info?.nombre || "Imagen subida")}</b>
+          <small>${nueva ? (a.origen ? `Traída de tu ${esc(a.origen)} · se guarda al dar Guardar` : "Se sube al dar Guardar") : "Subida aquí"}${ancho ? ` · ${ancho} × ${alto}` : ""}${(nueva ? a.blob.size : info?.peso) ? " · " + pesoKB(nueva ? a.blob.size : info.peso) : ""}</small>
+          <div class="chips"><button type="button" class="mini" data-i="subir">${ico("upload", 15)}Cambiar</button><button type="button" class="mini" data-i="link">${ico("link", 15)}Usar un link</button><button type="button" class="mini" data-i="quitar">${ico("trash", 15)}Quitar</button></div></div></div>`;
+    }
+    for (const b of cont.querySelectorAll("[data-i]")) b.onclick = () => {
+      if (b.dataset.i === "subir") return archivo.click();
+      Object.assign(st, { modo: "link", link: "", archivo: null });
+      ultimo = "";
+      pintar(); alCambiar?.();
+      if (b.dataset.i === "link") cont.querySelector(".enlace").focus();
+    };
+  };
+  archivo.onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try { st.archivo = await prepararImagen(f, forma); st.modo = "nuevo"; pintar(); alCambiar?.(); } catch (er) { toast(er.message); }
+  };
+  pintar();
+  return {
+    /** Lo que se ve ahora (para las vistas previas). */
+    ver: () => st.modo === "link" ? st.link.trim() : st.modo === "nuevo" ? st.archivo.url : valor,
+    /** Lo que se manda al guardar: el link (o vacío para quitarla); undefined si la imagen subida se queda o se sube aparte. */
+    dato: () => st.modo === "link" ? st.link.trim() : undefined,
+    subir: (ruta) => st.modo === "nuevo" ? subirImagen(ruta, st.archivo) : null,
+  };
+}
+
+/** Los géneros de un título: etiquetas con × y una lista para agregar (o crear uno nuevo). */
+function campoGeneros(cont, generos, elegidos, alCambiar) {
+  let sel = [...(elegidos || [])].filter((id) => generos.some((g) => g.id === id));
+  const pintar = () => {
+    cont.innerHTML = `<div class="generos">${sel.map((id) => { const g = generos.find((x) => x.id === id); return `<span class="gen">${esc(g.nombre)}<button type="button" data-q="${esc(id)}" aria-label="Quitar ${esc(g.nombre)}">×</button></span>`; }).join("")}
+      <select aria-label="Agregar género"><option value="">+ Agregar</option>${generos.filter((g) => !sel.includes(g.id)).map((g) => `<option value="${esc(g.id)}">${esc(g.nombre)}</option>`).join("")}<option value="__nuevo">Nuevo género…</option></select></div>`;
+    for (const b of cont.querySelectorAll("[data-q]")) b.onclick = () => { sel = sel.filter((x) => x !== b.dataset.q); pintar(); alCambiar?.(); };
+    cont.querySelector("select").onchange = (e) => {
+      const v = e.target.value;
+      if (v === "__nuevo") {
+        e.target.value = "";
+        return modal(`<h2>Nuevo género</h2><label class="campo">Nombre<input name="n" maxlength="40" autocomplete="off" placeholder="Western"></label><div class="error" role="alert"></div>
+          <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>${ico("plus", 16)}Agregar</button></div>`, (m, cerrar) => {
+          m.querySelector("[data-no]").onclick = cerrar;
+          const ok = async () => {
+            const nombre = m.querySelector("input").value.trim();
+            try {
+              const r = await pedir("/admin/api/vod/generos", "POST", { nombre });
+              generos.push({ id: r.id, nombre, titulos: 0 });
+              generos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+              sel.push(r.id); cerrar(); pintar(); alCambiar?.();
+            } catch (er) { m.querySelector(".error").textContent = er.message; }
+          };
+          m.querySelector("[data-si]").onclick = ok;
+          m.querySelector("input").onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ok(); } };
+        });
+      }
+      if (v) { sel.push(v); pintar(); alCambiar?.(); }
+    };
+  };
+  pintar();
+  return { valor: () => [...sel] };
+}
+
+/** Cómo se ve en la tele: fondo, título, datos, sinopsis y el botón de ver (con los colores de la app). */
+function vistaTele({ fondo, portada, titulo, meta, sinopsis, boton }) {
+  const img = fondo || portada;
+  return `<div class="tele-prev"${img ? ` style="background-image:url('${esc(img).replace(/'/g, "%27")}')"` : ""}><div class="tele-velo"></div>
+    <div class="tele-txt"><b>${esc(titulo || "Título")}</b><span class="tele-meta">${esc(meta)}</span>${sinopsis ? `<span class="tele-sin">${esc(sinopsis.length > 140 ? sinopsis.slice(0, 137) + "…" : sinopsis)}</span>` : ""}<span class="tele-ver">▶ ${esc(boton)}</span></div></div>`;
+}
+
+/** Posibles duplicados: mismo título (sin acentos ni mayúsculas) y año, o el mismo link de video. */
+function duplicadosVod(lista, video = "video") {
+  const out = new Map(), vistos = new Map();
+  for (const x of lista) {
+    const llaves = [`t:${plano(x.titulo)}|${x.anio || ""}`, x[video] ? `v:${x[video]}` : null].filter(Boolean);
+    for (const k of llaves) {
+      if (vistos.has(k) && !out.has(x.id)) out.set(x.id, vistos.get(k));
+      else if (!vistos.has(k)) vistos.set(k, x);
+    }
+  }
+  return out;
+}
+
+/** Categorías (filas de la tele, con «Para niños») y géneros: compartidos por películas y series. */
+async function modalVodCategorias(alCerrar) {
+  let d = await pedir("/admin/api/vod");
+  const v = modal("", () => {});
+  v.querySelector(".modal").style.width = "min(860px,100%)";
+  const cerrar = () => { v.remove(); alCambiar && alCerrar?.(); };
+  let alCambiar = false;
+  v.onclick = (e) => { if (e.target === v) cerrar(); };
+  const pintar = () => {
+    v.querySelector(".modal").innerHTML = `<h2 style="font-size:23px">Categorías y géneros</h2>
+      <div class="dos-cats">
+        <div class="col" style="gap:8px"><span class="tcampo">Categorías</span><span class="ayuda" style="font-size:13px">Son las filas de Películas y Series en la tele, en este orden. Las «Para niños» son las únicas que ven los perfiles infantiles.</span>
+          <div class="cats" id="vcats">${d.categorias.map((c) => `<div class="renglon" data-id="${esc(c.id)}"><span class="asa" title="Arrastra para cambiar el orden">${ico("grip", 16)}</span>
+            <span style="flex:1;min-width:0"><b>${esc(c.nombre)}</b><small>${[c.peliculas ? `${c.peliculas} ${c.peliculas === 1 ? "película" : "películas"}` : "", c.series ? `${c.series} ${c.series === 1 ? "serie" : "series"}` : ""].filter(Boolean).join(" · ") || "vacía"}</small></span>
+            <button type="button" class="pill ${c.infantil ? "ok" : "off"}" data-nin="${esc(c.id)}" style="border:0;cursor:pointer" aria-pressed="${c.infantil}" title="Que la vean los perfiles infantiles">${c.infantil ? "Para niños" : "Para todos"}</button>
+            <button type="button" class="icono" data-ren="${esc(c.id)}" aria-label="Cambiar nombre de ${esc(c.nombre)}">${ico("edit", 17)}</button>
+            <button type="button" class="icono rojo" data-bor="${esc(c.id)}" ${c.peliculas || c.series ? "disabled" : ""} aria-label="Borrar ${esc(c.nombre)}">${ico("trash", 17)}</button></div>`).join("")}</div>
+          <form id="nCat" style="display:flex;gap:8px;align-items:flex-end;margin-top:6px"><label class="campo" style="flex:1">Nueva categoría<input name="n" maxlength="60" autocomplete="off" placeholder="Navidad"></label><button class="btn" style="height:46px">${ico("plus", 16)}Agregar</button></form></div>
+        <div class="col" style="gap:8px"><span class="tcampo">Géneros</span><span class="ayuda" style="font-size:13px">Describen cada título (puede tener varios). Salen en la tele junto al año y sirven para buscar y filtrar aquí.</span>
+          <div class="generos" style="margin-top:6px;border:0;padding:0">${d.generos.map((g) => `<span class="gen gris">${esc(g.nombre)}<small>${g.titulos}</small><button type="button" data-gren="${esc(g.id)}" aria-label="Cambiar nombre de ${esc(g.nombre)}">${ico("edit", 13)}</button><button type="button" data-gbor="${esc(g.id)}" aria-label="Borrar ${esc(g.nombre)}">×</button></span>`).join("")}</div>
+          <form id="nGen" style="display:flex;gap:8px;align-items:flex-end;margin-top:8px"><label class="campo" style="flex:1">Nuevo género<input name="n" maxlength="40" autocomplete="off" placeholder="Western"></label><button class="btn" style="height:46px">${ico("plus", 16)}Agregar</button></form></div>
+      </div>
+      <span class="ayuda">Para borrar una categoría, primero mueve sus títulos a otra. Borrar un género solo lo quita de los títulos que lo tenían.</span>
+      <div class="acciones"><button class="btn sec" id="listo">Listo</button></div>`;
+    const m = v.querySelector(".modal");
+    const hecho = async (p) => { try { await p; alCambiar = true; d = await pedir("/admin/api/vod"); pintar(); } catch (e) { toast(e.message); } };
+    m.querySelector("#listo").onclick = cerrar;
+    m.querySelector("#nCat").onsubmit = (e) => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) hecho(pedir("/admin/api/vod/categorias", "POST", { nombre: n })); };
+    m.querySelector("#nGen").onsubmit = (e) => { e.preventDefault(); const n = e.target.n.value.trim(); if (n) hecho(pedir("/admin/api/vod/generos", "POST", { nombre: n })); };
+    for (const b of m.querySelectorAll("[data-nin]")) b.onclick = () => hecho(pedir(`/admin/api/vod/categorias/${b.dataset.nin}`, "PATCH", { infantil: b.getAttribute("aria-pressed") !== "true" }));
+    for (const b of m.querySelectorAll("[data-bor]")) b.onclick = () => hecho(pedir(`/admin/api/vod/categorias/${b.dataset.bor}`, "DELETE"));
+    for (const b of m.querySelectorAll("[data-gbor]")) b.onclick = () => hecho(pedir(`/admin/api/vod/generos/${b.dataset.gbor}`, "DELETE"));
+    const renombrar = (b, ruta, actual) => {
+      const r = b.closest(".renglon, .gen");
+      const inp = document.createElement("input");
+      Object.assign(inp, { value: actual, maxLength: 60 });
+      inp.setAttribute("aria-label", "Nombre nuevo");
+      (r.querySelector("b") || r.firstChild).replaceWith(inp);
+      inp.focus(); inp.select();
+      let listo = false;
+      const fin = (guardar) => { if (listo) return; listo = true; const n = inp.value.trim(); if (guardar && n && n !== actual) hecho(pedir(ruta, "PATCH", { nombre: n })); else pintar(); };
+      inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); fin(true); } if (e.key === "Escape") { e.stopPropagation(); fin(false); } };
+      inp.onblur = () => fin(true);
+    };
+    for (const b of m.querySelectorAll("[data-ren]")) b.onclick = () => renombrar(b, `/admin/api/vod/categorias/${b.dataset.ren}`, d.categorias.find((c) => c.id === b.dataset.ren).nombre);
+    for (const b of m.querySelectorAll("[data-gren]")) b.onclick = () => renombrar(b, `/admin/api/vod/generos/${b.dataset.gren}`, d.generos.find((g) => g.id === b.dataset.gren).nombre);
+    arrastrable(m.querySelector("#vcats"), ".renglon[data-id]", (ids) => hecho(pedir("/admin/api/vod/categorias/orden", "POST", { ids })));
+  };
+  pintar();
+}
+
+/** Lee un CSV (con comillas, comas y saltos de línea dentro de las comillas). Devuelve filas como objetos. */
+function leerCSV(txt) {
+  const filas = [];
+  let f = [], c = "", q = false;
+  txt = txt.replace(/^﻿/, "");
+  const sep = (txt.split(/\r?\n/)[0].match(/;/g) || []).length > (txt.split(/\r?\n/)[0].match(/,/g) || []).length ? ";" : ",";
+  for (let i = 0; i < txt.length; i++) {
+    const ch = txt[i];
+    if (q) {
+      if (ch === '"' && txt[i + 1] === '"') { c += '"'; i++; }
+      else if (ch === '"') q = false;
+      else c += ch;
+    } else if (ch === '"') q = true;
+    else if (ch === sep) { f.push(c); c = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && txt[i + 1] === "\n") i++; f.push(c); filas.push(f); f = []; c = ""; }
+    else c += ch;
+  }
+  if (c || f.length) { f.push(c); filas.push(f); }
+  const cab = (filas.shift() || []).map((h) => plano(h).replace(/[^a-z]/g, ""));
+  return filas.filter((r) => r.some((x) => x.trim())).map((r) => Object.fromEntries(cab.map((h, i) => [h, (r[i] || "").trim()])));
+}
+
+function bajarArchivo(nombre, texto, tipo = "text/csv;charset=utf-8") {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + texto], { type: tipo }));
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/** "Título (2019)" → { titulo: "Título", anio: 2019 }. */
+function tituloYAnio(n) {
+  const m = String(n || "").match(/^(.*?)[\s._-]*[([]?((?:19|20)\d{2})[)\]]?\s*$/);
+  return m && m[1].trim() ? { titulo: m[1].trim(), anio: Number(m[2]) } : { titulo: String(n || "").trim(), anio: null };
+}
+
+/** "Barrio Norte S01E05 - El regreso", "1x05", "Temporada 1 Capítulo 5" → serie, temporada, episodio y título. */
+function episodioDe(nombre) {
+  const SEP = "[\\s._\\-–—|:,(\\[]*";
+  const pats = [
+    new RegExp(`^(.*?)${SEP}[STst](\\d{1,2})[\\s._\\-]*[Ee][Pp]?(\\d{1,4})(?!\\d)(.*)$`),
+    new RegExp(`^(.*?)${SEP}(?<!\\d)(\\d{1,2})[xX](\\d{2,3})(?!\\d)(.*)$`),
+    new RegExp(`^(.*?)${SEP}[Tt]emporada\\s*(\\d{1,2})${SEP}(?:[Cc]ap[ií]tulo|[Ee]pisodio|[Ee]p\\.?|[Ee])\\s*(\\d{1,4})(.*)$`),
+    new RegExp(`^(.*?)${SEP}[Ss]eason\\s*(\\d{1,2})${SEP}(?:[Ee]pisode|[Ee]p\\.?|[Ee])\\s*(\\d{1,4})(.*)$`),
+  ];
+  for (const re of pats) {
+    const m = String(nombre || "").match(re);
+    if (!m || !m[1].trim()) continue;
+    return { serie: m[1].trim().replace(/[\s\-–—|:._([,]+$/, ""), temporada: Number(m[2]), numero: Number(m[3]), titulo: m[4].replace(/^[\s\-–—|:._([,]+/, "").replace(/[)\]]+$/, "").trim() };
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- películas
+
+let filtroPelis = { q: "", cat: "", gen: "", senal: "", orden: "tele" };
+
+async function vistaPeliculas() {
+  const d = await pedir("/admin/api/peliculas");
+  const ps = d.peliculas;
+  const dups = duplicadosVod(ps);
+  const f = filtroPelis;
+  const res = { total: ps.length, activas: ps.filter((x) => x.activo).length, ok: ps.filter((x) => x.senal === "ok").length, falla: ps.filter((x) => x.senal === "falla").length };
+  let ver = ps.filter((x) => (!f.q || plano(x.titulo).includes(plano(f.q)))
+    && (!f.cat || (f.cat === "-" ? !x.categoria_id : x.categoria_id === f.cat))
+    && (!f.gen || (x.generos || []).includes(f.gen))
+    && (!f.senal || (f.senal === "sin" ? x.senal === "sin_revisar" : f.senal === "inactivas" ? !x.activo : x.senal === f.senal)));
+  if (f.orden === "recientes") ver = [...ver].sort((a, b) => b.creado - a.creado);
+  if (f.orden === "titulo") ver = [...ver].sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+  if (f.orden === "anio") ver = [...ver].sort((a, b) => (b.anio || 0) - (a.anio || 0));
+  const genNombre = Object.fromEntries(d.generos.map((g) => [g.id, g.nombre]));
+  const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
+  armazon("peliculas", `
+    <div class="top canales"><div class="top-t"><h1>Películas</h1><div class="sub">Las películas de tu FitoTV. Lo que guardes aquí sale solo en la sección Películas de las teles.</div></div>
+      <div class="chips"><a class="btn sec" href="#/peliculas/importar">${ico("upload", 17)}Importar</a>
+        <a class="btn sec" href="/admin/api/peliculas/exportar" download>${ico("download", 17)}Exportar</a>
+        <a class="btn" href="#/peliculas/nueva">${ico("plus", 18)}Agregar película</a></div></div>
+    <div class="seis">
+      <div class="card stat"><span class="t">Películas</span><span class="num">${res.total}</span><small>en ${new Set(ps.map((x) => x.categoria_id)).size} categorías</small></div>
+      <div class="card stat"><span class="t">Activas</span><span class="num">${res.activas}</span><small>salen en las teles</small></div>
+      <div class="card stat"><span class="t">Inactivas</span><span class="num" style="color:var(--gris)">${res.total - res.activas}</span><small>no salen</small></div>
+      <div class="card stat"><span class="t">Video OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la última prueba</small></div>
+      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>no respondieron</small></div>
+      <div class="card stat"><span class="t">Categorías</span><span class="num" style="color:var(--azul)">${d.categorias.length}</span><small><button class="link" id="admCats" type="button">y ${d.generos.length} géneros ›</button></small></div>
+    </div>
+    ${!ps.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay películas</b>
+      <span class="sub" style="margin:0">Agrega la primera con su link de video autorizado, o importa varias de un archivo .m3u o .csv.</span>
+      <div class="chips"><a class="btn" href="#/peliculas/nueva">${ico("plus", 17)}Agregar película</a><a class="btn sec" href="#/peliculas/importar">${ico("upload", 17)}Importar</a></div></div>` : `
+    <div class="filtros vodf">
+      <input class="buscar" id="q" type="search" placeholder="Buscar por título" value="${esc(f.q)}" aria-label="Buscar película por título">
+      <select id="fcat" aria-label="Categoría">${opc("", "Categoría", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
+      <select id="fgen" aria-label="Género">${opc("", "Género", f.gen)}${d.generos.map((g) => opc(g.id, g.nombre, f.gen)).join("")}</select>
+      <select id="fsen" aria-label="Video">${opc("", "Video", f.senal)}${opc("ok", "Video OK", f.senal)}${opc("falla", "Con fallas", f.senal)}${opc("sin", "Sin revisar", f.senal)}${opc("inactivas", "Solo inactivas", f.senal)}</select>
+      <select id="ford" aria-label="Orden">${opc("tele", "Como en la tele", f.orden)}${opc("recientes", "Recién agregadas", f.orden)}${opc("titulo", "Título A–Z", f.orden)}${opc("anio", "Año, más nuevas", f.orden)}</select>
+      <button class="btn sec" id="probarTodos" type="button">${ico("pulse", 17)}Probar ${ver.length < ps.length ? "estas" : "todas"}</button>
+    </div>
+    <div class="tabla vod" id="tablaPelis">
+      <div class="cab"><span></span><span>Película</span><span>Categoría</span><span>Géneros</span><span>Video</span><span>Agregada</span><span>Activa</span><span></span></div>
+      ${ver.map((x, i) => { const dup = dups.get(x.id); return `<div class="fila ${dup ? "dup" : ""}" data-id="${esc(x.id)}">
+        <span class="asa" title="${f.orden === "tele" ? "Arrastra para cambiar el orden" : ""}">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
+        <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b>
+          ${dup ? `<span class="dupn">${ico("info", 14)}Parece repetida de «${esc(dup.titulo)}»</span>` : `<small>${[x.anio, minutos(x.duracion)].filter(Boolean).join(" · ") || "sin año"}</small>`}</span></span>
+        <span class="cat vcat">${esc(x.categoria || "Sin categoría")}</span>
+        <span class="vgen">${(x.generos || []).length ? `<span class="gen">${esc(genNombre[x.generos[0]] || "")}</span>${x.generos.length > 1 ? `<small style="display:inline;margin-left:4px;font-weight:800">+${x.generos.length - 1}</small>` : ""}` : `<small>—</small>`}</span>
+        <span class="sen" data-sen="${esc(x.id)}">${pillVideo(x)}</span>
+        <span class="vfecha"><small>${esc(cuando(x.creado))}</small></span>
+        <label class="switch" title="${x.activo ? "Sale en las teles" : "No sale en las teles"}"><input type="checkbox" data-activo="${esc(x.id)}" ${x.activo ? "checked" : ""} aria-label="Activa: ${esc(x.titulo)}"><span></span></label>
+        <span class="accs"><button class="mini" data-probar="${esc(x.id)}" type="button" aria-label="Probar el video de ${esc(x.titulo)}">${ico("pulse", 15)}</button><a class="mini" href="#/peliculas/${esc(x.id)}" aria-label="Editar ${esc(x.titulo)}">${ico("edit", 15)}</a></span>
+      </div>`; }).join("") || `<div class="vacio">Ninguna película coincide con lo que buscas.</div>`}
+    </div>
+    <span class="nota">${f.orden === "tele" ? "«Como en la tele»: arrastra una película para cambiar su lugar dentro de su categoría." : "Para cambiar el orden en que salen en la tele, elige «Orden: como en la tele» y arrastra."}</span>`}`);
+
+  $("#admCats").onclick = () => modalVodCategorias(vistaPeliculas);
+  if (!ps.length) return;
+  let espera;
+  $("#q").oninput = (e) => { clearTimeout(espera); espera = setTimeout(() => { f.q = e.target.value; vistaPeliculas().then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); };
+  for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#fsen", "senal"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaPeliculas(); };
+  for (const c of document.querySelectorAll("[data-activo]")) c.onchange = () =>
+    pedir(`/admin/api/peliculas/${c.dataset.activo}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); vistaPeliculas(); }, (e) => { c.checked = !c.checked; toast(e.message); });
+  const probar = async (ids, btn) => {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await pedir("/admin/api/peliculas/probar", "POST", { ids });
+      for (const x of r.resultados) { const el = document.querySelector(`[data-sen="${x.id}"]`); if (el) el.innerHTML = pillVideo({ senal: x.senal, senal_detalle: x.detalle }); }
+      return r.resultados;
+    } finally { if (btn) btn.disabled = false; }
+  };
+  for (const b of document.querySelectorAll("[data-probar]")) b.onclick = () => probar([b.dataset.probar], b).then((r) => toast(r[0].ok ? "El video responde" : r[0].detalle), (e) => toast(e.message));
+  $("#probarTodos").onclick = async () => {
+    const b = $("#probarTodos"), ids = ver.map((x) => x.id);
+    b.disabled = true;
+    let hechos = 0, malos = 0;
+    try {
+      for (let i = 0; i < ids.length; i += 6) {
+        b.innerHTML = `${ico("pulse", 17)}Probando ${Math.min(i + 6, ids.length)} de ${ids.length}…`;
+        const r = await probar(ids.slice(i, i + 6));
+        hechos += r.filter((x) => x.ok !== null).length; malos += r.filter((x) => x.ok === false).length;
+      }
+      toast(`Listo: ${hechos - malos} responden, ${malos} con fallas`);
+      vistaPeliculas();
+    } catch (e) { toast(e.message); vistaPeliculas(); }
+  };
+  if (f.orden === "tele") arrastrable($("#tablaPelis"), ".fila[data-id]", (ids) =>
+    pedir("/admin/api/peliculas/orden", "POST", { ids }).then(() => { toast("Orden guardado"); vistaPeliculas(); }, (e) => toast(e.message)));
+}
+
+async function vistaPelicula(id) {
+  const d = await pedir("/admin/api/peliculas");
+  const nueva = id === "nueva";
+  const x = nueva ? { titulo: "", anio: null, duracion: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", video: "", activo: true, origen: "", origen_nota: "", senal: "sin_revisar" }
+    : d.peliculas.find((p) => p.id === id);
+  if (!x) { toast("Esa película ya no existe"); location.hash = "#/peliculas"; return; }
+  const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado };
+  armazon("peliculas", `
+    <a class="link" href="#/peliculas" style="font-weight:600;color:var(--gris)">‹ Películas</a>
+    <div class="persona"><span id="posterGrande">${posterDe(x, 44, 66)}</span>
+      <div style="flex:1;min-width:200px"><h1 id="titulo">${esc(x.titulo || "Agregar película")}</h1>
+        <div class="sub">${nueva ? "Entra al final de su categoría" : `Película · ${esc(x.categoria || "Sin categoría")} · agregada el ${esc(corta(x.creado))} · cambiada ${esc(cuando(x.cambiado))}`}</div></div>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:700">Activa <span class="switch"><input type="checkbox" id="activo" ${x.activo ? "checked" : ""}><span></span></span></label></div>
+    <form id="f" class="dos" novalidate>
+      <div class="col">
+        <div class="card" style="gap:16px">
+          <div class="fila2" style="grid-template-columns:1fr 110px 130px"><label class="campo">Título<input name="titulo" required maxlength="150" value="${esc(x.titulo)}" autocomplete="off"></label>
+            <label class="campo">Año<input name="anio" inputmode="numeric" maxlength="4" value="${esc(x.anio ?? "")}" autocomplete="off" placeholder="2019"></label>
+            <label class="campo">Duración<input name="duracion" inputmode="numeric" maxlength="4" value="${esc(x.duracion ?? "")}" autocomplete="off" placeholder="min"><span class="ayuda" id="durTxt">${esc(minutos(x.duracion) || "en minutos")}</span></label></div>
+          <div class="fila2" style="grid-template-columns:250px 1fr;align-items:start"><label class="campo">Categoría (fila en la tele)<select name="categoria_id">${d.categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === x.categoria_id ? "selected" : ""}>${esc(c.nombre)}${c.infantil ? " · para niños" : ""}</option>`).join("")}<option value="" ${!x.categoria_id ? "selected" : ""}>Sin categoría</option></select></label>
+            <div class="campo-libre"><span class="tcampo">Géneros</span><div id="generos"></div></div></div>
+          <label class="campo">Sinopsis<textarea class="nota" name="sinopsis" maxlength="1200" style="min-height:96px;font-weight:400;color:var(--tinta);font-size:14px;line-height:1.55" placeholder="De qué trata, en dos o tres frases.">${esc(x.sinopsis || "")}</textarea><span class="ayuda" id="sinTxt"></span></label>
+        </div>
+        <div class="card" style="gap:12px">
+          <label class="campo">Video (link autorizado)<span style="display:flex;gap:8px"><input name="video" required inputmode="url" value="${esc(x.video)}" autocomplete="off" spellcheck="false" placeholder="https://…/pelicula.mp4"><button type="button" class="btn sec chico" id="probarUrl" style="height:46px">${ico("pulse", 16)}Probar</button></span></label>
+          <div id="resVideo" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>
+          <span class="ayuda">Link directo al video (MP4, MKV o M3U8). El video no pasa por Cloudflare: la tele lo pide directo a su servidor. Los links de Drive o YouTube no se reproducen.</span>
+        </div>
+        <div class="card" style="gap:14px">
+          <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Portada (vertical)</span><div id="campoPortada"></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Fondo (horizontal)</span><div id="campoFondo"></div></div>
+          <span class="ayuda">Sube una imagen o pega un link (también de Drive o Dropbox: el portal la trae sola). Se ajustan solas: la portada a 400 × 600 y el fondo a 1280 × 720.</span>
+        </div>
+        <div class="card" style="gap:14px"><span class="tcampo">Origen y autorización</span>
+          <div class="chips" id="origenes">${ORIGENES_VOD.map(([k, t]) => `<button type="button" class="chip ${st.origen === k ? "on" : ""}" data-origen="${k}" aria-pressed="${st.origen === k}">${t}</button>`).join("")}</div>
+          <textarea class="nota" name="origen_nota" maxlength="500" placeholder="De dónde sale el video y por qué lo puedes usar.">${esc(x.origen_nota || "")}</textarea>
+          <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la tele.</span></div>
+      </div>
+      <div class="col">
+        <div class="card"><span class="t">Así se ve en la tele</span><div id="tele"></div><span class="ayuda" id="teleNota"></span></div>
+        ${nueva ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:#33406B;line-height:1.7">Agregada: ${esc(larga(x.creado))}, ${esc(hora(x.creado))}<br>Último cambio: ${esc(cuando(x.cambiado))}<br>Última prueba: ${x.revisado ? esc(cuando(x.revisado)) : "nunca"}</span></div>`}
+        <div class="error" id="error" role="alert"></div>
+        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nueva ? "Agregar película" : "Guardar cambios"}</button>
+        ${nueva ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar película</button></div>`}
+      </div>
+    </form>`);
+  const f = $("#f");
+  const gens = campoGeneros($("#generos"), d.generos, x.generos, () => pintarTele());
+  const portada = campoImagen($("#campoPortada"), { forma: "portada", valor: x.portada, info: x.portada_img, alCambiar: () => pintarTele() });
+  const fondo = campoImagen($("#campoFondo"), { forma: "fondo", valor: x.fondo, info: x.fondo_img, alCambiar: () => pintarTele() });
+  const pintarVideo = () => {
+    $("#resVideo").innerHTML = st.senal === "sin_revisar" && !st.detalle ? `<span class="ayuda">Todavía no se prueba este video.</span>`
+      : `${pillVideo({ senal: st.senal, senal_detalle: st.detalle })}<span class="ayuda" style="flex:1;min-width:200px">${esc(st.detalle || "")}${st.revisado ? ` · ${esc(cuando(st.revisado))}` : ""}</span>`;
+  };
+  const pintarTele = () => {
+    const nombres = gens.valor().map((g) => d.generos.find((x) => x.id === g)?.nombre).filter(Boolean);
+    const meta = [f.anio.value.trim(), minutos(Number(f.duracion.value) || 0), nombres[0]].filter(Boolean).join(" · ");
+    $("#tele").innerHTML = vistaTele({ fondo: fondo.ver(), portada: portada.ver(), titulo: f.titulo.value.trim(), meta, sinopsis: f.sinopsis.value.trim(), boton: "Ver película" });
+    const cat = f.categoria_id.selectedOptions[0]?.textContent.replace(" · para niños", "") || "";
+    $("#teleNota").textContent = $("#activo").checked
+      ? `Sale en Películas${f.categoria_id.value ? ` › ${cat}` : ""} y en «Películas recién añadidas». Si alguien la deja a medias, aparece en su «Sigue viendo».`
+      : "Está apagada: no sale en las teles hasta que la actives.";
+    $("#posterGrande").innerHTML = posterDe({ titulo: f.titulo.value || "?", portada: portada.ver() }, 44, 66);
+    $("#durTxt").textContent = minutos(Number(f.duracion.value) || 0) || "en minutos";
+    $("#sinTxt").textContent = `La ve la tele al abrir la película. ${f.sinopsis.value.length} de 1200 letras.`;
+  };
+  f.addEventListener("input", (e) => { if (e.target.closest("#campoPortada,#campoFondo")) return; if (e.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Agregar película"; pintarTele(); });
+  f.categoria_id.onchange = pintarTele;
+  $("#activo").onchange = pintarTele;
+  for (const b of document.querySelectorAll("[data-origen]")) b.onclick = () => {
+    st.origen = st.origen === b.dataset.origen ? "" : b.dataset.origen;
+    for (const o of document.querySelectorAll("[data-origen]")) { o.classList.toggle("on", o.dataset.origen === st.origen); o.setAttribute("aria-pressed", o.dataset.origen === st.origen); }
+  };
+  $("#probarUrl").onclick = async () => {
+    const b = $("#probarUrl");
+    b.disabled = true; b.innerHTML = `${ico("pulse", 16)}Probando…`;
+    try {
+      const r = await pedir("/admin/api/vod/probar-url", "POST", { url: f.video.value, tipo: "pelicula", id: nueva ? null : id });
+      Object.assign(st, { senal: r.senal, detalle: r.detalle, revisado: r.revisado });
+      pintarVideo();
+    } catch (e) { toast(e.message); }
+    b.disabled = false; b.innerHTML = `${ico("pulse", 16)}Probar`;
+  };
+  if (!nueva) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(x.titulo)}?</h2><p class="sub" style="margin:0">Deja de salir en las teles y se borra con sus imágenes. Si alguien la estaba viendo, sale de su «Sigue viendo». Si solo quieres quitarla un tiempo, mejor apágala con el interruptor de Activa.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = () => pedir(`/admin/api/peliculas/${id}`, "DELETE").then(() => { cerrar(); toast(`${x.titulo} se eliminó`); location.hash = "#/peliculas"; }, (e) => toast(e.message));
+  });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#error").textContent = "";
+    const datos = {
+      titulo: f.titulo.value, anio: f.anio.value.trim() || null, duracion: f.duracion.value.trim() || null, sinopsis: f.sinopsis.value,
+      categoria_id: f.categoria_id.value || null, generos: gens.valor(), video: f.video.value.trim(), activo: $("#activo").checked,
+      origen: st.origen, origen_nota: f.origen_nota.value,
+    };
+    // Las imágenes solo se mandan si son link (o se quitaron); las subidas se quedan o se suben después.
+    for (const [k, c] of [["portada", portada], ["fondo", fondo]]) if (c.dato() !== undefined) datos[k] = c.dato();
+    if (!datos.titulo.trim()) { $("#error").textContent = "Escribe el título de la película."; f.titulo.focus(); return; }
+    if (!/^https?:\/\/\S+$/i.test(datos.video)) { $("#error").textContent = "El video debe ser un link que empiece con http:// o https://."; f.video.focus(); return; }
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      let pid = id;
+      if (nueva) pid = (await pedir("/admin/api/peliculas", "POST", datos)).id;
+      else await pedir(`/admin/api/peliculas/${pid}`, "PATCH", datos);
+      await portada.subir(`/admin/api/vod/imagen/pelicula/${pid}/portada`);
+      await fondo.subir(`/admin/api/vod/imagen/pelicula/${pid}/fondo`);
+      toast(nueva ? "Película agregada" : "Cambios guardados");
+      location.hash = "#/peliculas";
+    } catch (er) { if (er.message !== "sesión") $("#error").textContent = er.message; btn.disabled = false; }
+  });
+  pintarVideo(); pintarTele();
+}
+
+const PLANTILLA_PELIS = "titulo,anio,duracion,categoria,generos,sinopsis,portada,fondo,video\r\nLa Casa del Lago,2019,112,Estrenos,\"Drama, Suspenso\",\"Elena vuelve a la casa de su infancia.\",https://…/portada.jpg,https://…/fondo.jpg,https://…/la-casa-del-lago.mp4\r\n";
+
+async function vistaImportarPeliculas() {
+  const d = await pedir("/admin/api/peliculas");
+  const st = { filas: [], fuente: "archivo" };
+  armazon("peliculas", `
+    <a class="link" href="#/peliculas" style="font-weight:600;color:var(--gris)">‹ Películas</a>
+    <h1>Importar películas</h1>
+    <div class="card" style="gap:14px">
+      <div class="chips" style="align-items:center"><button type="button" class="chip on" data-f="archivo">Subir archivo (.m3u o .csv)</button><button type="button" class="chip" data-f="link">Desde un link</button><button type="button" class="chip" data-f="pegar">Pegar varios links</button>
+        <button type="button" class="link" id="plantilla" style="margin-left:auto;display:flex;align-items:center;gap:6px">${ico("download", 16)}Plantilla para Excel o Sheets</button></div>
+      <div data-p="archivo"><label class="soltar">${ico("upload", 18)}<span>Elige un archivo .m3u o .csv (se lee en tu navegador)</span><input type="file" id="arch" accept=".m3u,.m3u8,.csv,.txt,text/csv"></label></div>
+      <form data-p="link" id="fLink" hidden style="display:flex;gap:10px;align-items:flex-end"><label class="campo" style="flex:1">Link de la lista M3U<input name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/peliculas.m3u"></label><button class="btn" style="height:46px">Ver qué trae</button></form>
+      <form data-p="pegar" id="fPegar" hidden style="display:flex;flex-direction:column;gap:10px"><label class="campo">Un link por renglón (puedes poner «Título | link»)<textarea class="nota" name="t" style="min-height:110px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px" placeholder="La Casa del Lago (2019) | https://…/casa-del-lago.mp4"></textarea></label><button class="btn" style="align-self:flex-start">Ver qué trae</button></form>
+      <div class="fila2" style="grid-template-columns:1fr 260px 200px">
+        <label class="campo">Origen y autorización (para todas)<select id="origen">${ORIGENES_VOD.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+        <label class="campo">Si no trae categoría, ponerlas en<select id="catDef">${d.categorias.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join("")}<option value="">Sin categoría</option></select></label>
+        <div class="campo-libre"><span class="tcampo">Al importar</span><label class="check" style="height:46px"><input type="checkbox" id="probarAl" checked>Probar los videos</label></div></div>
+    </div>
+    <div id="previa"></div>`);
+  for (const b of document.querySelectorAll("[data-f]")) b.onclick = () => {
+    st.fuente = b.dataset.f;
+    for (const o of document.querySelectorAll("[data-f]")) o.classList.toggle("on", o === b);
+    for (const p of document.querySelectorAll("[data-p]")) p.hidden = p.dataset.p !== st.fuente;
+  };
+  $("#plantilla").onclick = () => bajarArchivo("plantilla-peliculas-fitotv.csv", PLANTILLA_PELIS);
+  const catPorNombre = (n) => {
+    const g = plano(n || "");
+    if (!g) return $("#catDef").value;
+    return (d.categorias.find((c) => plano(c.nombre) === g) || d.categorias.find((c) => g.includes(plano(c.nombre)) || plano(c.nombre).includes(g)))?.id ?? $("#catDef").value;
+  };
+  const llaves = new Map();
+  for (const p of d.peliculas) { llaves.set(`t:${plano(p.titulo)}|${p.anio || ""}`, p); if (p.video) llaves.set(`v:${p.video}`, p); }
+  const mostrar = (items) => {
+    const vistas = new Set();
+    st.filas = items.map((it) => {
+      const ep = episodioDe(it.titulo);
+      const fila = { ...it, categoria_id: catPorNombre(it.categoria), marcada: true, estado: "nueva", accion: "omitir" };
+      if (!/^https?:\/\/\S+$/i.test(fila.video || "")) Object.assign(fila, { estado: "sinvideo", marcada: false });
+      else if (ep) Object.assign(fila, { estado: "episodio", marcada: false });
+      else {
+        const igual = llaves.get(`v:${fila.video}`) || llaves.get(`t:${plano(fila.titulo)}|${fila.anio || ""}`);
+        const k = `t:${plano(fila.titulo)}|${fila.anio || ""}`;
+        if (igual) Object.assign(fila, { estado: "existe", parecida: igual, marcada: false });
+        else if (vistas.has(k) || vistas.has(`v:${fila.video}`)) Object.assign(fila, { estado: "repetida", marcada: false });
+        else {
+          const parecida = d.peliculas.find((p) => plano(p.titulo) === plano(fila.titulo) || (plano(fila.titulo).startsWith(plano(p.titulo)) && Math.abs((p.anio || 0) - (fila.anio || 0)) < 2 && p.titulo.length > 4));
+          if (parecida) Object.assign(fila, { estado: "parecida", parecida, accion: "agregar" });
+        }
+        vistas.add(k); vistas.add(`v:${fila.video}`);
+      }
+      return fila;
+    });
+    pintarPrevia();
+  };
+  const ESTADO = {
+    nueva: ["Nueva", "ok"], existe: ["Ya la tienes", "warn"], parecida: ["Parecida", "warn"], repetida: ["Repetida en el archivo", "off"],
+    episodio: ["Parece episodio: impórtalo en Series", "azul"], sinvideo: ["No trae link de video", "mal"],
+  };
+  const pintarPrevia = () => {
+    const fs = st.filas;
+    if (!fs.length) { $("#previa").innerHTML = `<div class="card"><b>No encontré películas en eso.</b><span class="sub" style="margin:0">Revisa que cada película tenga su link de video, o usa la plantilla.</span></div>`; return; }
+    const n = (e) => fs.filter((x) => x.estado === e).length;
+    const marcadas = fs.filter((x) => x.marcada).length;
+    $("#previa").innerHTML = `<div class="top" style="align-items:center"><div><b style="font-size:16px">Encontré ${fs.length} ${fs.length === 1 ? "película" : "películas"}</b>
+        <span class="sub" style="display:inline;margin-left:10px">${[[n("nueva"), "nuevas"], [n("existe") + n("parecida"), "ya las tienes o se parecen"], [n("episodio"), "parecen episodios"], [n("sinvideo"), "sin video"]].filter(([k]) => k).map(([k, t]) => `${k} ${t}`).join(" · ")}</span></div>
+        <button type="button" class="link" id="marcarNuevas">Marcar todas las nuevas</button></div>
+      <div class="tabla importar vodimp"><div class="cab"><span></span><span>Película</span><span>Categoría</span><span>Qué pasa</span><span>Si se parece</span></div>
+        ${fs.map((x, i) => `<div class="fila" style="${x.estado === "parecida" || x.estado === "existe" ? "background:#FFFBF0" : ""}">
+          <input type="checkbox" data-m="${i}" ${x.marcada ? "checked" : ""} ${x.estado === "sinvideo" || x.estado === "episodio" ? "disabled" : ""} aria-label="Importar ${esc(x.titulo)}">
+          <span class="nomc">${posterDe(x, 30, 45)}<span><b>${esc(x.titulo || "Sin título")}</b><small>${[x.anio, minutos(Number(x.duracion) || 0)].filter(Boolean).join(" · ") || "—"}</small></span></span>
+          <select data-c="${i}" aria-label="Categoría de ${esc(x.titulo)}">${d.categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === x.categoria_id ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}<option value="" ${!x.categoria_id ? "selected" : ""}>Sin categoría</option></select>
+          <span>${(() => { const [t, k] = ESTADO[x.estado]; return `<span class="pill ${k}" title="${x.parecida ? esc(`${x.parecida.titulo}${x.parecida.anio ? ` (${x.parecida.anio})` : ""}`) : ""}">${esc(x.parecida && x.estado === "parecida" ? `Parecida a ${x.parecida.titulo}` : t)}</span>`; })()}</span>
+          <span>${x.estado === "parecida" || x.estado === "existe" ? `<select data-a="${i}" aria-label="Qué hacer con ${esc(x.titulo)}"><option value="omitir" ${!x.marcada ? "selected" : ""}>Omitir</option><option value="agregar" ${x.marcada ? "selected" : ""}>Agregar como otra</option></select>` : ""}</span>
+        </div>`).join("")}</div>
+      <div class="top" style="justify-content:flex-end;align-items:center"><span class="nota" style="flex:1;min-width:240px">Se reconocen duplicados por título y año, o por el mismo link de video. Entran activas al final de su categoría.</span>
+        <button class="btn sec" id="cancelar" type="button">Cancelar</button><button class="btn" id="importar" type="button" ${marcadas ? "" : "disabled"}>Importar ${marcadas} ${marcadas === 1 ? "película" : "películas"}</button></div>`;
+    for (const c of document.querySelectorAll("[data-m]")) c.onchange = () => { st.filas[c.dataset.m].marcada = c.checked; pintarPrevia(); };
+    for (const c of document.querySelectorAll("[data-c]")) c.onchange = () => { st.filas[c.dataset.c].categoria_id = c.value; };
+    for (const c of document.querySelectorAll("[data-a]")) c.onchange = () => { st.filas[c.dataset.a].marcada = c.value === "agregar"; pintarPrevia(); };
+    $("#marcarNuevas").onclick = () => { for (const x of st.filas) if (x.estado === "nueva") x.marcada = true; pintarPrevia(); };
+    $("#cancelar").onclick = () => { location.hash = "#/peliculas"; };
+    $("#importar").onclick = importar;
+  };
+  const importar = async () => {
+    const b = $("#importar"), todas = st.filas.filter((x) => x.marcada);
+    b.disabled = true;
+    const nuevas = [];
+    let malas = 0;
+    try {
+      for (let i = 0; i < todas.length; i += 40) {
+        b.textContent = `Importando ${Math.min(i + 40, todas.length)} de ${todas.length}…`;
+        const r = await pedir("/admin/api/peliculas/lote", "POST", {
+          origen: $("#origen").value, origen_nota: "",
+          peliculas: todas.slice(i, i + 40).map((x) => ({ titulo: x.titulo, anio: x.anio || null, duracion: Number(x.duracion) || null, sinopsis: x.sinopsis || "", categoria_id: x.categoria_id || null, generos: x.generos || [], portada: x.portada || "", fondo: x.fondo || "", video: x.video })),
+        });
+        for (const y of r.resultados) y.id ? nuevas.push(y.id) : malas++;
+      }
+      if ($("#probarAl").checked) for (let i = 0; i < nuevas.length; i += 6) {
+        b.textContent = `Probando videos ${Math.min(i + 6, nuevas.length)} de ${nuevas.length}…`;
+        await pedir("/admin/api/peliculas/probar", "POST", { ids: nuevas.slice(i, i + 6) }).catch(() => {});
+      }
+      toast(`Listo: ${nuevas.length} ${nuevas.length === 1 ? "película importada" : "películas importadas"}${malas ? `, ${malas} con datos que no sirvieron` : ""}`);
+      location.hash = "#/peliculas";
+    } catch (e) { toast(e.message); b.disabled = false; pintarPrevia(); }
+  };
+  const desdeTexto = (txt, nombre = "") => {
+    if (/#EXTINF/i.test(txt)) {
+      return mostrar(leerM3U(txt).map((e) => ({ ...tituloYAnio(e.nombre), video: e.url, portada: e.logo || "", categoria: e.grupo })));
+    }
+    if (/\.csv$/i.test(nombre) || /^﻿?[^\n]*(titulo|title)[^\n]*(video|url|link)/i.test(txt)) {
+      return mostrar(leerCSV(txt).map((r) => ({
+        titulo: r.titulo || r.title || r.nombre || "", anio: Number(r.anio || r.ano || r.year) || null, duracion: Number(r.duracion || r.minutos) || null,
+        categoria: r.categoria || r.grupo || "", generos: (r.generos || r.genero || "").split(/[,/|]/).map((g) => g.trim()).filter(Boolean),
+        sinopsis: r.sinopsis || r.descripcion || "", portada: r.portada || r.poster || "", fondo: r.fondo || "", video: r.video || r.url || r.link || "",
+      })));
+    }
+    toast("Ese archivo no parece un M3U ni un CSV.");
+  };
+  $("#arch").onchange = async (e) => {
+    const a = e.target.files[0];
+    if (!a) return;
+    if (a.size > 5e6) { toast("El archivo es demasiado grande (máximo 5 MB)."); return; }
+    desdeTexto(await a.text(), a.name);
+  };
+  $("#fLink").onsubmit = async (e) => {
+    e.preventDefault();
+    try { const r = await pedir("/admin/api/canales/leer", "POST", { url: e.target.url.value }); desdeTexto(r.texto); } catch (er) { toast(er.message); }
+  };
+  $("#fPegar").onsubmit = (e) => {
+    e.preventDefault();
+    const items = e.target.t.value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+      const [a, b] = l.includes("|") ? l.split("|").map((s) => s.trim()) : ["", l];
+      const nombre = a || decodeURIComponent(b.split("?")[0].split("/").pop() || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[._-]+/g, " ").trim();
+      return { ...tituloYAnio(nombre), video: b };
+    });
+    mostrar(items);
+  };
+}
+
+// ---------------------------------------------------------------- series
+
+let filtroSeries = { q: "", cat: "", gen: "", orden: "tele" };
+const temporadaVista = {};
+
+function pillVideos(s) {
+  if (!s.episodios) return `<span class="pill off">Sin episodios</span>`;
+  if (s.videos_mal) return `<span class="pill mal">${s.videos_ok} OK · ${s.videos_mal} con fallas</span>`;
+  if (s.videos_ok === s.episodios) return `<span class="pill ok">${s.videos_ok} OK</span>`;
+  return `<span class="pill off">${s.episodios - s.videos_ok} sin revisar</span>`;
+}
+const anios = (s) => s.anio ? (s.anio_fin && s.anio_fin !== s.anio ? `${s.anio}–${s.anio_fin}` : String(s.anio)) : "";
+
+async function vistaSeries() {
+  const d = await pedir("/admin/api/series");
+  const ss = d.series;
+  const f = filtroSeries;
+  let ver = ss.filter((x) => (!f.q || plano(x.titulo).includes(plano(f.q)))
+    && (!f.cat || (f.cat === "-" ? !x.categoria_id : x.categoria_id === f.cat))
+    && (!f.gen || (x.generos || []).includes(f.gen)));
+  if (f.orden === "recientes") ver = [...ver].sort((a, b) => (b.ultimo_episodio || b.creado) - (a.ultimo_episodio || a.creado));
+  if (f.orden === "titulo") ver = [...ver].sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
+  const suma = (k) => ss.reduce((a, x) => a + (x[k] || 0), 0);
+  const semana = Date.now() - 7 * 86400e3;
+  const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
+  armazon("series", `
+    <div class="top canales"><div class="top-t"><h1>Series</h1><div class="sub">Tus series con sus temporadas y episodios. Salen solas en la sección Series de las teles.</div></div>
+      <div class="chips"><a class="btn sec" href="#/series/importar">${ico("upload", 17)}Importar</a>
+        <a class="btn sec" href="/admin/api/series/exportar" download>${ico("download", 17)}Exportar</a>
+        <a class="btn" href="#/series/nueva">${ico("plus", 18)}Agregar serie</a></div></div>
+    <div class="seis">
+      <div class="card stat"><span class="t">Series</span><span class="num">${ss.length}</span><small>en ${new Set(ss.map((x) => x.categoria_id)).size} categorías</small></div>
+      <div class="card stat"><span class="t">Activas</span><span class="num">${ss.filter((x) => x.activo).length}</span><small>salen en las teles</small></div>
+      <div class="card stat"><span class="t">Temporadas</span><span class="num">${suma("temporadas")}</span><small>en total</small></div>
+      <div class="card stat"><span class="t">Episodios</span><span class="num">${suma("episodios")}</span><small>${ss.filter((x) => x.ultimo_episodio > semana).length ? "con nuevos esta semana" : "en total"}</small></div>
+      <div class="card stat"><span class="t">Videos OK</span><span class="num" style="color:var(--ok)">${suma("videos_ok")}</span><small>en la última prueba</small></div>
+      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${suma("videos_mal")}</span><small>no respondieron</small></div>
+    </div>
+    ${!ss.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay series</b>
+      <span class="sub" style="margin:0">Agrega una serie y luego sus temporadas y episodios, o importa varias de un archivo .m3u o .csv.</span>
+      <div class="chips"><a class="btn" href="#/series/nueva">${ico("plus", 17)}Agregar serie</a><a class="btn sec" href="#/series/importar">${ico("upload", 17)}Importar</a><button class="btn sec" id="admCats" type="button">Categorías y géneros</button></div></div>` : `
+    <div class="filtros vodf">
+      <input class="buscar" id="q" type="search" placeholder="Buscar serie" value="${esc(f.q)}" aria-label="Buscar serie">
+      <select id="fcat" aria-label="Categoría">${opc("", "Categoría", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
+      <select id="fgen" aria-label="Género">${opc("", "Género", f.gen)}${d.generos.map((g) => opc(g.id, g.nombre, f.gen)).join("")}</select>
+      <select id="ford" aria-label="Orden">${opc("tele", "Como en la tele", f.orden)}${opc("recientes", "Episodios más nuevos", f.orden)}${opc("titulo", "Título A–Z", f.orden)}</select>
+      <button class="btn sec" id="admCats" type="button">${ico("list", 17)}Categorías y géneros</button>
+    </div>
+    <div class="tabla series" id="tablaSeries">
+      <div class="cab"><span></span><span>Serie</span><span>Categoría</span><span>Contenido</span><span>Último episodio</span><span>Videos</span><span>Activa</span><span></span></div>
+      ${ver.map((x, i) => `<div class="fila" data-id="${esc(x.id)}">
+        <span class="asa">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
+        <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b><small>${esc(anios(x) || "sin año")}</small></span></span>
+        <span class="cat vcat">${esc(x.categoria || "Sin categoría")}</span>
+        <span class="vcont" style="font-size:13.5px"><b>${x.temporadas}</b> ${x.temporadas === 1 ? "temporada" : "temporadas"} · <b>${x.episodios}</b> ep.</span>
+        <span class="vfecha"><small>${x.ultimo_episodio ? esc(cuando(x.ultimo_episodio)) : "—"}</small></span>
+        <span class="sen">${pillVideos(x)}</span>
+        <label class="switch" title="${x.activo ? "Sale en las teles" : "No sale en las teles"}"><input type="checkbox" data-activo="${esc(x.id)}" ${x.activo ? "checked" : ""} aria-label="Activa: ${esc(x.titulo)}"><span></span></label>
+        <span class="accs"><a class="mini" href="#/series/${esc(x.id)}" aria-label="Abrir ${esc(x.titulo)}">${ico("edit", 15)}</a></span>
+      </div>`).join("") || `<div class="vacio">Ninguna serie coincide con lo que buscas.</div>`}
+    </div>
+    <span class="nota">Las series con episodios nuevos salen primero en «Series recién añadidas» de la tele.${f.orden === "tele" ? " Arrastra una serie para cambiar su lugar dentro de su categoría." : ""}</span>`}`);
+  $("#admCats").onclick = () => modalVodCategorias(vistaSeries);
+  if (!ss.length) return;
+  let espera;
+  $("#q").oninput = (e) => { clearTimeout(espera); espera = setTimeout(() => { f.q = e.target.value; vistaSeries().then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); };
+  for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaSeries(); };
+  for (const c of document.querySelectorAll("[data-activo]")) c.onchange = () =>
+    pedir(`/admin/api/series/${c.dataset.activo}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); vistaSeries(); }, (e) => { c.checked = !c.checked; toast(e.message); });
+  if (f.orden === "tele") arrastrable($("#tablaSeries"), ".fila[data-id]", (ids) =>
+    pedir("/admin/api/series/orden", "POST", { ids }).then(() => { toast("Orden guardado"); vistaSeries(); }, (e) => toast(e.message)));
+}
+
+/** Los datos de una serie (nueva o al editar): título, años, categoría, géneros, sinopsis, imágenes y origen. */
+async function vistaSerieDatos(id) {
+  const nueva = id === "nueva";
+  const d = nueva ? await pedir("/admin/api/series") : await pedir(`/admin/api/series/${id}`);
+  const x = nueva ? { titulo: "", anio: null, anio_fin: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", activo: true, origen: "", origen_nota: "" } : d.serie;
+  const st = { origen: x.origen || "" };
+  const volver = nueva ? "#/series" : `#/series/${id}`;
+  armazon("series", `
+    <a class="link" href="${volver}" style="font-weight:600;color:var(--gris)">‹ ${nueva ? "Series" : esc(x.titulo)}</a>
+    <div class="persona"><span id="posterGrande">${posterDe(x, 44, 66)}</span>
+      <div style="flex:1;min-width:200px"><h1 id="titulo">${esc(x.titulo || "Agregar serie")}</h1>
+        <div class="sub">${nueva ? "Después de guardarla le agregas sus temporadas y episodios" : "Datos de la serie"}</div></div></div>
+    <form id="f" class="dos" novalidate>
+      <div class="col">
+        <div class="card" style="gap:16px">
+          <div class="fila2" style="grid-template-columns:1fr 110px 120px"><label class="campo">Título<input name="titulo" required maxlength="150" value="${esc(x.titulo)}" autocomplete="off"></label>
+            <label class="campo">Año<input name="anio" inputmode="numeric" maxlength="4" value="${esc(x.anio ?? "")}" autocomplete="off" placeholder="2023"></label>
+            <label class="campo">Terminó<input name="anio_fin" inputmode="numeric" maxlength="4" value="${esc(x.anio_fin ?? "")}" autocomplete="off" placeholder="sigue"></label></div>
+          <div class="fila2" style="grid-template-columns:250px 1fr;align-items:start"><label class="campo">Categoría (fila en la tele)<select name="categoria_id">${d.categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === x.categoria_id ? "selected" : ""}>${esc(c.nombre)}${c.infantil ? " · para niños" : ""}</option>`).join("")}<option value="" ${!x.categoria_id ? "selected" : ""}>Sin categoría</option></select></label>
+            <div class="campo-libre"><span class="tcampo">Géneros</span><div id="generos"></div></div></div>
+          <label class="campo">Sinopsis<textarea class="nota" name="sinopsis" maxlength="1200" style="min-height:96px;font-weight:400;color:var(--tinta);font-size:14px;line-height:1.55" placeholder="De qué trata la serie.">${esc(x.sinopsis || "")}</textarea></label>
+        </div>
+        <div class="card" style="gap:14px">
+          <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Portada (vertical)</span><div id="campoPortada"></div></div>
+          <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Fondo (horizontal)</span><div id="campoFondo"></div></div>
+          <span class="ayuda">Sube una imagen o pega un link (también de Drive o Dropbox: el portal la trae sola). Si un episodio no tiene imagen, la tele usa este fondo.</span>
+        </div>
+        <div class="card" style="gap:14px"><span class="tcampo">Origen y autorización</span>
+          <div class="chips" id="origenes">${ORIGENES_VOD.map(([k, t]) => `<button type="button" class="chip ${st.origen === k ? "on" : ""}" data-origen="${k}" aria-pressed="${st.origen === k}">${t}</button>`).join("")}</div>
+          <textarea class="nota" name="origen_nota" maxlength="500" placeholder="De dónde salen los videos y por qué los puedes usar.">${esc(x.origen_nota || "")}</textarea>
+          <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la tele.</span></div>
+      </div>
+      <div class="col">
+        <div class="card"><span class="t">Así se ve en la tele</span><div id="tele"></div></div>
+        <div class="error" id="error" role="alert"></div>
+        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nueva ? "Crear serie" : "Guardar cambios"}</button>
+      </div>
+    </form>`);
+  const f = $("#f");
+  const gens = campoGeneros($("#generos"), d.generos, x.generos, () => pintar());
+  const portada = campoImagen($("#campoPortada"), { forma: "portada", valor: x.portada, info: x.portada_img, alCambiar: () => pintar() });
+  const fondo = campoImagen($("#campoFondo"), { forma: "fondo", valor: x.fondo, info: x.fondo_img, alCambiar: () => pintar() });
+  const pintar = () => {
+    const nombre = gens.valor().map((g) => d.generos.find((y) => y.id === g)?.nombre).filter(Boolean)[0];
+    const n = x.lista?.length || 0;
+    const meta = [anios({ anio: Number(f.anio.value) || null, anio_fin: Number(f.anio_fin.value) || null }), n ? `${n} ${n === 1 ? "temporada" : "temporadas"}` : "", nombre].filter(Boolean).join(" · ");
+    $("#tele").innerHTML = vistaTele({ fondo: fondo.ver(), portada: portada.ver(), titulo: f.titulo.value.trim(), meta, sinopsis: f.sinopsis.value.trim(), boton: "Ver T1 E1" });
+    $("#posterGrande").innerHTML = posterDe({ titulo: f.titulo.value || "?", portada: portada.ver() }, 44, 66);
+  };
+  f.addEventListener("input", (e) => { if (e.target.closest("#campoPortada,#campoFondo")) return; if (e.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Agregar serie"; pintar(); });
+  for (const b of document.querySelectorAll("[data-origen]")) b.onclick = () => {
+    st.origen = st.origen === b.dataset.origen ? "" : b.dataset.origen;
+    for (const o of document.querySelectorAll("[data-origen]")) { o.classList.toggle("on", o.dataset.origen === st.origen); o.setAttribute("aria-pressed", o.dataset.origen === st.origen); }
+  };
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("#error").textContent = "";
+    const datos = { titulo: f.titulo.value, anio: f.anio.value.trim() || null, anio_fin: f.anio_fin.value.trim() || null, sinopsis: f.sinopsis.value, categoria_id: f.categoria_id.value || null, generos: gens.valor(), origen: st.origen, origen_nota: f.origen_nota.value };
+    for (const [k, c] of [["portada", portada], ["fondo", fondo]]) if (c.dato() !== undefined) datos[k] = c.dato();
+    if (!datos.titulo.trim()) { $("#error").textContent = "Escribe el título de la serie."; f.titulo.focus(); return; }
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      let sid = id;
+      if (nueva) sid = (await pedir("/admin/api/series", "POST", datos)).id;
+      else await pedir(`/admin/api/series/${sid}`, "PATCH", datos);
+      await portada.subir(`/admin/api/vod/imagen/serie/${sid}/portada`);
+      await fondo.subir(`/admin/api/vod/imagen/serie/${sid}/fondo`);
+      toast(nueva ? "Serie creada: ahora agrégale su primera temporada" : "Cambios guardados");
+      location.hash = `#/series/${sid}`;
+    } catch (er) { if (er.message !== "sesión") $("#error").textContent = er.message; btn.disabled = false; }
+  });
+  pintar();
+}
+
+async function vistaSerie(id) {
+  const d = await pedir(`/admin/api/series/${id}`).catch((e) => { toast(e.message); location.hash = "#/series"; return null; });
+  if (!d) return;
+  const s = d.serie;
+  const temps = s.lista;
+  const t = temps.find((x) => x.id === temporadaVista[id]) || temps[temps.length - 1];
+  if (t) temporadaVista[id] = t.id;
+  const eps = t ? t.episodios : [];
+  const gen = (s.generos || []).map((g) => d.generos.find((x) => x.id === g)?.nombre).filter(Boolean);
+  const totalEps = temps.reduce((a, x) => a + x.episodios.length, 0);
+  armazon("series", `
+    <a class="link" href="#/series" style="font-weight:600;color:var(--gris)">‹ Series</a>
+    <div class="persona">${posterDe(s, 44, 66)}
+      <div style="flex:1;min-width:200px"><h1>${esc(s.titulo)}</h1>
+        <div class="sub">Serie · ${esc(s.categoria || "Sin categoría")} · ${temps.length} ${temps.length === 1 ? "temporada" : "temporadas"} · ${totalEps} ${totalEps === 1 ? "episodio" : "episodios"}${s.ultimo_episodio ? ` · último agregado ${esc(cuando(s.ultimo_episodio))}` : ""}</div></div>
+      <label style="display:flex;align-items:center;gap:10px;font-weight:700">Activa <span class="switch"><input type="checkbox" id="activo" ${s.activo ? "checked" : ""}><span></span></span></label></div>
+    <div class="dos">
+      <div class="col" style="gap:14px">
+        <div class="temps" id="temps">${temps.map((x) => `<button type="button" class="temp ${t && x.id === t.id ? "on" : ""}" data-id="${esc(x.id)}" data-t="${esc(x.id)}"><span class="asa">${ico("grip", 14)}</span>${esc(x.nombre || `Temporada ${x.numero}`)}<i>· ${x.episodios.length}</i></button>`).join("")}
+          <button type="button" class="temp nueva" id="nuevaTemp">${ico("plus", 16)}Temporada</button></div>
+        ${t ? `<div class="card" style="gap:12px;padding:18px 20px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span style="display:flex;flex-direction:column;flex:1;min-width:180px"><b style="font-size:17px">${esc(t.nombre || `Temporada ${t.numero}`)}</b><small class="ayuda">${[t.anio, `${eps.length} ${eps.length === 1 ? "episodio" : "episodios"}`, `${eps.filter((e) => e.activo).length} activos`].filter(Boolean).join(" · ")}</small></span>
+            <span class="chips"><button type="button" class="mini" id="editarTemp">${ico("edit", 15)}Editar temporada</button><button type="button" class="mini" id="probarTemp" ${eps.length ? "" : "disabled"}>${ico("pulse", 15)}Probar temporada</button></span></div>
+          <div class="chips"><button type="button" class="btn" id="nuevoEp">${ico("plus", 17)}Agregar episodio</button><button type="button" class="btn sec" id="variosEps">${ico("list", 17)}Agregar varios</button></div></div>
+        ${eps.length ? `<div class="tabla eps" id="tablaEps"><div class="cab"><span></span><span>Nº</span><span></span><span>Episodio</span><span>Video</span><span>Activo</span><span></span></div>
+          ${eps.map((e) => `<div class="fila ${e.senal === "falla" ? "mala" : ""}" data-id="${esc(e.id)}">
+            <span class="asa" title="Arrastra para cambiar el orden">${ico("grip", 16)}</span><b class="num" style="font-size:14px;color:#4A5785">E${e.numero}</b>
+            <span class="mini-img" style="${e.imagen || s.fondo ? `background-image:url('${esc(e.imagen || s.fondo).replace(/'/g, "%27")}')` : ""}"></span>
+            <span class="nomc"><span><b class="${e.activo ? "" : "apagado"}">${esc(e.titulo || `Episodio ${e.numero}`)}</b><small>${esc([minutos(e.duracion), e.descripcion].filter(Boolean).join(" · ") || "—")}</small></span></span>
+            <span class="sen" data-sen="${esc(e.id)}">${pillVideo(e)}</span>
+            <label class="switch"><input type="checkbox" data-eact="${esc(e.id)}" ${e.activo ? "checked" : ""} aria-label="Activo: episodio ${e.numero}"><span></span></label>
+            <span class="accs"><button class="mini" type="button" data-ep="${esc(e.id)}" aria-label="Editar episodio ${e.numero}">${ico("edit", 15)}</button></span></div>`).join("")}</div>
+          <span class="nota">Arrastra episodios para cambiar su orden (se renumeran solos) o las temporadas para acomodarlas. Puedes agregar episodios cuando quieras: lo que cada quien lleva visto se queda.</span>`
+          : `<div class="card" style="align-items:flex-start"><b>Esta temporada todavía no tiene episodios</b><span class="sub" style="margin:0">Agrega uno, o varios de golpe pegando sus links.</span></div>`}`
+        : `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Agrega la primera temporada</b><span class="sub" style="margin:0">Luego le pones sus episodios con su link de video.</span><button type="button" class="btn" id="primeraTemp">${ico("plus", 17)}Nueva temporada</button></div>`}
+      </div>
+      <div class="col">
+        <div class="card" style="gap:12px"><div style="display:flex;align-items:center"><span class="t" style="flex:1">Datos de la serie</span><a class="mini" href="#/series/${esc(id)}/datos">${ico("edit", 15)}Editar</a></div>
+          <div style="display:flex;gap:10px">${posterDe(s, 64, 96)}${s.fondo ? `<span style="width:170px;height:96px;border-radius:10px;background:#0B1640 center/cover no-repeat url('${esc(s.fondo).replace(/'/g, "%27")}')"></span>` : ""}</div>
+          <span style="font-size:13.5px;color:#33406B;line-height:1.6"><b>${esc(anios(s) || "Sin año")}</b> · Categoría <b>${esc(s.categoria || "ninguna")}</b>${gen.length ? `<br>Géneros: ${esc(gen.join(", "))}` : ""}</span>
+          ${s.sinopsis ? `<span style="font-size:13px;color:#4A5785;line-height:1.5">${esc(s.sinopsis.length > 180 ? s.sinopsis.slice(0, 177) + "…" : s.sinopsis)}</span>` : `<span class="ayuda">Sin sinopsis.</span>`}</div>
+        <div class="card"><span class="t">Así se ve en la tele</span>${vistaTele({ fondo: s.fondo, portada: s.portada, titulo: s.titulo, meta: [anios(s), temps.length ? `${temps.length} ${temps.length === 1 ? "temporada" : "temporadas"}` : "", gen[0]].filter(Boolean).join(" · "), sinopsis: s.sinopsis, boton: temps[0]?.episodios[0] ? `Ver T${temps[0].numero} E${temps[0].episodios[0].numero}` : "Sin episodios" })}
+          <span class="ayuda">${s.activo ? (totalEps ? "Sale en Series y en «Series recién añadidas» cuando le agregas episodios." : "No sale en las teles hasta que tenga al menos un episodio activo.") : "Está apagada: no sale en las teles."}</span></div>
+        <div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar serie</button></div>
+      </div>
+    </div>`);
+  const recargar = () => vistaSerie(id);
+  $("#activo").onchange = (e) => pedir(`/admin/api/series/${id}`, "PATCH", { activo: e.target.checked }).then(() => { toast(e.target.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); recargar(); }, (er) => { e.target.checked = !e.target.checked; toast(er.message); });
+  for (const b of document.querySelectorAll("[data-t]")) b.onclick = () => { temporadaVista[id] = b.dataset.t; recargar(); };
+  const nuevaTemp = () => modalTemporada(s, null, recargar);
+  $("#nuevaTemp").onclick = nuevaTemp;
+  if ($("#primeraTemp")) $("#primeraTemp").onclick = nuevaTemp;
+  arrastrable($("#temps"), ".temp[data-id]", (ids) => pedir(`/admin/api/series/${id}/temporadas/orden`, "POST", { ids }).then(() => toast("Orden guardado"), (e) => toast(e.message)));
+  $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(s.titulo)}?</h2><p class="sub" style="margin:0">Se borran sus ${temps.length} ${temps.length === 1 ? "temporada" : "temporadas"} y ${totalEps} ${totalEps === 1 ? "episodio" : "episodios"}, con sus imágenes. Deja de salir en las teles y en el «Sigue viendo» de todos. Si solo quieres quitarla un tiempo, mejor apágala con el interruptor de Activa.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar serie</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = () => pedir(`/admin/api/series/${id}`, "DELETE").then(() => { cerrar(); toast(`${s.titulo} se eliminó`); location.hash = "#/series"; }, (e) => toast(e.message));
+  });
+  if (!t) return;
+  $("#editarTemp").onclick = () => modalTemporada(s, t, recargar);
+  $("#nuevoEp").onclick = () => modalEpisodio(s, t, null, recargar);
+  $("#variosEps").onclick = () => modalVariosEpisodios(s, t, recargar);
+  $("#probarTemp").onclick = async () => {
+    const b = $("#probarTemp"), ids = eps.map((e) => e.id);
+    b.disabled = true;
+    let malos = 0;
+    try {
+      for (let i = 0; i < ids.length; i += 6) {
+        b.innerHTML = `${ico("pulse", 15)}Probando ${Math.min(i + 6, ids.length)} de ${ids.length}…`;
+        const r = await pedir("/admin/api/episodios/probar", "POST", { ids: ids.slice(i, i + 6) });
+        malos += r.resultados.filter((x) => x.ok === false).length;
+        for (const x of r.resultados) { const el = document.querySelector(`[data-sen="${x.id}"]`); if (el) el.innerHTML = pillVideo({ senal: x.senal, senal_detalle: x.detalle }); }
+      }
+      toast(malos ? `${malos} ${malos === 1 ? "episodio no responde" : "episodios no responden"}` : "Todos los videos responden");
+      recargar();
+    } catch (e) { toast(e.message); b.disabled = false; }
+  };
+  if (!eps.length) return;
+  for (const b of document.querySelectorAll("[data-ep]")) b.onclick = () => modalEpisodio(s, t, eps.find((e) => e.id === b.dataset.ep), recargar);
+  for (const c of document.querySelectorAll("[data-eact]")) c.onchange = () =>
+    pedir(`/admin/api/episodios/${c.dataset.eact}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); recargar(); }, (e) => { c.checked = !c.checked; toast(e.message); });
+  arrastrable($("#tablaEps"), ".fila[data-id]", (ids) => pedir(`/admin/api/temporadas/${t.id}/episodios/orden`, "POST", { ids }).then(() => { toast("Orden guardado; los episodios se renumeraron"); recargar(); }, (e) => toast(e.message)));
+}
+
+function modalTemporada(s, t, alGuardar) {
+  const nueva = !t;
+  const sig = Math.max(0, ...s.lista.map((x) => x.numero)) + 1;
+  modal(`<h2>${nueva ? "Nueva temporada" : `Editar ${esc(t.nombre || `Temporada ${t.numero}`)}`}</h2>
+    <span class="sub" style="margin:-8px 0 0">${esc(s.titulo)} · tiene ${s.lista.length} ${s.lista.length === 1 ? "temporada" : "temporadas"}</span>
+    <div class="fila2" style="grid-template-columns:90px 1fr 100px">
+      <label class="campo">Número<input name="numero" inputmode="numeric" maxlength="3" value="${nueva ? sig : t.numero}"></label>
+      <label class="campo">Nombre (opcional)<input name="nombre" maxlength="80" value="${esc(nueva ? "" : t.nombre)}" placeholder="Temporada ${nueva ? sig : t.numero}"></label>
+      <label class="campo">Año<input name="anio" inputmode="numeric" maxlength="4" value="${esc(nueva ? "" : t.anio ?? "")}" placeholder="${new Date().getFullYear()}"></label></div>
+    <span class="ayuda" style="margin-top:-8px">Si dejas el nombre vacío, la tele dice «Temporada ${nueva ? sig : t.numero}».</span>
+    <div class="error" role="alert"></div>
+    <div class="acciones">${nueva ? "" : `<button class="btn mal chico" data-bor style="margin-right:auto">${ico("trash", 16)}Eliminar temporada</button>`}<button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>${nueva ? "Crear y agregar episodios" : "Guardar"}</button></div>`, (v, cerrar) => {
+    v.querySelector(".modal").style.width = "min(560px,100%)";
+    v.querySelector("[data-no]").onclick = cerrar;
+    const val = (n) => v.querySelector(`[name=${n}]`).value.trim();
+    v.querySelector("[data-si]").onclick = async () => {
+      const datos = { numero: val("numero"), nombre: val("nombre"), anio: val("anio") || null };
+      try {
+        if (nueva) { const r = await pedir(`/admin/api/series/${s.id}/temporadas`, "POST", datos); temporadaVista[s.id] = r.id; }
+        else await pedir(`/admin/api/temporadas/${t.id}`, "PATCH", datos);
+        cerrar(); toast(nueva ? "Temporada creada" : "Temporada guardada"); alGuardar();
+      } catch (e) { v.querySelector(".error").textContent = e.message; }
+    };
+    if (!nueva) v.querySelector("[data-bor]").onclick = () => {
+      cerrar();
+      modal(`<h2>¿Eliminar ${esc(t.nombre || `la temporada ${t.numero}`)}?</h2><p class="sub" style="margin:0">Se borran sus ${t.episodios.length} ${t.episodios.length === 1 ? "episodio" : "episodios"} y sus imágenes. La serie y sus otras temporadas se quedan.</p>
+        <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v2, c2) => {
+        v2.querySelector("[data-no]").onclick = c2;
+        v2.querySelector("[data-si]").onclick = () => pedir(`/admin/api/temporadas/${t.id}`, "DELETE").then(() => { c2(); delete temporadaVista[s.id]; toast("Temporada eliminada"); alGuardar(); }, (e) => toast(e.message));
+      });
+    };
+  });
+}
+
+function modalEpisodio(s, t, e, alGuardar) {
+  const nuevo = !e;
+  const sig = Math.max(0, ...t.episodios.map((x) => x.numero)) + 1;
+  const st = { senal: e?.senal || "sin_revisar", detalle: e?.senal_detalle || "", revisado: e?.revisado || null };
+  modal(`<div><h2>${nuevo ? "Nuevo episodio" : `Episodio ${e.numero}`}</h2><span class="sub">${esc(s.titulo)}</span></div>
+    <div class="fila2" style="grid-template-columns:170px 100px 110px">
+      <label class="campo">Temporada<select name="temporada">${s.lista.map((x) => `<option value="${esc(x.id)}" ${x.id === t.id ? "selected" : ""}>${esc(x.nombre || `Temporada ${x.numero}`)}</option>`).join("")}</select></label>
+      <label class="campo">Número<input name="numero" inputmode="numeric" maxlength="4" value="${nuevo ? sig : e.numero}">${nuevo ? `<span class="ayuda">El siguiente libre</span>` : ""}</label>
+      <label class="campo">Duración<input name="duracion" inputmode="numeric" maxlength="4" value="${esc(e?.duracion ?? "")}" placeholder="min"></label></div>
+    <label class="campo">Título<input name="titulo" maxlength="150" value="${esc(e?.titulo || "")}" placeholder="Episodio ${nuevo ? sig : e.numero}"></label>
+    <label class="campo">Descripción<textarea class="nota" name="descripcion" maxlength="1000" style="min-height:66px;font-weight:400;color:var(--tinta);font-size:14px">${esc(e?.descripcion || "")}</textarea></label>
+    <div style="display:flex;flex-direction:column;gap:8px"><span class="tcampo">Imagen (opcional)</span><div id="campoEpImg"></div><span class="ayuda">Si no pones una, la tele usa el fondo de la serie.</span></div>
+    <label class="campo">Video (link autorizado)<span style="display:flex;gap:8px"><input name="video" inputmode="url" value="${esc(e?.video || "")}" autocomplete="off" spellcheck="false" placeholder="https://…/episodio.mp4"><button type="button" class="btn sec chico" data-probar style="height:46px">${ico("pulse", 16)}Probar</button></span></label>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:-6px"><span id="resEp" style="display:flex;align-items:center;gap:10px;flex:1;min-width:200px"></span>
+      <label style="display:flex;align-items:center;gap:8px;font-weight:700">Activo <span class="switch"><input type="checkbox" name="activo" ${!e || e.activo ? "checked" : ""}><span></span></span></label></div>
+    <div class="error" role="alert"></div>
+    <div class="acciones">${nuevo ? "" : `<button class="btn mal chico" data-bor style="margin-right:auto">${ico("trash", 16)}Eliminar</button>`}<button class="btn sec" data-no>Cancelar</button>${nuevo ? `<button class="btn sec" data-otro>Guardar y agregar otro</button>` : ""}<button class="btn" data-si>Guardar</button></div>`, (v, cerrar) => {
+    v.querySelector(".modal").style.width = "min(640px,100%)";
+    v.querySelector(".modal").style.maxHeight = "calc(100vh - 40px)";
+    v.querySelector(".modal").style.overflow = "auto";
+    const img = campoImagen(v.querySelector("#campoEpImg"), { forma: "imagen", valor: e?.imagen || "", info: e?.imagen_img });
+    const q = (n) => v.querySelector(`[name=${n}]`);
+    const pintarRes = () => { v.querySelector("#resEp").innerHTML = st.senal === "sin_revisar" && !st.detalle ? `<span class="ayuda">Todavía no se prueba este video.</span>` : `${pillVideo({ senal: st.senal, senal_detalle: st.detalle })}<span class="ayuda">${esc(st.detalle)}</span>`; };
+    pintarRes();
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-probar]").onclick = async (ev) => {
+      const b = ev.currentTarget;
+      b.disabled = true; b.innerHTML = `${ico("pulse", 16)}Probando…`;
+      try { const r = await pedir("/admin/api/vod/probar-url", "POST", { url: q("video").value, tipo: "episodio", id: e?.id || null }); Object.assign(st, { senal: r.senal, detalle: r.detalle, revisado: r.revisado }); pintarRes(); } catch (er) { toast(er.message); }
+      b.disabled = false; b.innerHTML = `${ico("pulse", 16)}Probar`;
+    };
+    const guardar = async (otro) => {
+      v.querySelector(".error").textContent = "";
+      const datos = { numero: q("numero").value.trim(), titulo: q("titulo").value, descripcion: q("descripcion").value, duracion: q("duracion").value.trim() || null, video: q("video").value.trim(), activo: q("activo").checked };
+      if (img.dato() !== undefined) datos.imagen = img.dato();
+      if (!/^https?:\/\/\S+$/i.test(datos.video)) { v.querySelector(".error").textContent = "El video debe ser un link que empiece con http:// o https://."; q("video").focus(); return; }
+      const tid = q("temporada").value;
+      try {
+        let eid = e?.id;
+        if (nuevo) eid = (await pedir(`/admin/api/temporadas/${tid}/episodios`, "POST", datos)).id;
+        else await pedir(`/admin/api/episodios/${eid}`, "PATCH", { ...datos, temporada_id: tid });
+        await img.subir(`/admin/api/vod/imagen/episodio/${eid}/imagen`);
+        temporadaVista[s.id] = tid;
+        cerrar(); toast(nuevo ? "Episodio agregado" : "Episodio guardado");
+        if (otro) {
+          const d = await pedir(`/admin/api/series/${s.id}`);
+          const t2 = d.serie.lista.find((x) => x.id === tid);
+          alGuardar();
+          if (t2) modalEpisodio(d.serie, t2, null, alGuardar);
+        } else alGuardar();
+      } catch (er) { if (er.message !== "sesión") v.querySelector(".error").textContent = er.message; }
+    };
+    v.querySelector("[data-si]").onclick = () => guardar(false);
+    if (nuevo) v.querySelector("[data-otro]").onclick = () => guardar(true);
+    else v.querySelector("[data-bor]").onclick = () => pedir(`/admin/api/episodios/${e.id}`, "DELETE").then(() => { cerrar(); toast(`Episodio ${e.numero} eliminado`); alGuardar(); }, (er) => toast(er.message));
+  });
+}
+
+/** Un link por renglón ("Título | link" o solo el link): el número sale del nombre del archivo o sigue después del último. */
+function modalVariosEpisodios(s, t, alGuardar) {
+  let filas = [];
+  const videosSerie = new Set(s.lista.flatMap((x) => x.episodios.map((e) => e.video)));
+  modal(`<div><h2>Agregar varios episodios</h2><span class="sub">${esc(s.titulo)} · ${esc(t.nombre || `Temporada ${t.numero}`)}</span></div>
+    <label class="campo">Pega un link por renglón (puedes poner «Título | link»)<textarea class="nota" name="t" style="min-height:120px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--tinta)" placeholder="Cumpleaños de Licha | https://…/serie-s03e13.mp4"></textarea>
+      <span class="ayuda">El número sale del nombre del archivo (S03E13, 3x13…); si no lo trae, siguen después del último.</span></label>
+    <div id="previaEps"></div>
+    <div class="error" role="alert"></div>
+    <div class="acciones"><span class="ayuda" style="margin-right:auto;align-self:center">Se prueban sus videos al guardar.</span><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si disabled>Agregar episodios</button></div>`, (v, cerrar) => {
+    v.querySelector(".modal").style.width = "min(760px,100%)";
+    v.querySelector("[data-no]").onclick = cerrar;
+    const leer = () => {
+      const usados = new Set(t.episodios.map((e) => e.numero));
+      let sig = Math.max(0, ...t.episodios.map((e) => e.numero)) + 1;
+      filas = v.querySelector("textarea").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+        const [a, b] = l.includes("|") ? l.split("|").map((x) => x.trim()) : ["", l];
+        const archivo = decodeURIComponent((b.split("?")[0].split("/").pop() || "")).replace(/\.[a-z0-9]{2,4}$/i, "");
+        const ep = episodioDe(a) || episodioDe(archivo.replace(/[._]+/g, " "));
+        let numero = ep && ep.temporada === t.numero ? ep.numero : null;
+        if (numero === null) { while (usados.has(sig)) sig++; numero = sig++; }
+        const ok = /^https?:\/\/\S+$/i.test(b);
+        const estado = !ok ? "malo" : usados.has(numero) || videosSerie.has(b) ? "ya" : "nuevo";
+        if (estado === "nuevo") usados.add(numero);
+        return { numero, titulo: a || (ep?.titulo || ""), video: b, estado };
+      });
+      const nuevos = filas.filter((x) => x.estado === "nuevo").length;
+      v.querySelector("#previaEps").innerHTML = filas.length ? `<div class="tabla" style="border-radius:14px">${filas.map((x) => `<div class="fila" style="cursor:default;grid-template-columns:44px minmax(0,1fr) 190px 110px;padding:9px 14px;font-size:13.5px;${x.estado === "ya" ? "background:#FFFBF0" : ""}">
+        <b>E${x.numero}</b><span>${esc(x.titulo || `Episodio ${x.numero}`)}</span><small>${esc(x.video.split("/").pop() || x.video)}</small>
+        <span class="pill ${x.estado === "nuevo" ? "ok" : x.estado === "ya" ? "warn" : "mal"}">${x.estado === "nuevo" ? "Nuevo" : x.estado === "ya" ? "Ya existe: se omite" : "Sin link"}</span></div>`).join("")}</div>` : "";
+      const b = v.querySelector("[data-si]");
+      b.disabled = !nuevos;
+      b.textContent = nuevos ? `Agregar ${nuevos} ${nuevos === 1 ? "episodio" : "episodios"}` : "Agregar episodios";
+    };
+    v.querySelector("textarea").addEventListener("input", leer);
+    v.querySelector("[data-si]").onclick = async (ev) => {
+      const b = ev.currentTarget, nuevos = filas.filter((x) => x.estado === "nuevo");
+      b.disabled = true;
+      try {
+        const ids = [];
+        for (let i = 0; i < nuevos.length; i += 40) {
+          b.textContent = `Guardando ${Math.min(i + 40, nuevos.length)} de ${nuevos.length}…`;
+          const r = await pedir(`/admin/api/temporadas/${t.id}/episodios`, "POST", { episodios: nuevos.slice(i, i + 40).map(({ numero, titulo, video }) => ({ numero, titulo, video })) });
+          ids.push(...r.resultados.filter((x) => x.id).map((x) => x.id));
+        }
+        for (let i = 0; i < ids.length; i += 6) {
+          b.textContent = `Probando videos ${Math.min(i + 6, ids.length)} de ${ids.length}…`;
+          await pedir("/admin/api/episodios/probar", "POST", { ids: ids.slice(i, i + 6) }).catch(() => {});
+        }
+        cerrar(); toast(`${ids.length} ${ids.length === 1 ? "episodio agregado" : "episodios agregados"}`); alGuardar();
+      } catch (er) { v.querySelector(".error").textContent = er.message; b.disabled = false; }
+    };
+  });
+}
+
+const PLANTILLA_SERIES = "serie,anio,categoria,generos,sinopsis,portada,fondo,temporada,episodio,titulo,descripcion,duracion,imagen,video\r\nBarrio Norte,2023,Drama,\"Drama, Comedia\",\"Mateo regresa al barrio donde creció.\",https://…/portada.jpg,https://…/fondo.jpg,1,1,El regreso,\"Mateo vuelve después de cinco años.\",48,,https://…/barrio-norte-s01e01.mp4\r\n";
+
+async function vistaImportarSeries() {
+  const d = await pedir("/admin/api/series");
+  const st = { grupos: [] };
+  armazon("series", `
+    <a class="link" href="#/series" style="font-weight:600;color:var(--gris)">‹ Series</a>
+    <h1>Importar series y episodios</h1>
+    <div class="card" style="gap:14px">
+      <div class="chips" style="align-items:center"><button type="button" class="chip on" data-f="archivo">Subir archivo (.m3u o .csv)</button><button type="button" class="chip" data-f="link">Desde un link</button>
+        <button type="button" class="link" id="plantilla" style="margin-left:auto;display:flex;align-items:center;gap:6px">${ico("download", 16)}Plantilla para Excel o Sheets</button></div>
+      <div data-p="archivo"><label class="soltar">${ico("upload", 18)}<span>Elige un archivo .m3u o .csv. Los episodios se agrupan por serie y temporada con su nombre (S01E05, 1x05, «Temporada 1 Capítulo 5»).</span><input type="file" id="arch" accept=".m3u,.m3u8,.csv,.txt,text/csv"></label></div>
+      <form data-p="link" id="fLink" hidden style="display:flex;gap:10px;align-items:flex-end"><label class="campo" style="flex:1">Link de la lista M3U<input name="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/series.m3u"></label><button class="btn" style="height:46px">Ver qué trae</button></form>
+      <div class="fila2" style="grid-template-columns:1fr 260px">
+        <label class="campo">Origen y autorización (para todas)<select id="origen">${ORIGENES_VOD.map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select></label>
+        <label class="campo">Si no trae categoría, ponerlas en<select id="catDef">${d.categorias.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join("")}<option value="">Sin categoría</option></select></label></div>
+    </div>
+    <div id="previa"></div>`);
+  for (const b of document.querySelectorAll("[data-f]")) b.onclick = () => {
+    for (const o of document.querySelectorAll("[data-f]")) o.classList.toggle("on", o === b);
+    for (const p of document.querySelectorAll("[data-p]")) p.hidden = p.dataset.p !== b.dataset.f;
+  };
+  $("#plantilla").onclick = () => bajarArchivo("plantilla-series-fitotv.csv", PLANTILLA_SERIES);
+  const catPorNombre = (n) => {
+    const g = plano(n || "");
+    if (!g) return $("#catDef").value;
+    return (d.categorias.find((c) => plano(c.nombre) === g) || d.categorias.find((c) => g.includes(plano(c.nombre)) || plano(c.nombre).includes(g)))?.id ?? $("#catDef").value;
+  };
+  const sinAnio = (t) => plano(tituloYAnio(t).titulo);
+  const armar = async (eps, sueltos) => {
+    const porSerie = new Map();
+    for (const e of eps) {
+      const k = plano(e.serie);
+      if (!porSerie.has(k)) porSerie.set(k, { titulo: e.serie, datos: e.datos || {}, eps: [] });
+      porSerie.get(k).eps.push(e);
+    }
+    st.sueltos = sueltos;
+    st.grupos = [];
+    for (const g of porSerie.values()) {
+      const igual = d.series.find((s) => plano(s.titulo) === plano(g.titulo));
+      const parecida = !igual && d.series.find((s) => sinAnio(s.titulo) === sinAnio(g.titulo) || (sinAnio(g.titulo).length > 4 && (sinAnio(s.titulo).startsWith(sinAnio(g.titulo)) || sinAnio(g.titulo).startsWith(sinAnio(s.titulo)))));
+      const base = igual || parecida;
+      let ya = [];
+      if (base) ya = (await pedir(`/admin/api/series/${base.id}`)).serie.lista.flatMap((t) => t.episodios.map((e) => ({ t: t.numero, n: e.numero, video: e.video })));
+      const vistos = new Set();
+      for (const e of g.eps) {
+        const mismo = ya.find((y) => y.video === e.video || (y.t === e.temporada && y.n === e.numero));
+        const k = `${e.temporada}x${e.numero}`;
+        e.estado = !/^https?:\/\/\S+$/i.test(e.video) ? "m" : mismo ? (mismo.video === e.video ? "y" : "d") : vistos.has(k) ? "y" : "n";
+        vistos.add(k);
+      }
+      g.eps.sort((a, b) => a.temporada - b.temporada || a.numero - b.numero);
+      st.grupos.push({ ...g, igual, parecida, marcada: g.eps.some((e) => e.estado === "n"), accion: igual ? "unir" : parecida ? "unir" : "nueva", categoria_id: catPorNombre(g.datos.categoria) });
+    }
+    pintarPrevia();
+  };
+  const chip = (e) => `<span class="ep-chip ${e.estado === "m" ? "d" : e.estado}" title="${e.estado === "n" ? "Nuevo" : e.estado === "y" ? "Ya lo tienes" : e.estado === "d" ? "Ese número ya existe con otro video: se omite" : "Sin link de video"}">E${e.numero}</span>`;
+  const pintarPrevia = () => {
+    const gs = st.grupos;
+    if (!gs.length) { $("#previa").innerHTML = `<div class="card"><b>No encontré episodios en eso.</b><span class="sub" style="margin:0">Cada episodio necesita su serie, temporada y número (en el nombre como S01E05, o en las columnas de la plantilla).</span></div>`; return; }
+    const tot = (k) => gs.reduce((a, g) => a + g.eps.filter((e) => e.estado === k).length, 0);
+    const aImportar = gs.filter((g) => g.marcada).reduce((a, g) => a + g.eps.filter((e) => e.estado === "n").length, 0);
+    $("#previa").innerHTML = `<div class="top" style="align-items:center"><div><b style="font-size:16px">Encontré ${gs.length} ${gs.length === 1 ? "serie" : "series"} · ${gs.reduce((a, g) => a + g.eps.length, 0)} episodios</b>
+        <span class="sub" style="display:inline;margin-left:10px">${[[tot("n"), "nuevos"], [tot("y"), "ya los tienes (no se importan)"], [tot("d"), "chocan con otro video"], [st.sueltos, "no parecen episodios"]].filter(([k]) => k).map(([k, t]) => `${k} ${t}`).join(" · ")}</span></div></div>
+      <div class="tabla"><div style="display:flex;gap:16px;padding:11px 18px;background:#FAFBFE;font-size:12.5px;font-weight:700;color:#4A5785;flex-wrap:wrap"><span><span class="ep-chip n">E</span> Nuevo</span><span><span class="ep-chip y">E</span> Ya lo tienes</span><span><span class="ep-chip d">E</span> Mismo número, otro video (se omite)</span></div>
+        ${gs.map((g, i) => {
+          const temps = [...new Set(g.eps.map((e) => e.temporada))];
+          const estado = g.igual ? [`Ya la tienes: se agregan ${g.eps.filter((e) => e.estado === "n").length}`, "ok"] : g.parecida && g.accion === "unir" ? [`Posible duplicado de ${g.parecida.titulo}`, "warn"] : ["Serie nueva", "ok"];
+          return `<div class="imp-serie ${g.parecida ? "parecida" : ""}"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <input type="checkbox" data-m="${i}" ${g.marcada ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--azul)" aria-label="Importar ${esc(g.titulo)}">
+            ${posterDe({ titulo: g.titulo, portada: g.datos.portada }, 30, 45)}
+            <span style="flex:1;min-width:180px"><b style="font-size:14.5px">${esc(g.titulo)}</b><small class="ayuda" style="display:block">${g.eps.length} ${g.eps.length === 1 ? "episodio" : "episodios"}${g.parecida ? " · se parece a una que ya tienes" : ""}</small></span>
+            ${g.igual ? "" : `<select data-c="${i}" style="height:34px;border-radius:10px;border:1px solid #D6DDF2;padding:0 8px;font-size:13px" aria-label="Categoría de ${esc(g.titulo)}">${d.categorias.map((c) => `<option value="${esc(c.id)}" ${c.id === g.categoria_id ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}<option value="">Sin categoría</option></select>`}
+            <span class="pill ${estado[1]}">${esc(estado[0])}</span>
+            ${g.parecida ? `<select data-a="${i}" style="height:34px;border-radius:10px;border:1px solid #D6DDF2;padding:0 8px;font-size:13px"><option value="unir" ${g.accion === "unir" ? "selected" : ""}>Unir con ${esc(g.parecida.titulo)}</option><option value="nueva" ${g.accion === "nueva" ? "selected" : ""}>Crear como serie aparte</option></select>` : ""}</div>
+            ${temps.map((n) => `<div class="imp-eps"><b>Temporada ${n}</b><span style="display:flex;gap:5px;flex-wrap:wrap">${g.eps.filter((e) => e.temporada === n).map(chip).join("")}</span></div>`).join("")}</div>`;
+        }).join("")}</div>
+      <div class="top" style="justify-content:flex-end;align-items:center"><span class="nota" style="flex:1;min-width:240px">Duplicados: misma serie (título parecido), mismo número de temporada y episodio, o el mismo link de video.</span>
+        <button class="btn sec" id="cancelar" type="button">Cancelar</button><button class="btn" id="importar" type="button" ${aImportar ? "" : "disabled"}>Importar ${aImportar} ${aImportar === 1 ? "episodio" : "episodios"}</button></div>`;
+    for (const c of document.querySelectorAll("[data-m]")) c.onchange = () => { st.grupos[c.dataset.m].marcada = c.checked; pintarPrevia(); };
+    for (const c of document.querySelectorAll("[data-c]")) c.onchange = () => { st.grupos[c.dataset.c].categoria_id = c.value; };
+    for (const c of document.querySelectorAll("[data-a]")) c.onchange = async () => {
+      const g = st.grupos[c.dataset.a];
+      g.accion = c.value;
+      // Como serie aparte, ninguno de sus episodios está repetido.
+      if (g.accion === "nueva") {
+        for (const e of g.eps) if (e.estado !== "m") e.estado = "n";
+        pintarPrevia();
+      } else await armar(st.grupos.flatMap((x) => x.eps), st.sueltos);
+    };
+    $("#cancelar").onclick = () => { location.hash = "#/series"; };
+    $("#importar").onclick = importar;
+  };
+  const importar = async () => {
+    const b = $("#importar");
+    b.disabled = true;
+    let hechos = 0, series = 0;
+    try {
+      for (const g of st.grupos.filter((x) => x.marcada)) {
+        const nuevos = g.eps.filter((e) => e.estado === "n");
+        if (!nuevos.length) continue;
+        let serieId = g.accion === "unir" ? (g.igual || g.parecida)?.id : null;
+        for (let i = 0; i < nuevos.length; i += 40) {
+          b.textContent = `Importando ${g.titulo}: ${Math.min(i + 40, nuevos.length)} de ${nuevos.length}…`;
+          const r = await pedir("/admin/api/series/lote", "POST", {
+            origen: $("#origen").value, origen_nota: "",
+            ...(serieId ? { serie_id: serieId } : { serie: { titulo: g.titulo, anio: Number(g.datos.anio) || null, categoria_id: g.categoria_id || null, generos: g.datos.generos || [], sinopsis: g.datos.sinopsis || "", portada: g.datos.portada || "", fondo: g.datos.fondo || "" } }),
+            episodios: nuevos.slice(i, i + 40).map((e) => ({ temporada: e.temporada, numero: e.numero, titulo: e.titulo || "", descripcion: e.descripcion || "", duracion: Number(e.duracion) || null, imagen: e.imagen || "", video: e.video })),
+          });
+          if (!serieId) series++;
+          serieId = r.serie_id;
+          hechos += r.resultados.filter((x) => x.id).length;
+        }
+      }
+      toast(`Listo: ${hechos} ${hechos === 1 ? "episodio importado" : "episodios importados"}${series ? ` en ${series} ${series === 1 ? "serie nueva" : "series nuevas"}` : ""}`);
+      location.hash = "#/series";
+    } catch (e) { toast(e.message); b.disabled = false; pintarPrevia(); }
+  };
+  const desdeTexto = (txt, nombre = "") => {
+    if (/#EXTINF/i.test(txt)) {
+      const todos = leerM3U(txt);
+      const eps = [];
+      for (const x of todos) {
+        const ep = episodioDe(x.nombre);
+        if (ep) eps.push({ serie: ep.serie, temporada: ep.temporada, numero: ep.numero, titulo: ep.titulo, video: x.url, imagen: x.logo || "", datos: { categoria: x.grupo } });
+      }
+      return armar(eps, todos.length - eps.length);
+    }
+    if (/\.csv$/i.test(nombre) || /^﻿?[^\n]*serie[^\n]*(video|url|link)/i.test(txt)) {
+      const filas = leerCSV(txt);
+      const eps = [];
+      let sueltos = 0;
+      for (const r of filas) {
+        const serie = r.serie || r.series || r.show || "";
+        const temporada = Number(r.temporada || r.season), numero = Number(r.episodio || r.capitulo || r.episode);
+        const ep = (!serie || !numero) && episodioDe(r.titulo || "");
+        if ((serie && numero) || ep) eps.push({
+          serie: serie || ep.serie, temporada: Number.isFinite(temporada) && r.temporada !== "" ? temporada : ep?.temporada ?? 1, numero: numero || ep.numero, titulo: (serie && numero) ? r.titulo || "" : ep.titulo,
+          descripcion: r.descripcion || "", duracion: r.duracion || "", imagen: r.imagen || "", video: r.video || r.url || r.link || "",
+          datos: { anio: r.anio || r.ano || "", categoria: r.categoria || "", generos: (r.generos || r.genero || "").split(/[,/|]/).map((g) => g.trim()).filter(Boolean), sinopsis: r.sinopsis || "", portada: r.portada || "", fondo: r.fondo || "" },
+        });
+        else sueltos++;
+      }
+      return armar(eps, sueltos);
+    }
+    toast("Ese archivo no parece un M3U ni un CSV.");
+  };
+  $("#arch").onchange = async (e) => {
+    const a = e.target.files[0];
+    if (!a) return;
+    if (a.size > 5e6) { toast("El archivo es demasiado grande (máximo 5 MB)."); return; }
+    desdeTexto(await a.text(), a.name);
+  };
+  $("#fLink").onsubmit = async (e) => {
+    e.preventDefault();
+    try { const r = await pedir("/admin/api/canales/leer", "POST", { url: e.target.url.value }); desdeTexto(r.texto); } catch (er) { toast(er.message); }
+  };
+}
+
 async function ruta() {
   const h = location.hash.replace(/^#\/?/, "") || "usuarios";
-  const [s, id] = h.split("/");
+  const [s, id, sub] = h.split("/");
   try {
     if (s === "usuarios" && id === "nuevo") await vistaNuevo();
     else if (s === "usuarios" && id) await vistaUsuario(id);
@@ -1315,6 +2543,13 @@ async function ruta() {
     else if (s === "canales" && id?.startsWith("importar")) await vistaImportar();
     else if (s === "canales" && id) await vistaCanal(id);
     else if (s === "canales") await vistaCanales();
+    else if (s === "peliculas" && id === "importar") await vistaImportarPeliculas();
+    else if (s === "peliculas" && id) await vistaPelicula(id);
+    else if (s === "peliculas") await vistaPeliculas();
+    else if (s === "series" && id === "importar") await vistaImportarSeries();
+    else if (s === "series" && (id === "nueva" || sub === "datos")) await vistaSerieDatos(id);
+    else if (s === "series" && id) await vistaSerie(id);
+    else if (s === "series") await vistaSeries();
     else if (s === "vigencias") await vistaVigencias();
     else if (s === "avisos") await vistaAvisos();
     else await vistaUsuarios();
