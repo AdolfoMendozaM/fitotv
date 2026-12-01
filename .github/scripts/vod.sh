@@ -95,11 +95,35 @@ menu 5; shot V05-series
 note "Series: $(texts)"
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 5; shot V06-ficha-serie
 note "Ficha serie: $(texts)"
+
+# ---------------------------------------------------------------- Mi lista: el último botón de la ficha
+for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
+key KEYCODE_DPAD_CENTER; sleep 1; shot V06b-serie-en-mi-lista
+note "Serie a Mi lista: $(texts)"
+if screen_has "En Mi lista"; then note "OK: la serie quedó en Mi lista"; else note "FALTA: la serie no cambió a «En Mi lista»"; fi
 key KEYCODE_BACK; sleep 2
 
-# ---------------------------------------------------------------- Inicio: «Sigue viendo» y recién añadidas
+menu 4; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4
+for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
+key KEYCODE_DPAD_CENTER; sleep 1; shot V06c-pelicula-en-mi-lista
+note "Película a Mi lista: $(texts)"
+key KEYCODE_DPAD_CENTER; sleep 1; shot V06d-pelicula-quitada
+note "Película quitada: $(texts)"
+if screen_has "Se quitó de la lista"; then note "OK: el mismo botón la quita"; else note "FALTA: no se quitó con el mismo botón"; fi
+sleep 3; key KEYCODE_DPAD_CENTER; sleep 3
+key KEYCODE_BACK; sleep 2
+
+# ---------------------------------------------------------------- Inicio: «Sigue viendo», «Mi lista» y recién añadidas
 menu 1; sleep 6; shot V07-inicio-sigue-viendo
 note "Inicio después de ver: $(texts)"
+key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 3; shot V07b-inicio-mi-lista
+note "Inicio con Mi lista: $(texts)"
+if screen_has "títulos guardados"; then note "OK: la fila Mi lista sale en Inicio"; else note "FALTA: no salió la fila Mi lista"; fi
+
+# Mi lista se guarda en la cuenta (para las demás teles): se sube unos segundos después de cambiar.
+sleep 14
+GUARDADA=$(cd portal && npx wrangler d1 execute fitotv --local --json --command "SELECT datos FROM perfil_datos" 2>/dev/null | grep -o 'miLista[^]]*' | grep -o 'channelId' | wc -l)
+note "Mi lista en la cuenta: $GUARDADA títulos"
 
 # ---------------------------------------------------------------- una película nueva llega sola (al volver a la app)
 note "Nueva: $(admin POST /admin/api/peliculas "{\"titulo\":\"Película Recién Subida\",\"anio\":2026,\"categoria_id\":\"estrenos\",\"video\":\"$V/movie/u/p/100009.mkv\"}")"

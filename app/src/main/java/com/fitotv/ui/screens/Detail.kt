@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -166,6 +167,17 @@ fun DetailScreen(vm: AppViewModel, id: String) {
         vm.play(ep, zapFor(ep), fromStart = fromStart)
     }
 
+    // El aviso de «Mi lista» (arriba a la derecha, unos segundos).
+    var aviso by remember { mutableStateOf("") }
+    var avisoN by remember { mutableIntStateOf(0) }
+    var avisoVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(avisoN) {
+        if (avisoN == 0) return@LaunchedEffect
+        avisoVisible = true
+        delay(2_600)
+        avisoVisible = false
+    }
+
     val main = remember { FocusRequester() }
     LaunchedEffect(target != null) {
         delay(120)
@@ -207,7 +219,8 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 }
             }
             Gap(h = 2.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Con «Desde el inicio» y «Mi lista» pueden ser tres botones: la fila puede pasar del ancho del texto.
+            Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val epLabel = target?.takeIf { item.isShow }?.let { "T${it.season.coerceAtLeast(1)} E${it.episode.coerceAtLeast(1)}" }
                 when {
                     target == null && item.isShow -> BigButton(if (infoError) "Intentar otra vez" else "Cargando capítulos…", null, Icons.REFRESH, null, true, main) {
@@ -226,8 +239,23 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         BigButton("Desde el inicio", null, Icons.RESTART, null, false, null) { watch(true) }
                     }
                 }
+                // Mi lista: el mismo botón la agrega y la quita.
+                val guardada = vm.enMiLista(item, vm.profileData(d))
+                BigButton(if (guardada) "En Mi lista" else "Mi lista", null, if (guardada) Icons.CHECK else Icons.PLUS, null, false, null) {
+                    val quedo = vm.toggleMiLista(item)
+                    val quien = vm.profile(d)?.name?.takeIf { it.isNotBlank() }
+                    aviso = when {
+                        quedo && quien != null -> "Agregada a la lista de $quien"
+                        quedo -> "Agregada a Mi lista"
+                        quien != null -> "Se quitó de la lista de $quien"
+                        else -> "Se quitó de Mi lista"
+                    }
+                    avisoN += 1
+                }
             }
         }
+
+        MiListaAviso(aviso, avisoN > 0 && avisoVisible, Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 36.dp))
 
         Column(
             Modifier
@@ -303,6 +331,28 @@ private fun BigButton(label: String, sub: String?, icon: String, progress: Float
                 }
             }
         }
+    }
+}
+
+/** «Agregada a la lista de Ana»: una pastilla clara con su palomita, que se desvanece sola. */
+@Composable
+private fun MiListaAviso(text: String, visible: Boolean, modifier: Modifier) {
+    val motion = LocalMotion.current
+    val a by animateFloatAsState(if (visible) 1f else 0f, tween(if (motion) 260 else 0), label = "aviso")
+    if (a == 0f || text.isEmpty()) return
+    Row(
+        modifier
+            .graphicsLayer { alpha = a; translationY = (1f - a) * -12f }
+            .height(44.dp)
+            .background(Color(0xFFF5F7FF), RoundedCornerShape(22.dp))
+            .padding(start = 10.dp, end = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(26.dp).background(Fc.Menta, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+            Ico(Icons.CHECK, 16.dp, Fc.Noche, stroke = 2.6f)
+        }
+        T(text, size = 15.sp, weight = FontWeight.ExtraBold, color = Fc.Noche)
     }
 }
 

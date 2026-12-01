@@ -153,10 +153,21 @@ data class RecentItem(
     val snapshot: Channel? = null,
 )
 
+/** Una película o serie guardada en «Mi lista» (las del portal van con [CatalogoFito.LISTA]). */
+@Serializable
+data class MiListaItem(
+    val channelId: String,
+    val listId: String,
+    val kind: ContentKind,
+    val at: Long,
+)
+
 @Serializable
 data class ProfileData(
     val recents: List<RecentItem> = emptyList(),
     val favorites: List<String> = emptyList(),
+    /** «Mi lista»: lo que el perfil guardó para ver después, lo más nuevo primero. */
+    val miLista: List<MiListaItem> = emptyList(),
     /** Último grupo elegido en cada lista. */
     val lastGroup: Map<String, String> = emptyMap(),
     /** Cuándo cambió por última vez (versión de lanzamiento: gana el cambio más nuevo entre teles). */

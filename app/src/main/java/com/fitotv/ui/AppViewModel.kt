@@ -1249,6 +1249,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ----- Mi lista -----
+
+    /** La lista a la que pertenece una película o serie (las del portal no dependen de la lista abierta). */
+    private fun listaDe(ch: Channel): String? =
+        if (com.fitotv.data.CatalogoFito.esDelCatalogo(ch)) com.fitotv.data.CatalogoFito.LISTA else activeList()?.id
+
+    fun enMiLista(ch: Channel, pd: ProfileData = profileData()): Boolean {
+        val listId = listaDe(ch) ?: return false
+        return pd.miLista.any { it.channelId == ch.id && it.listId == listId }
+    }
+
+    /** Agrega o quita de «Mi lista». Devuelve true si quedó guardada. */
+    fun toggleMiLista(ch: Channel): Boolean {
+        val listId = listaDe(ch) ?: return false
+        val ya = enMiLista(ch)
+        updateProfileData { pd ->
+            val rest = pd.miLista.filterNot { it.channelId == ch.id && it.listId == listId }
+            pd.copy(miLista = if (ya) rest else (listOf(com.fitotv.data.MiListaItem(ch.id, listId, ch.kind, System.currentTimeMillis())) + rest).take(200))
+        }
+        return !ya
+    }
+
+    /**
+     * Lo guardado en «Mi lista» que sigue disponible: lo de la lista abierta y lo del portal. Lo que
+     * Fito borra o apaga en el portal (o que el proveedor quita) ya no está en la biblioteca y no sale.
+     */
+    fun miLista(pd: ProfileData = profileData()): List<Channel> {
+        val listId = activeList()?.id
+        return pd.miLista.asSequence()
+            .filter { it.listId == listId || it.listId == com.fitotv.data.CatalogoFito.LISTA }
+            .mapNotNull { lib.byId[it.channelId] }
+            .distinctBy { it.id }
+            .toList()
+    }
+
+    /** «Película · 2019» o «Serie · 2 temporadas» (con lo que se sepa). */
+    fun miListaSub(ch: Channel): String {
+        val c = catalogo
+        val det = vodDetails[ch.id]
+        return if (ch.isShow) {
+            val n = if (c != null && com.fitotv.data.CatalogoFito.esSerie(ch)) {
+                c.series.firstOrNull { it.id == com.fitotv.data.CatalogoFito.serieId(ch) }?.temporadas ?: 0
+            } else det?.seasons ?: 0
+            if (n > 0) "Serie · " + (if (n == 1) "1 temporada" else "$n temporadas") else "Serie"
+        } else {
+            val year = det?.year?.takeIf { it.isNotBlank() } ?: c?.let { com.fitotv.data.CatalogoFito.detallesPelicula(it, ch)?.year }.orEmpty()
+            if (year.isNotBlank()) "Película · $year" else "Película"
+        }
+    }
+
     fun play(channel: Channel, zap: List<Channel>, fromStart: Boolean = false) {
         val resume = if (channel.kind == ContentKind.LIVE || fromStart) 0L else
             profileData().recents.firstOrNull { it.channelId == channel.id }?.positionMs ?: 0L

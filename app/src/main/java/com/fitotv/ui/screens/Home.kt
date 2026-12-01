@@ -148,6 +148,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val newMovies = remember(vm.lib) { recentlyAdded(vm.lib.movies.items) }
     val newShows = remember(vm.lib) { recentlyAdded(vm.lib.shows.items) }
     val recentMap = remember(d) { vm.profileData(d).recents.associateBy { it.channelId } }
+    val miLista = remember(d, vm.byId) { vm.miLista(vm.profileData(d)) }
     val ef = rememberEntryFocus(vm, "home", list.id)
     val now = rememberNow()
 
@@ -183,6 +184,27 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                             vm.markReturn("home", "c:" + ch.id)
                             vm.play(ch, listOf(ch))
                         }
+                    }
+                }
+            }
+        }
+        if (miLista.isNotEmpty()) {
+            item(key = "milista") {
+                val rf = rememberRowFocus()
+                val note = if (miLista.size == 1) "1 título guardado" else "${miLista.size} títulos guardados"
+                PosterLine("Mi lista", rf, note = note) {
+                    itemsIndexed(miLista, key = { _, c -> "l" + c.id }) { i, ch ->
+                        val r = recentMap[ch.id]
+                        OpeningPoster(
+                            vm, ch, 150.dp, 225.dp, r?.let { vodFraction(it) } ?: 0f, ef.of("l:" + ch.id, false),
+                            vm.miListaSub(ch),
+                            onClick = { openVod(ch, "l:" + ch.id) },
+                            resumeMs = r?.positionMs ?: 0L,
+                            modifier = rowItem(rf, i),
+                            pin = i,
+                            next = miLista.subList((i + 1).coerceAtMost(miLista.size), (i + 3).coerceAtMost(miLista.size)),
+                            early = i < 2,
+                        )
                     }
                 }
             }
@@ -445,9 +467,12 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
 }
 
 @Composable
-private fun PosterLine(title: String, rf: RowFocus, gap: androidx.compose.ui.unit.Dp = 20.dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun PosterLine(title: String, rf: RowFocus, gap: androidx.compose.ui.unit.Dp = 20.dp, note: String? = null, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        T(title, size = 24.sp, display = true, modifier = Modifier.padding(start = 56.dp))
+        Row(Modifier.padding(start = 56.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            T(title, size = 24.sp, display = true)
+            if (note != null) T(note, size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted, modifier = Modifier.padding(bottom = 3.dp))
+        }
         val st = androidx.compose.foundation.lazy.rememberLazyListState()
         PinnedRow(st) {
             LazyRow(
