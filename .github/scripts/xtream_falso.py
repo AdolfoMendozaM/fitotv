@@ -174,7 +174,9 @@ class H(BaseHTTPRequestHandler):
         """Videos de prueba: los canales tocan un .ts y las películas y episodios un .mkv con dos idiomas y subtítulos."""
         name = "pista.mkv" if path.startswith(("/movie/", "/series/")) else "aac.ts"
         f = os.path.join(MEDIA, name)
-        if not os.path.exists(f):
+        # Un recorrido puede «romper» los canales en vivo un rato (para probar qué pasa cuando no abren).
+        roto = name == "aac.ts" and os.path.exists(os.path.join(MEDIA, "canales-rotos"))
+        if roto or not os.path.exists(f):
             self.send_response(404)
             self.end_headers()
             return

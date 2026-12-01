@@ -148,15 +148,23 @@ key KEYCODE_HOME; sleep 3; launch; sleep 15
 menu 4; sleep 2; shot V08-peliculas-con-la-nueva
 if screen_has "Película Recién Subida"; then note "OK: la película nueva ya sale en la tele"; else note "FALTA: la película nueva no salió"; fi
 
-# ---------------------------------------------------------------- un canal que no abre: la tele le avisa al portal
-# En esta prueba los canales en vivo contestan 404: tras sus reintentos, la tele avisa la falla.
-menu 2; sleep 4; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 35; shot V10-canal-no-abre
+# ---------------------------------------------------------------- canales: se ve bien y luego no abre
+# Un canal que se ve unos segundos: la tele le avisa al portal (lo reconoce por su dirección).
+menu 2; sleep 4; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 16; shot V10-canal-se-ve
+key KEYCODE_BACK; sleep 3
+VISTO=$(db "SELECT nombre FROM canales WHERE tele_ok IS NOT NULL")
+note "Canal que se vio bien (según el portal): $VISTO"
+case "$VISTO" in *"Canal"*) note "OK: el portal sabe qué canal se ve en las teles";; *) note "FALTA: el portal no recibió el aviso del canal";; esac
+# El mismo canal ahora contesta 404: tras sus reintentos, la tele avisa la falla.
+touch /tmp/pistas/canales-rotos
+key KEYCODE_DPAD_CENTER; sleep 35; shot V11-canal-no-abre
 note "Canal que no abre: $(texts)"
 key KEYCODE_BACK; sleep 3
+rm -f /tmp/pistas/canales-rotos
 FALLA=$(db "SELECT nombre, tele_falla_detalle FROM canales WHERE tele_falla IS NOT NULL")
 note "Falló en una tele (según el portal): $FALLA"
 case "$FALLA" in *"404"*) note "OK: el portal sabe que ese canal falló en una tele";; *) note "FALTA: el portal no recibió la falla del canal";; esac
-note "Avisos en el registro: $(adb logcat -d -s FitoSenal | grep -c 'aviso al portal')"
+note "Avisos en el registro: $(adb logcat -d -s FitoSenal | grep 'aviso al portal' | sed 's/.*aviso/aviso/' | tr '\n' '|')"
 
 # ---------------------------------------------------------------- Buscar
 menu 6; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; adb shell input text "Barrio"; sleep 3; shot V09-buscar
