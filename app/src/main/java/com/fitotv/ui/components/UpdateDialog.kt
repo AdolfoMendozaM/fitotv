@@ -99,3 +99,41 @@ fun UpdateDialog(vm: AppViewModel) {
         }
     }
 }
+
+/**
+ * Pregunta antes de algo que no se deshace solo (como cerrar la sesión). El foco empieza en
+ * [no] para que un OK de más no haga nada; Atrás también cancela.
+ */
+@Composable
+fun ConfirmarDialogo(titulo: String, texto: String, si: String, no: String, onSi: () -> Unit, onNo: () -> Unit) {
+    val density = LocalDensity.current
+    val sounds = LocalSounds.current
+    Dialog(
+        onDismissRequest = onNo,
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = false),
+    ) {
+        CompositionLocalProvider(LocalDensity provides density, LocalSounds provides sounds) {
+            val fr = remember { FocusRequester() }
+            LaunchedEffect(Unit) {
+                delay(150)
+                runCatching { fr.requestFocus() }
+            }
+            Column(
+                Modifier
+                    .width(560.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Fc.S1)
+                    .border(2.dp, Fc.Line2, RoundedCornerShape(28.dp))
+                    .padding(36.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                T(titulo, size = 30.sp, display = true, maxLines = 2)
+                T(texto, size = 17.sp, color = Fc.Muted2, maxLines = 4, lineHeight = 24.sp)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    SecondaryButton(no, onClick = onNo, focusRequester = fr)
+                    PrimaryButton(si, onClick = onSi)
+                }
+            }
+        }
+    }
+}

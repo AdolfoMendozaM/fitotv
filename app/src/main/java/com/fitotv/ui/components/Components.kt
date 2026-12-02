@@ -106,6 +106,7 @@ object Icons {
     const val LIST = "M4 6h16M4 12h16M4 18h10"
     const val SOUND = "M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"
     const val USER = "M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 21a8 8 0 0 1 16 0"
+    const val LOGOUT = "M10 5H5v14h5M15 8l4 4-4 4M19 12H9"
     const val NEWS = "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M8 9h5M8 13h5"
     const val BALL = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3.5 12h17M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18"
     const val KIDS = "M12 3a6 6 0 0 1 6 6c0 4-3 7-6 7s-6-3-6-7a6 6 0 0 1 6-6zM12 16v5M10 21h4"

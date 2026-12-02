@@ -1409,10 +1409,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** «Recién agregado», «Nuevo episodio» y la calidad de una película o serie del portal (null si no tiene). */
     fun etiquetaDe(ch: Channel): com.fitotv.data.EtiquetaPortada? {
-        val c = catalogo ?: return null
-        val map = etiquetasCache?.takeIf { it.first === c }?.second
-            ?: com.fitotv.data.CatalogoFito.etiquetas(c).also { etiquetasCache = c to it }
-        return map[ch.id]?.ahora(System.currentTimeMillis() / 1000)
+        val c = catalogo
+        if (c != null) {
+            val map = etiquetasCache?.takeIf { it.first === c }?.second
+                ?: com.fitotv.data.CatalogoFito.etiquetas(c).also { etiquetasCache = c to it }
+            map[ch.id]?.ahora(System.currentTimeMillis() / 1000)?.let { return it }
+        }
+        return etiquetaDelProveedor(ch)
+    }
+
+    /**
+     * Películas y series de la Fuente Autorizada (o de cualquier cuenta de usuario y contraseña):
+     * la etiqueta sale sola con la fecha en que el proveedor las agregó y dura 2 semanas, igual que
+     * las del portal. Las series cuentan desde su último episodio. La calidad, de su nombre o grupo.
+     */
+    private fun etiquetaDelProveedor(ch: Channel): com.fitotv.data.EtiquetaPortada? {
+        if (!ch.id.startsWith("xm") && !ch.id.startsWith("xs")) return null
+        val ahora = System.currentTimeMillis() / 1000
+        val serie = ch.kind == ContentKind.SERIES
+        val reciente = ch.added > 0 && ch.added in (ahora - 14 * 86_400L)..(ahora + 86_400L)
+        val cinta = if (!reciente) null else if (serie) "Nuevo episodio" else "Recién agregado"
+        val calidad = calidadDe(ch.name + " " + ch.group)
+        if (cinta == null && calidad == null) return null
+        return com.fitotv.data.EtiquetaPortada(cinta, serie && cinta != null, calidad)
+    }
+
+    private val reg4k = Regex("(?i)(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)")
+    private val regHd = Regex("(?i)(^|[^a-z0-9])(fhd|full ?hd|1080p?|hd)([^a-z0-9]|$)")
+    private fun calidadDe(texto: String): String? = when {
+        reg4k.containsMatchIn(texto) -> "4K"
+        regHd.containsMatchIn(texto) -> "HD"
+        else -> null
     }
 
     // ----- Las teles le avisan al portal si algo se ve bien (o si su servidor falla) -----

@@ -643,6 +643,17 @@ fun SearchScreen(vm: AppViewModel) {
 
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
+    var confirmarSalir by remember { mutableStateOf(false) }
+    if (confirmarSalir) {
+        com.fitotv.ui.components.ConfirmarDialogo(
+            titulo = "¿Cerrar sesión en esta tele?",
+            texto = "Para volver a entrar vas a necesitar tu usuario y contraseña. Tus perfiles, favoritos y lo que dejaste a medias se quedan en tu cuenta.",
+            si = "Cerrar sesión",
+            no = "Cancelar",
+            onSi = { confirmarSalir = false; vm.logout() },
+            onNo = { confirmarSalir = false },
+        )
+    }
     val d by vm.data.collectAsState()
     val profile = vm.profile(d)
     val list = vm.activeList(d)
@@ -724,6 +735,17 @@ fun SettingsScreen(vm: AppViewModel) {
                     "FitoTV es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
                     size = 16.sp, color = Fc.Muted, maxLines = 3, lineHeight = 23.sp, modifier = Modifier.width(820.dp),
                 )
+            }
+            if (vm.lanzamiento) {
+                val usuario = vm.cuenta?.usuario?.usuario
+                SettingRow(
+                    "Cerrar sesión",
+                    if (usuario != null) "Sales de la cuenta «$usuario» en esta tele. Tus perfiles y listas se quedan en tu cuenta." else "Sales de tu cuenta en esta tele. Tus perfiles y listas se quedan en tu cuenta.",
+                    onClick = { confirmarSalir = true },
+                    subColor = Fc.Muted,
+                ) {
+                    Ico(Icons.LOGOUT, 24.dp, Color(0xFFFF8A9B))
+                }
             }
         }
     }
