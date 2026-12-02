@@ -285,6 +285,32 @@ private class FitoRenderers(context: Context, private val soft: () -> Boolean) :
         })
         out.add(FfmpegAudioRenderer(eventHandler, eventListener, audioSink))
     }
+
+    /**
+     * Fire TV: el Dolby no se manda tal cual a la tele, FitoTV lo convierte a sonido normal (1.0.47).
+     * Con el Dolby directo, el Fire Stick mide mal el tiempo del sonido: el video se ve un instante y se
+     * congela mientras el sonido sigue (fuentes que mandan Dolby; en Google TV no pasa). En las versiones
+     * de prueba (debug) también, para que el recorrido del emulador pase por aquí.
+     */
+    override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink? {
+        val sink = super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams) ?: return null
+        if (!esFireTv(context) && !com.fitotv.BuildConfig.DEBUG) return sink
+        Log.i(AudioLog.TAG, "el Dolby se convierte a sonido normal (sin mandarlo tal cual a la tele)")
+        return SoloPcm(sink)
+    }
+}
+
+private fun esFireTv(context: Context): Boolean =
+    context.packageManager.hasSystemFeature("amazon.hardware.fire_tv") ||
+        (android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) && android.os.Build.MODEL.startsWith("AFT"))
+
+/** Solo acepta sonido ya convertido (PCM): el Dolby, DTS, etc. se decodifican en la tele (o con FFmpeg). */
+@OptIn(UnstableApi::class)
+private class SoloPcm(sink: AudioSink) : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
+    override fun supportsFormat(format: Format): Boolean = getFormatSupport(format) != AudioSink.SINK_FORMAT_UNSUPPORTED
+
+    override fun getFormatSupport(format: Format): Int =
+        if (format.sampleMimeType != MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
 }
 
 /** Deja en el registro de la tele qué sonido trae cada canal y quién lo toca (para revisar "no suena"). */

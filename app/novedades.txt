@@ -1,1 +1,1 @@
-Arreglamos los canales en vivo que se quedaban con la imagen congelada mientras el sonido seguía. Ahora, al abrir un canal en grande, se conecta de nuevo en lugar de seguir con su vista previa.
+Arreglamos los canales en vivo que se quedaban con la imagen congelada mientras el sonido seguía. En Fire Stick, FitoTV ahora convierte el sonido Dolby a sonido normal antes de mandarlo a la tele.
