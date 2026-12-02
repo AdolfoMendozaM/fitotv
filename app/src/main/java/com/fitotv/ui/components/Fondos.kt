@@ -125,7 +125,11 @@ private class Capa(val copos: List<Copo>, val vuelta: Float, val meneo: Float, v
 fun Nieve(modifier: Modifier = Modifier) {
     val motion = LocalMotion.current
     if (!motion) return
-    val t = relojFondo(true)
+    // La nieve se mueve a 30 cuadros por segundo: se ve igual de suave y cuesta la mitad.
+    val reloj = rememberInfiniteTransition(label = "nieve").animateFloat(
+        0f, 120f, infiniteRepeatable(tween(120_000, easing = LinearEasing), RepeatMode.Restart), label = "t",
+    )
+    val paso by remember { androidx.compose.runtime.derivedStateOf { (reloj.value * 30f).toInt() } }
     val capas = remember {
         fun capa(seed: Long, n: Int, rmin: Float, rmax: Float, op: Float, vuelta: Float, meneo: Float, suave: Boolean = false, color: Color = Color.White): Capa {
             val r = java.util.Random(seed)
@@ -138,6 +142,7 @@ fun Nieve(modifier: Modifier = Modifier) {
         )
     }
     Canvas(modifier.fillMaxSize()) {
+        val t = paso / 30f
         val k = size.width / 1280f
         for (c in capas) {
             val baja = (t / c.vuelta % 1f) * 720f
