@@ -27,7 +27,12 @@ nohup python3 -m http.server 8769 >/dev/null 2>&1 &
 cd - >/dev/null
 sleep 1
 ls -la "$DIR" | tee -a "$S"
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"
+  # Una copia chica en el registro (los artefactos no se pueden bajar desde fuera).
+  ffmpeg -hide_banner -loglevel error -y -i "$OUT/$1.png" -vf scale=480:-1 -q:v 8 "/tmp/$1.jpg" && {
+    echo "IMG-INICIO $1"; base64 -w 0 "/tmp/$1.jpg"; echo; echo "IMG-FIN $1"; }
+}
 key() { adb shell input keyevent "$@"; sleep 0.8; }
 wait_text() {
   for i in $(seq 1 90); do
@@ -89,7 +94,9 @@ if wait_text "Ver mis canales"; then
 fi
 adb logcat -d > "$OUT/logcat-congelada.txt"
 echo "--- Lo que dice FitoTV del video ---" >> "$S"
-grep -E "FitoVideo" "$OUT/logcat-congelada.txt" | sed -E 's/^.*FitoVideo *: //' | head -40 >> "$S"
+grep -E "FitoVideo" "$OUT/logcat-congelada.txt" | sed -E 's/^.*FitoVideo *: //' | head -80 >> "$S"
+echo "--- Reproductor ---" >> "$S"
+grep -E "ExoPlayerImpl|MediaCodecVideoRenderer|ExoPlayerImplInternal" "$OUT/logcat-congelada.txt" | grep -v http | head -30 >> "$S"
 if grep -q "FATAL EXCEPTION" "$OUT/logcat-congelada.txt"; then
   falta=$((falta+1))
   echo "LA APP SE CERRÓ" | tee -a "$S"

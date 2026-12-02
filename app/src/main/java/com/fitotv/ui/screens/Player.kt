@@ -482,6 +482,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             val ahora = player.cuadrosMostrados()
             val congelada = player.exo.isPlaying && player.traeVideo() && ahora == ultimo
             quietos = if (congelada) quietos + 1 else 0
+            if (com.fitotv.BuildConfig.DEBUG) {
+                android.util.Log.d("FitoVideo", "vigilando ${ch.name}: suena=${player.exo.isPlaying} estado=${player.exo.playbackState} video=${player.traeVideo()} mostrados=$ahora quietos=$quietos")
+            }
             ultimo = ahora
             if (quietos >= 3 && desde == 0L) {
                 desde = System.currentTimeMillis()
