@@ -104,6 +104,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Pantalla de carga: se muestra encima mientras se abre la siguiente. */
     var revealing by mutableStateOf(false)
 
+    /** Cuándo se apretó la última tecla del control (la nieve se queda quieta mientras te mueves). */
+    var ultimaTecla by androidx.compose.runtime.mutableLongStateOf(0L)
+
     /** La pantalla de carga acaba de subir el logo: los perfiles aparecen con su entrada. */
     var logoArriba by mutableStateOf(false)
 

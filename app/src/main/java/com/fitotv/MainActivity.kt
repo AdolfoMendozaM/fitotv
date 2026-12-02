@@ -24,6 +24,11 @@ import com.fitotv.ui.theme.Fc
 open class MainActivity : ComponentActivity() {
     private val appVm: AppViewModel by viewModels()
 
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) appVm.ultimaTecla = event.eventTime
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onResume() {
         super.onResume()
         appVm.onAppResumed()

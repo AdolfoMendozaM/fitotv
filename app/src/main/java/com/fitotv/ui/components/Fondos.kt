@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -122,14 +123,34 @@ private class Capa(val copos: List<Copo>, val vuelta: Float, val meneo: Float, v
  * Si en Ajustes están apagadas las animaciones, no sale.
  */
 @Composable
-fun Nieve(modifier: Modifier = Modifier) {
+fun Nieve(ultimaTecla: Long = 0L, modifier: Modifier = Modifier) {
     val motion = LocalMotion.current
     if (!motion) return
     // La nieve se mueve a 30 cuadros por segundo: se ve igual de suave y cuesta la mitad.
     val reloj = rememberInfiniteTransition(label = "nieve").animateFloat(
         0f, 120f, infiniteRepeatable(tween(120_000, easing = LinearEasing), RepeatMode.Restart), label = "t",
     )
-    val paso by remember { androidx.compose.runtime.derivedStateOf { (reloj.value * 30f).toInt() } }
+    // Mientras te mueves con el control, la nieve se queda quieta (toda la fuerza de la tele va a la
+    // pantalla); sigue cayendo, desde donde iba, en cuanto paras.
+    var quieta by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var desde by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var corrimiento by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(ultimaTecla) {
+        if (ultimaTecla == 0L) return@LaunchedEffect
+        if (!quieta) {
+            desde = reloj.value
+            quieta = true
+        }
+        kotlinx.coroutines.delay(1_200)
+        corrimiento = (corrimiento + ((reloj.value - desde) % 120f + 120f) % 120f) % 120f
+        quieta = false
+    }
+    val paso by remember {
+        androidx.compose.runtime.derivedStateOf {
+            val t = if (quieta) desde else reloj.value
+            ((((t - corrimiento) % 120f) + 120f) % 120f * 30f).toInt()
+        }
+    }
     val capas = remember {
         fun capa(seed: Long, n: Int, rmin: Float, rmax: Float, op: Float, vuelta: Float, meneo: Float, suave: Boolean = false, color: Color = Color.White): Capa {
             val r = java.util.Random(seed)
