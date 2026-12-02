@@ -67,7 +67,9 @@ curl -s -m 30 --data-urlencode "tipo=enlace" --data-urlencode "nombre=Prueba" \
 if wait_text "Ver mis canales"; then
   key KEYCODE_DPAD_CENTER
   sleep 6; shot C01-inicio
-  # Inicio abre con el foco en el primer canal (el desfasado): OK lo abre en grande.
+  # Inicio sin canales vistos: OK va a TV (foco en el primer canal, el desfasado) y otro OK lo abre en grande.
+  key KEYCODE_DPAD_CENTER
+  sleep 5; shot C01b-tv
   key KEYCODE_DPAD_CENTER
   sleep 14; shot C02-detenida
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$OUT/congelada-ui.xml" 2>/dev/null
