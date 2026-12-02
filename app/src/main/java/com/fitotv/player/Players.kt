@@ -382,7 +382,8 @@ object Conexiones {
 
     /** Se llama cuando cambia la lista abierta (o lo que dice su cuenta). */
     fun usar(list: com.fitotv.data.Playlist?) {
-        val limite = list?.maxScreens ?: 0
+        // La fuente de la cuenta siempre tiene límite (lo pone Fito en el portal), diga lo que diga la fuente.
+        val limite = if (com.fitotv.data.FuenteCuenta.esFuente(list)) maxOf(list!!.maxScreens, 1) else list?.maxScreens ?: 0
         val nuevos = if (list == null || limite <= 0) emptySet<String>() else setOf(host(list.server), host(list.url)).filter { it.isNotEmpty() }.toSet()
         if (nuevos != hosts) hosts = nuevos
         if (maximo != (if (nuevos.isEmpty()) 0 else limite)) maximo = if (nuevos.isEmpty()) 0 else limite

@@ -1622,6 +1622,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { reproMutex.withLock { runCatching { account.reproduccion("terminar") } } }
     }
 
+    /**
+     * La fuente no dejó entrar: se le pregunta al portal por los datos de acceso. true si cambiaron (Fito
+     * renovó la contraseña o cambió de servidor) y vale la pena intentar otra vez.
+     */
+    suspend fun refrescarFuente(): Boolean {
+        if (!lanzamiento || !account.loggedIn) return false
+        val antes = com.fitotv.data.FuenteCuenta.datos()
+        return try {
+            applyCuenta(account.cuenta())
+            val ahora = com.fitotv.data.FuenteCuenta.datos()
+            ahora != null && ahora != antes
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** Las otras teles de la cuenta que están viendo algo (vacío si no se sabe o sin cuenta). */
     suspend fun otrasTelesViendo(): List<com.fitotv.data.TeleViendo> {
         if (!lanzamiento || !account.loggedIn) return emptyList()

@@ -76,6 +76,8 @@ object XtreamApi {
     fun account(c: Creds): AccountInfo {
         val account = Http.open(c.api()) { readObject(it) }
         val user = account["user_info"] as? JsonObject ?: throw NotXtream()
+        // Sin permiso para entrar no hay datos de la cuenta: no se cambia lo que ya se sabía (pantallas, vencimiento).
+        if (user.str("auth") == "0") throw AccountProblem("El proveedor no dejó entrar. Revisa el usuario y la contraseña.")
         return accountOf(user)
     }
 

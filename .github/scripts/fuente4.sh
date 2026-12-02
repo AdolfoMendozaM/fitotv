@@ -52,7 +52,10 @@ REG="$OUT/fuente4-registro.jsonl"
 FALSO_MODO=realista FALSO_MEDIA="$MEDIA" FALSO_PANTALLAS=3 FALSO_CONTAR=1 FALSO_FORMATOS=ts FALSO_TS_DURACION=600 FALSO_REGISTRO="$REG" FALSO_CLAVE="$CLAVE1" \
   nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 # La lista M3U de la cuenta: otro servidor, sin límite.
-FALSO_MODO=realista FALSO_MEDIA="$MEDIA" nohup python3 .github/scripts/xtream_falso.py 8770 >/dev/null 2>&1 &
+REG_M3U="$OUT/fuente4-registro-m3u.jsonl"
+: > "$REG_M3U"
+FALSO_MODO=realista FALSO_MEDIA="$MEDIA" FALSO_CONTAR=1 FALSO_PANTALLAS=99 FALSO_FORMATOS=ts FALSO_TS_DURACION=600 FALSO_REGISTRO="$REG_M3U" \
+  nohup python3 .github/scripts/xtream_falso.py 8770 >/dev/null 2>&1 &
 X=http://127.0.0.1:8769
 (
   cd portal
@@ -99,7 +102,8 @@ segundos() { echo "$1" | grep -o "$2:[A-Z]*:[0-9]*s" | head -1 | grep -o '[0-9]*
 declare -A SIM_PID SIM_TOK SIM_LAT
 sim_ver() {
   local nombre="$1" canal="$2"
-  local tok; tok=$(node .github/scripts/otra_tele.mjs "$B" entrar-como "$nombre")
+  local tok="${SIM_TOK[$nombre]:-}"
+  [ -z "$tok" ] && tok=$(node .github/scripts/otra_tele.mjs "$B" entrar-como "$nombre")
   SIM_TOK[$nombre]=$tok
   local r; r=$(node .github/scripts/otra_tele.mjs "$B" iniciar "$tok" "Canal $canal")
   note "  $nombre pide lugar: ${r%% *}" >&2
@@ -140,9 +144,10 @@ wait_text "Pon una contraseña tuya" 30; sleep 1
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1
 key KEYCODE_DPAD_CENTER
 if wait_text "Tus canales ya están aquí" 20; then for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; sleep 1; done; fi
-if wait_text "Hola, Ana" 30; then ok "prueba 1: entró solo con su usuario y contraseña de FitoTV"; else falta "prueba 1: no llegó al inicio"; fi
+wait_text "Hola, Ana" 30
 sleep 20; shot F4-01-inicio
-note "Inicio: $(texts)"
+I1=$(texts); note "Inicio: $I1"
+if echo "$I1" | grep -q "Servidor de prueba FitoTV" && echo "$I1" | grep -q "Película número"; then ok "prueba 1: entró solo con su usuario y contraseña de FitoTV y ya ve la fuente"; else falta "prueba 1: no llegó al inicio con la fuente"; fi
 note "Conexiones con el inicio abierto: $(activas)"
 
 # ================================================================ Prueba 2: catálogo
@@ -349,6 +354,8 @@ note ""
 note "=== Prueba 15: la lista M3U de la cuenta también funciona ==="
 menu 1; sleep 5; key KEYCODE_DPAD_RIGHT; sleep 1
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done
+for i in 1 2 3; do key KEYCODE_DPAD_LEFT; done
+key KEYCODE_DPAD_RIGHT
 sleep 1; shot F4-14-listas-botones
 note "Inicio arriba: $(texts)"
 key KEYCODE_DPAD_CENTER; sleep 12
@@ -359,7 +366,13 @@ note "TV con la lista M3U: $(texts)"
 key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 15; shot F4-16-canal-m3u
 V=$(texts); note "Viendo un canal de la lista M3U: $V"
 note "Servidor de la fuente: $(eventos_desde "$T15" abre) conexiones nuevas; portal: $(ficha); la tele: $(adb logcat -d -s FitoConexiones | grep -o 'portal: .*' | tail -1)"
-if [ "$(eventos_desde "$T15" abre)" = "0" ] && ! echo "$V" | grep -qi "no se pudo\|no abre\|error"; then ok "prueba 15: la lista M3U abre por su lado y no gasta lugar de la fuente"; else falta "prueba 15: la lista M3U no se vio bien o usó la fuente"; fi
+M3U=$(python3 - "$REG_M3U" "$T15" <<'P'
+import json, sys
+print(sum(1 for l in open(sys.argv[1]) if json.loads(l)["t"] >= float(sys.argv[2]) and json.loads(l)["evento"] == "abre"))
+P
+)
+note "Servidor de la lista M3U: $M3U conexión(es) abiertas"
+if [ "$(eventos_desde "$T15" abre)" = "0" ] && [ "${M3U:-0}" -ge 1 ]; then ok "prueba 15: la lista M3U abre por su lado y no gasta lugar de la fuente"; else falta "prueba 15: la lista M3U no se vio ($M3U) o usó la fuente"; fi
 key KEYCODE_BACK; sleep 3
 
 # ================================================================ Lo que no debe salir de la tele

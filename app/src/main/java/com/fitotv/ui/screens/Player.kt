@@ -122,6 +122,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     /** Cuándo se soltó el canal anterior al cambiar (el proveedor tarda un poco en notarlo). */
     var releasedAt by remember { mutableLongStateOf(0L) }
     var limitRetried by remember { mutableStateOf(false) }
+    /** La fuente no dejó entrar: ya se revisó si Fito cambió los datos de acceso (una vez por video). */
+    var credsRetried by remember { mutableStateOf(false) }
     /** En el aviso: en qué teles se está viendo (lo dice el portal). */
     var viendoEn by remember { mutableStateOf<List<com.fitotv.data.TeleViendo>>(emptyList()) }
 
@@ -308,6 +310,19 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 // Cuenta con límite de pantallas que contesta que ya no hay lugar: un solo intento y el
                 // aviso. Insistir solo ocupa al proveedor (y no es que el link esté roto: no se avisa al portal).
                 if (ch != null && code in com.fitotv.player.Conexiones.CODIGOS_LIMITE && com.fitotv.player.Conexiones.limitada(ch.url)) {
+                    // Fuente de la cuenta que dice «no te conozco»: quizá Fito renovó la contraseña y esta tele
+                    // todavía no se entera. Se le pregunta al portal y, si cambió, se abre otra vez con la nueva.
+                    if ((code == 401 || code == 403) && !credsRetried && vm.esDeLaFuente(ch)) {
+                        credsRetried = true
+                        buffering = true
+                        scope.launch {
+                            if (vm.refrescarFuente() && current?.id == ch.id) {
+                                android.util.Log.i("FitoConexiones", "la fuente no dejó entrar (HTTP $code): el portal tenía datos nuevos, otro intento")
+                                player.play(ch, if (ch.kind != ContentKind.LIVE) player.exo.currentPosition else 0L)
+                            } else if (current?.id == ch.id) onPlayerError(e)
+                        }
+                        return
+                    }
                     // Recién se soltó el canal anterior: el proveedor puede seguir contándolo un momento.
                     // Un solo reintento callado antes del aviso (solo en ese caso).
                     if (!limitRetried && System.currentTimeMillis() - releasedAt < 6_000L) {
@@ -382,6 +397,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         error = null
         limite = false
         limitRetried = false
+        credsRetried = false
         retried = false
         attempts = 0
         retryAt = 0L
