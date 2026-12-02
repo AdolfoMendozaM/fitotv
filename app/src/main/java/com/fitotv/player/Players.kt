@@ -117,7 +117,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     private val sourcesAud: DefaultMediaSourceFactory
 
     // Cómo se abre el video de cada proveedor en esta tele (se recuerda por servidor): 0 normal,
-    // 1 cuadros por AUD, 2 además con el decodificador de FitoTV. Lo aprende la vigilancia de imagen congelada.
+    // 1 cuadros por AUD, 2 con el decodificador de FitoTV. Lo aprende la vigilancia de imagen congelada.
     private val recuerdo = context.getSharedPreferences("video", Context.MODE_PRIVATE)
     @Volatile
     private var audMode = false
@@ -224,8 +224,9 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     suspend fun siguientePaso(): String? {
         val ch = actual ?: return null
         val paso = when {
-            !audMode -> { audMode = true; "cuadros por AUD" }
-            !softVideo -> { softVideo = true; "decodificador de FitoTV" }
+            !audMode && !softVideo -> { audMode = true; "cuadros por AUD" }
+            // El decodificador de FitoTV con el video partido como siempre (así se vio en el Fire Stick de Fito).
+            !softVideo -> { audMode = false; softVideo = true; "decodificador de FitoTV" }
             else -> return null
         }
         Log.w(DatosVideo.TAG, "canal=$playing: imagen congelada con ${datos.videoDecoder}; ahora con $paso")
@@ -363,8 +364,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         mimeForzado = null
         servidor = runCatching { android.net.Uri.parse(channel.url).host.orEmpty() }.getOrDefault("")
         val modo = if (servidor.isEmpty()) 0 else recuerdo.getInt("modo:$servidor", 0)
-        if (modo >= 1) audMode = true
-        if (modo >= 2) softVideo = true
+        when (modo) {
+            1 -> audMode = true
+            2 -> softVideo = true
+        }
         if (modo > 0) Log.i(DatosVideo.TAG, "canal=${channel.name}: se abre con $modoVideo (aprendido en esta tele)")
         vod = channel.kind != com.fitotv.data.ContentKind.LIVE
         if (noAudio) {
