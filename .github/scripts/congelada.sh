@@ -25,6 +25,9 @@ ffmpeg -hide_banner -loglevel error -f lavfi -t 120 -i testsrc2=size=1280x720:ra
   -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k \
   -f hls -hls_time 4 -hls_list_size 0 -hls_segment_filename 'seg%03d.ts' lista.m3u8
 cp lista.m3u8 falso.ts
+# Un canal que el "proveedor" corta a los 15 s (como el Fire Stick de Fito a los ~2 minutos).
+ffmpeg -hide_banner -loglevel error -f lavfi -t 15 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 15 -i sine=frequency=330:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts corto.ts
 {
   echo "#EXTM3U"
   echo '#EXTINF:-1 tvg-id="desfasada" group-title="Prueba",Congelada desfasada'
@@ -35,6 +38,8 @@ cp lista.m3u8 falso.ts
   echo "http://10.0.2.2:8769/aud.ts"
   echo '#EXTINF:-1 tvg-id="falso" group-title="Prueba",Congelada falso'
   echo "http://10.0.2.2:8769/falso.ts"
+  echo '#EXTINF:-1 tvg-id="corto" group-title="Prueba",Congelada corto'
+  echo "http://10.0.2.2:8769/corto.ts"
 } > congelada.m3u
 nohup python3 -m http.server 8769 >/dev/null 2>&1 &
 cd - >/dev/null
@@ -120,6 +125,11 @@ if wait_text "Ver mis canales"; then
   sleep 16; shot C07-falso
   check "$(adb logcat -d | grep -q 'otra vez como application/x-mpegURL' && echo 1)" "el .ts que es HLS se vuelve a abrir como HLS"
   check "$(adb logcat -d | grep -E 'vigilando Congelada falso: suena=true' | grep -qv 'mostrados=0 ' && echo 1)" "y se ve"
+  # El que se corta: debe volver a conectarse solo.
+  key KEYCODE_DPAD_DOWN
+  sleep 30; shot C07b-corto
+  check "$(adb logcat -d | grep -q 'canal=Congelada corto: el proveedor cortó la transmisión; se vuelve a conectar' && echo 1)" "si el proveedor corta, se vuelve a conectar solo"
+  check "$(adb logcat -d | grep -E 'vigilando Congelada corto: suena=true' | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y sigue viéndose"
   key KEYCODE_BACK; sleep 2
   # Lo aprendido se recuerda: con "cuadros por AUD" guardado para este servidor, el canal abre así directo
   # y le llega un pedazo por cuadro.

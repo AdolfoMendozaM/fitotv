@@ -101,6 +101,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     var errorDatos by remember { mutableStateOf<String?>(null) }
     var retried by remember { mutableStateOf(false) }
     var retryAt by remember { mutableLongStateOf(0L) }
+    // Cortes del proveedor en un canal en vivo (la transmisión "se termina"): cuántos seguidos y cuándo.
+    var cortes by remember { mutableIntStateOf(0) }
+    var ultimoCorte by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
@@ -291,6 +294,23 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 }
                 if (state == Player.STATE_ENDED) {
                     val ch = current
+                    // Un canal en vivo no se termina: el proveedor cortó la conexión (en el Fire Stick de Fito,
+                    // a los ~2 minutos la imagen y el sonido se quedaban parados). Se vuelve a conectar solo;
+                    // si se corta muy seguido (5 veces en menos de 30 s entre una y otra), se avisa (1.0.49).
+                    if (ch != null && ch.kind == ContentKind.LIVE) {
+                        val ahora = System.currentTimeMillis()
+                        cortes = if (ahora - ultimoCorte < 30_000L) cortes + 1 else 1
+                        ultimoCorte = ahora
+                        if (cortes <= 4) {
+                            android.util.Log.i("FitoVideo", "canal=${ch.name}: el proveedor cortó la transmisión; se vuelve a conectar ($cortes)")
+                            buffering = true
+                            retryAt = ahora + 600L
+                        } else {
+                            buffering = false
+                            errorDatos = "La transmisión se cortó $cortes veces seguidas · FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL}"
+                            error = "La transmisión de este canal se corta a cada rato. Puede estar fallando en tu proveedor."
+                        }
+                    }
                     if (ch != null && ch.kind != ContentKind.LIVE) {
                         val dur = player.exo.duration
                         vm.recordRecent(ch, dur, dur)

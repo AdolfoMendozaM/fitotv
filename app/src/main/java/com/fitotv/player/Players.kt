@@ -926,6 +926,11 @@ private fun LivePlaying(
                 state = 1
             }
 
+            // El proveedor cortó la transmisión (un canal en vivo no se termina): se vuelve a conectar.
+            override fun onPlaybackStateChanged(s: Int) {
+                if (s == Player.STATE_ENDED && !player.promoted) retryKey += 1
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 if (player.recoverAudio(error)) return
                 // "Demasiados pedidos": la vista previa se rinde y deja descansar al servidor.
