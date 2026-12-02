@@ -1,0 +1,69 @@
+name: Fuente de prueba (piloto)
+
+# Publica el servidor de prueba del piloto (fase 5) en la cuenta de Cloudflare de Fito:
+#   - los videos e imágenes de prueba (hechos aquí con ffmpeg) van a la versión «fuente-prueba» de GitHub,
+#     marcada como prueba: no es una versión de la app y las teles no la ven como actualización;
+#   - el Worker fitotv-prueba contesta como una fuente y solo redirige a esos videos (el video no pasa
+#     por Cloudflare).
+# Necesita el secreto PRUEBA_CLAVE (lo crea Fito): la contraseña de reproducción de prueba que se escribe
+# en el portal. Se corre a mano desde Actions.
+on:
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: "Volver a armar los videos aunque ya estén"
+        type: boolean
+        default: false
+      solo_videos:
+        description: "Solo los videos (sin publicar el Worker)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Videos de prueba
+        run: |
+          if gh release view fuente-prueba >/dev/null 2>&1 && [ "${{ inputs.videos }}" != "true" ]; then
+            echo "Los videos ya están en la versión fuente-prueba."
+            exit 0
+          fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          bash .github/scripts/fuente-prueba/medios.sh /tmp/medios
+          gh release view fuente-prueba >/dev/null 2>&1 || gh release create fuente-prueba --prerelease --latest=false \
+            --title "Fuente de prueba (piloto)" \
+            --notes "Videos e imágenes de prueba hechos por FitoTV para el piloto de fuentes autenticadas. No es una versión de la app."
+          gh release upload fuente-prueba /tmp/medios/* --clobber
+
+  worker:
+    needs: videos
+    if: ${{ !inputs.solo_videos }}
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PRUEBA_CLAVE: ${{ secrets.PRUEBA_CLAVE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Publicar el Worker
+        run: |
+          if [ -z "$PRUEBA_CLAVE" ]; then
+            echo "::error::Falta el secreto PRUEBA_CLAVE. Créalo en Settings → Secrets and variables → Actions y vuelve a correr este flujo."
+            exit 1
+          fi
+          cd .github/scripts/fuente-prueba
+          npx --yes wrangler@4 deploy
+          printf '%s' "$PRUEBA_CLAVE" | npx --yes wrangler@4 secret put PRUEBA_CLAVE >/dev/null && echo "secreto PRUEBA_CLAVE listo"
+          sub=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log((JSON.parse(s).result||{}).subdomain||"")}catch(e){console.log("")}})')
+          echo "### Servidor de prueba: https://fitotv-prueba.$sub.workers.dev" >> "$GITHUB_STEP_SUMMARY"
+          echo "Servidor de prueba: https://fitotv-prueba.$sub.workers.dev"

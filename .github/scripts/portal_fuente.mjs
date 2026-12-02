@@ -30,7 +30,7 @@ if (cmd === "preparar") {
   const u = await ana();
   // Esta tele, las simuladas y las de los ayudantes: que quepan todas.
   await req(`/admin/api/usuarios/${u.id}`, "PATCH", { teles: 6 });
-  await req(`/admin/api/usuarios/${u.id}/contenido`, "PUT", { fuente_id: f.id, usuario: "ana.prueba", clave, max_conexiones: 3, vence: "" });
+  await req(`/admin/api/usuarios/${u.id}/contenido`, "PUT", { fuente_id: f.id, usuario: process.env.FUENTE_USUARIO || "ana.prueba", clave, max_conexiones: 3, vence: "" });
   await req("/admin/api/fuentes/ajustes", "POST", { activas: true });
   console.log(JSON.stringify({ fuente: f.id, usuario: u.id }));
 } else if (cmd === "clave") {

@@ -23,6 +23,7 @@ on:
       - ".github/scripts/**"
       - "roku/**"
       - ".github/workflows/roku.yml"
+      - ".github/workflows/fuente-prueba.yml"
   pull_request:
   workflow_dispatch:
 
