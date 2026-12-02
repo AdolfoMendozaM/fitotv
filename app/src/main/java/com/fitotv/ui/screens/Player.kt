@@ -86,8 +86,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val zap = remember(s) { s.zap.mapNotNull { vm.channel(it) } }
     var current by remember(s) { mutableStateOf(vm.channel(s.channelId)) }
     // Si venía de la pantalla de la película (ya se veía de fondo), es el mismo reproductor: sigue donde iba.
-    // Un canal en vivo se conecta aquí con su propio reproductor (la vista previa se corta al abrir).
-    val handed = remember { com.fitotv.player.PlayerHandoff.take(s.channelId) }
+    // Igual si venía de la vista previa de un canal (Guía, TV, Inicio): sigue sin repetir ni cortarse.
+    val handed = remember { com.fitotv.player.PlayerHandoff.take(s.channelId) ?: com.fitotv.player.LiveShowing.take(s.channelId) }
     val player = remember { handed ?: FitoPlayer(context, muted = false) }
     var useHanded by remember { mutableStateOf(handed != null) }
     var showInfo by remember { mutableStateOf(true) }
@@ -386,6 +386,15 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 buffering = false
                 errorDatos = player.datosDelError(e)
                 error = describe(e, maxScreens)
+                // Si no se pudo leer, se pregunta al servidor qué manda (para la foto).
+                if (e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                    e.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED) {
+                    val id = ch?.id
+                    scope.launch {
+                        val sondeo = player.sondear()
+                        if (sondeo.isNotEmpty() && error != null && current?.id == id) errorDatos = (errorDatos ?: "") + "\n" + sondeo
+                    }
+                }
                 // Si fue el servidor del video (404, 403…), el portal se entera de que ese link falló.
                 ch?.let { vm.avisarSenal(it, ok = false, codigo = code) }
             }

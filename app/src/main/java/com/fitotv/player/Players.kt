@@ -190,12 +190,28 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     var released = false
         private set
 
+    var isPreview = preview
+        private set
+
+    /** La vista previa ya pasó a pantalla completa: la vista previa ya no la toca. */
+    @Volatile
+    var promoted = false
+        private set
+
     /**
-     * Vista previa. Al abrir el canal en grande, la pantalla completa se conecta con su propio reproductor
-     * y esta se corta (1.0.46): pasar la misma vista previa a pantalla completa dejaba en algunos canales
-     * la imagen congelada con el sonido corriendo (en las teles de Fito, desde la 1.0.43).
+     * La vista previa pasa a ser la de pantalla completa: el mismo video sigue, sin volver a conectar
+     * (así no se repite ni se corta al abrir el canal). Se quita el límite de calidad y se prende el sonido.
      */
-    val isPreview = preview
+    fun promote() {
+        if (!isPreview) return
+        isPreview = false
+        promoted = true
+        previews.remove(this)
+        mains += 1
+        previews.toList().forEach { it.exo.stop() }
+        selector.setParameters(selector.buildUponParameters().clearVideoSizeConstraints())
+        exo.volume = 1f
+    }
 
     /** Cuántos cuadros de video se han mostrado (si no sube mientras suena, la imagen está congelada). */
     fun cuadrosMostrados(): Int {
@@ -283,6 +299,38 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         previews.toList().forEach { it.exo.stop() }
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!released) exo.prepare() }, 600)
         return true
+    }
+
+    /**
+     * Tras un canal que no se pudo leer: qué contesta el servidor (código, tipo y cómo empieza lo que
+     * manda), sin direcciones ni contraseñas. Pide solo unos bytes y cierra.
+     */
+    suspend fun sondear(): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val ch = actual ?: return@withContext ""
+        runCatching {
+            val req = okhttp3.Request.Builder().url(com.fitotv.data.FuenteCuenta.mostrar(ch.url))
+                .header("User-Agent", ch.userAgent.ifBlank { Http.USER_AGENT })
+                .apply { if (ch.referrer.isNotBlank()) header("Referer", ch.referrer) }
+                .build()
+            val cliente = Http.client.newBuilder().callTimeout(8, java.util.concurrent.TimeUnit.SECONDS).build()
+            cliente.newCall(req).execute().use { r ->
+                val tipo = r.header("Content-Type")?.substringBefore(';')?.trim()?.take(40) ?: "sin tipo"
+                val src = r.body?.source()
+                src?.request(32)
+                val b = src?.buffer?.let { it.readByteArray(minOf(32L, it.size)) } ?: ByteArray(0)
+                val inicio = when {
+                    b.isEmpty() -> "vacío"
+                    b[0] == 0x47.toByte() -> "empieza como .ts"
+                    b.take(20).all { it in 9..13 || it in 32..126 } ->
+                        "empieza con «" + String(b, Charsets.US_ASCII).take(20)
+                            .replace(Regex("[a-zA-Z][a-zA-Z0-9+.-]*://\\S*"), "[dirección]")
+                            .replace(Regex("\\s+"), " ") + "»"
+                    else -> "empieza con " + b.take(6).joinToString(" ") { "%02x".format(it) }
+                }
+                val otro = if (r.request.url.host != req.url.host) " · lo mandó a otro servidor" else ""
+                "servidor: HTTP ${r.code} · $tipo · $inicio$otro"
+            }
+        }.getOrElse { "servidor: no contestó (${it.message.orEmpty().replace(Regex("[a-zA-Z][a-zA-Z0-9+.-]*://\\S*"), "[dirección]").take(40)})" }
     }
 
     /** Una línea con qué falló (código, formato, decodificador), sin direcciones ni contraseñas. */
@@ -896,12 +944,20 @@ private fun LivePlaying(
         player.exo.addListener(listener)
         onDispose {
             player.exo.removeListener(listener)
-            player.release()
+            LiveShowing.forget(player)
+            // Si se abrió en grande, ese reproductor ya es de la pantalla completa: no se suelta.
+            if (!player.promoted) player.release()
         }
+    }
+    // Mientras se ve, queda lista para pasar en grande tal cual (sin repetir ni cortar).
+    LaunchedEffect(channel?.id, state) {
+        if (state == 1 && channel != null && !player.promoted) LiveShowing.offer(channel.id, player)
+        else LiveShowing.forget(player)
     }
     LaunchedEffect(channel?.id) {
         state = 0
         retries = 0
+        if (player.promoted) return@LaunchedEffect
         player.stop()
         if (channel != null) {
             // Espera a que dejes el foco un momento: al recorrer la lista no se abre cada canal que pasas.
@@ -914,7 +970,7 @@ private fun LivePlaying(
         }
     }
     LaunchedEffect(retryKey) {
-        if (retryKey == 0 || channel == null) return@LaunchedEffect
+        if (retryKey == 0 || channel == null || player.promoted) return@LaunchedEffect
         delay(2_000)
         if (Cooldown.left(channel.url) > 0) state = 2 else player.play(channel)
     }
@@ -1311,6 +1367,31 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
  * La película que ya se ve de fondo en su pantalla pasa tal cual al reproductor en grande:
  * así "Continuar" sigue justo donde iba, sin volver a cargar ni empezar de nuevo.
  */
+/** Las vistas previas de canales que se están viendo ahora: al abrir ese canal en grande, sigue la misma. */
+object LiveShowing {
+    private val shown = HashMap<String, FitoPlayer>()
+
+    @Synchronized
+    fun offer(id: String, p: FitoPlayer) {
+        shown.values.removeAll { it === p }
+        shown[id] = p
+    }
+
+    @Synchronized
+    fun forget(p: FitoPlayer) {
+        shown.values.removeAll { it === p }
+    }
+
+    @Synchronized
+    fun take(id: String): FitoPlayer? {
+        val p = shown.remove(id) ?: return null
+        shown.values.removeAll { it === p }
+        if (p.promoted || p.exo.playbackState == Player.STATE_IDLE || p.exo.playerError != null) return null
+        p.promote()
+        return p
+    }
+}
+
 object PlayerHandoff {
     private var player: FitoPlayer? = null
     private var channelId: String? = null
