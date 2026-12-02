@@ -53,12 +53,31 @@ import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
 
+/** Lo que va en el carrusel: una película o serie nueva, o un evento. */
+sealed interface Novedad {
+    val clave: String
+    data class Titulo(val ch: Channel) : Novedad { override val clave get() = ch.id }
+    data class DeEvento(val e: com.fitotv.data.Evento) : Novedad { override val clave get() = "e:" + e.clave }
+}
+
+/** «En vivo», «Hoy 7:00 p.m.», «Mañana 1:00 p.m.» o «Sáb 1:00 p.m.». */
+fun cuandoEvento(e: com.fitotv.data.Evento, ahora: Long): String {
+    if (e.enVivo(ahora)) return "En vivo"
+    val dias = ((startOfDay(e.inicio) - startOfDay(ahora)) / 86_400_000L).toInt()
+    val dia = when (dias) {
+        0 -> "Hoy"
+        1 -> "Mañana"
+        else -> java.text.SimpleDateFormat("EEE", java.util.Locale("es", "MX")).format(java.util.Date(e.inicio)).replace(".", "").replaceFirstChar { it.uppercase() }
+    }
+    return "$dia ${hhmm(e.inicio)}"
+}
+
 /**
  * Novedades: lo más nuevo en grande, con su imagen horizontal. Pasa sola cada 8 segundos;
  * con ◀ ▶ se recorre (◀ en la primera regresa al menú) y con OK se abre.
  */
 @Composable
-fun NovedadesHero(vm: AppViewModel, items: List<Channel>, fr: FocusRequester?, onOpen: (Channel) -> Unit) {
+fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, ahora: Long, onOpen: (Channel) -> Unit, onEvento: (com.fitotv.data.Evento) -> Unit) {
     if (items.isEmpty()) return
     var idx by remember { mutableIntStateOf(0) }
     var toque by remember { mutableIntStateOf(0) }
@@ -77,7 +96,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Channel>, fr: FocusRequester?, o
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth().height(300.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FocusBox(
-                onClick = { onOpen(actual) },
+                onClick = { when (actual) { is Novedad.Titulo -> onOpen(actual.ch); is Novedad.DeEvento -> onEvento(actual.e) } },
                 focusRequester = fr,
                 modifier = Modifier
                     .weight(1f)
@@ -98,9 +117,14 @@ fun NovedadesHero(vm: AppViewModel, items: List<Channel>, fr: FocusRequester?, o
                 AnimatedContent(
                     targetState = actual,
                     transitionSpec = { fadeIn(tween(if (motion) 450 else 0)).togetherWith(fadeOut(tween(if (motion) 300 else 0))) },
-                    contentKey = { it.id },
+                    contentKey = { it.clave },
                     label = "novedad",
-                ) { ch -> Diapositiva(vm, ch) }
+                ) { n ->
+                    when (n) {
+                        is Novedad.Titulo -> Diapositiva(vm, n.ch)
+                        is Novedad.DeEvento -> DiapositivaEvento(n.e, ahora)
+                    }
+                }
             }
             // Asomándose a la derecha: la que sigue.
             Box(
@@ -112,7 +136,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Channel>, fr: FocusRequester?, o
                     .background(Fc.S2)
             ) {
                 AsyncImage(
-                    model = vm.vodDetails[siguiente.id]?.backdrop,
+                    model = (siguiente as? Novedad.Titulo)?.let { vm.vodDetails[it.ch.id]?.backdrop } ?: (siguiente as? Novedad.DeEvento)?.e?.imagen,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().background(Fc.S2),
@@ -191,4 +215,83 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
         }
     }
     Spacer(Modifier.size(0.dp))
+}
+
+/** Un evento en grande: su imagen (o un fondo con el logo del canal), cuándo es y en qué canal. */
+@Composable
+private fun DiapositivaEvento(e: com.fitotv.data.Evento, ahora: Long) {
+    val vivo = e.enVivo(ahora)
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Fc.tileFor(e.titulo), Color(0xFF2A1F70), Fc.Noche)))) {
+        if (e.imagen.isNotBlank()) {
+            AsyncImage(model = e.imagen, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 70.dp)) {
+                com.fitotv.ui.components.ChannelLogo(e.canal.name, e.canal.logo, width = 300.dp, height = 170.dp, corner = 24.dp, fontSize = 44f)
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xF00B0A24), 0.38f to Color(0x990B0A24), 0.62f to Color.Transparent)))
+        Column(
+            Modifier.padding(start = 40.dp, end = 40.dp).width(560.dp).fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).background(if (vivo) Color(0xFFFF3D5A) else Fc.Text).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (vivo) Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(Color.White))
+                T(cuandoEvento(e, ahora), size = 13.sp, weight = FontWeight.Bold, color = if (vivo) Color.White else Fc.Noche)
+            }
+            T(e.titulo, size = 46.sp, display = true, maxLines = 2, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
+            T("${e.canal.name} · ${hhmm(e.inicio)} a ${hhmm(e.fin)}", size = 16.sp, color = Fc.Muted2)
+            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Fc.Text).padding(horizontal = 7.dp, vertical = 3.dp)) { T("OK", size = 11.sp, weight = FontWeight.Bold, color = Fc.Noche) }
+                T(if (vivo) "para ir al canal · ◀ ▶ más novedades" else "para que te avise · ◀ ▶ más novedades", size = 14.sp, color = Fc.Muted)
+            }
+        }
+    }
+}
+
+/** La fila «En vivo y más tarde»: todos los eventos, con su hora y su canal. */
+@Composable
+fun TarjetaEvento(e: com.fitotv.data.Evento, ahora: Long, avisando: Boolean, focusRequester: FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
+    val vivo = e.enVivo(ahora)
+    Column(modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        FocusBox(
+            onClick = onClick,
+            focusRequester = focusRequester,
+            modifier = Modifier.size(300.dp, 150.dp),
+            shape = RoundedCornerShape(16.dp),
+            radius = 16.dp,
+            bg = Fc.S2,
+            focusedBg = Fc.S2,
+            zoom = 1.04f,
+        ) {
+            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Fc.tileFor(e.titulo), Color(0xFF14123A))))) {
+                if (e.imagen.isNotBlank()) AsyncImage(model = e.imagen, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Box(Modifier.align(Alignment.Center)) { com.fitotv.ui.components.ChannelLogo(e.canal.name, e.canal.logo, width = 120.dp, height = 68.dp, corner = 14.dp, fontSize = 18f) }
+                Row(
+                    Modifier.padding(12.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (vivo) Color(0xFFFF3D5A) else Color(0xD90B0A24)).padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (vivo) Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(Color.White))
+                    T(cuandoEvento(e, ahora).uppercase(), size = 12.sp, weight = FontWeight.Bold)
+                    if (avisando) T("· TE AVISO", size = 12.sp, weight = FontWeight.Bold, color = Fc.Menta)
+                }
+                if (vivo && e.fin > e.inicio) {
+                    val f = ((ahora - e.inicio).toFloat() / (e.fin - e.inicio)).coerceIn(0f, 1f)
+                    Box(Modifier.align(Alignment.BottomStart).padding(12.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x4DFFFFFF))) {
+                        Box(Modifier.fillMaxWidth(f).height(4.dp).background(Color(0xFFFF3D5A)))
+                    }
+                }
+            }
+        }
+        T(e.titulo, size = 16.sp, weight = FontWeight.Bold)
+        val detalle = if (vivo) "termina ${hhmm(e.fin)}" else {
+            val m = (e.inicio - ahora) / 60_000L
+            if (m < 60) "empieza en $m min" else if (m < 24 * 60) "empieza en ${m / 60} h" else "${hhmm(e.inicio)} a ${hhmm(e.fin)}"
+        }
+        T("${e.canal.name} · $detalle", size = 13.sp, color = Color(0xFFAEB0E6))
+    }
 }

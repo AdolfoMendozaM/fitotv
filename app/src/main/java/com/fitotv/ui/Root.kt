@@ -108,6 +108,17 @@ fun Root(vm: AppViewModel) {
             else -> false
         }
         if (vm.updatePrompt && vm.update != null && main && !vm.revealing) UpdateDialog(vm)
+        // Un evento que pediste que te avisara ya empezó.
+        vm.avisoEvento?.let { e ->
+            com.fitotv.ui.components.ConfirmarDialogo(
+                titulo = "Ya empezó ${e.titulo}",
+                texto = "En ${e.canal.name}, de ${com.fitotv.ui.screens.hhmm(e.inicio)} a ${com.fitotv.ui.screens.hhmm(e.fin)}.",
+                si = "Ver ahora",
+                no = "Ahora no",
+                onSi = { vm.avisoEvento = null; vm.play(e.canal, listOf(e.canal)) },
+                onNo = { vm.avisoEvento = null },
+            )
+        }
     }
 }
 

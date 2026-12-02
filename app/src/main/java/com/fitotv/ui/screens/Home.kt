@@ -160,7 +160,16 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     // Novedades: lo más nuevo, solo con imagen horizontal (se piden los detalles para saberlo).
     val candidatas = remember(vm.lib) { vm.candidatasNovedades() }
     LaunchedEffect(candidatas) { candidatas.forEach { vm.wantDetails(it) } }
-    val novedades = vm.novedades(candidatas)
+    // Eventos de la guía: máximo 2 en Novedades; todos en «En vivo y más tarde».
+    LaunchedEffect(vm.epg, vm.lib, now / 600_000L) { vm.revisarEventos() }
+    val eventosNov = vm.eventosParaNovedades(now)
+    val novedades: List<Novedad> = eventosNov.map { Novedad.DeEvento(it) } + vm.novedades(candidatas).take(8 - eventosNov.size).map { Novedad.Titulo(it) }
+    fun usarEvento(e: com.fitotv.data.Evento) {
+        if (e.enVivo(System.currentTimeMillis())) {
+            vm.markReturn("home", "ev:" + e.clave)
+            vm.play(e.canal, listOf(e.canal))
+        } else vm.alternarAviso(e)
+    }
     val heroFr = remember { FocusRequester() }
     var heroListo by remember { mutableStateOf(false) }
     LaunchedEffect(novedades.isNotEmpty()) {
@@ -207,7 +216,17 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                         scaleY = scaleX
                     }
             ) {
-                NovedadesHero(vm, novedades, heroFr) { ch -> openVod(ch, "n:" + ch.id) }
+                NovedadesHero(vm, novedades, heroFr, now, onOpen = { ch -> openVod(ch, "n:" + ch.id) }, onEvento = { usarEvento(it) })
+            }
+        }
+        if (vm.eventos.isNotEmpty()) item(key = "eventos") {
+            val rf = rememberRowFocus()
+            Box(Modifier.cascada(0.25f)) {
+                PosterLine("En vivo y más tarde", rf, gap = 20.dp) {
+                    itemsIndexed(vm.eventos, key = { _, e -> e.clave }) { i, e ->
+                        TarjetaEvento(e, now, e.clave in vm.avisarme, ef.of("ev:" + e.clave, false), rowItem(rf, i)) { usarEvento(e) }
+                    }
+                }
             }
         }
         item(key = "recientes") {

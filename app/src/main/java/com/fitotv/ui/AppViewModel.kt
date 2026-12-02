@@ -389,6 +389,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val kids = profile()?.kids == true
         val delPortal = catalogoCanales(kids)
         lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
+        ordenFuente.clear()
+        ordenConGuia = false
         // Proveedores enormes de Xtream: la guía completa (XMLTV) pesa cientos de megas y llenaría la
         // memoria; se pide canal por canal lo que está en pantalla.
         val list = activeList()
@@ -617,6 +619,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publishEpg() {
         epg = withFixes(rawEpg)
+        // La primera vez que llega la guía, el orden de la Fuente se rehace con ella.
+        if (!ordenConGuia && epg.isNotEmpty()) ordenFuente.clear()
     }
 
     /** Aplica la señal que elegiste y el corrimiento de hora de cada canal que corregiste. */
@@ -704,6 +708,60 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var providerPreview by mutableStateOf(false)
 
     // ----- Novedades (el carrusel grande de Inicio) -----
+
+    // ----- Eventos (de la guía de tus canales; los del portal llegan en la etapa 5) -----
+
+    /** Partidos y eventos importantes: en vivo y de los próximos 3 días. */
+    var eventos by mutableStateOf<List<com.fitotv.data.Evento>>(emptyList())
+        private set
+    private var eventosDe: Any? = null
+
+    /** Se recalculan cuando cambia la guía (en segundo plano: son muchos canales). */
+    fun revisarEventos() {
+        val e = epg
+        val canales = lib.live
+        val marca = Triple(System.identityHashCode(e), canales.size, System.currentTimeMillis() / 600_000L)
+        if (marca == eventosDe) return
+        eventosDe = marca
+        viewModelScope.launch {
+            eventos = withContext(Dispatchers.Default) { com.fitotv.data.DetectorEventos.buscar(canales, e, System.currentTimeMillis()) }
+        }
+    }
+
+    /** Eventos para Novedades: máximo 2, los destacados primero y luego los que empiezan en menos de 24 horas. */
+    fun eventosParaNovedades(ahora: Long): List<com.fitotv.data.Evento> =
+        eventos.filter { it.destacado || it.enVivo(ahora) || it.inicio - ahora <= 86_400_000L }
+            .sortedWith(compareBy<com.fitotv.data.Evento>({ if (it.destacado) 0 else 1 }, { if (it.enVivo(ahora)) 0 else 1 }, { it.inicio }))
+            .take(2)
+
+    /** Eventos que pediste que te avisara (por su clave). */
+    val avisarme = androidx.compose.runtime.mutableStateListOf<String>()
+    var avisoEvento by mutableStateOf<com.fitotv.data.Evento?>(null)
+
+    fun alternarAviso(e: com.fitotv.data.Evento) {
+        if (e.clave in avisarme) {
+            avisarme.remove(e.clave)
+            toast = Toast("Ya no te aviso", e.titulo)
+        } else {
+            avisarme.add(e.clave)
+            toast = Toast("Te aviso cuando empiece", "${e.titulo} · ${e.canal.name}")
+        }
+    }
+
+    init {
+        // Revisa cada 30 segundos si empezó un evento que pediste que te avisara.
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(30_000)
+                val ahora = System.currentTimeMillis()
+                val toca = eventos.firstOrNull { it.clave in avisarme && it.inicio <= ahora && ahora < it.fin }
+                if (toca != null && screen !is Screen.Player) {
+                    avisarme.remove(toca.clave)
+                    avisoEvento = toca
+                }
+            }
+        }
+    }
 
     /** Títulos cuya imagen «horizontal» resultó vertical: no entran a Novedades. */
     val novedadesVerticales = androidx.compose.runtime.mutableStateListOf<String>()
@@ -844,8 +902,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val favs = profileData().favorites
             return favs.mapNotNull { lib.byId[it] }.filter { it.kind == ContentKind.LIVE }
         }
-        if (group == null) return lib.live
-        return lib.liveByGroup[group] ?: emptyList()
+        val base = if (group == null) lib.live else lib.liveByGroup[group] ?: emptyList()
+        // La Fuente Autorizada se acomoda: conocidos con guía, los demás con guía, conocidos sin guía y al final los demás.
+        if (!com.fitotv.data.FuenteCuenta.esFuente(activeList())) return base
+        val clave = group ?: ""
+        ordenFuente[clave]?.let { return it }
+        return ordenarGrupo(base).also { ordenFuente[clave] = it; ordenConGuia = ordenConGuia || epg.isNotEmpty() }
+    }
+
+    /** Orden ya calculado de cada grupo (no se mueve mientras recorres; se rehace al cambiar la lista o la guía). */
+    private val ordenFuente = HashMap<String, List<Channel>>()
+    private var ordenConGuia = false
+
+    private fun ordenarGrupo(base: List<Channel>): List<Channel> {
+        fun conGuia(c: Channel) = c.tvgId.isNotBlank() || com.fitotv.data.EpgRepository.programmesOf(epg, c)?.isNotEmpty() == true
+        return base.sortedWith(
+            compareBy<Channel>(
+                { c ->
+                    val g = conGuia(c)
+                    val k = com.fitotv.data.Conocidos.es(c.name)
+                    when { g && k -> 0; g -> 1; k -> 2; else -> 3 }
+                },
+                { c -> com.fitotv.data.Conocidos.limpiar(c.name) },
+            )
+        )
     }
 
     /** Películas o series (una entrada por serie) con sus categorías. */
