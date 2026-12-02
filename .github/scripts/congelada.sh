@@ -16,12 +16,25 @@ ffmpeg -hide_banner -loglevel error -f lavfi -t 50 -i testsrc2=size=1280x720:rat
   -map 0:v -map 1:a -vf "setpts=PTS+60/TB" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts desfasada.ts
 ffmpeg -hide_banner -loglevel error -f lavfi -t 120 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 120 -i sine=frequency=660:sample_rate=48000 \
   -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts normal.ts
+# Señal con separadores AUD (como las de las fuentes autenticadas): se ve cuántos pedazos le llegan al
+# decodificador por cada cuadro.
+ffmpeg -hide_banner -loglevel error -f lavfi -t 120 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 120 -i sine=frequency=550:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -x264-params aud=1 -c:a aac -b:a 96k -f mpegts aud.ts
+# Un canal que dice ser .ts pero en realidad es HLS (lo que parece pasarle a Canal 5).
+ffmpeg -hide_banner -loglevel error -f lavfi -t 120 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 120 -i sine=frequency=770:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k \
+  -f hls -hls_time 4 -hls_list_size 0 -hls_segment_filename 'seg%03d.ts' lista.m3u8
+cp lista.m3u8 falso.ts
 {
   echo "#EXTM3U"
   echo '#EXTINF:-1 tvg-id="desfasada" group-title="Prueba",Congelada desfasada'
   echo "http://10.0.2.2:8769/desfasada.ts"
   echo '#EXTINF:-1 tvg-id="normal" group-title="Prueba",Congelada normal'
   echo "http://10.0.2.2:8769/normal.ts"
+  echo '#EXTINF:-1 tvg-id="aud" group-title="Prueba",Congelada aud'
+  echo "http://10.0.2.2:8769/aud.ts"
+  echo '#EXTINF:-1 tvg-id="falso" group-title="Prueba",Congelada falso'
+  echo "http://10.0.2.2:8769/falso.ts"
 } > congelada.m3u
 nohup python3 -m http.server 8769 >/dev/null 2>&1 &
 cd - >/dev/null
@@ -75,8 +88,10 @@ if wait_text "Ver mis canales"; then
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$OUT/congelada-ui.xml" 2>/dev/null
   check "$(grep -q 'Imagen detenida' "$OUT/congelada-ui.xml" && echo 1)" "el recuadro aparece con la imagen detenida"
   check "$(grep -q 'Decodificador de video' "$OUT/congelada-ui.xml" && echo 1)" "el recuadro trae el decodificador de video"
-  check "$(adb logcat -d | grep -q 'ahora con el decodificador de FitoTV' && echo 1)" "cambia al decodificador de FitoTV"
-  sleep 10; shot C03-con-fitotv
+  check "$(adb logcat -d | grep -q 'ahora con cuadros por AUD' && echo 1)" "primero prueba cuadros por AUD"
+  sleep 10; shot C03-con-aud
+  check "$(adb logcat -d | grep -q 'ahora con decodificador de FitoTV' && echo 1)" "luego el decodificador de FitoTV"
+  shot C03b-con-fitotv
   # Al canal normal (flecha abajo): no debe aparecer el recuadro.
   key KEYCODE_DPAD_DOWN
   sleep 16; shot C04-normal
@@ -92,7 +107,40 @@ if wait_text "Ver mis canales"; then
   sleep 2
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
   check "$(! adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'Datos del video' && echo 1)" "⏩ otra vez lo quita"
+  # Señal con AUD: cuántos pedazos le llegan al decodificador por cada cuadro (de por sí).
+  key KEYCODE_DPAD_DOWN
+  sleep 14
+  key KEYCODE_MEDIA_FAST_FORWARD
+  sleep 3; shot C06-aud
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'Cuadros: [^"&]*' | head -1 | sed 's/^/Con AUD (de por sí): /' | tee -a "$S"
+  key KEYCODE_MEDIA_FAST_FORWARD
+  # El .ts que en realidad es HLS: debe abrir al segundo intento.
+  key KEYCODE_DPAD_DOWN
+  sleep 16; shot C07-falso
+  check "$(adb logcat -d | grep -q 'otra vez como application/x-mpegURL' && echo 1)" "el .ts que es HLS se vuelve a abrir como HLS"
+  check "$(adb logcat -d | grep -E 'vigilando Congelada falso: suena=true' | grep -qv 'mostrados=0 ' && echo 1)" "y se ve"
   key KEYCODE_BACK; sleep 2
+  # Lo aprendido se recuerda: con "cuadros por AUD" guardado para este servidor, el canal abre así directo
+  # y le llega un pedazo por cuadro.
+  adb shell am force-stop "$PKG"
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; cat > shared_prefs/video.xml'" <<'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="modo:10.0.2.2" value="1" />
+</map>
+XML
+  adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+  sleep 10; shot C08-reinicio
+  key KEYCODE_DPAD_CENTER
+  sleep 8
+  key KEYCODE_3
+  sleep 16
+  key KEYCODE_MEDIA_FAST_FORWARD
+  sleep 3; shot C09-aud-aprendido
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'Cuadros: [^"&]*' | head -1 | sed 's/^/Con AUD (cuadros por AUD): /' | tee -a "$S"
+  check "$(adb logcat -d | grep -q 'se abre con decodificador de la tele, cuadros por AUD (aprendido' && echo 1)" "abre directo con lo aprendido"
 fi
 adb logcat -d > "$OUT/logcat-congelada.txt"
 echo "--- Lo que dice FitoTV del video ---" >> "$S"

@@ -378,7 +378,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     return
                 }
                 // Si falló el decodificador de video de la tele, una vez con el de FitoTV antes del aviso.
-                if (player.recoverVideo(e)) {
+                // Si el canal no se pudo leer como venía (.ts que es HLS o al revés), una vez con el otro.
+                if (player.recoverVideo(e) || player.recoverFormato(e)) {
                     buffering = true
                     return
                 }
@@ -477,46 +478,53 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     }
 
     // Imagen congelada con el sonido corriendo (Fire Stick con fuentes autenticadas): si en 3 s no se
-    // muestra ningún cuadro nuevo mientras suena, aparece el recuadro con los datos del video y se cambia
-    // al decodificador de video de FitoTV. El recuadro se queda un minuto para poder tomarle foto (1.0.48).
+    // muestra ningún cuadro nuevo mientras suena, se prueba el siguiente arreglo (cuadros por AUD y luego
+    // el decodificador de FitoTV). Cuando la imagen ya se mueve, la tele recuerda ese arreglo para ese
+    // proveedor y la próxima vez abre así directo. El recuadro de datos se queda un minuto (1.0.49).
     LaunchedEffect(current?.id) {
         datosVideo = null
         val ch = current ?: return@LaunchedEffect
         if (ch.kind != ContentKind.LIVE) return@LaunchedEffect
         var ultimo = -1
         var quietos = 0
-        var desde = 0L
+        var moviendo = 0
+        var historia = ""
+        var ultimoAviso = 0L
+        var porConfirmar = false
         while (true) {
             delay(1_000)
             val ahora = player.cuadrosMostrados()
             val congelada = player.exo.isPlaying && player.traeVideo() && ahora == ultimo
+            val mueve = player.exo.isPlaying && ahora > ultimo && ultimo >= 0
             quietos = if (congelada) quietos + 1 else 0
+            moviendo = if (mueve) moviendo + 1 else 0
             if (com.fitotv.BuildConfig.DEBUG) {
                 android.util.Log.d("FitoVideo", "vigilando ${ch.name}: suena=${player.exo.isPlaying} estado=${player.exo.playbackState} video=${player.traeVideo()} mostrados=$ahora quietos=$quietos")
             }
             ultimo = ahora
-            if (quietos >= 3 && desde == 0L) {
-                desde = System.currentTimeMillis()
+            if (quietos >= 3) {
                 val antes = player.datosDelVideo()
-                datosVideo = "Imagen detenida\n$antes"
                 android.util.Log.w("FitoVideo", "imagen detenida en ${ch.name}\n$antes")
-                if (player.usarVideoDeFitoTV()) {
-                    datosVideo = "Imagen detenida\n$antes\n\nProbando el decodificador de FitoTV…"
-                    quietos = 0
-                    ultimo = -1
-                    // Se reparte el tiempo: se ve cómo va con el de FitoTV mientras sigue el recuadro.
-                    repeat(57) {
-                        delay(1_000)
-                        val ahora2 = player.cuadrosMostrados()
-                        val mueve = ahora2 > ultimo && ultimo >= 0
-                        ultimo = ahora2
-                        datosVideo = "Imagen detenida\n$antes\n\nCon el decodificador de FitoTV " +
-                            (if (mueve) "la imagen se mueve" else "sigue detenida") + "\n" + player.datosDelVideo()
-                    }
-                    android.util.Log.w("FitoVideo", "con el decodificador de FitoTV en ${ch.name}\n${player.datosDelVideo()}")
-                }
+                historia += "\n\nImagen detenida\n$antes"
+                val paso = player.siguientePaso()
+                historia += if (paso != null) "\nProbando: $paso…" else "\nYa no hay más que probar."
+                porConfirmar = paso != null
+                quietos = 0
+                moviendo = 0
+                ultimo = -1
+                ultimoAviso = System.currentTimeMillis()
+            } else if (porConfirmar && moviendo >= 6) {
+                // Ya se mueve con lo último que se probó: esa tele abre así a ese proveedor desde el inicio.
+                player.recordarModo()
+                historia += "\n\nLa imagen ya se mueve. La próxima vez abre así directo."
+                porConfirmar = false
+                ultimoAviso = System.currentTimeMillis()
             }
-            if (desde > 0 && System.currentTimeMillis() - desde > 60_000) datosVideo = null
+            if (ultimoAviso > 0) {
+                datosVideo = if (System.currentTimeMillis() - ultimoAviso < 60_000) {
+                    historia.trim() + "\n\nAhora\n" + player.datosDelVideo()
+                } else null
+            }
         }
     }
 
@@ -959,7 +967,9 @@ private fun describe(e: PlaybackException, maxScreens: Int = 0): String = when (
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
     PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "No pudimos conectarnos con el canal."
     PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+    PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
     PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> "Este canal no está mandando video ahora. Puede estar caído en tu proveedor."
     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "Este formato de video no se puede reproducir en esta tele."
     PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> "Se perdió la señal un momento."

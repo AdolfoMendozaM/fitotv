@@ -114,6 +114,21 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     /** Lo que se sabe del video y el sonido de lo que se está viendo (para el recuadro de datos). */
     private val datos = DatosVideo()
 
+    private val sourcesAud: DefaultMediaSourceFactory
+
+    // Cómo se abre el video de cada proveedor en esta tele (se recuerda por servidor): 0 normal,
+    // 1 cuadros por AUD, 2 además con el decodificador de FitoTV. Lo aprende la vigilancia de imagen congelada.
+    private val recuerdo = context.getSharedPreferences("video", Context.MODE_PRIVATE)
+    @Volatile
+    private var audMode = false
+    private var servidor = ""
+    private var actual: Channel? = null
+    private var inicioActual = 0L
+
+    // Si el canal no se pudo leer como venía (.ts que en realidad es HLS o al revés), un intento con el otro.
+    private var formatoProbado = false
+    private var mimeForzado: String? = null
+
     /** La dirección de lo que se está abriendo (como se guardó: en la fuente de la cuenta, sin contraseña). */
     @Volatile
     var playingUrl = ""
@@ -129,6 +144,15 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         // Si el proveedor dice que la cuenta ya no tiene lugar, no se insiste por dentro: un solo intento.
         val sources = DefaultMediaSourceFactory(dataSource, extractors)
             .setLoadErrorHandlingPolicy(LimitPolicy { playingUrl })
+        // Cuadros cortados solo por los separadores (AUD) que trae la señal: con FLAG_DETECT_ACCESS_UNITS y
+        // una señal que trae AUD, Media3 manda al decodificador pedazos sin imagen (solo encabezados) y el
+        // decodificador del Fire Stick (MediaTek) se atora a los pocos cuadros (1.0.49).
+        sourcesAud = DefaultMediaSourceFactory(
+            dataSource,
+            DefaultExtractorsFactory()
+                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES)
+                .setConstantBitrateSeekingEnabled(true),
+        ).setLoadErrorHandlingPolicy(LimitPolicy { playingUrl })
         // La vista previa arranca con medio segundo de video: es chica y lo que importa es que se vea ya.
         val load = DefaultLoadControl.Builder()
             .apply {
@@ -183,18 +207,62 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     /** Si lo que se ve trae video (las estaciones de radio no). */
     fun traeVideo(): Boolean = exo.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
 
-    val videoDeFitoTV: Boolean get() = softVideo
+    /** Cómo se está abriendo el video ahora (para el recuadro). */
+    val modoVideo: String
+        get() = when {
+            softVideo -> "decodificador de FitoTV"
+            audMode -> "decodificador de la tele, cuadros por AUD"
+            else -> "decodificador de la tele"
+        }
 
     /**
-     * Cambia al decodificador de video de FitoTV y vuelve a abrir lo mismo. La pausa entre cortar y
-     * volver a conectar es la misma que al cambiar de canal (hay proveedores que rechazan si es al instante).
+     * Imagen congelada: el siguiente arreglo y se vuelve a abrir lo mismo. Primero los cuadros cortados
+     * por AUD (sigue el decodificador de la tele, que gasta menos); si no basta, el decodificador de
+     * FitoTV. Devuelve qué se probó, o null si ya no queda nada. La pausa entre cortar y volver a
+     * conectar es la misma que al cambiar de canal (hay proveedores que rechazan si es al instante).
      */
-    suspend fun usarVideoDeFitoTV(): Boolean {
-        if (softVideo) return false
-        softVideo = true
-        Log.w(DatosVideo.TAG, "canal=$playing: imagen congelada con ${datos.videoDecoder}; ahora con el decodificador de FitoTV")
+    suspend fun siguientePaso(): String? {
+        val ch = actual ?: return null
+        val paso = when {
+            !audMode -> { audMode = true; "cuadros por AUD" }
+            !softVideo -> { softVideo = true; "decodificador de FitoTV" }
+            else -> return null
+        }
+        Log.w(DatosVideo.TAG, "canal=$playing: imagen congelada con ${datos.videoDecoder}; ahora con $paso")
         exo.stop()
         kotlinx.coroutines.delay(400)
+        if (released || actual !== ch) return paso
+        ponerMedia(ch, if (vod) exo.currentPosition else 0L)
+        exo.prepare()
+        return paso
+    }
+
+    /** La imagen ya se mueve con lo que se probó: en esta tele, ese proveedor se abre así desde el inicio. */
+    fun recordarModo() {
+        if (servidor.isEmpty()) return
+        val modo = if (softVideo) 2 else if (audMode) 1 else 0
+        recuerdo.edit().putInt("modo:$servidor", modo).apply()
+        Log.i(DatosVideo.TAG, "canal=$playing: se recuerda abrir ese proveedor con $modoVideo")
+    }
+
+    /**
+     * El canal no se pudo leer como venía: si se pidió como .ts y no lo era, una vez como HLS; si se pidió
+     * como HLS y no lo era, una vez como .ts. Devuelve true cuando ya se está reintentando.
+     */
+    fun recoverFormato(e: PlaybackException): Boolean {
+        val ch = actual ?: return false
+        if (formatoProbado) return false
+        val mime = when (e.errorCode) {
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED -> MimeTypes.APPLICATION_M3U8
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> MimeTypes.VIDEO_MP2T
+            else -> return false
+        }
+        formatoProbado = true
+        mimeForzado = mime
+        Log.w(DatosVideo.TAG, "canal=$playing: no se pudo leer como venía (${e.errorCodeName}); otra vez como $mime")
+        ponerMedia(ch, inicioActual)
         exo.prepare()
         return true
     }
@@ -227,7 +295,9 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
                 is androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException ->
                     partes += "decodificador ${causa.codecInfo?.name ?: "ninguno"}"
                 is androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException -> partes += "decodificador ${causa.codecInfo?.name ?: "?"}"
-                else -> partes += causa.javaClass.simpleName
+                else -> causa.message?.let { m ->
+                    partes += m.replace(Regex("[a-zA-Z][a-zA-Z0-9+.-]*://\\S+"), "[dirección]").take(70)
+                }
             }
             causa = causa.cause?.takeIf { it !== causa }
             if (partes.size > 6) break
@@ -235,7 +305,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         (e as? ExoPlaybackException)?.rendererFormat?.let { f ->
             partes += listOfNotNull(f.sampleMimeType, f.codecs, if (f.width > 0) "${f.width}×${f.height}" else null).joinToString(" ")
         }
-        partes += "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL}" + if (softVideo) " · video de FitoTV" else ""
+        partes += "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · $modoVideo"
         return partes.joinToString(" · ")
     }
 
@@ -247,7 +317,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         return listOf(
             "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
             "Video: ${datos.video}",
-            "Decodificador de video: ${datos.videoDecoder}${if (softVideo) " (de FitoTV)" else ""}",
+            "Decodificador de video: ${datos.videoDecoder} ($modoVideo)",
             "Cuadros: $cuadros",
             "Sonido: ${datos.audio} · ${datos.audioDecoder}",
             datos.error?.let { "Último aviso: $it" },
@@ -287,6 +357,15 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         if (!isPreview) previews.toList().forEach { it.exo.stop() }
         playing = channel.name
         playingUrl = channel.url
+        actual = channel
+        inicioActual = startMs.coerceAtLeast(0)
+        formatoProbado = false
+        mimeForzado = null
+        servidor = runCatching { android.net.Uri.parse(channel.url).host.orEmpty() }.getOrDefault("")
+        val modo = if (servidor.isEmpty()) 0 else recuerdo.getInt("modo:$servidor", 0)
+        if (modo >= 1) audMode = true
+        if (modo >= 2) softVideo = true
+        if (modo > 0) Log.i(DatosVideo.TAG, "canal=${channel.name}: se abre con $modoVideo (aprendido en esta tele)")
         vod = channel.kind != com.fitotv.data.ContentKind.LIVE
         if (noAudio) {
             noAudio = false
@@ -297,7 +376,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         dataSource.setDefaultRequestProperties(headers)
         dataSource.setUserAgent(channel.userAgent.ifBlank { Http.USER_AGENT })
         exo.stop()
-        exo.setMediaItem(item(channel), startMs.coerceAtLeast(0))
+        ponerMedia(channel, startMs.coerceAtLeast(0))
         exo.playWhenReady = true
         // Con FitoTV en segundo plano no se conecta: se abre al volver.
         if (SegundoPlano.hold(this)) return
@@ -317,12 +396,18 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         exo.release()
     }
 
+    private fun ponerMedia(ch: Channel, startMs: Long) {
+        val it = item(ch)
+        if (audMode) exo.setMediaSource(sourcesAud.createMediaSource(it), startMs) else exo.setMediaItem(it, startMs)
+    }
+
     private fun item(ch: Channel): MediaItem {
         // La fuente de la cuenta guarda sus direcciones sin la contraseña: se pone aquí, al abrir.
         val url = com.fitotv.data.FuenteCuenta.mostrar(ch.url)
         val b = MediaItem.Builder().setUri(url)
         val path = url.substringBefore('?').lowercase()
         when {
+            mimeForzado != null -> b.setMimeType(mimeForzado)
             path.endsWith(".m3u8") || path.endsWith(".m3u") || path.contains("/hls/") -> b.setMimeType(MimeTypes.APPLICATION_M3U8)
             path.endsWith(".ts") -> b.setMimeType(MimeTypes.VIDEO_MP2T)
             // Canales de Xtream sin extensión (".../usuario/clave/12345"): son MPEG-TS. Decirlo ahorra
