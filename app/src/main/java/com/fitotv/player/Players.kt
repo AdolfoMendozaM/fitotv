@@ -106,8 +106,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     private var noAudio = false
     private var playing = ""
 
+    /** La dirección de lo que se está abriendo (como se guardó: en la fuente de la cuenta, sin contraseña). */
     @Volatile
-    private var playingUrl = ""
+    var playingUrl = ""
+        private set
 
     init {
         val extractors = DefaultExtractorsFactory()
@@ -155,7 +157,8 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     var released = false
         private set
 
-    private var isPreview = preview
+    var isPreview = preview
+        private set
 
     /** La vista previa ya pasó a pantalla completa: la vista previa ya no la toca. */
     @Volatile
@@ -241,8 +244,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     }
 
     private fun item(ch: Channel): MediaItem {
-        val b = MediaItem.Builder().setUri(ch.url)
-        val path = ch.url.substringBefore('?').lowercase()
+        // La fuente de la cuenta guarda sus direcciones sin la contraseña: se pone aquí, al abrir.
+        val url = com.fitotv.data.FuenteCuenta.mostrar(ch.url)
+        val b = MediaItem.Builder().setUri(url)
+        val path = url.substringBefore('?').lowercase()
         when {
             path.endsWith(".m3u8") || path.endsWith(".m3u") || path.contains("/hls/") -> b.setMimeType(MimeTypes.APPLICATION_M3U8)
             path.endsWith(".ts") -> b.setMimeType(MimeTypes.VIDEO_MP2T)
@@ -377,7 +382,8 @@ object Conexiones {
 
     /** Se llama cuando cambia la lista abierta (o lo que dice su cuenta). */
     fun usar(list: com.fitotv.data.Playlist?) {
-        val limite = list?.maxScreens ?: 0
+        // La fuente de la cuenta siempre tiene límite (lo pone Fito en el portal), diga lo que diga la fuente.
+        val limite = if (com.fitotv.data.FuenteCuenta.esFuente(list)) maxOf(list!!.maxScreens, 1) else list?.maxScreens ?: 0
         val nuevos = if (list == null || limite <= 0) emptySet<String>() else setOf(host(list.server), host(list.url)).filter { it.isNotEmpty() }.toSet()
         if (nuevos != hosts) hosts = nuevos
         if (maximo != (if (nuevos.isEmpty()) 0 else limite)) maximo = if (nuevos.isEmpty()) 0 else limite
@@ -451,11 +457,38 @@ object SegundoPlano {
         TrailerHost.pausar()
     }
 
+    /**
+     * Videos de la fuente de la cuenta que esperan permiso del portal para volver a abrirse (al regresar,
+     * la pantalla primero pregunta si hay lugar; si no, sale el aviso y no se abre nada).
+     */
+    private val esperando = LinkedHashSet<FitoPlayer>()
+
+    /** ¿Este reproductor espera el permiso del portal para volver? */
+    fun esperaPermiso(p: FitoPlayer): Boolean = p in esperando
+
+    /** El portal dio lugar: se vuelve a abrir como siempre (la película en pausa, el canal en lo que pasa ahora). */
+    fun reanudar(p: FitoPlayer) {
+        if (!esperando.remove(p) || p.released || p.exo.mediaItemCount == 0) return
+        if (p.vod) p.exo.playWhenReady = false else p.exo.seekToDefaultPosition()
+        p.exo.prepare()
+        Log.i("FitoConexiones", "al volver con permiso: " + if (p.vod) "la película queda en pausa en ${p.exo.currentPosition / 1000} s" else "el canal se vuelve a abrir")
+    }
+
+    /** No hubo lugar: se queda cerrado. */
+    fun descartar(p: FitoPlayer) {
+        esperando.remove(p)
+    }
+
     fun volver() {
         if (!fuera) return
         fuera = false
         paused.toList().forEach { p ->
             if (p.released || p.exo.mediaItemCount == 0) return@forEach
+            if (com.fitotv.data.FuenteCuenta.deLaFuente(p.playingUrl) && !p.isPreview) {
+                esperando.add(p)
+                Log.i("FitoConexiones", "al volver: espera permiso del portal antes de abrir")
+                return@forEach
+            }
             // La película sigue en pausa donde iba; el canal en vivo se abre en lo que pasa ahora (no en el
             // punto viejo: pedirlo abriría una segunda conexión de golpe).
             if (p.vod) p.exo.playWhenReady = false else p.exo.seekToDefaultPosition()

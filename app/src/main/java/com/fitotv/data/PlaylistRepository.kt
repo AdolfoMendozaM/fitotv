@@ -35,12 +35,17 @@ class PlaylistRepository(private val store: Store) {
 
     fun cached(listId: String): List<Channel>? = cache[listId]
 
-    /** Revisa una lista nueva antes de guardarla. Devuelve los canales o un mensaje claro. */
-    suspend fun fetch(p: Playlist, background: Boolean = false): M3uParser.Result = withContext(if (background) Background else Dispatchers.IO) {
+    /**
+     * Revisa una lista nueva antes de guardarla. Devuelve los canales o un mensaje claro.
+     * [soloVivo]: solo los canales en vivo (la fuente de la cuenta los baja más seguido que el resto).
+     */
+    suspend fun fetch(p: Playlist, background: Boolean = false, soloVivo: Boolean = false): M3uParser.Result = withContext(if (background) Background else Dispatchers.IO) {
         try {
+            val clave = FuenteCuenta.claveDe(p)
             val raw = when (p.kind) {
-                ListKind.XTREAM -> viaApi(XtreamApi.Creds(p.server, p.user, p.pass)) {
-                    Http.open(Xtream.m3uUrl(p.server, p.user, p.pass)) { M3uParser.parse(it.bufferedReader(), p.id) }
+                ListKind.XTREAM -> if (soloVivo) XtreamApi.load(XtreamApi.Creds(p.server, p.user, clave), soloVivo = true)
+                else viaApi(XtreamApi.Creds(p.server, p.user, clave)) {
+                    Http.open(Xtream.m3uUrl(p.server, p.user, clave)) { M3uParser.parse(it.bufferedReader(), p.id) }
                 }
                 ListKind.URL -> {
                     val m3u = { Http.open(p.url) { M3uParser.parse(it.bufferedReader(), p.id) } }
@@ -54,7 +59,12 @@ class PlaylistRepository(private val store: Store) {
                     f.bufferedReader().use { M3uParser.parse(it, p.id) }
                 }
             }
-            raw.copy(channels = cleanNames(raw.channels))
+            val limpio = raw.copy(channels = cleanNames(raw.channels))
+            // La fuente de la cuenta: lo que se guarda no lleva la contraseña (se pone al abrir cada video).
+            if (FuenteCuenta.esFuente(p)) limpio.copy(
+                channels = limpio.channels.map { it.copy(url = FuenteUrls.ocultar(it.url, p.user, clave)) },
+                epgUrl = "",
+            ) else limpio
         } catch (e: UnknownHostException) {
             throw IOException("No encontramos esa dirección. Revisa que esté bien escrita y que la tele tenga internet")
         } catch (e: SocketTimeoutException) {
@@ -119,10 +129,21 @@ class PlaylistRepository(private val store: Store) {
     suspend fun seriesInfo(p: Playlist, show: Channel): XtreamApi.SeriesInfo = withContext(Dispatchers.IO) {
         val key = p.id + "|" + show.seriesId
         seriesCache[key]?.let { (at, info) -> if (System.currentTimeMillis() - at < 30 * 60_000L) return@withContext info }
-        val creds = if (p.kind == ListKind.XTREAM) XtreamApi.Creds(p.server, p.user, p.pass) else XtreamApi.credsFromUrl(p.url)
+        val creds = if (p.kind == ListKind.XTREAM) XtreamApi.Creds(p.server, p.user, FuenteCuenta.claveDe(p)) else XtreamApi.credsFromUrl(p.url)
             ?: throw IOException("Esta lista no trae las temporadas de la serie")
         try {
-            XtreamApi.seriesInfo(creds, show).also { seriesCache[key] = System.currentTimeMillis() to it }
+            val info = XtreamApi.seriesInfo(creds, show).let { i ->
+                // Fuente de la cuenta: los episodios también se guardan sin la contraseña (van a «Seguir viendo»
+                // y de ahí al portal).
+                if (!FuenteCuenta.esFuente(p)) i else {
+                    val o = { u: String -> FuenteUrls.ocultar(u, creds.user, creds.pass) }
+                    i.copy(
+                        seasons = i.seasons.map { s -> s.copy(episodes = s.episodes.map { it.copy(url = o(it.url)) }) },
+                        details = i.details.copy(previewUrl = o(i.details.previewUrl)),
+                    )
+                }
+            }
+            info.also { seriesCache[key] = System.currentTimeMillis() to it }
         } catch (e: UnknownHostException) {
             throw IOException("No pudimos conectarnos con tu proveedor. Revisa el internet de la tele")
         } catch (e: SocketTimeoutException) {
@@ -132,8 +153,8 @@ class PlaylistRepository(private val store: Store) {
         }
     }
 
-    /** Guarda los canales de una lista que ya revisamos. */
-    suspend fun commit(p: Playlist, result: M3uParser.Result) = withContext(Dispatchers.IO) {
+    /** Guarda los canales de una lista que ya revisamos ([soloVivo]: películas y series siguen como estaban). */
+    suspend fun commit(p: Playlist, result: M3uParser.Result, soloVivo: Boolean = false) = withContext(Dispatchers.IO) {
         store.saveChannels(p.id, result.channels)
         cache[p.id] = result.channels
         val now = System.currentTimeMillis()
@@ -141,6 +162,7 @@ class PlaylistRepository(private val store: Store) {
             d.copy(playlists = d.playlists.map {
                 if (it.id == p.id) it.copy(
                     updatedAt = now,
+                    vodUpdatedAt = if (soloVivo) it.vodUpdatedAt else now,
                     channelCount = result.channels.size,
                     epgUrl = it.epgUrl.ifBlank { result.epgUrl },
                     lastError = null,
@@ -150,17 +172,23 @@ class PlaylistRepository(private val store: Store) {
         }
     }
 
-    suspend fun refresh(p: Playlist): RefreshResult = withContext(Dispatchers.IO) {
+    /**
+     * Vuelve a bajar la lista. [soloVivo] (fuente de la cuenta): solo los canales; las películas y
+     * series guardadas se quedan como están hasta su propia actualización.
+     */
+    suspend fun refresh(p: Playlist, soloVivo: Boolean = false): RefreshResult = withContext(Dispatchers.IO) {
         val old = channels(p.id)
         try {
-            val result = fetch(p, background = true)
+            val parcial = soloVivo && old.any { it.kind != ContentKind.LIVE }
+            val bajada = fetch(p, background = true, soloVivo = parcial)
+            val result = if (parcial) bajada.copy(channels = bajada.channels + old.filter { it.kind != ContentKind.LIVE }) else bajada
             if (result.channels.isEmpty()) throw IOException("La lista llegó sin canales")
             val oldIds = old.mapTo(HashSet()) { it.id }
-            val remap = remap(old, result.channels)
+            val remap = remap(old, result.channels, conServidor = FuenteCuenta.esFuente(p))
             val newLive = if (old.isEmpty()) 0 else result.channels.count {
                 it.kind == ContentKind.LIVE && it.id !in oldIds && it.id !in remap.values
             }
-            commit(p, result)
+            commit(p, result, soloVivo = parcial)
             RefreshResult.Ok(result.channels.size, newLive, remap)
         } catch (e: Exception) {
             val msg = e.message ?: "No pudimos actualizar la lista"
@@ -174,9 +202,12 @@ class PlaylistRepository(private val store: Store) {
      * el canal que estás viendo lo sigan encontrando. Se reconoce por el número de stream del
      * proveedor o, en listas M3U cuya dirección cambia seguido (llaves que vencen), por su nombre.
      */
-    private fun remap(old: List<Channel>, new: List<Channel>): Map<String, String> {
+    private fun remap(old: List<Channel>, new: List<Channel>, conServidor: Boolean = false): Map<String, String> {
         if (old.isEmpty()) return emptyMap()
         val newIds = new.mapTo(HashSet()) { it.id }
+        // Fuente de la cuenta: si cambió de servidor, sus números ya no dicen nada (otro servidor, otros
+        // números) y solo vale el nombre ("Película (2019)" lleva el año en el nombre).
+        val streamKey = { c: Channel -> streamKey(c)?.let { if (conServidor) it + "@" + FuenteUrls.origen(c.url).orEmpty() else it } }
         val byKey = HashMap<String, String>()
         new.forEach { c -> streamKey(c)?.let { byKey.putIfAbsent(it, c.id) } }
         val byGroupName = uniqueIds(new, ::groupNameKey)
@@ -227,7 +258,7 @@ class PlaylistRepository(private val store: Store) {
     }
 
     fun credsOf(p: Playlist): XtreamApi.Creds? = when (p.kind) {
-        ListKind.XTREAM -> XtreamApi.Creds(p.server, p.user, p.pass)
+        ListKind.XTREAM -> XtreamApi.Creds(p.server, p.user, FuenteCuenta.claveDe(p))
         ListKind.URL -> XtreamApi.credsFromUrl(p.url)
         ListKind.FILE -> null
     }

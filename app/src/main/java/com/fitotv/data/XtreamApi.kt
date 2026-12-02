@@ -76,6 +76,8 @@ object XtreamApi {
     fun account(c: Creds): AccountInfo {
         val account = Http.open(c.api()) { readObject(it) }
         val user = account["user_info"] as? JsonObject ?: throw NotXtream()
+        // Sin permiso para entrar no hay datos de la cuenta: no se cambia lo que ya se sabía (pantallas, vencimiento).
+        if (user.str("auth") == "0") throw AccountProblem("El proveedor no dejó entrar. Revisa el usuario y la contraseña.")
         return accountOf(user)
     }
 
@@ -91,8 +93,8 @@ object XtreamApi {
         )
     }
 
-    /** Revisa la cuenta y baja canales, películas y series. */
-    fun load(c: Creds): M3uParser.Result {
+    /** Revisa la cuenta y baja canales, películas y series ([soloVivo]: solo los canales). */
+    fun load(c: Creds, soloVivo: Boolean = false): M3uParser.Result {
         val account = Http.open(c.api()) { readObject(it) }
         val user = account["user_info"] as? JsonObject ?: throw NotXtream()
         if (user.str("auth") == "0") {
@@ -120,7 +122,7 @@ object XtreamApi {
                 kind = ContentKind.LIVE,
             )
         }
-        out += section(c, "get_vod_categories", "get_vod_streams") { o, group ->
+        if (!soloVivo) out += section(c, "get_vod_categories", "get_vod_streams") { o, group ->
             val id = o.str("stream_id").ifEmpty { return@section null }
             val ext = o.str("container_extension").ifEmpty { "mp4" }
             Channel(
@@ -134,7 +136,7 @@ object XtreamApi {
                 added = o.str("added").toLongOrNull() ?: 0,
             )
         }
-        out += section(c, "get_series_categories", "get_series") { o, group ->
+        if (!soloVivo) out += section(c, "get_series_categories", "get_series") { o, group ->
             val id = o.str("series_id").ifEmpty { return@section null }
             Channel(
                 id = "xs$id",

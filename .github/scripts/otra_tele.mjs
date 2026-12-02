@@ -5,6 +5,11 @@
 //   node otra_tele.mjs <base> avanzar <token> <perfil> <id> <ms>  → esa película va en <ms> (como si se viera ahí)
 //   node otra_tele.mjs <base> favorito <token> <perfil> <id>      → agrega un favorito desde esta tele
 //   node otra_tele.mjs <base> perfil <token> <perfil> <nombre> <idPelicula> <ms> → crea un perfil con algo a medias
+//   node otra_tele.mjs <base> entrar-como <nombre>         → otra tele con ese nombre (imprime su token)
+//   node otra_tele.mjs <base> iniciar <token> <qué ve>     → pide lugar en la fuente (imprime el código y la respuesta)
+//   node otra_tele.mjs <base> latir <token> <qué ve> <s>   → latido cada 30 s durante <s> segundos
+//   node otra_tele.mjs <base> terminar <token>             → suelta su lugar
+//   node otra_tele.mjs <base> fuente <token>               → servidor y usuario de la fuente (sin la contraseña)
 const [, , BASE, cmd, ...args] = process.argv;
 
 async function req(path, method = "GET", body, token) {
@@ -28,7 +33,31 @@ async function guardar(token, perfil, datos) {
 }
 
 const now = Date.now();
-if (cmd === "entrar") {
+/** Como req(), pero sin fallar: devuelve el código y la respuesta. */
+async function intento(path, method, body, token) {
+  const res = await fetch(BASE + path, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+
+if (cmd === "entrar-como") {
+  const t = await req("/api/entrar", "POST", { usuario: "ana.robles", clave: "mora-tigre-421", tele: { nombre: args[0] || "Otra tele" } });
+  console.log(t.token);
+} else if (cmd === "iniciar") {
+  const r = await intento("/api/reproduccion", "POST", { accion: "iniciar", contenido: args[1] || "Canal" }, args[0]);
+  console.log(`${r.status} ${JSON.stringify(r.data)}`);
+} else if (cmd === "latir") {
+  const fin = Date.now() + Number(args[2] || 60) * 1000;
+  while (Date.now() < fin) {
+    await new Promise((ok) => setTimeout(ok, 30_000));
+    await intento("/api/reproduccion", "POST", { accion: "latido", contenido: args[1] || "Canal" }, args[0]);
+  }
+} else if (cmd === "terminar") {
+  const r = await intento("/api/reproduccion", "POST", { accion: "terminar" }, args[0]);
+  console.log(`${r.status}`);
+} else if (cmd === "fuente") {
+  const f = (await req("/api/cuenta", "GET", null, args[0])).fuente;
+  console.log(f ? `${f.servidor} ${f.usuario} lista=a${f.id}` : "sin fuente");
+} else if (cmd === "entrar") {
   const t = await req("/api/entrar", "POST", { usuario: "ana.robles", clave: "mora-tigre-421", tele: { nombre: "Tele de la sala" } });
   console.log(t.token);
 } else if (cmd === "datos") {
@@ -57,8 +86,9 @@ if (cmd === "entrar") {
 } else if (cmd === "perfil") {
   const [token, perfil, nombre, peli, ms] = args;
   await req(`/api/perfiles/${perfil}`, "PUT", { nombre, avatar: "papa", infantil: false, creado: now, cambiado: now }, token);
-  // En la tele, las listas de la cuenta llevan una «s» antes de su id del portal.
-  const lista = "s" + ((await req("/api/cuenta", "GET", null, token)).listas?.[0]?.id || "");
+  // En la tele, las listas de la cuenta llevan una «s» antes de su id del portal; la fuente, una «a».
+  const c = await req("/api/cuenta", "GET", null, token);
+  const lista = c.fuente ? "a" + c.fuente.id : "s" + (c.listas?.[0]?.id || "");
   const datos = {
     recents: [{ channelId: peli, listId: lista, kind: "MOVIE", at: now, positionMs: Number(ms), durationMs: 300000 }],
     favorites: ["xl7"],

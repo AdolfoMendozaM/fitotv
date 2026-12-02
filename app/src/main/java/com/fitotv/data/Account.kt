@@ -45,6 +45,22 @@ data class CuentaPerfil(
 @Serializable
 data class CuentaCatalogo(val version: Long = 0)
 
+/**
+ * La fuente autenticada que Fito le asignó a la cuenta (solo llega con el interruptor general del portal
+ * prendido). [id] es el de la cuenta externa: la lista se llama «a» + id y no cambia aunque cambie la
+ * contraseña. [vence] en ms (null: no se sabe o no vence).
+ */
+@Serializable
+data class CuentaFuente(
+    val id: String,
+    val nombre: String = "",
+    val servidor: String,
+    val usuario: String,
+    val clave: String = "",
+    val max: Int = 0,
+    val vence: Long? = null,
+)
+
 @Serializable
 data class Cuenta(
     val ahora: Long = 0,
@@ -53,7 +69,28 @@ data class Cuenta(
     val listas: List<CuentaLista> = emptyList(),
     val perfiles: List<CuentaPerfil> = emptyList(),
     val catalogo: CuentaCatalogo? = null,
+    val fuente: CuentaFuente? = null,
 )
+
+/** Otra tele que está viendo algo ahora (para el aviso de reproducciones). */
+@Serializable
+data class TeleViendo(val nombre: String = "", val viendo: String = "", val desde: Long = 0)
+
+@Serializable
+private data class TelesViendo(val teles: List<TeleViendo> = emptyList())
+
+@Serializable
+private data class ReproViendo(val tele: String = "", val contenido: String = "", val desde: Long = 0)
+
+@Serializable
+private data class ReproLleno(val error: String = "", val max: Int = 0, val viendo: List<ReproViendo> = emptyList())
+
+/** Lo que contesta el portal al empezar a reproducir algo de la fuente. */
+sealed interface Reproduccion {
+    data object Si : Reproduccion
+    /** Ya hay tantas reproducciones como el máximo de la cuenta: en qué teles se está viendo. */
+    data class Lleno(val mensaje: String, val viendo: List<TeleViendo>) : Reproduccion
+}
 
 @Serializable
 data class CodigoTele(val codigo: String, val url: String, val expira: Long)
@@ -73,8 +110,8 @@ private data class Falla(val error: String = "")
 @Serializable
 private data class Visto(val acceso: CuentaAcceso = CuentaAcceso(ok = true))
 
-/** Un error que dijo el servidor ([code] 401: la sesión de esta tele se cerró). */
-class AccountException(message: String, val code: Int) : IOException(message)
+/** Un error que dijo el servidor ([code] 401: la sesión de esta tele se cerró). [cuerpo]: lo que contestó. */
+class AccountException(message: String, val code: Int, val cuerpo: String = "") : IOException(message)
 
 /**
  * La cuenta de la versión de lanzamiento: la sesión de esta tele y lo que se habla con el servidor.
@@ -82,6 +119,10 @@ class AccountException(message: String, val code: Int) : IOException(message)
  */
 class Account(context: Context) {
     private val prefs = context.getSharedPreferences("cuenta", Context.MODE_PRIVATE)
+
+    init {
+        FuenteCuenta.init(context)
+    }
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val appContext = context.applicationContext
 
@@ -99,11 +140,20 @@ class Account(context: Context) {
             prefs.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply()
         }
 
-    /** La última cuenta que contestó el servidor (para abrir al instante y sin internet). */
+    /**
+     * La última cuenta que contestó el servidor (para abrir al instante y sin internet). La contraseña
+     * de la fuente no se guarda aquí: va cifrada aparte (FuenteCuenta).
+     */
     var cached: Cuenta?
         get() = prefs.getString("cuenta", null)?.let { runCatching { json.decodeFromString(Cuenta.serializer(), it) }.getOrNull() }
         private set(v) {
-            prefs.edit().apply { if (v == null) remove("cuenta") else putString("cuenta", json.encodeToString(v)) }.apply()
+            if (v != null) {
+                val f = v.fuente
+                if (f == null) FuenteCuenta.olvidar()
+                else if (f.clave.isNotEmpty()) FuenteCuenta.guardar(f.servidor, f.usuario, f.clave)
+            }
+            val guardar = v?.let { c -> c.fuente?.let { c.copy(fuente = it.copy(clave = "")) } ?: c }
+            prefs.edit().apply { if (guardar == null) remove("cuenta") else putString("cuenta", json.encodeToString(guardar)) }.apply()
         }
 
     /** Cómo se llama esta tele en el portal ("Sala", el nombre que le puso su dueño, o el modelo). */
@@ -128,7 +178,7 @@ class Account(context: Context) {
             val text = it.body?.string().orEmpty()
             if (!it.isSuccessful) {
                 val msg = runCatching { json.decodeFromString(Falla.serializer(), text).error }.getOrNull().orEmpty()
-                throw AccountException(msg.ifEmpty { "El servidor de FitoTV respondió con un error (${it.code})." }, it.code)
+                throw AccountException(msg.ifEmpty { "El servidor de FitoTV respondió con un error (${it.code})." }, it.code, text)
             }
             text
         }
@@ -186,6 +236,39 @@ class Account(context: Context) {
         }.toString())
     }
 
+    /**
+     * Reproducciones de la fuente de la cuenta: [accion] iniciar, latido (cada 30 s) o terminar.
+     * Si ya hay tantas como el máximo, el portal contesta 409 con el aviso y dónde se está viendo.
+     * Se guarda el nombre de lo que se ve, nunca su dirección.
+     */
+    suspend fun reproduccion(accion: String, contenido: String = "", perfil: String? = null): Reproduccion {
+        return try {
+            call("POST", "/api/reproduccion", buildJsonObject {
+                put("accion", accion)
+                put("contenido", contenido.take(80))
+                if (perfil != null) put("perfil", perfil)
+            }.toString())
+            Reproduccion.Si
+        } catch (e: AccountException) {
+            if (e.code != 409) throw e
+            val r = runCatching { json.decodeFromString(ReproLleno.serializer(), e.cuerpo) }.getOrDefault(ReproLleno())
+            Reproduccion.Lleno(r.error.ifEmpty { e.message.orEmpty() }, r.viendo.map { TeleViendo(it.tele, it.contenido, it.desde) })
+        }
+    }
+
+    /** Lo que dijo la fuente al preguntarle por la cuenta (vencimiento en ms, -1 sin vencimiento). */
+    suspend fun fuenteEstado(estado: String, vence: Long, max: Int) {
+        call("POST", "/api/fuente/estado", buildJsonObject {
+            put("estado", estado)
+            put("vence", if (vence > 0) vence else 0)
+            put("max", max)
+        }.toString())
+    }
+
+    /** Las otras teles de esta cuenta que están viendo algo ahora (sin esta). */
+    suspend fun otrasViendo(): List<TeleViendo> =
+        json.decodeFromString(TelesViendo.serializer(), call("GET", "/api/viendo")).teles
+
     /** Lo que está viendo esta tele ("" al dejar de ver); contesta si sigue teniendo acceso. */
     suspend fun viendo(canal: String): Boolean {
         val r = call("POST", "/api/viendo", buildJsonObject { put("canal", canal.take(80)) }.toString())
@@ -236,5 +319,6 @@ class Account(context: Context) {
     fun olvidar() {
         token = null
         cached = null
+        FuenteCuenta.olvidar()
     }
 }
