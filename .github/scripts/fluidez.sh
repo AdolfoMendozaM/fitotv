@@ -17,7 +17,12 @@ nohup python3 .github/scripts/xtream_falso.py 8766 3000 20000 2000 >/dev/null 2>
 sleep 2
 adb install -r "$APK" >/dev/null && echo "instalada $APK"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"
+  # Una copia chica en el registro (los artefactos no se pueden bajar desde fuera).
+  ffmpeg -hide_banner -loglevel error -y -i "$OUT/$1.png" -vf scale=480:-1 -q:v 8 "/tmp/$1.jpg" && {
+    echo "IMG-INICIO $1"; base64 -w 0 "/tmp/$1.jpg"; echo; echo "IMG-FIN $1"; }
+}
 key() { adb shell input keyevent "$@"; sleep 0.8; }
 rafaga() { adb shell input keyevent "$@"; }   # varias teclas seguidas, sin pausa
 alive() { [ -n "$(adb shell pidof $PKG | tr -d '\r')" ]; }
@@ -54,7 +59,7 @@ for n in 1 2 3 4 5; do
   primer=$(adb shell am start -W -n "$PKG/com.fitotv.MainActivity" | grep TotalTime | tr -dc '0-9')
   listo=""
   for i in $(seq 1 40); do
-    if hay_texto "Ver ahora"; then listo=$(( ($(date +%s%N) - t0) / 1000000 )); break; fi
+    if hay_texto "Viste hace poco"; then listo=$(( ($(date +%s%N) - t0) / 1000000 )); break; fi
   done
   echo "arranque $n: primer cuadro ${primer} ms · Inicio lista a los ${listo:-?} ms (±600 ms por la revisión de pantalla)" | tee -a "$M"
   [ "$n" = 1 ] && shot F01-arranque
@@ -62,6 +67,7 @@ done
 sleep 3
 
 cuadros() { # resumen de cuadros desde el último reinicio
+  adb shell dumpsys gfxinfo "$PKG" | grep -E "Graphics info for pid|Stats since" | sed "s/^/  /" | tee -a "$M"
   adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread|Number Slow bitmap uploads|Number Slow issue draw commands" | sed "s/^/  /" | tee -a "$M"
 }
 rail() { # va al menú lateral y baja N lugares desde arriba
