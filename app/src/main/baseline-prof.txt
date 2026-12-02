@@ -1,0 +1,4 @@
+# Código de FitoTV que conviene dejar compilado desde la instalación (arranque y pantallas más usadas).
+# Las bibliotecas de Compose traen sus propias reglas; estas son las de la app.
+HSPLcom/fitotv/**;->**(**)**
+Lcom/fitotv/**;
