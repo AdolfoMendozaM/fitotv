@@ -131,7 +131,8 @@ note "Películas: $(texts)"
 key KEYCODE_DPAD_DOWN; sleep 1; shot F31-peliculas-fila
 key KEYCODE_DPAD_CENTER
 sleep 8; shot F32-pelicula
-key KEYCODE_DPAD_DOWN; sleep 2; shot F33-panel-idioma
+# En los controles nuevos ▼ baja a los botones (el primero es «Idioma y subtítulos») y OK lo abre.
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; sleep 2; shot F33-panel-idioma
 note "Panel: $(texts)"
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER     # segundo idioma
 sleep 1
