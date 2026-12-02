@@ -57,6 +57,14 @@ android {
             // Sin la llave el instalable sale sin firmar y el flujo de GitHub se detiene antes de publicarlo.
             if (hasFamilyKey) signingConfig = signingConfigs.getByName("familia")
         }
+        // Igual a la que se publica (compactada y sin depuración) pero firmada con la llave de prueba:
+        // solo sirve para medir en el emulador qué tan fluida va la app.
+        create("medicion") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".medicion"
+            matchingFallbacks += listOf("release")
+        }
         debug {
             // Versión de prueba (com.fitotv.app.dev): llave de depuración normal de Android.
             applicationIdSuffix = ".dev"

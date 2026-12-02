@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Mide qué tan fluida va FitoTV con una versión igual a la publicada (compactada, sin depuración):
+# - cuánto tarda en abrir hasta que se puede usar Inicio (5 veces, en frío);
+# - cuántos cuadros salen tarde al moverse por Inicio, TV, Películas y Series.
+# Lo mismo se corre antes y después de los cambios para comparar con números, no a ojo.
+set -u
+OUT=recorrido
+mkdir -p "$OUT"
+PKG=com.fitotv.app.medicion
+APK=$(ls app/build/outputs/apk/github/medicion/*.apk | head -1)
+M="$OUT/fluidez.txt"
+: > "$M"
+echo "Versión medida: $(git log --oneline -1)" | tee -a "$M"
+
+# Proveedor de prueba con un tamaño parecido al real: 3 mil canales, 20 mil películas y 2 mil series.
+nohup python3 .github/scripts/xtream_falso.py 8766 3000 20000 2000 >/dev/null 2>&1 &
+sleep 2
+adb install -r "$APK" >/dev/null && echo "instalada $APK"
+
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+key() { adb shell input keyevent "$@"; sleep 0.8; }
+rafaga() { adb shell input keyevent "$@"; }   # varias teclas seguidas, sin pausa
+alive() { [ -n "$(adb shell pidof $PKG | tr -d '\r')" ]; }
+hay_texto() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "$1"; }
+
+adb shell pm clear "$PKG" >/dev/null
+adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+sleep 6
+key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER
+sleep 1.5
+key KEYCODE_DPAD_CENTER; sleep 1.5
+adb shell input text "Prueba"; sleep 0.5
+key KEYCODE_ENTER; sleep 1
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN
+key KEYCODE_DPAD_CENTER
+sleep 3
+adb forward tcp:8090 tcp:8090 >/dev/null
+curl -s -m 30 --data-urlencode "tipo=usuario" --data-urlencode "nombre=Proveedor" \
+  --data-urlencode "servidor=http://10.0.2.2:8766" --data-urlencode "usuario=prueba" --data-urlencode "contrasena=1234" \
+  http://127.0.0.1:8090/lista -o /dev/null && echo "lista enviada"
+for i in $(seq 1 300); do
+  adb shell run-as "$PKG" ls files/lists 2>/dev/null | grep -q "channels.bin" && break
+  sleep 1
+done
+for i in $(seq 1 60); do hay_texto "Ver mis canales" && break; sleep 1; done
+key KEYCODE_DPAD_CENTER
+sleep 8; shot F00-inicio
+
+# ---------- 1) Arranque en frío, 5 veces
+for n in 1 2 3 4 5; do
+  adb shell am force-stop "$PKG"; sleep 2
+  t0=$(date +%s%N)
+  primer=$(adb shell am start -W -n "$PKG/com.fitotv.MainActivity" | grep TotalTime | tr -dc '0-9')
+  listo=""
+  for i in $(seq 1 40); do
+    if hay_texto "Ver ahora"; then listo=$(( ($(date +%s%N) - t0) / 1000000 )); break; fi
+  done
+  echo "arranque $n: primer cuadro ${primer} ms · Inicio lista a los ${listo:-?} ms (±600 ms por la revisión de pantalla)" | tee -a "$M"
+  [ "$n" = 1 ] && shot F01-arranque
+done
+sleep 3
+
+cuadros() { # resumen de cuadros desde el último reinicio
+  adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread|Number Slow bitmap uploads|Number Slow issue draw commands" | sed "s/^/  /" | tee -a "$M"
+}
+rail() { # va al menú lateral y baja N lugares desde arriba
+  for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done
+  for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
+  for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done
+  key KEYCODE_DPAD_CENTER
+}
+
+# ---------- 2) Moverse por Inicio
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+rafaga KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1
+rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
+rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_LEFT; done); sleep 1
+rafaga KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_UP KEYCODE_DPAD_UP KEYCODE_DPAD_UP; sleep 2
+echo "Inicio:" | tee -a "$M"; cuadros; shot F02-inicio-movido
+
+# ---------- 3) TV
+rail 2; sleep 5; shot F03-tv
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+rafaga $(for i in $(seq 1 25); do echo KEYCODE_DPAD_DOWN; done); sleep 1
+rafaga $(for i in $(seq 1 25); do echo KEYCODE_DPAD_UP; done); sleep 1
+rafaga KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_LEFT KEYCODE_DPAD_LEFT; sleep 2
+echo "TV:" | tee -a "$M"; cuadros; shot F04-tv-movido
+
+# ---------- 4) Películas
+rail 4; sleep 5; shot F05-peliculas
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+rafaga $(for i in $(seq 1 10); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
+rafaga $(for i in $(seq 1 15); do echo KEYCODE_DPAD_DOWN; done); sleep 1
+rafaga $(for i in $(seq 1 15); do echo KEYCODE_DPAD_UP; done); sleep 2
+echo "Películas:" | tee -a "$M"; cuadros; shot F06-peliculas-movido
+
+# ---------- 5) Series
+rail 5; sleep 5; shot F07-series
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+rafaga $(for i in $(seq 1 10); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
+rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_DOWN; done); sleep 2
+echo "Series:" | tee -a "$M"; cuadros; shot F08-series-movido
+
+alive && echo "la app sigue abierta" | tee -a "$M"
+adb logcat -d > "$OUT/logcat-fluidez.txt"
+grep -E "FATAL EXCEPTION" -A 20 "$OUT/logcat-fluidez.txt" | head -40 | tee -a "$M"
+grep -E "Choreographer.*Skipped" "$OUT/logcat-fluidez.txt" | tail -8 | tee -a "$M"
+echo "----- RESUMEN"; cat "$M"
+pkill -f xtream_falso.py || true
+exit 0
