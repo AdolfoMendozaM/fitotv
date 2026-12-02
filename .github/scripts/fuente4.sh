@@ -106,14 +106,14 @@ sim_ver() {
   [ -z "$tok" ] && tok=$(node .github/scripts/otra_tele.mjs "$B" entrar-como "$nombre")
   SIM_TOK[$nombre]=$tok
   local r; r=$(node .github/scripts/otra_tele.mjs "$B" iniciar "$tok" "Canal $canal")
-  note "  $nombre pide lugar: ${r%% *}" >&2
+  note "  $nombre pide lugar: ${r%% *}"
+  SIM_CODE="${r%% *}"
   if [ "${r%% *}" = "200" ]; then
     curl -s -o /dev/null --max-time 900 "$X/live/ana.prueba/$CLAVE1/$canal.ts" &
     SIM_PID[$nombre]=$!
     node .github/scripts/otra_tele.mjs "$B" latir "$tok" "Canal $canal" 600 >/dev/null 2>&1 &
     SIM_LAT[$nombre]=$!
   fi
-  echo "${r%% *}"
 }
 sim_parar() {
   local nombre="$1"
@@ -207,8 +207,8 @@ if [ "$A" = "1" ] && echo "$R" | grep -q ':SERIES:'; then ok "prueba 5: 1 conexi
 note ""
 note "=== Prueba 6: 3 teles a la vez (esta + 2 simuladas) ==="
 menu 2; sleep 4; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 12
-sim_ver "Recámara" 11 >/dev/null
-sim_ver "Cocina" 12 >/dev/null
+sim_ver "Recámara" 11
+sim_ver "Cocina" 12
 sleep 5
 A=$(activas); note "Servidor: $A conexión(es); portal: $(ficha)"
 if [ "$A" = "3" ] && ficha | grep -q "reproduciendo=3"; then ok "prueba 6: 3 conexiones y 3 reproducciones"; else falta "prueba 6: se esperaban 3"; fi
@@ -217,13 +217,13 @@ if [ "$A" = "3" ] && ficha | grep -q "reproduciendo=3"; then ok "prueba 6: 3 con
 note ""
 note "=== Prueba 7: una cuarta tele ==="
 T7=$(ahora)
-C=$(sim_ver "Cuarto" 13)
+sim_ver "Cuarto" 13; C=$SIM_CODE
 sleep 3
 A=$(activas); note "Servidor: $A conexión(es) (rechazos desde entonces: $(eventos_desde "$T7" rechaza))"
 if [ "$C" = "409" ] && [ "$A" = "3" ]; then ok "prueba 7: la cuarta tele recibe el aviso del portal y el servidor sigue en 3"; else falta "prueba 7: la cuarta contestó $C y el servidor tiene $A"; fi
 note "--- Ahora la cuarta es esta tele: sale el aviso y no abre nada"
 key KEYCODE_BACK; sleep 5
-sim_ver "Cuarto" 13 >/dev/null
+sim_ver "Cuarto" 13
 sleep 4
 T7B=$(ahora)
 menu 2; sleep 4; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 8; shot F4-08-aviso-limite
@@ -268,8 +268,8 @@ S9B=$(python3 -c "import time;print(round(time.time()-$T9B,1))")
 note "Cierre forzado: el servidor soltó la conexión en ${S9B} s (TS: se corta con la conexión)"
 for i in $(seq 1 30); do ficha | grep -q "reproduciendo=0" && break; sleep 5; done
 S9C=$(python3 -c "import time;print(round(time.time()-$T9B,1))")
-note "Cierre forzado: el portal liberó el lugar a los ${S9C} s (latido perdido; se espera ~90 s)"
-if python3 -c "import sys;sys.exit(0 if 80 <= $S9C <= 130 else 1)"; then ok "prueba 9: tras un cierre forzado el portal libera el lugar en ~90 s (${S9C} s)"; else falta "prueba 9: el portal tardó ${S9C} s"; fi
+note "Cierre forzado: el portal liberó el lugar a los ${S9C} s (90 s después del último latido, que fue hace 0 a 30 s)"
+if python3 -c "import sys;sys.exit(0 if 55 <= $S9C <= 125 else 1)"; then ok "prueba 9: tras un cierre forzado el portal libera el lugar a los ${S9C} s (90 s desde el último latido)"; else falta "prueba 9: el portal tardó ${S9C} s"; fi
 note "HLS: medido en la fase 1 (la sesión caduca 30 s después del último pedazo)"
 
 # ================================================================ Prueba 10: cerrar la app
@@ -353,9 +353,8 @@ if [ "$A" = "1" ] && [ "$RC" = "0" ] && [ "$FAV_A" = "$FAV_D" ] && echo "$DESPUE
 note ""
 note "=== Prueba 15: la lista M3U de la cuenta también funciona ==="
 menu 1; sleep 5; key KEYCODE_DPAD_RIGHT; sleep 1
+# Al subir, el control queda en la lista que no está abierta («TV de prueba»).
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done
-for i in 1 2 3; do key KEYCODE_DPAD_LEFT; done
-key KEYCODE_DPAD_RIGHT
 sleep 1; shot F4-14-listas-botones
 note "Inicio arriba: $(texts)"
 key KEYCODE_DPAD_CENTER; sleep 12
