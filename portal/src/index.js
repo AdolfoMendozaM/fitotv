@@ -6,6 +6,7 @@
 import { canalesApi, porFuera } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
 import { senalTele } from "./senal.js";
+import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
@@ -347,6 +348,8 @@ async function cuenta(env, u) {
     // Películas y Series: la tele vuelve a bajar /api/catalogo solo cuando cambia esta versión.
     catalogo: a.ok ? { version: await versionCatalogo(env) } : null,
     perfiles,
+    // La fuente autenticada del usuario: solo con el interruptor general prendido (si no, ni aparece).
+    ...(a.ok ? await bloqueFuente(env, u).then((f) => (f ? { fuente: f } : {})) : {}),
   };
 }
 
@@ -463,6 +466,17 @@ async function api(req, env, url, ip) {
     await env.DB.prepare("UPDATE teles SET vista = ?, viendo = ?, viendo_desde = CASE WHEN viendo = ? THEN viendo_desde ELSE ? END WHERE id = ?")
       .bind(now, canal, canal, canal ? now : null, u.tele_id).run();
     return json({ ok: true, acceso: acceso(u, now) });
+  }
+
+  // Cuántas teles reproducen de la cuenta externa: iniciar, latido cada 30 s, terminar.
+  if (p === "/api/reproduccion" && m === "POST") {
+    if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
+    return reproduccion(req, env, u, now, { json, err, body });
+  }
+  // Lo que la fuente le contestó a la tele (vencimiento y estado).
+  if (p === "/api/fuente/estado" && m === "POST") {
+    if (!(await fuentesActivas(env))) return json({ ok: true });
+    return estadoDesdeTele(req, env, u, now, { json, body });
   }
 
   // La tele avisa si un canal, una película o un episodio se vio bien (o si el servidor contestó con error).
@@ -598,6 +612,10 @@ async function admin(req, env, url, ip) {
     const r = await vodApi(req, env, url, now, { json, err, body, demasiados });
     if (r) return r;
   }
+  if (p.startsWith("/admin/api/fuentes") || /^\/admin\/api\/usuarios\/[\w-]+\/contenido(\/ver)?$/.test(p)) {
+    const r = await fuentesApi(req, env, url, now, { json, err, body });
+    if (r) return r;
+  }
 
   if (p === "/admin/api/salir" && m === "POST") {
     const c = (req.headers.get("cookie") || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
@@ -610,6 +628,7 @@ async function admin(req, env, url, ip) {
     const teles = (await env.DB.prepare("SELECT usuario_id, nombre, viendo, vista FROM teles").all()).results;
     const sel = (await env.DB.prepare("SELECT usuario_id, lista_id FROM usuario_listas").all()).results;
     const listas = (await env.DB.prepare("SELECT * FROM listas ORDER BY orden, creada").all()).results;
+    const externas = await resumenesContenido(env, now);
     const out = usuarios.map((u) => {
       const ts = teles.filter((t) => t.usuario_id === u.id);
       const viendo = ts.filter((t) => t.viendo && t.vista > now - 3 * 60_000);
@@ -617,9 +636,10 @@ async function admin(req, env, url, ip) {
         conectadas: ts.length,
         viendo: viendo.map((t) => t.nombre),
         listas: u.todas_listas ? null : sel.filter((s) => s.usuario_id === u.id).map((s) => s.lista_id),
+        contenido: externas[u.id] || null,
       });
     });
-    return json({ usuarios: out, listas, whatsapp: waListo(env), ahora: now });
+    return json({ usuarios: out, listas, whatsapp: waListo(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
   }
 
   if (p === "/admin/api/usuarios" && m === "POST") {
@@ -634,6 +654,9 @@ async function admin(req, env, url, ip) {
       }
     }
     const clave = String(b.clave || "").trim() || claveNueva();
+    // Acceso a una fuente autenticada (opcional): se revisa antes de crear al usuario.
+    const externa = b.contenido ? await validarContenido(env, b.contenido, "") : null;
+    if (externa?.error) return err(externa.error);
     const sal = randomToken();
     const id = crypto.randomUUID();
     const prueba = b.acceso === "prueba" ? 1 : 0;
@@ -644,7 +667,11 @@ async function admin(req, env, url, ip) {
       "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, ilimitado, teles, todas_listas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, ?)",
     ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, ilimitado, Number(b.teles) || 2, todas, now).run();
     if (!todas) for (const l of b.listas) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(id, String(l)).run();
-    const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
+    let u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
+    if (externa) {
+      await guardarContenido(env, u, externa, now);
+      u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
+    }
     await avisar(env, u, "bienvenida", await datosAviso(env, u, "bienvenida", { clave }), `bienvenida-${id}`);
     await mandarPendientes(env).catch(() => {});
     return json({ id, usuario, clave });
@@ -668,7 +695,7 @@ async function admin(req, env, url, ip) {
     const a = acceso(u);
     const proximos = [];
     if (a.ok && !a.prueba && a.hasta) for (const dias of [7, 1]) if (a.hasta - dias * DIA > now) proximos.push({ tipo: "recordatorio", titulo: "Recordatorio", programado: a.hasta - dias * DIA, estado: "programado", dias });
-    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, whatsapp: waListo(env) });
+    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, whatsapp: waListo(env), contenido: await resumenContenido(env, u, now) });
   }
 
   if (mm && m === "DELETE") {
@@ -684,6 +711,8 @@ async function admin(req, env, url, ip) {
       env.DB.prepare("DELETE FROM codigos_tele WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM usuario_listas WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM avisos WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM reproducciones WHERE usuario_id = ?").bind(u.id),
+      env.DB.prepare("DELETE FROM cuentas_externas WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(u.id),
     ]);
     return json({ ok: true });
@@ -928,6 +957,8 @@ export async function tareas(env, now = Date.now()) {
 
   await env.DB.prepare("DELETE FROM intentos WHERE desde < ?").bind(now - DIA).run();
   await env.DB.prepare("DELETE FROM codigos_tele WHERE creado < ?").bind(now - HORA).run();
+  // Las teles que dejaron de mandar su latido ya no cuentan como reproduciendo.
+  await limpiarReproducciones(env, now);
 
   // Guías al día: cada 30 min, o ya si cambiaste canales hace poco.
   await guiasEnTareas(env, now);

@@ -213,6 +213,21 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
 .entrar{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
 .entrar form{background:#fff;border:1px solid var(--linea);border-radius:20px;padding:32px;width:min(380px,100%);display:flex;flex-direction:column;gap:18px}
 .error{color:var(--mal);font-weight:700;font-size:14px}
+.pestanas{display:flex;gap:10px;flex-wrap:wrap}
+.pestana{height:44px;border-radius:22px;padding:0 20px;border:1px solid #D6DDF2;background:#fff;color:var(--tinta);font-weight:800;text-decoration:none;display:inline-flex;align-items:center}
+.pestana.on{background:var(--tinta);border-color:var(--tinta);color:#fff}
+.interruptor{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--linea);border-radius:22px;padding:9px 12px 9px 18px;font-size:14px;color:#4A5785;cursor:pointer}
+.campo2{display:flex;flex-direction:column;gap:7px;font-size:13.5px;font-weight:800;color:#4A5785;min-width:0}
+.contador{display:flex;align-items:center;gap:16px}
+.contador b{font-family:var(--display);font-size:26px;min-width:22px;text-align:center;color:var(--tinta)}
+.contador .chip{width:46px;height:46px;padding:0;font-size:20px}
+.cabeza{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.datos-acceso{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px 16px;align-items:center;font-size:14.5px}
+.datos-acceso>.k{color:var(--gris)}
+.renglon.libre{color:var(--gris2)}
+.fuentes .cab,.fuentes .fila{grid-template-columns:minmax(0,1.5fr) minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.8fr) minmax(0,.8fr) auto}
+.fuentes .fila{cursor:default}
+@media (max-width:900px){.datos-acceso{grid-template-columns:92px minmax(0,1fr)}}
 .card.peligro{border-color:#F4C7C3;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .dato{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;border-radius:12px;background:var(--fondo);padding:6px 8px 6px 14px}
 .dato b{font-size:17px}
@@ -315,6 +330,8 @@ const ICO = {
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9l1-12.2"/><path d="M10.2 10.5v5.5M13.8 10.5v5.5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.4"/>',
+  escudo: '<path d="M12 3.5 5 6.2v5.3c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6.2z"/><path d="m9 12 2.2 2.2L15.5 10"/>',
+  play: '<path d="M8 5.5v13l11-6.5z"/>',
   antena: '<path d="M12 13.5v7"/><circle cx="12" cy="11.5" r="2"/><path d="M8.2 7.8a5.4 5.4 0 0 0 0 7.4M15.8 7.8a5.4 5.4 0 0 1 0 7.4"/><path d="M5.3 5a9.4 9.4 0 0 0 0 13M18.7 5a9.4 9.4 0 0 1 0 13"/>',
   grip: '<circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/>',
   upload: '<path d="M12 16V4.5M7 9l5-5 5 5"/><path d="M4.5 15v3.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V15"/>',
@@ -387,11 +404,16 @@ function pantallaEntrar(error = "") {
 
 const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
 
+/** Canales, Películas y Series en el menú (interruptor en Listas). null: todavía no se sabe → se ven. */
+let menuPropio = null;
+const PROPIAS = ["canales", "peliculas", "series"];
+
 function armazon(activa, contenido) {
+  const secciones = SECCIONES.filter(([r]) => menuPropio !== false || !PROPIAS.includes(r) || r === activa);
   $("#raiz").innerHTML = `<div class="app">
     <aside>
       <div class="marca">${LOGO}<div><b>FitoTV</b><span>Administración</span></div></div>
-      <nav aria-label="Secciones">${SECCIONES.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}</a>`).join("")}</nav>
+      <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}</a>`).join("")}</nav>
       <div class="yo"><i>F</i>Fito<button id="salir" type="button">Salir</button></div>
     </aside>
     <main>${contenido}</main></div>`;
@@ -400,6 +422,7 @@ function armazon(activa, contenido) {
 
 async function recargar() {
   datos = await pedir("/admin/api/inicio");
+  if (typeof datos.menu === "boolean") menuPropio = datos.menu;
   return datos;
 }
 
@@ -449,15 +472,16 @@ async function vistaUsuarios() {
     </div>
     <div class="top" style="justify-content:flex-end"><input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre, usuario o teléfono" aria-label="Buscar"></div>
     <div class="tabla" id="tabla"></div>`);
-  const cols = "minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.1fr)";
+  const conFuente = us.some((u) => u.contenido);
+  const cols = "minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.1fr)" + (conFuente ? " minmax(0,.8fr)" : "");
   const pintar = (q = "") => {
     const f = q.trim().toLowerCase();
     const lista = us.filter((u) => !f || [u.nombre, u.usuario, u.telefono].some((x) => String(x).toLowerCase().includes(f)));
-    $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Estado</span><span>Teles</span></div>` +
+    $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Estado</span><span>Teles</span>${conFuente ? "<span>Reproduciendo</span>" : ""}</div>` +
       (lista.length ? lista.map((u) => `<div class="fila" tabindex="0" role="link" data-id="${u.id}" style="grid-template-columns:${cols}">
         <span style="min-width:0"><b>${esc(u.nombre)}</b><small>${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""}</small></span>
         <span class="opc">${textoListas(u)}</span><span class="opc">${esc(textoAcceso(u))}</span>${pillEstado(u)}
-        <span class="opc">${u.viendo.length ? `Viendo en ${esc(u.viendo[0])}` : u.conectadas ? `${u.conectadas} ${u.conectadas === 1 ? "tele conectada" : "teles conectadas"}` : "Sin teles"}</span></div>`).join("")
+        <span class="opc">${u.viendo.length ? `Viendo en ${esc(u.viendo[0])}` : u.conectadas ? `${u.conectadas} ${u.conectadas === 1 ? "tele conectada" : "teles conectadas"}` : "Sin teles"}</span>${conFuente ? `<span class="opc">${u.contenido ? `${u.contenido.usadas} de ${u.contenido.max}` : "—"}</span>` : ""}</div>`).join("")
         : `<div class="vacio">${us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios. Agrega el primero con “Agregar usuario”."}</div>`);
     for (const el of document.querySelectorAll(".fila[data-id]")) {
       const ir = () => (location.hash = `#/usuarios/${el.dataset.id}`);
@@ -472,14 +496,16 @@ async function vistaUsuarios() {
 // ---------------------------------------------------------------- agregar usuario
 
 async function vistaNuevo() {
-  await recargar();
+  const [, fz] = await Promise.all([recargar(), pedir("/admin/api/fuentes").catch(() => null)]);
+  // Sin fuentes registradas el formulario queda como siempre.
+  const conFuentes = !!fz?.fuentes.length;
   const st = { acceso: "1m", clave: claveNueva(), usuarioTocado: false };
   armazon("usuarios", `
     <a class="link" href="#/usuarios" style="font-weight:600;color:var(--gris)">‹ Usuarios</a>
     <h1>Agregar usuario</h1>
     <form id="f" class="dos" novalidate>
       <div class="col">
-        <div class="card" style="gap:16px">
+        <div class="card" style="gap:16px">${conFuentes ? `<span class="t">Su cuenta de FitoTV</span>` : ""}
           <div class="fila2"><label class="campo">Nombre<input name="nombre" required autocomplete="off"></label>
             <label class="campo">WhatsApp<input name="telefono" inputmode="tel" placeholder="55 1234 5678" autocomplete="off"></label></div>
           <div class="fila2"><label class="campo">Usuario<input name="usuario" autocomplete="off" autocapitalize="none"></label>
@@ -487,11 +513,15 @@ async function vistaNuevo() {
           <span class="ayuda">El usuario sale del nombre y lo puedes cambiar. Al entrar la primera vez, cambia la contraseña por una suya.</span>
           <label class="check"><input type="checkbox" name="avisos" checked><span>Aceptó recibir avisos de FitoTV por WhatsApp<small>WhatsApp pide que cada persona dé su permiso</small></span></label>
         </div>
+        ${conFuentes ? `<div class="card" style="gap:16px">
+          <div class="cabeza"><span class="t">Acceso al contenido</span><label class="check"><input type="checkbox" name="externa" ${usables(fz).length ? "" : "disabled"}><span>Tiene acceso a una fuente autenticada</span></label></div>
+          ${usables(fz).length ? "" : `<span class="ayuda">Todavía no hay fuentes autorizadas. Agrégale su autorización en <a href="#/listas/fuentes">Listas › Fuentes autenticadas</a>.</span>`}
+          <div id="contenido" style="display:flex;flex-direction:column;gap:16px" hidden></div></div>` : ""}
         <div class="card" style="gap:14px">
-          <span class="t">Listas que ve</span>
+          <span class="t">${conFuentes ? `Listas M3U que ve <span style="font-weight:600">(además de la fuente, o en lugar de ella)</span>` : "Listas que ve"}</span>
           <label class="check"><input type="checkbox" name="todas" checked><span>Todas las listas<small>Incluye las que agregues después</small></span></label>
           <div class="rejilla" id="listas"></div>
-          <span class="t" style="margin-top:6px">Acceso</span>
+          <span class="t" style="margin-top:6px">${conFuentes ? "Acceso a FitoTV" : "Acceso"}</span>
           <div class="chips" id="tiempos"></div>
           <b id="hasta"></b>
           <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 1 hora empieza cuando entra por primera vez en su tele. Ilimitado no vence.</span>
@@ -519,16 +549,27 @@ async function vistaNuevo() {
     $("#msgnota").textContent = !f.avisos.checked || !f.telefono.value.trim() ? "Sin WhatsApp o sin permiso: no se manda nada; pásale tú los datos."
       : datos.whatsapp ? "Se manda solo desde la cuenta FitoTV al crear el usuario."
       : "WhatsApp todavía no está conectado: después de crearlo te dejo un botón para mandarlo desde tu WhatsApp.";
+    if (f.externa?.checked) $("#msgnota").textContent += " Igual que hoy: solo su usuario y contraseña de FitoTV; los de la fuente no se mandan.";
   };
   f.nombre.oninput = () => { if (!st.usuarioTocado) f.usuario.value = usuarioDe(f.nombre.value); pintarMsg(); };
   f.usuario.oninput = () => { st.usuarioTocado = true; pintarMsg(); };
   f.clave.oninput = pintarMsg; f.telefono.oninput = pintarMsg; f.avisos.onchange = pintarMsg;
   $("#otra").onclick = () => { f.clave.value = claveNueva(); pintarMsg(); };
   f.todas.onchange = () => { for (const c of document.querySelectorAll('[name="lista"]')) c.disabled = f.todas.checked; };
+  let formFuente = null;
+  if (f.externa) f.externa.onchange = () => {
+    $("#contenido").hidden = !f.externa.checked;
+    if (f.externa.checked && !formFuente) formFuente = formContenido($("#contenido"), fz);
+    pintarMsg();
+  };
   pintarTiempos(); pintarMsg();
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     $("#error").textContent = "";
+    let contenido = null;
+    if (f.externa?.checked) {
+      try { contenido = formFuente.valores(); } catch (er) { $("#error").textContent = er.message; return; }
+    }
     if (!f.nombre.value.trim()) { $("#error").textContent = "Escribe el nombre."; f.nombre.focus(); return; }
     if (f.clave.value.trim().length < 6) { $("#error").textContent = "La contraseña necesita al menos 6 letras o números."; return; }
     const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
@@ -536,6 +577,7 @@ async function vistaNuevo() {
       const r = await pedir("/admin/api/usuarios", "POST", {
         nombre: f.nombre.value, telefono: f.telefono.value, usuario: f.usuario.value, clave: f.clave.value, avisos: f.avisos.checked, acceso: st.acceso,
         listas: f.todas.checked ? "todas" : [...document.querySelectorAll('[name="lista"]:checked')].map((c) => c.value),
+        ...(contenido ? { contenido } : {}),
       });
       toast(`Listo: ${r.usuario}`);
       location.hash = `#/usuarios/${r.id}`;
@@ -557,7 +599,11 @@ function textoBorrar(d) {
 }
 
 async function vistaUsuario(id) {
-  const [d] = await Promise.all([pedir(`/admin/api/usuarios/${id}`), datos ? null : recargar()]);
+  const [d, fz] = await Promise.all([pedir(`/admin/api/usuarios/${id}`), pedir("/admin/api/fuentes").catch(() => null), datos ? null : recargar()]);
+  const c = d.contenido;
+  // La tarjeta de la fuente sale si tiene una o si hay fuentes registradas para dársela.
+  const conFuente = !!c || !!fz?.fuentes.length;
+  const repDe = (t) => c?.reproduciendo.find((r) => r.tele_id === t.id);
   const u = d.usuario;
   let accesoTxt, accesoSub;
   if (u.ilimitado) {
@@ -578,7 +624,8 @@ async function vistaUsuario(id) {
       <button class="btn sec chico" id="editar" type="button">Editar datos</button>${pillEstado(u)}</div>
     <div class="dos usuario">
       <div class="col">
-        <div class="card"><span class="t">Acceso</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
+        ${conFuente ? tarjetaContenido(c, fz) : ""}
+        <div class="card"><span class="t">${c ? "Acceso a FitoTV" : "Acceso"}</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
           ${baja ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}</div>`}
           <div class="chips">${baja ? `<button type="button" class="btn sec chico" data-estado="activo">Volver a dar de alta</button>`
             : `<button type="button" class="btn mal chico" data-estado="${pausado ? "activo" : "pausado"}">${pausado ? "Quitar la pausa" : "Pausar"}</button>
@@ -588,16 +635,18 @@ async function vistaUsuario(id) {
           <div class="rejilla">${datos.listas.map((l) => `<label class="check"><input type="checkbox" class="lst" value="${l.id}" ${u.todas_listas || u.listas?.includes(l.id) ? "checked" : ""} ${u.todas_listas ? "disabled" : ""}><span>${esc(l.nombre)}<small>${l.canales ? l.canales + " canales" : "sin revisar"}${l.publicada ? "" : " · sin publicar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`}</div></div>
         <div class="card"><span class="t">Perfiles · ${d.perfiles.length} de 6</span>
           ${d.perfiles.length ? `<div class="perfiles">${d.perfiles.map((p) => `<span class="perfil"><i style="background:${color(p.nombre)}">${esc(p.nombre[0])}</i><span><b>${esc(p.nombre)}</b><small style="display:block;color:var(--gris2)">${p.infantil ? "Solo infantil" : "Perfil"}</small></span></span>`).join("")}</div>`
-            : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}</div>
+            : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}
+          ${c && d.perfiles.length ? `<span class="ayuda">Todos usan la misma cuenta de reproducción y comparten sus ${c.max_conexiones} ${c.max_conexiones === 1 ? "conexión" : "conexiones"}. Cada uno guarda sus favoritos y su progreso en el portal.</span>` : ""}</div>
         <div class="card peligro"><span style="display:flex;flex-direction:column;gap:3px;min-width:220px;flex:1"><b style="font-size:15px">Borrar usuario</b><span class="ayuda">Se borra su cuenta con perfiles, favoritos y teles. No se puede deshacer.</span></span>
           <button type="button" class="btn mal chico" id="borrar">${ico("trash", 16)}Borrar para siempre</button></div>
       </div>
       <div class="col">
         <div class="card"><span class="t" style="display:flex;justify-content:space-between;align-items:center">Teles conectadas · ${d.teles.length} de ${u.teles}
           <span style="display:flex;align-items:center;gap:6px;font-weight:600">Máximo <button class="chip" style="height:30px;padding:0 10px" id="menos" aria-label="Menos teles">−</button><b>${u.teles}</b><button class="chip" style="height:30px;padding:0 10px" id="mas" aria-label="Más teles">+</button></span></span>
-          ${d.teles.length ? d.teles.map((t) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center">${ico("tv", 18)}<span><b>${esc(t.nombre)}</b>${t.modelo ? ` · ${esc(t.modelo)}` : ""}<small>${t.viendo ? "Viendo ahora " + esc(t.viendo) : "Abierta " + cuando(t.vista)}</small></span></span>
+          ${d.teles.length ? d.teles.map((t) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center">${ico("tv", 18)}<span><b>${esc(t.nombre)}</b>${t.modelo ? ` · ${esc(t.modelo)}` : ""}<small>${c ? (repDe(t) ? "Reproduciendo" + (repDe(t).contenido ? " · " + esc(repDe(t).contenido) : "") : "Navegando, sin reproducir") : t.viendo ? "Viendo ahora " + esc(t.viendo) : "Abierta " + cuando(t.vista)}</small></span></span>
             <button class="link rojo" data-cerrar="${t.id}">Cerrar sesión</button></div>`).join("") : `<span class="ayuda">Todavía no entra en ninguna tele.</span>`}
-          <span class="ayuda">Con ${u.teles} de ${u.teles}, si entra en otra tele le pide cerrar una. Una tele que lleva 60 días sin abrirse se cierra sola.</span></div>
+          <span class="ayuda">Con ${u.teles} de ${u.teles}, si entra en otra tele le pide cerrar una. Una tele que lleva 60 días sin abrirse se cierra sola.</span>
+          ${c ? `<span class="ayuda">Tener la sesión abierta no gasta conexiones: solo cuenta lo que se está reproduciendo.</span>` : ""}</div>
         <div class="card"><span class="t" style="display:flex;align-items:center;gap:8px">${ico("lock", 16)}Para entrar en su tele</span>
           <span class="t" style="font-size:12.5px">Usuario</span>
           <div class="dato"><b>${esc(u.usuario)}</b><button type="button" class="btn sec chico" id="copiarUsuario">${ico("copy", 16)}Copiar</button></div>
@@ -617,6 +666,7 @@ async function vistaUsuario(id) {
     </div>`);
 
   const tras = async (p, okTxt) => { try { await p; toast(okTxt); datos = null; vistaUsuario(id); } catch (e) { if (e.message !== "sesión") toast(e.message); } };
+  if (conFuente) activarTarjetaContenido(u, c, fz, () => { datos = null; vistaUsuario(id); });
   for (const b of document.querySelectorAll("[data-suma]")) b.onclick = () => tras(pedir(`/admin/api/usuarios/${id}/acceso`, "POST", { suma: b.dataset.suma }), "Acceso actualizado");
   for (const b of document.querySelectorAll("[data-estado]")) b.onclick = () => {
     const e = b.dataset.estado;
@@ -696,7 +746,8 @@ function avisoPorFuera(r = {}) {
 }
 
 async function vistaListas() {
-  await recargar();
+  const [, fz] = await Promise.all([recargar(), pedir("/admin/api/fuentes").catch(() => null)]);
+  if (fz) menuPropio = fz.menu;
   const cuantos = (l) => {
     const n = datos.usuarios.filter((u) => u.estado !== "baja" && (!u.listas || u.listas.includes(l.id))).length;
     return datos.usuarios.every((u) => !u.listas) ? "Todos" : `${n} ${n === 1 ? "usuario" : "usuarios"}`;
@@ -706,8 +757,9 @@ async function vistaListas() {
     : l.estado === "por fuera" ? ["Se revisa por fuera", "azul"] : ["Sin revisar", "off"];
   const cols = "minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) auto";
   armazon("listas", `
-    <div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
-      <button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button></div>
+    ${fz ? cabezaListas("m3u", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`)
+      : `<div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
+      <button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button></div>`}
     <div class="aviso">${ico("refresh", 20)}<span>Se revisan cada 4 horas. Si cambias el link o el nombre de una lista, se actualiza sola en todas las teles que la ven.</span></div>
     <div class="tabla"><div class="cab" style="grid-template-columns:${cols}"><span>Lista</span><span>Link</span><span>Quién la ve</span><span>Revisada</span><span>Estado</span><span></span></div>
       ${datos.listas.length ? datos.listas.map((l) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
@@ -740,6 +792,7 @@ async function vistaListas() {
     });
   });
   const confirmarBorrar = new Set();
+  if (fz) activarCabezaListas(vistaListas);
   $("#agregar").onclick = () => form();
   for (const b of document.querySelectorAll("[data-editar]")) b.onclick = () => form(datos.listas.find((l) => l.id === b.dataset.editar));
   for (const b of document.querySelectorAll("[data-revisar]")) b.onclick = async () => {
@@ -749,7 +802,277 @@ async function vistaListas() {
   };
 }
 
+// ---------------------------------------------------------------- fuentes autenticadas
+
+const AUTORIZACION = { prueba: "Prueba interna", propia: "Fuente propia", contrato: "Contrato o licencia" };
+const pillAutorizacion = (a) => (AUTORIZACION[a] ? `<span class="pill azul">${AUTORIZACION[a]}</span>` : `<span class="pill mal">Falta autorización</span>`);
+const ESTADO_FUENTE = {
+  funciona: ["Funciona", "ok"], "no responde": ["No responde", "mal"], "por fuera": ["La revisa la tele", "azul"],
+  "sin revisar": ["Sin revisar", "off"], vencida: ["Vencida", "mal"], suspendida: ["Suspendida", "mal"],
+};
+const pillFuente = (e) => { const [t, k] = ESTADO_FUENTE[e] || [e || "Sin revisar", "off"]; return `<span class="pill ${k}">${esc(t)}</span>`; };
+/** ms → "2026-12-31" (día en México), para un <input type="date">. */
+const fechaInput = (ms) => { if (!ms) return ""; const d = mx(ms); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`; };
+const usables = (fz) => (fz?.fuentes || []).filter((f) => f.autorizacion && f.activa);
+
+/**
+ * La parte del formulario con la fuente: en «Agregar usuario» y en «Cambiar datos de acceso».
+ * Devuelve { valores() } (lanza un Error con el texto a mostrar si falta algo).
+ */
+function formContenido(el, fz, actual = null, usuarioId = null) {
+  const fs = usables(fz);
+  const st = { fuente: fs.find((f) => f.id === actual?.fuente?.id) || fs[0] || null, max: actual?.max_conexiones || 3, leido: null };
+  el.innerHTML = `
+    <label class="campo">Fuente<span style="display:flex;gap:10px;align-items:center"><select name="xfuente" style="flex:1;min-width:0;height:46px;border-radius:12px;background:#fff;border:1px solid #D6DDF2;padding:0 12px;font-weight:600">${fs.map((f) => `<option value="${f.id}">${esc(f.nombre)}</option>`).join("")}</select><span data-aut></span></span></label>
+    <label class="campo">URL del servidor<input name="xservidor" readonly tabindex="-1" style="color:var(--gris);background:var(--fondo)"><span class="ayuda">Se llena sola con la fuente elegida.</span></label>
+    <div class="fila2"><label class="campo">Usuario de reproducción<input name="xusuario" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(actual?.usuario || "")}"></label>
+      <label class="campo">Contraseña de reproducción<span style="display:flex;gap:8px"><input name="xclave" type="password" autocomplete="new-password" spellcheck="false" placeholder="${actual ? "Vacía: no cambia" : ""}"><button type="button" class="btn sec chico" data-mostrar style="height:46px">${ico("lock", 16)}Mostrar</button></span></label></div>
+    <div class="fila2"><div class="campo2">Máximo de conexiones simultáneas<span class="contador"><button type="button" class="chip" data-menos aria-label="Menos conexiones">−</button><b data-max></b><button type="button" class="chip" data-mas aria-label="Más conexiones">+</button></span><span class="ayuda" data-maxayuda></span></div>
+      <label class="campo">Vencimiento del acceso externo<span style="display:flex;gap:8px"><input name="xvence" type="date" value="${fechaInput(actual?.vence)}"><button type="button" class="btn sec chico" data-leer style="height:46px">${ico("refresh", 16)}Leer</button></span><span class="ayuda" data-venceayuda>Lo puedes escribir o leer de la fuente.</span></label></div>
+    <div class="aviso" style="font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("escudo", 18)}</span><span>Estos datos no llegan por WhatsApp y el usuario nunca los escribe: solo su tele los usa para reproducir. Se guardan cifrados.</span></div>`;
+  const q = (n) => el.querySelector(`[name="${n}"]`);
+  const pintar = () => {
+    const f = st.fuente;
+    if (f) q("xfuente").value = f.id;
+    q("xservidor").value = f?.servidor || "";
+    el.querySelector("[data-aut]").innerHTML = f ? `<span class="pill ok">Autorizada · ${esc((AUTORIZACION[f.autorizacion] || "").split(" ")[0].toLowerCase())}</span>` : "";
+    const tope = f?.max_conexiones || 3;
+    st.max = Math.max(1, Math.min(st.max, tope));
+    el.querySelector("[data-max]").textContent = st.max;
+    el.querySelector("[data-maxayuda]").textContent = `La fuente permite hasta ${tope} por cuenta.`;
+  };
+  q("xfuente").onchange = () => { st.fuente = fs.find((f) => f.id === q("xfuente").value) || null; st.leido = null; pintar(); };
+  el.querySelector("[data-menos]").onclick = () => { st.max = Math.max(1, st.max - 1); pintar(); };
+  el.querySelector("[data-mas]").onclick = () => { st.max += 1; pintar(); };
+  const mostrar = el.querySelector("[data-mostrar]");
+  mostrar.onclick = () => {
+    const visible = q("xclave").type === "text";
+    q("xclave").type = visible ? "password" : "text";
+    mostrar.innerHTML = `${ico("lock", 16)}${visible ? "Mostrar" : "Ocultar"}`;
+  };
+  const ayudaVence = el.querySelector("[data-venceayuda]");
+  el.querySelector("[data-leer]").onclick = async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    ayudaVence.textContent = "Preguntándole a la fuente…";
+    try {
+      const r = await pedir("/admin/api/fuentes/leer", "POST", { fuente_id: st.fuente?.id, usuario: q("xusuario").value, clave: q("xclave").value, usuario_id: usuarioId });
+      if (r.porFuera) ayudaVence.textContent = "Este servidor usa IP o puerto propio y el portal no lo puede abrir: lo confirma la primera tele que entre.";
+      else {
+        st.leido = { estado: r.estado };
+        if (r.vence) q("xvence").value = fechaInput(r.vence);
+        ayudaVence.textContent = `Leído de la fuente: ${r.vence ? "vence el " + larga(r.vence) : "no tiene fecha de vencimiento"}${r.max ? ` · permite ${r.max} ${r.max === 1 ? "conexión" : "conexiones"}` : ""}${r.estado && r.estado !== "funciona" ? " · " + (ESTADO_FUENTE[r.estado]?.[0] || r.estado).toLowerCase() : ""}.`;
+      }
+    } catch (er) { ayudaVence.textContent = er.message; }
+    b.disabled = false;
+  };
+  pintar();
+  return {
+    valores() {
+      if (!st.fuente) throw new Error("Primero agrega una fuente autorizada en Listas.");
+      const usuario = q("xusuario").value.trim();
+      if (!usuario) { q("xusuario").focus(); throw new Error("Escribe el usuario de reproducción."); }
+      if (!q("xclave").value && !actual) { q("xclave").focus(); throw new Error("Escribe la contraseña de reproducción."); }
+      return { fuente_id: st.fuente.id, usuario, clave: q("xclave").value, max_conexiones: st.max, vence: q("xvence").value || null, leido: st.leido };
+    },
+  };
+}
+
+/** «Cambiar datos de acceso» o «Darle acceso a una fuente» desde la ficha del usuario. */
+function modalContenido(u, fz, actual, alTerminar) {
+  modal(`<h2>${actual ? "Cambiar datos de acceso" : "Darle acceso a una fuente"}</h2><div style="display:flex;flex-direction:column;gap:16px" data-form></div>
+    ${actual ? `<span class="ayuda">Cambiar los datos no borra perfiles, favoritos ni progreso.</span>` : ""}
+    <div class="error" role="alert"></div>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Guardar</button></div>`, (v, cerrar) => {
+    const m = v.querySelector(".modal");
+    m.style.width = "min(640px,100%)";
+    m.style.maxHeight = "calc(100vh - 40px)";
+    m.style.overflow = "auto";
+    const form = formContenido(v.querySelector("[data-form]"), fz, actual, u.id);
+    setTimeout(() => v.querySelector('[name="xusuario"]').focus(), 0);
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = async (e) => {
+      const b = e.currentTarget;
+      v.querySelector(".error").textContent = "";
+      try {
+        const cuerpo = form.valores();
+        b.disabled = true;
+        await pedir(`/admin/api/usuarios/${u.id}/contenido`, "PUT", cuerpo);
+        cerrar(); toast("Acceso guardado"); alTerminar();
+      } catch (er) { if (er.message !== "sesión") v.querySelector(".error").textContent = er.message; b.disabled = false; }
+    };
+  });
+}
+
+/** La tarjeta «Acceso al contenido» de la ficha del usuario. */
+function tarjetaContenido(c, fz) {
+  if (!c) {
+    return `<div class="card"><div class="cabeza"><span class="t">Acceso al contenido</span><span class="pill off">Solo listas M3U</span></div>
+      <span class="ayuda">No tiene una fuente autenticada: ve solo sus listas M3U, como hasta ahora.</span>
+      ${usables(fz).length ? `<div><button type="button" class="btn sec chico" id="xDar">${ico("plus", 16)}Darle acceso a una fuente</button></div>` : ""}</div>`;
+  }
+  const rep = c.reproduciendo;
+  const libres = Math.max(0, c.max_conexiones - rep.length);
+  const confirmo = c.vence_por?.startsWith("tele:") ? `lo confirmó la tele ${c.vence_por.slice(5)} ${cuando(c.vence_confirmado)}`
+    : c.vence_por === "portal" ? `lo leyó el portal ${cuando(c.vence_confirmado)}` : c.vence_por === "a mano" ? "lo escribiste tú" : "";
+  return `<div class="card"><div class="cabeza"><span class="t">Acceso al contenido</span>${pillFuente(c.estado)}</div>
+    <span class="grande">${esc(c.fuente?.nombre || "Fuente borrada")}</span>
+    <div class="datos-acceso"><span class="k">Usuario</span><b style="min-width:0;overflow-wrap:anywhere">${esc(c.usuario)}</b>
+      <span class="k">Contraseña</span><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0"><b id="xClave" style="letter-spacing:1px;overflow-wrap:anywhere">••••••••</b><button type="button" class="btn sec chico" id="xVer">${ico("lock", 16)}Mostrar</button></span>
+      <span class="k">Vence</span><span>${c.vence ? `<b>${larga(c.vence)}</b>` : "<b>Sin fecha</b>"}${confirmo ? `<span class="ayuda"> · ${esc(confirmo)}</span>` : ""}</span></div>
+    ${fz && !fz.activas ? `<div class="aviso amarillo" style="font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 18)}</span><span>Sus teles todavía no la usan: «Mandar las fuentes a las teles» está apagado en <a href="#/listas/fuentes">Listas</a>.</span></div>` : ""}
+    <div class="cabeza" style="margin-top:4px"><span class="t">Reproduciendo ahora · ${rep.length} de ${c.max_conexiones}</span><span class="ayuda">Una tele que se apaga de golpe libera su lugar en 90 s</span></div>
+    <div>${rep.map((r) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center;min-width:0">${ico("tv", 18)}<span style="min-width:0"><b>${esc(r.tele)}${r.modelo ? " · " + esc(r.modelo) : ""}</b><small>${esc(r.contenido || "Reproduciendo")}${r.perfil ? " · perfil " + esc(r.perfil) : ""}</small></span></span><span class="ayuda" style="white-space:nowrap">desde ${hora(r.desde)}</span></div>`).join("")}
+      ${Array.from({ length: libres }, () => `<div class="renglon libre"><span style="display:flex;gap:10px;align-items:center">${ico("play", 16)}Lugar libre</span></div>`).join("")}</div>
+    <div class="chips"><button type="button" class="btn sec" id="xCambiar">${ico("refresh", 16)}Cambiar datos de acceso</button><button type="button" class="btn mal" id="xQuitar">Quitar acceso</button></div>
+    <span class="ayuda">Cambiar los datos no borra perfiles, favoritos ni progreso. Las teles los toman en su siguiente revisión o al volver a abrir FitoTV.</span></div>`;
+}
+
+function activarTarjetaContenido(u, c, fz, recargarVista) {
+  $("#xDar")?.addEventListener("click", () => modalContenido(u, fz, null, recargarVista));
+  if (!c) return;
+  let ocultar;
+  $("#xVer").onclick = async () => {
+    const b = $("#xVer");
+    if (b.dataset.visible) { clearTimeout(ocultar); $("#xClave").textContent = "••••••••"; delete b.dataset.visible; b.innerHTML = `${ico("lock", 16)}Mostrar`; return; }
+    try {
+      const r = await pedir(`/admin/api/usuarios/${u.id}/contenido/ver`, "POST");
+      $("#xClave").textContent = r.clave;
+      b.dataset.visible = "1"; b.innerHTML = `${ico("lock", 16)}Ocultar`;
+      ocultar = setTimeout(() => { if ($("#xClave")) { $("#xClave").textContent = "••••••••"; delete b.dataset.visible; b.innerHTML = `${ico("lock", 16)}Mostrar`; } }, 30e3);
+    } catch (e) { if (e.message !== "sesión") toast(e.message); }
+  };
+  $("#xCambiar").onclick = () => modalContenido(u, fz, c, recargarVista);
+  $("#xQuitar").onclick = () => modal(`<h2>¿Quitarle la fuente a ${esc(u.nombre)}?</h2>
+    <p class="sub" style="margin:0">Sus teles dejan de usarla en su siguiente revisión y se quedan con sus listas M3U. Perfiles, favoritos y progreso no se borran.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>Quitar acceso</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = async () => {
+      try { await pedir(`/admin/api/usuarios/${u.id}/contenido`, "DELETE"); cerrar(); toast("Acceso quitado"); recargarVista(); } catch (e) { if (e.message !== "sesión") toast(e.message); }
+    };
+  });
+}
+
+/** Arriba de Listas: las dos pestañas y el interruptor de Canales, Películas y Series en el menú. */
+function cabezaListas(activa, nListas, nFuentes, boton) {
+  return `<div class="top"><div><h1>Listas</h1><div class="sub">Listas M3U y fuentes autenticadas que llegan a las teles</div></div>${boton}</div>
+    <div class="top" style="align-items:center"><div class="pestanas" role="tablist" aria-label="Tipo de lista">
+      <a class="pestana ${activa === "m3u" ? "on" : ""}" href="#/listas" role="tab" aria-selected="${activa === "m3u"}">Listas M3U · ${nListas}</a>
+      <a class="pestana ${activa === "fuentes" ? "on" : ""}" href="#/listas/fuentes" role="tab" aria-selected="${activa === "fuentes"}">Fuentes autenticadas · ${nFuentes}</a></div>
+      <label class="interruptor">Canales, Películas y Series en el menú<span class="switch"><input type="checkbox" id="menuPropio" ${menuPropio !== false ? "checked" : ""}><span></span></span></label></div>`;
+}
+
+function activarCabezaListas(alCambiar) {
+  $("#menuPropio").onchange = async (e) => {
+    const on = e.target.checked;
+    try {
+      const r = await pedir("/admin/api/fuentes/ajustes", "POST", { menu: on });
+      menuPropio = r.menu;
+      if (datos) datos.menu = r.menu;
+      toast(on ? "Canales, Películas y Series se ven en el menú" : "Canales, Películas y Series ya no salen en el menú");
+      alCambiar();
+    } catch (er) { e.target.checked = !on; if (er.message !== "sesión") toast(er.message); }
+  };
+}
+
+async function vistaFuentes() {
+  const [fz] = await Promise.all([pedir("/admin/api/fuentes"), recargar()]);
+  menuPropio = fz.menu;
+  armazon("listas", `
+    ${cabezaListas("fuentes", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregarFuente">${ico("plus", 18)}Agregar fuente</button>`)}
+    ${fz.llave ? "" : `<div class="aviso amarillo">${ico("info", 20)}<span>Falta el secreto FUENTES_LLAVE en Cloudflare: puedes registrar fuentes, pero todavía no guardar contraseñas de reproducción.</span></div>`}
+    <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${ico("tv", 22)}
+      <span style="flex:1;min-width:240px"><b>Mandar las fuentes a las teles</b><small style="display:block;color:var(--gris2)">${fz.activas
+        ? "Prendido: las teles de cada usuario reciben su fuente y se cuentan sus reproducciones. Apágalo para volver a como estaba."
+        : "Apagado: lo de aquí se guarda, pero ninguna tele lo recibe todavía."}</small></span>
+      <span class="pill ${fz.activas ? "ok" : "off"}">${fz.activas ? "Prendido" : "Apagado"}</span>
+      <label class="switch" title="${fz.activas ? "Prendido" : "Apagado"}"><input type="checkbox" id="activas" ${fz.activas ? "checked" : ""} aria-label="Mandar las fuentes a las teles"><span></span></label></div>
+    <div class="tabla fuentes"><div class="cab"><span>Fuente</span><span>Autorización</span><span>Conexiones</span><span>Asignada a</span><span>Estado</span><span></span></div>
+      ${fz.fuentes.length ? fz.fuentes.map((f) => `<div class="fila">
+        <span style="min-width:0"><b>${esc(f.nombre)}</b><small>${esc(f.servidor)}</small></span>
+        <span style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0">${pillAutorizacion(f.autorizacion)}<small>${f.autorizacion ? esc(f.nota || "Sin nota") : "No se puede asignar a nadie"}</small></span>
+        <span class="opc">${f.autorizacion ? `Hasta ${f.max_conexiones} por cuenta` : "—"}</span>
+        <span class="opc">${f.autorizacion ? (f.asignada ? `${f.asignada} ${f.asignada === 1 ? "usuario" : "usuarios"}` : "Nadie todavía") : "—"}</span>
+        ${f.activa ? pillFuente(f.estado) : `<span class="pill off">Apagada</span>`}
+        <span style="display:flex;gap:14px"><button class="link" data-revisar="${f.id}">Revisar</button><button class="link" data-editar="${f.id}">Editar</button></span></div>`).join("")
+        : `<div class="vacio">Todavía no hay fuentes. Agrega la primera con su servidor y su autorización.</div>`}</div>
+    <form class="card" id="ff" style="gap:16px" novalidate ${fz.fuentes.length ? "hidden" : ""}></form>`);
+  activarCabezaListas(vistaFuentes);
+
+  const form = (f = null) => {
+    const st = { aut: f ? f.autorizacion : "prueba" };
+    const el = $("#ff");
+    el.hidden = false;
+    el.innerHTML = `<span class="t">${f ? "Editar fuente" : "Agregar fuente"}</span>
+      <div class="fila2"><label class="campo">Nombre<input name="nombre" value="${esc(f?.nombre || "")}" placeholder="Servidor de prueba FitoTV" autocomplete="off"></label>
+        <label class="campo">Servidor<input name="servidor" value="${esc(f?.servidor || "")}" placeholder="http://servidor:8080" inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="off"></label></div>
+      <div class="campo2">Autorización<div class="chips" data-aut></div></div>
+      <div class="fila2"><label class="campo">Comprobante o nota<input name="nota" value="${esc(f?.nota || "")}" placeholder="Servidor de pruebas en GitHub, contenido abierto" autocomplete="off"></label>
+        <label class="campo">Conexiones que permite por cuenta<input name="max" type="number" min="1" max="10" value="${f?.max_conexiones || 3}"></label></div>
+      <label class="check"><input type="checkbox" name="comparte" ${f?.comparte ? "checked" : ""}><span>Permite usar una misma cuenta en varias cuentas de FitoTV<small>Si lo apagas, cada usuario necesita su propia cuenta de reproducción</small></span></label>
+      ${f ? `<label class="check"><input type="checkbox" name="activa" ${f.activa ? "checked" : ""}><span>Activa<small>Si la apagas, ninguna tele la usa, aunque esté asignada</small></span></label>` : ""}
+      <div class="aviso" data-nota style="font-size:13.5px"></div>
+      <div class="error" role="alert"></div>
+      <div class="chips" style="justify-content:flex-end">${f ? `<button type="button" class="btn mal" data-borrar style="margin-right:auto">Borrar</button>` : ""}<button type="button" class="btn sec" data-no>Cancelar</button><button type="submit" class="btn">${f ? "Guardar" : "Agregar fuente"}</button></div>`;
+    const pintarAut = () => {
+      el.querySelector("[data-aut]").innerHTML = Object.entries(AUTORIZACION).map(([k, t]) => `<button type="button" class="chip ${st.aut === k ? "on" : ""}" data-k="${k}" aria-pressed="${st.aut === k}">${t}</button>`).join("");
+      for (const b of el.querySelectorAll("[data-aut] .chip")) b.onclick = () => { st.aut = st.aut === b.dataset.k ? "" : b.dataset.k; pintarAut(); };
+      el.querySelector("[data-nota]").innerHTML = `<span style="display:flex;flex-shrink:0">${ico("escudo", 18)}</span><span>${st.aut
+        ? "Solo registra fuentes que puedas usar: tu propio servidor, una prueba interna o una con contrato o licencia."
+        : "Sin autorización registrada, la fuente se puede revisar pero no asignar a ningún usuario."}</span>`;
+    };
+    pintarAut();
+    el.querySelector("[data-no]").onclick = () => { if (fz.fuentes.length) el.hidden = true; else el.reset?.(); };
+    el.querySelector("[data-borrar]")?.addEventListener("click", (e) => {
+      const b = e.currentTarget;
+      if (!b.dataset.seguro) { b.dataset.seguro = "1"; b.textContent = "¿Seguro? Otra vez"; return; }
+      pedir(`/admin/api/fuentes/${f.id}`, "DELETE").then(() => { toast("Fuente borrada"); vistaFuentes(); }, (er) => { el.querySelector(".error").textContent = er.message; });
+    });
+    el.onsubmit = async (e) => {
+      e.preventDefault();
+      const q = (n) => el.querySelector(`[name="${n}"]`);
+      el.querySelector(".error").textContent = "";
+      if (!q("nombre").value.trim()) { el.querySelector(".error").textContent = "Escribe el nombre de la fuente."; q("nombre").focus(); return; }
+      const cuerpo = { nombre: q("nombre").value, servidor: q("servidor").value, autorizacion: st.aut, nota: q("nota").value, max_conexiones: Number(q("max").value) || 3, comparte: q("comparte").checked };
+      if (f) cuerpo.activa = q("activa").checked;
+      const b = el.querySelector('[type="submit"]'); b.disabled = true;
+      try {
+        if (f) await pedir(`/admin/api/fuentes/${f.id}`, "PATCH", cuerpo);
+        else await pedir("/admin/api/fuentes", "POST", cuerpo);
+        toast(f ? "Fuente guardada" : "Fuente agregada"); vistaFuentes();
+      } catch (er) { el.querySelector(".error").textContent = er.message; b.disabled = false; }
+    };
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => el.querySelector('[name="nombre"]').focus(), 0);
+  };
+  if (!fz.fuentes.length) form();
+  $("#agregarFuente").onclick = () => form();
+  for (const b of document.querySelectorAll("[data-editar]")) b.onclick = () => form(fz.fuentes.find((f) => f.id === b.dataset.editar));
+  for (const b of document.querySelectorAll("[data-revisar]")) b.onclick = async () => {
+    b.textContent = "Revisando…";
+    try { const r = await pedir(`/admin/api/fuentes/${b.dataset.revisar}/revisar`, "POST"); toast(r.porFuera ? "Usa IP o puerto propio: la revisa la primera tele que entre" : r.estado === "funciona" ? "Funciona" : "El servidor no responde"); } catch (e) { if (e.message !== "sesión") toast(e.message); }
+    vistaFuentes();
+  };
+  $("#activas").onchange = (e) => {
+    const on = e.target.checked;
+    const go = async () => {
+      try { await pedir("/admin/api/fuentes/ajustes", "POST", { activas: on }); toast(on ? "Las teles ya reciben sus fuentes" : "Apagado: las teles ya no reciben fuentes"); } catch (er) { if (er.message !== "sesión") toast(er.message); }
+      vistaFuentes();
+    };
+    if (!on) return go();
+    e.target.checked = false;
+    modal(`<h2>¿Mandar las fuentes a las teles?</h2><p class="sub" style="margin:0">Cada tele recibe la fuente de su usuario y se empiezan a contar sus reproducciones. Las teles con una versión de FitoTV que todavía no usa fuentes siguen igual. Lo puedes apagar cuando quieras.</p>
+      <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Prender</button></div>`, (v, cerrar) => {
+      v.querySelector("[data-no]").onclick = cerrar;
+      v.querySelector("[data-si]").onclick = () => { cerrar(); go(); };
+    });
+  };
+}
+
 // ---------------------------------------------------------------- vigencias
+
+/** El acceso externo vence antes que el de FitoTV (o FitoTV no vence). */
+const venceFuenteAntes = (u) => !!u.contenido?.vence && (u.ilimitado || !u.vence || u.contenido.vence < u.vence);
 
 async function vistaVigencias() {
   await recargar();
@@ -768,7 +1091,7 @@ async function vistaVigencias() {
   armazon("vigencias", `<div><h1>Vigencias</h1><div class="sub">Quién vence y cuándo. Los botones suman tiempo a su fecha actual.</div></div>
     ${grupos.length ? grupos.map(([t, l]) => `<div class="grupo"><h2>${t} · ${l.length}</h2><div class="tabla">${l.map((u) => `<div class="fila" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;cursor:default">
       <span style="min-width:0"><a class="link" href="#/usuarios/${u.id}" style="font-size:15px">${esc(u.nombre)}</a><small>${esc(u.usuario)}</small></span>
-      <span>${esc(textoAcceso(u))}</span>
+      <span>${esc(textoAcceso(u))}${venceFuenteAntes(u) ? `<small style="display:block;font-size:12.5px;color:${u.contenido.vence < now + 7 * 864e5 ? "var(--warn)" : "var(--gris2)"}">Su fuente vence antes: ${corta(u.contenido.vence)}</small>` : ""}</span>
       <span class="chips">${u.estado === "pausado" ? `<button class="chip" data-activar="${u.id}">Quitar la pausa</button>` : u.ilimitado ? "" : [["1m", "+1 mes"], ["3m", "+3 meses"], ["1a", "+1 año"]].map(([k, t]) => `<button class="chip" data-id="${u.id}" data-suma="${k}">${t}</button>`).join("")}</span></div>`).join("")}</div></div>`).join("")
       : `<div class="card"><span class="sub" style="margin:0">Todavía no hay usuarios.</span></div>`}`);
   for (const b of document.querySelectorAll("[data-suma]")) b.onclick = async () => {
@@ -849,13 +1172,13 @@ function detalleSenal(x, e) {
   if (e.k === "tfalla") return `Una tele no pudo abrirlo ${cuando(e.t)}: ${x.tele_falla_detalle || "el servidor contestó con error"}. Si vuelve a verse bien en una tele, se quita.`;
   return x.senal_detalle || "";
 }
-function pillEstado(x, okTxt) {
+function pillSenalDe(x, okTxt) {
   const e = estadoSenal(x);
   const [t, k, tv] = { ok: [okTxt, "ok"], tele: ["Se ve en las teles", "ok", 1], mal: ["No responde", "mal"], tfalla: ["Falló en una tele", "warn", 1], sin: ["Sin revisar", "off"] }[e.k];
   return { e, html: `<span class="pill ${k}${tv ? " conico" : ""}" title="${esc(detalleSenal(x, e))}">${tv ? ico("tv", 14) : ""}${t}</span>` };
 }
 function pillSenal(c) {
-  const { e, html } = pillEstado(c, "Señal OK");
+  const { e, html } = pillSenalDe(c, "Señal OK");
   return `${html}<small>${e.t ? esc(cuando(e.t)) : "nunca"}</small>`;
 }
 /** Lo que avisaron las teles, para la ficha (lo más reciente primero). */
@@ -1495,7 +1818,7 @@ function armarEtiqueta(st, serie, datos) {
 }
 
 function pillVideo(x) {
-  const { e, html } = pillEstado(x, "Video OK");
+  const { e, html } = pillSenalDe(x, "Video OK");
   return e.k === "tele" || e.k === "tfalla" ? `${html}<small>${esc(cuando(e.t))}</small>` : html;
 }
 
@@ -2665,6 +2988,7 @@ async function ruta() {
   try {
     if (s === "usuarios" && id === "nuevo") await vistaNuevo();
     else if (s === "usuarios" && id) await vistaUsuario(id);
+    else if (s === "listas" && id === "fuentes") await vistaFuentes();
     else if (s === "listas") await vistaListas();
     else if (s === "canales" && id?.startsWith("importar")) await vistaImportar();
     else if (s === "canales" && id) await vistaCanal(id);
