@@ -112,7 +112,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     private var softVideo = false
 
     /** Lo que se sabe del video y el sonido de lo que se está viendo (para el recuadro de datos). */
-    private val datos = DatosVideo()
+    private val datos = DatosVideo { saltoDeReloj() }
+
+    // Reconexiones por salto de reloj (para no quedarse en un ciclo si la señal brinca a cada rato).
+    private var ultimoSalto = 0L
 
     private val sourcesAud: DefaultMediaSourceFactory
 
@@ -254,11 +257,40 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         return paso
     }
 
+    /** Vuelve a abrir lo mismo, con el mismo decodificador y la misma forma de partir el video. */
+    suspend fun reabrir() {
+        val ch = actual ?: return
+        Log.i(DatosVideo.TAG, "canal=$playing: se vuelve a conectar ($modoVideo)")
+        exo.stop()
+        kotlinx.coroutines.delay(400)
+        if (released || actual !== ch) return
+        ponerMedia(ch, if (vod) exo.currentPosition else 0L)
+        exo.prepare()
+    }
+
+    private fun saltoDeReloj() {
+        val ch = actual ?: return
+        if (vod || released) return
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimoSalto < 15_000) return
+        ultimoSalto = ahora
+        Log.w(DatosVideo.TAG, "canal=$playing: la señal reinició su reloj; se vuelve a conectar")
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            if (released || actual !== ch) return@post
+            exo.stop()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                if (released || actual !== ch) return@postDelayed
+                ponerMedia(ch, 0L)
+                exo.prepare()
+            }, 400)
+        }
+    }
+
     /** La imagen ya se mueve con lo que se probó: en esta tele, ese proveedor se abre así desde el inicio. */
     fun recordarModo() {
         if (servidor.isEmpty()) return
         val modo = if (softVideo) 2 else if (audMode) 1 else 0
-        recuerdo.edit().putInt("modo:$servidor", modo).apply()
+        recuerdo.edit().putInt("modo2:$servidor", modo).apply()
         Log.i(DatosVideo.TAG, "canal=$playing: se recuerda abrir ese proveedor con $modoVideo")
     }
 
@@ -411,7 +443,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         formatoProbado = false
         mimeForzado = null
         servidor = runCatching { android.net.Uri.parse(channel.url).host.orEmpty() }.getOrDefault("")
-        val modo = if (servidor.isEmpty()) 0 else recuerdo.getInt("modo:$servidor", 0)
+        val modo = if (servidor.isEmpty()) 0 else recuerdo.getInt("modo2:$servidor", 0)
         when (modo) {
             1 -> audMode = true
             2 -> softVideo = true
@@ -551,7 +583,7 @@ private class SoloPcm(sink: AudioSink) : androidx.media3.exoplayer.audio.Forward
 
 /** Cómo viene el video y el sonido, y quién los decodifica (para el recuadro de datos y el registro). */
 @OptIn(UnstableApi::class)
-private class DatosVideo : AnalyticsListener {
+private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : AnalyticsListener {
     companion object {
         const val TAG = "FitoVideo"
     }
@@ -587,7 +619,15 @@ private class DatosVideo : AnalyticsListener {
     }
 
     override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
-        error = "error del sonido: ${audioSinkError.javaClass.simpleName} ${audioSinkError.message.orEmpty().take(80)}"
+        // La señal reinició su reloj (el sonido brincó): el sonido se acomoda solo, pero el video queda
+        // «atrasado» y se tiran todos sus cuadros. Eso se arregla volviendo a conectar.
+        if (audioSinkError is androidx.media3.exoplayer.audio.AudioSink.UnexpectedDiscontinuityException) {
+            error = "la señal reinició su reloj"
+            Log.w(TAG, "la señal reinició su reloj: ${audioSinkError.message.orEmpty().take(80)}")
+            alSaltoDeReloj()
+            return
+        }
+        error = "error del sonido: ${audioSinkError.message.orEmpty().take(80)}"
         Log.w(TAG, error!!)
     }
 

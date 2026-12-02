@@ -28,6 +28,12 @@ cp lista.m3u8 falso.ts
 # Un canal que el "proveedor" corta a los 15 s (como el Fire Stick de Fito a los ~2 minutos).
 ffmpeg -hide_banner -loglevel error -f lavfi -t 15 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 15 -i sine=frequency=330:sample_rate=48000 \
   -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts corto.ts
+# Una señal que reinicia su reloj a los 20 s (como el Fire Stick de Fito: el sonido brincó de 43 s a cero).
+ffmpeg -hide_banner -loglevel error -f lavfi -t 20 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 20 -i sine=frequency=480:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts salto-a.ts
+ffmpeg -hide_banner -loglevel error -f lavfi -t 90 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 90 -i sine=frequency=520:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts salto-b.ts
+cat salto-a.ts salto-b.ts > salto.ts
 {
   echo "#EXTM3U"
   echo '#EXTINF:-1 tvg-id="desfasada" group-title="Prueba",Congelada desfasada'
@@ -40,6 +46,8 @@ ffmpeg -hide_banner -loglevel error -f lavfi -t 15 -i testsrc2=size=1280x720:rat
   echo "http://10.0.2.2:8769/falso.ts"
   echo '#EXTINF:-1 tvg-id="corto" group-title="Prueba",Congelada corto'
   echo "http://10.0.2.2:8769/corto.ts"
+  echo '#EXTINF:-1 tvg-id="salto" group-title="Prueba",Congelada salto'
+  echo "http://10.0.2.2:8769/salto.ts"
 } > congelada.m3u
 nohup python3 -m http.server 8769 >/dev/null 2>&1 &
 cd - >/dev/null
@@ -130,6 +138,13 @@ if wait_text "Ver mis canales"; then
   sleep 30; shot C07b-corto
   check "$(adb logcat -d | grep -q 'canal=Congelada corto: el proveedor cortó la transmisión; se vuelve a conectar' && echo 1)" "si el proveedor corta, se vuelve a conectar solo"
   check "$(adb logcat -d | grep -E 'vigilando Congelada corto: suena=true' | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y sigue viéndose"
+  # La señal que reinicia su reloj: se vuelve a conectar, sin cambiar de decodificador.
+  key KEYCODE_DPAD_DOWN
+  sleep 40; shot C07c-salto
+  check "$(adb logcat -d | grep -qE 'canal=Congelada salto: (la señal reinició su reloj; se vuelve a conectar|se vuelve a conectar)' && echo 1)" "si la señal reinicia su reloj, se vuelve a conectar"
+  check "$(! adb logcat -d | grep -q 'canal=Congelada salto: imagen congelada' && echo 1)" "y no cambia de decodificador"
+  check "$(adb logcat -d | grep -E 'vigilando Congelada salto: suena=true' | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y sigue viéndose"
+  adb logcat -d | grep -E "FitoVideo.*(salto|reloj)" | sed -E 's/^.*FitoVideo *: //' | head -8 | tee -a "$S"
   key KEYCODE_BACK; sleep 2
   # Lo aprendido se recuerda: con "cuadros por AUD" guardado para este servidor, el canal abre así directo
   # y le llega un pedazo por cuadro.
@@ -137,7 +152,7 @@ if wait_text "Ver mis canales"; then
   adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; cat > shared_prefs/video.xml'" <<'XML'
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
 <map>
-    <int name="modo:10.0.2.2" value="1" />
+    <int name="modo2:10.0.2.2" value="1" />
 </map>
 XML
   adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null

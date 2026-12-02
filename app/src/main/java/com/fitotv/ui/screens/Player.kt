@@ -520,6 +520,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         var historia = ""
         var ultimoAviso = 0L
         var porConfirmar = false
+        var mejor = 0
         while (true) {
             delay(1_000)
             val ahora = player.cuadrosMostrados()
@@ -531,13 +532,24 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 android.util.Log.d("FitoVideo", "vigilando ${ch.name}: suena=${player.exo.isPlaying} estado=${player.exo.playbackState} video=${player.traeVideo()} mostrados=$ahora quietos=$quietos")
             }
             ultimo = ahora
+            if (ahora > mejor) mejor = ahora
             if (quietos >= 3) {
                 val antes = player.datosDelVideo()
                 android.util.Log.w("FitoVideo", "imagen detenida en ${ch.name}\n$antes")
                 historia += "\n\nImagen detenida\n$antes"
-                val paso = player.siguientePaso()
-                historia += if (paso != null) "\nProbando: $paso…" else "\nYa no hay más que probar."
-                porConfirmar = paso != null
+                if (mejor >= 50) {
+                    // Ya se veía bien y se paró (la señal brincó o se atoró): solo se vuelve a conectar,
+                    // sin cambiar de decodificador ni guardar nada.
+                    player.reabrir()
+                    historia += "\nYa se veía bien: se vuelve a conectar."
+                    porConfirmar = false
+                } else {
+                    // Se congeló desde el arranque: el siguiente arreglo (y se guarda si funciona).
+                    val paso = player.siguientePaso()
+                    historia += if (paso != null) "\nProbando: $paso…" else "\nYa no hay más que probar."
+                    porConfirmar = paso != null
+                }
+                mejor = 0
                 quietos = 0
                 moviendo = 0
                 ultimo = -1
@@ -549,10 +561,14 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 porConfirmar = false
                 ultimoAviso = System.currentTimeMillis()
             }
-            if (ultimoAviso > 0) {
-                datosVideo = if (System.currentTimeMillis() - ultimoAviso < 60_000) {
-                    historia.trim() + "\n\nAhora\n" + player.datosDelVideo()
-                } else null
+            if (ultimoAviso > 0 && !verDatos) {
+                if (System.currentTimeMillis() - ultimoAviso < 60_000) {
+                    datosVideo = historia.trim() + "\n\nAhora\n" + player.datosDelVideo()
+                } else {
+                    datosVideo = null
+                    ultimoAviso = 0L
+                    historia = ""
+                }
             }
         }
     }
