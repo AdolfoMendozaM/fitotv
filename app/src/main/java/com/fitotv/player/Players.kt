@@ -199,6 +199,46 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         return true
     }
 
+    /**
+     * Si falló el decodificador de video de la tele (no arranca, o dice que no sabe con el formato),
+     * se vuelve a abrir una vez con el de FitoTV. Devuelve true cuando ya se está reintentando.
+     */
+    fun recoverVideo(e: PlaybackException): Boolean {
+        val ex = e as? ExoPlaybackException ?: return false
+        if (ex.type != ExoPlaybackException.TYPE_RENDERER || softVideo) return false
+        val mime = ex.rendererFormat?.sampleMimeType ?: return false
+        if (!MimeTypes.isVideo(mime)) return false
+        softVideo = true
+        Log.w(DatosVideo.TAG, "canal=$playing: falló el decodificador de video de la tele ($mime, ${e.errorCodeName}); otra vez con el de FitoTV")
+        // Por si una vista previa todavía tiene ocupado el decodificador de la tele.
+        previews.toList().forEach { it.exo.stop() }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (!released) exo.prepare() }, 600)
+        return true
+    }
+
+    /** Una línea con qué falló (código, formato, decodificador), sin direcciones ni contraseñas. */
+    fun datosDelError(e: PlaybackException): String {
+        val partes = mutableListOf(e.errorCodeName.removePrefix("ERROR_CODE_"))
+        var causa: Throwable? = e.cause
+        while (causa != null) {
+            when (causa) {
+                is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException -> partes += "HTTP ${causa.responseCode}"
+                is androidx.media3.datasource.HttpDataSource.InvalidContentTypeException -> partes += "contenido ${causa.contentType}"
+                is androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException ->
+                    partes += "decodificador ${causa.codecInfo?.name ?: "ninguno"}"
+                is androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException -> partes += "decodificador ${causa.codecInfo?.name ?: "?"}"
+                else -> partes += causa.javaClass.simpleName
+            }
+            causa = causa.cause?.takeIf { it !== causa }
+            if (partes.size > 6) break
+        }
+        (e as? ExoPlaybackException)?.rendererFormat?.let { f ->
+            partes += listOfNotNull(f.sampleMimeType, f.codecs, if (f.width > 0) "${f.width}×${f.height}" else null).joinToString(" ")
+        }
+        partes += "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL}" + if (softVideo) " · video de FitoTV" else ""
+        return partes.joinToString(" · ")
+    }
+
     /** El texto del recuadro de datos: sin direcciones ni contraseñas, solo cómo viene el video. */
     fun datosDelVideo(): String {
         val c = exo.videoDecoderCounters?.also { it.ensureUpdated() }

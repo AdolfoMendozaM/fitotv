@@ -1,1 +1,1 @@
-Si la imagen de un canal se queda congelada mientras el sonido sigue, FitoTV ahora se da cuenta, prueba con su propio decodificador de video y muestra un recuadro con los datos del canal. Con ⏩ o ⏪ puedes ver esos datos en cualquier canal.
+Si la imagen de un canal se queda congelada o la tele dice que no puede con el formato del video, FitoTV ahora prueba solo con su propio decodificador de video. Si aun así falla, el aviso trae una línea con los datos del canal para revisarlo. Con ⏩ o ⏪ puedes ver los datos del video en cualquier canal.

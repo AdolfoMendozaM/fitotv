@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -96,6 +97,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     var infoKey by remember { mutableIntStateOf(0) }
     var buffering by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    // Datos técnicos del último error (sin direcciones): van chiquitos bajo el aviso para la foto.
+    var errorDatos by remember { mutableStateOf<String?>(null) }
     var retried by remember { mutableStateOf(false) }
     var retryAt by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
@@ -374,7 +377,13 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     retryAt = System.currentTimeMillis() + wait
                     return
                 }
+                // Si falló el decodificador de video de la tele, una vez con el de FitoTV antes del aviso.
+                if (player.recoverVideo(e)) {
+                    buffering = true
+                    return
+                }
                 buffering = false
+                errorDatos = player.datosDelError(e)
                 error = describe(e, maxScreens)
                 // Si fue el servidor del video (404, 403…), el portal se entera de que ese link falló.
                 ch?.let { vm.avisarSenal(it, ok = false, codigo = code) }
@@ -738,6 +747,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     if (isVod) "Presiona OK para intentar otra vez o Atrás para salir." else "Presiona OK para intentar otra vez o cambia de canal con ▲▼.",
                     size = 18.sp, color = Fc.Muted,
                 )
+                errorDatos?.let {
+                    Spacer(Modifier.height(18.dp))
+                    T(it, size = 13.sp, color = Fc.Muted, maxLines = 3, align = TextAlign.Center, modifier = Modifier.widthIn(max = 1000.dp))
+                }
             }
         }
 
