@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,6 +90,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val player = remember { handed ?: FitoPlayer(context, muted = false) }
     var useHanded by remember { mutableStateOf(handed != null) }
     var showInfo by remember { mutableStateOf(true) }
+    // Recuadro con los datos del video cuando la imagen se congela (para tomarle foto y mandársela a Claude).
+    var datosVideo by remember { mutableStateOf<String?>(null) }
+    var verDatos by remember { mutableStateOf(false) }
     var infoKey by remember { mutableIntStateOf(0) }
     var buffering by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -463,6 +467,61 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         }
     }
 
+    // Imagen congelada con el sonido corriendo (Fire Stick con fuentes autenticadas): si en 3 s no se
+    // muestra ningún cuadro nuevo mientras suena, aparece el recuadro con los datos del video y se cambia
+    // al decodificador de video de FitoTV. El recuadro se queda un minuto para poder tomarle foto (1.0.48).
+    LaunchedEffect(current?.id) {
+        datosVideo = null
+        val ch = current ?: return@LaunchedEffect
+        if (ch.kind != ContentKind.LIVE) return@LaunchedEffect
+        var ultimo = -1
+        var quietos = 0
+        var desde = 0L
+        while (true) {
+            delay(1_000)
+            val ahora = player.cuadrosMostrados()
+            val congelada = player.exo.isPlaying && player.traeVideo() && ahora == ultimo
+            quietos = if (congelada) quietos + 1 else 0
+            ultimo = ahora
+            if (quietos >= 3 && desde == 0L) {
+                desde = System.currentTimeMillis()
+                val antes = player.datosDelVideo()
+                datosVideo = "Imagen detenida\n$antes"
+                android.util.Log.w("FitoVideo", "imagen detenida en ${ch.name}\n$antes")
+                if (player.usarVideoDeFitoTV()) {
+                    datosVideo = "Imagen detenida\n$antes\n\nProbando el decodificador de FitoTV…"
+                    quietos = 0
+                    ultimo = -1
+                    // Se reparte el tiempo: se ve cómo va con el de FitoTV mientras sigue el recuadro.
+                    repeat(57) {
+                        delay(1_000)
+                        val ahora2 = player.cuadrosMostrados()
+                        val mueve = ahora2 > ultimo && ultimo >= 0
+                        ultimo = ahora2
+                        datosVideo = "Imagen detenida\n$antes\n\nCon el decodificador de FitoTV " +
+                            (if (mueve) "la imagen se mueve" else "sigue detenida") + "\n" + player.datosDelVideo()
+                    }
+                    android.util.Log.w("FitoVideo", "con el decodificador de FitoTV en ${ch.name}\n${player.datosDelVideo()}")
+                }
+            }
+            if (desde > 0 && System.currentTimeMillis() - desde > 60_000) datosVideo = null
+        }
+    }
+
+    // Datos del video a pedido (⏩ o ⏪): se actualizan cada segundo durante un minuto.
+    LaunchedEffect(verDatos, current?.id) {
+        if (!verDatos) {
+            if (datosVideo?.startsWith("Datos del video") == true) datosVideo = null
+            return@LaunchedEffect
+        }
+        repeat(60) {
+            datosVideo = "Datos del video\n" + player.datosDelVideo()
+            delay(1_000)
+        }
+        verDatos = false
+        datosVideo = null
+    }
+
     // La barra de información se esconde sola (en canales) para no tapar.
     LaunchedEffect(showInfo, infoKey, playing) {
         if (showInfo && (!isVod || playing)) {
@@ -630,6 +689,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         bumpInfo()
                         true
                     }
+                    !isVod && (code == AndroidKey.KEYCODE_MEDIA_FAST_FORWARD || code == AndroidKey.KEYCODE_MEDIA_REWIND) -> {
+                        // ⏩ o ⏪ en un canal: los datos del video en pantalla (para revisar una imagen congelada).
+                        verDatos = !verDatos
+                        true
+                    }
                     !isVod && code == AndroidKey.KEYCODE_DPAD_LEFT -> {
                         // Canales anteriores: los últimos que viste, para regresar rápido.
                         if (vm.liveHistory(8).any { it.first.id != current?.id }) {
@@ -700,6 +764,19 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 onAudio = { chooseAudio(it) },
                 onText = { chooseText(it) },
             )
+        }
+
+        datosVideo?.let { texto ->
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 40.dp, bottom = 40.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xE60B1530))
+                    .padding(horizontal = 20.dp, vertical = 14.dp)
+            ) {
+                T(texto, size = 15.sp, color = Color.White, maxLines = 20, modifier = Modifier.widthIn(max = 900.dp))
+            }
         }
 
         if (digits.isNotEmpty()) {

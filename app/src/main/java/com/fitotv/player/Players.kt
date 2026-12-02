@@ -106,6 +106,14 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     private var noAudio = false
     private var playing = ""
 
+    // Si la imagen se congela con el sonido corriendo, se cambia al decodificador de video de FitoTV
+    // (el de software que trae Android) en lugar del de la tele (1.0.48, Fire Stick con fuentes autenticadas).
+    @Volatile
+    private var softVideo = false
+
+    /** Lo que se sabe del video y el sonido de lo que se está viendo (para el recuadro de datos). */
+    private val datos = DatosVideo()
+
     /** La dirección de lo que se está abriendo (como se guardó: en la fuente de la cuenta, sin contraseña). */
     @Volatile
     var playingUrl = ""
@@ -138,7 +146,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         selector = DefaultTrackSelector(context, adaptive)
         // Las vistas previas no necesitan más que 720p; los cuadros chicos, 480p.
         if (preview) selector.setParameters(selector.buildUponParameters().setMaxVideoSize(if (small) 854 else 1280, if (small) 480 else 720))
-        exo = ExoPlayer.Builder(context, FitoRenderers(context) { softAudio })
+        exo = ExoPlayer.Builder(context, FitoRenderers(context, { softAudio }, { softVideo }))
             .setMediaSourceFactory(sources)
             .setLoadControl(load)
             .setTrackSelector(selector)
@@ -146,6 +154,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
             .build()
         if (muted) exo.volume = 0f
         exo.addAnalyticsListener(AudioLog { playing })
+        exo.addAnalyticsListener(datos)
         if (preview) previews.add(this) else mains += 1
         SegundoPlano.register(this)
     }
@@ -163,6 +172,47 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
      * la imagen congelada con el sonido corriendo (en las teles de Fito, desde la 1.0.43).
      */
     val isPreview = preview
+
+    /** Cuántos cuadros de video se han mostrado (si no sube mientras suena, la imagen está congelada). */
+    fun cuadrosMostrados(): Int {
+        val c = exo.videoDecoderCounters ?: return 0
+        c.ensureUpdated()
+        return c.renderedOutputBufferCount
+    }
+
+    /** Si lo que se ve trae video (las estaciones de radio no). */
+    fun traeVideo(): Boolean = exo.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
+
+    val videoDeFitoTV: Boolean get() = softVideo
+
+    /**
+     * Cambia al decodificador de video de FitoTV y vuelve a abrir lo mismo. La pausa entre cortar y
+     * volver a conectar es la misma que al cambiar de canal (hay proveedores que rechazan si es al instante).
+     */
+    suspend fun usarVideoDeFitoTV(): Boolean {
+        if (softVideo) return false
+        softVideo = true
+        Log.w(DatosVideo.TAG, "canal=$playing: imagen congelada con ${datos.videoDecoder}; ahora con el decodificador de FitoTV")
+        exo.stop()
+        kotlinx.coroutines.delay(400)
+        exo.prepare()
+        return true
+    }
+
+    /** El texto del recuadro de datos: sin direcciones ni contraseñas, solo cómo viene el video. */
+    fun datosDelVideo(): String {
+        val c = exo.videoDecoderCounters?.also { it.ensureUpdated() }
+        val cuadros = if (c == null) "sin contador" else
+            "recibidos ${c.queuedInputBufferCount} · mostrados ${c.renderedOutputBufferCount} · tirados ${c.droppedBufferCount} · saltados ${c.skippedOutputBufferCount} · arranques ${c.decoderInitCount}"
+        return listOf(
+            "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            "Video: ${datos.video}",
+            "Decodificador de video: ${datos.videoDecoder}${if (softVideo) " (de FitoTV)" else ""}",
+            "Cuadros: $cuadros",
+            "Sonido: ${datos.audio} · ${datos.audioDecoder}",
+            datos.error?.let { "Último aviso: $it" },
+        ).filterNotNull().joinToString("\n")
+    }
 
     /**
      * Si el error vino del sonido, lo arregla y vuelve a intentar sin avisar a la pantalla.
@@ -254,10 +304,20 @@ private fun ffmpegHandles(mime: String): Boolean = runCatching { FfmpegLibrary.s
  * Con [soft] en true, todo lo que FFmpeg sabe tocar lo toca FFmpeg (para teles cuyo decodificador falla).
  */
 @OptIn(UnstableApi::class)
-private class FitoRenderers(context: Context, private val soft: () -> Boolean) : DefaultRenderersFactory(context) {
+private class FitoRenderers(
+    context: Context,
+    private val soft: () -> Boolean,
+    private val softVideo: () -> Boolean,
+) : DefaultRenderersFactory(context) {
     init {
         setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON)
         setEnableDecoderFallback(true)
+        // Con [softVideo], primero el decodificador de video de software que trae Android (el de la tele
+        // queda de respaldo). El sonido no cambia.
+        setMediaCodecSelector { mime, secure, tunneling ->
+            val todos = MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+            if (softVideo() && MimeTypes.isVideo(mime)) todos.sortedBy { if (it.softwareOnly) 0 else 1 } else todos
+        }
     }
 
     override fun buildAudioRenderers(
@@ -311,6 +371,53 @@ private class SoloPcm(sink: AudioSink) : androidx.media3.exoplayer.audio.Forward
 
     override fun getFormatSupport(format: Format): Int =
         if (format.sampleMimeType != MimeTypes.AUDIO_RAW) AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
+}
+
+/** Cómo viene el video y el sonido, y quién los decodifica (para el recuadro de datos y el registro). */
+@OptIn(UnstableApi::class)
+private class DatosVideo : AnalyticsListener {
+    companion object {
+        const val TAG = "FitoVideo"
+    }
+
+    @Volatile var video = "—"
+    @Volatile var videoDecoder = "—"
+    @Volatile var audio = "—"
+    @Volatile var audioDecoder = "—"
+    @Volatile var error: String? = null
+
+    override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+        val fps = if (format.frameRate > 0) " · ${"%.2f".format(java.util.Locale.US, format.frameRate)} cps" else ""
+        video = "${format.sampleMimeType} ${format.codecs ?: ""} · ${format.width}×${format.height}$fps".replace("  ", " ")
+        Log.i(TAG, "video $video")
+    }
+
+    override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+        videoDecoder = decoderName
+        Log.i(TAG, "decodificador de video $decoderName")
+    }
+
+    override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+        audio = "${format.sampleMimeType} · ${format.channelCount} canales"
+    }
+
+    override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+        audioDecoder = decoderName
+    }
+
+    override fun onVideoCodecError(eventTime: AnalyticsListener.EventTime, videoCodecError: Exception) {
+        error = "error del decodificador de video: ${videoCodecError.javaClass.simpleName} ${videoCodecError.message.orEmpty().take(80)}"
+        Log.w(TAG, error!!)
+    }
+
+    override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
+        error = "error del sonido: ${audioSinkError.javaClass.simpleName} ${audioSinkError.message.orEmpty().take(80)}"
+        Log.w(TAG, error!!)
+    }
+
+    override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+        error = "el sonido se quedó sin datos"
+    }
 }
 
 /** Deja en el registro de la tele qué sonido trae cada canal y quién lo toca (para revisar "no suena"). */

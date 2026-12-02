@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Imagen congelada con el sonido corriendo (1.0.48). Un canal cuyo video va 60 s adelantado al sonido:
+# la tele muestra un cuadro y se queda esperando mientras suena, igual que el Fire Stick de Fito con
+# las fuentes autenticadas. FitoTV debe darse cuenta, enseñar el recuadro de datos y cambiar al
+# decodificador de video de FitoTV. Con un canal normal no debe aparecer nada, y ⏩ enseña los datos.
+set -u
+OUT=recorrido
+mkdir -p "$OUT"
+PKG=com.fitotv.app.dev
+S="$OUT/congelada.txt"
+: > "$S"
+DIR=/tmp/congelada
+mkdir -p "$DIR"
+cd "$DIR"
+ffmpeg -hide_banner -loglevel error -f lavfi -t 50 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 50 -i sine=frequency=440:sample_rate=48000 \
+  -map 0:v -map 1:a -vf "setpts=PTS+60/TB" -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts desfasada.ts
+ffmpeg -hide_banner -loglevel error -f lavfi -t 120 -i testsrc2=size=1280x720:rate=25 -f lavfi -t 120 -i sine=frequency=660:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k -f mpegts normal.ts
+{
+  echo "#EXTM3U"
+  echo '#EXTINF:-1 tvg-id="desfasada" group-title="Prueba",Congelada desfasada'
+  echo "http://10.0.2.2:8769/desfasada.ts"
+  echo '#EXTINF:-1 tvg-id="normal" group-title="Prueba",Congelada normal'
+  echo "http://10.0.2.2:8769/normal.ts"
+} > congelada.m3u
+nohup python3 -m http.server 8769 >/dev/null 2>&1 &
+cd - >/dev/null
+sleep 1
+ls -la "$DIR" | tee -a "$S"
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+key() { adb shell input keyevent "$@"; sleep 0.8; }
+wait_text() {
+  for i in $(seq 1 90); do
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+    if adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "$1"; then return 0; fi
+    sleep 1
+  done
+  echo "No apareció '$1'" | tee -a "$S"
+  return 1
+}
+ok=0; falta=0
+check() { if [ "$1" = 1 ]; then ok=$((ok+1)); echo "OK   $2" | tee -a "$S"; else falta=$((falta+1)); echo "FALTA $2" | tee -a "$S"; fi; }
+adb wait-for-device
+adb shell pm path "$PKG" 2>/dev/null | grep -q package || adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk
+adb logcat -c
+adb shell pm clear "$PKG" >/dev/null
+adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+sleep 6
+key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER
+sleep 1.5
+key KEYCODE_DPAD_CENTER; sleep 1.5
+adb shell input text "Prueba"; sleep 0.5
+key KEYCODE_ENTER; sleep 1
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN
+key KEYCODE_DPAD_CENTER
+sleep 3
+adb forward tcp:8090 tcp:8090 >/dev/null
+curl -s -m 30 --data-urlencode "tipo=enlace" --data-urlencode "nombre=Prueba" \
+  --data-urlencode "enlace=http://10.0.2.2:8769/congelada.m3u" \
+  http://127.0.0.1:8090/lista -o /dev/null && echo "lista enviada"
+if wait_text "Ver mis canales"; then
+  key KEYCODE_DPAD_CENTER
+  sleep 6; shot C01-inicio
+  # Inicio abre con el foco en el primer canal (el desfasado): OK lo abre en grande.
+  key KEYCODE_DPAD_CENTER
+  sleep 14; shot C02-detenida
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$OUT/congelada-ui.xml" 2>/dev/null
+  check "$(grep -q 'Imagen detenida' "$OUT/congelada-ui.xml" && echo 1)" "el recuadro aparece con la imagen detenida"
+  check "$(grep -q 'Decodificador de video' "$OUT/congelada-ui.xml" && echo 1)" "el recuadro trae el decodificador de video"
+  check "$(adb logcat -d | grep -q 'ahora con el decodificador de FitoTV' && echo 1)" "cambia al decodificador de FitoTV"
+  sleep 10; shot C03-con-fitotv
+  # Al canal normal (flecha abajo): no debe aparecer el recuadro.
+  key KEYCODE_DPAD_DOWN
+  sleep 16; shot C04-normal
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  n=$(adb logcat -d | grep -c "imagen detenida en Congelada normal")
+  check "$([ "$n" = 0 ] && ! adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'Imagen detenida' && echo 1)" "el canal normal no enseña el recuadro"
+  # ⏩ enseña los datos a pedido.
+  key KEYCODE_MEDIA_FAST_FORWARD
+  sleep 3; shot C05-datos
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  check "$(adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'Datos del video' && echo 1)" "⏩ enseña los datos del video"
+  key KEYCODE_MEDIA_FAST_FORWARD
+  sleep 2
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
+  check "$(! adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'Datos del video' && echo 1)" "⏩ otra vez lo quita"
+  key KEYCODE_BACK; sleep 2
+fi
+adb logcat -d > "$OUT/logcat-congelada.txt"
+echo "--- Lo que dice FitoTV del video ---" >> "$S"
+grep -E "FitoVideo" "$OUT/logcat-congelada.txt" | sed -E 's/^.*FitoVideo *: //' | head -40 >> "$S"
+if grep -q "FATAL EXCEPTION" "$OUT/logcat-congelada.txt"; then
+  falta=$((falta+1))
+  echo "LA APP SE CERRÓ" | tee -a "$S"
+  grep -A 25 "FATAL EXCEPTION" "$OUT/logcat-congelada.txt" | head -40 >> "$S"
+fi
+echo "Resultado: $ok OK, $falta FALTA" | tee -a "$S"
+cat "$S"

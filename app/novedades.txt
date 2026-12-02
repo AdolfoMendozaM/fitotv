@@ -1,1 +1,1 @@
-Arreglamos los canales en vivo que se quedaban con la imagen congelada mientras el sonido seguía. En Fire Stick, FitoTV ahora convierte el sonido Dolby a sonido normal antes de mandarlo a la tele.
+Si la imagen de un canal se queda congelada mientras el sonido sigue, FitoTV ahora se da cuenta, prueba con su propio decodificador de video y muestra un recuadro con los datos del canal. Con ⏩ o ⏪ puedes ver esos datos en cualquier canal.
