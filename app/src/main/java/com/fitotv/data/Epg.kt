@@ -60,7 +60,7 @@ class EpgRepository(private val store: Store) {
     fun readyAt(listId: String): Long = store.readyAt(listId)
 
     fun guideUrl(p: Playlist): String = when {
-        p.kind == ListKind.XTREAM -> Xtream.epgUrl(p.server, p.user, p.pass)
+        p.kind == ListKind.XTREAM -> Xtream.epgUrl(p.server, p.user, FuenteCuenta.claveDe(p))
         else -> p.epgUrl
     }
 
@@ -269,7 +269,7 @@ class EpgRepository(private val store: Store) {
     fun readyCode(p: Playlist): String? {
         val src = when (p.kind) {
             ListKind.URL -> p.url.trim()
-            ListKind.XTREAM -> Xtream.m3uUrl(p.server, p.user, p.pass)
+            ListKind.XTREAM -> Xtream.m3uUrl(p.server, p.user, FuenteCuenta.claveDe(p))
             else -> ""
         }
         if (src.isEmpty()) return null

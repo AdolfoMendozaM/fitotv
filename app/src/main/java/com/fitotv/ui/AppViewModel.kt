@@ -328,11 +328,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun refreshIfStale() {
         val list = activeList() ?: return
+        if (com.fitotv.data.FuenteCuenta.esFuente(list)) {
+            refreshFuenteIfStale(list)
+            return
+        }
         val age = System.currentTimeMillis() - list.updatedAt
         if (lib.all.isEmpty() || list.updatedAt == 0L || age > LIST_STALE_MS) {
             refreshActive(quietWhenSame = true)
         } else {
             refreshEpgIfOld(list)
+        }
+    }
+
+    /**
+     * La fuente de la cuenta pesa mucho más que una lista M3U: los canales se vuelven a bajar cada 6 horas
+     * y las películas y series cada 24. Nunca mientras se ve algo (se deja para la siguiente revisión).
+     */
+    private fun refreshFuenteIfStale(list: Playlist) {
+        val now = System.currentTimeMillis()
+        when {
+            lib.all.isEmpty() || list.updatedAt == 0L -> refreshActive(quietWhenSame = true)
+            screen is Screen.Player -> refreshEpgIfOld(list)
+            now - list.vodUpdatedAt > FUENTE_VOD_MS -> refreshActive(quietWhenSame = true)
+            now - list.updatedAt > FUENTE_VIVO_MS -> refreshActive(quietWhenSame = true, soloVivo = true)
+            else -> refreshEpgIfOld(list)
         }
     }
 
@@ -443,16 +462,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refreshActive(quietWhenSame: Boolean = false) {
+    fun refreshActive(quietWhenSame: Boolean = false, soloVivo: Boolean = false) {
         val list = activeList() ?: return
-        viewModelScope.launch { refreshNow(list, quietWhenSame) }
+        viewModelScope.launch { refreshNow(list, quietWhenSame, soloVivo) }
     }
 
     /** Canales que cambiaron de id al actualizar la lista (id viejo → id nuevo). */
     private val renamed = HashMap<String, String>()
     private val refreshMutex = kotlinx.coroutines.sync.Mutex()
 
-    private suspend fun refreshNow(list: Playlist, quietWhenSame: Boolean): Boolean = refreshMutex.withLock {
+    private suspend fun refreshNow(list: Playlist, quietWhenSame: Boolean, soloVivo: Boolean = false): Boolean = refreshMutex.withLock {
         // Si otra actualización acaba de terminar mientras esperábamos, no se baja otra vez.
         val latest = data.value.playlists.firstOrNull { it.id == list.id } ?: list
         if (latest.updatedAt > 0 && System.currentTimeMillis() - latest.updatedAt < 20_000L && lib.all.isNotEmpty()) return@withLock true
@@ -460,7 +479,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Una lista que todavía no se baja (las de la cuenta, la primera vez): se ve cargando, no vacía.
             val firstTime = lib.all.isEmpty()
             if (firstTime) loading = true
-            val r = try { repo.refresh(list) } finally { if (firstTime) loading = false }
+            val r = try { repo.refresh(list, soloVivo) } finally { if (firstTime) loading = false }
+            if (com.fitotv.data.FuenteCuenta.esFuente(list)) {
+                // La fuente dice cuándo vence la cuenta: la tele se lo cuenta al portal (el portal no
+                // siempre la alcanza). Si no dejó entrar, se pregunta solo por la cuenta para saber por qué.
+                if (r is RefreshResult.Failed) viewModelScope.launch { repo.account(list); reportarFuente(list.id, force = true) }
+                else reportarFuente(list.id)
+            }
             when (r) {
                 is RefreshResult.Ok -> {
                     if (r.remap.isNotEmpty()) {
@@ -902,7 +927,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         c.catalogo?.version?.let { v -> if (v != catalogo?.version) viewModelScope.launch { actualizarCatalogo(v) } }
         val before = data.value
         val wanted = c.listas.mapIndexed { i, l -> "s" + l.id to (l to i) }.toMap()
-        val gone = before.playlists.filter { it.profileId == SHARED && it.id !in wanted }
+        // La fuente autenticada de la cuenta: una lista de usuario y contraseña que ven todos los perfiles.
+        // Su id no cambia aunque Fito renueve la contraseña (favoritos y progreso siguen).
+        val fuente = c.fuente
+        val fuenteId = fuente?.let { "a" + it.id }
+        val wantedIds = wanted.keys + listOfNotNull(fuenteId)
+        val gone = before.playlists.filter { it.profileId == SHARED && it.id !in wantedIds }
         gone.forEach { repo.forget(it.id); epgRepo.forget(it.id) }
         val activeBefore = activeList(before)
         // Perfiles creados en la tele que el servidor todavía no tiene (sin internet): se suben.
@@ -916,6 +946,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 old?.copy(name = l.nombre, url = l.url, addedAt = i + 1L, updatedAt = if (old.url != l.url) 0L else old.updatedAt)
                     ?: Playlist(id = id, profileId = SHARED, name = l.nombre, kind = ListKind.URL, url = l.url, addedAt = i + 1L)
             }
+            val deFuente = fuente?.let { f ->
+                val old = existing[fuenteId]
+                // Otro servidor u otro usuario: se vuelve a bajar todo (y se reacomoda por nombre).
+                val otra = old != null && (old.server != f.servidor || old.user != f.usuario)
+                old?.copy(
+                    name = f.nombre.ifBlank { old.name }, server = f.servidor, user = f.usuario, pass = "",
+                    maxScreens = f.max, expiresAt = f.vence ?: old.expiresAt,
+                    updatedAt = if (otra) 0L else old.updatedAt, vodUpdatedAt = if (otra) 0L else old.vodUpdatedAt,
+                ) ?: Playlist(
+                    id = fuenteId!!, profileId = SHARED, name = f.nombre.ifBlank { "Mi fuente" }, kind = ListKind.XTREAM,
+                    server = f.servidor, user = f.usuario, pass = "", addedAt = 0L, maxScreens = f.max, expiresAt = f.vence ?: 0L,
+                )
+            }
             val local = d.profiles.associateBy { it.id }
             val profiles = c.perfiles.filterNot { it.borrado }.map { sp ->
                 val lp = local[sp.id]
@@ -924,13 +967,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     name = sp.nombre,
                     avatar = sp.avatar.ifEmpty { lp?.avatar ?: com.fitotv.data.AvatarId.entries.first().key },
                     kids = sp.infantil,
-                    activeListId = (sp.listaId ?: lp?.activeListId)?.takeIf { it in wanted },
+                    activeListId = (sp.listaId ?: lp?.activeListId)?.takeIf { it in wantedIds },
                     createdAt = sp.creado,
                 )
             } + toPush
             val keepIds = profiles.map { it.id }.toSet()
             d.copy(
-                playlists = d.playlists.filterNot { it.profileId == SHARED } + shared,
+                playlists = d.playlists.filterNot { it.profileId == SHARED } + listOfNotNull(deFuente) + shared,
                 profiles = profiles.sortedBy { it.createdAt },
                 profileData = d.profileData.filterKeys { it in keepIds },
             )
@@ -944,7 +987,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val activeNow = activeList()
-        if (pid != null && (activeNow?.id != activeBefore?.id || (activeNow != null && activeNow.url != activeBefore?.url))) {
+        val otraFuente = activeNow != null && (activeNow.url != activeBefore?.url || activeNow.server != activeBefore?.server || activeNow.user != activeBefore?.user)
+        if (pid != null && (activeNow?.id != activeBefore?.id || otraFuente)) {
             viewModelScope.launch {
                 loadActive()
                 refreshActive(quietWhenSame = true)
@@ -996,6 +1040,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Sin cuenta, la tele no guarda perfiles ni listas de nadie. */
     private fun clearAccountData() {
+        terminarReproduccion()
         account.olvidar()
         profileId = null
         cuenta = null
@@ -1349,7 +1394,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val url = ch.url.trim().takeIf { it.startsWith("http", ignoreCase = true) } ?: return null
         com.fitotv.data.CatalogoFito.portalDe(ch, catalogo)?.let { (tipo, id) -> return Triple(tipo, id, url) }
         // Canales: solo los de las listas que da la cuenta (el portal los reconoce por su dirección).
-        if (ch.kind == ContentKind.LIVE && activeList()?.profileId == SHARED) return Triple("canal", null, url)
+        val abierta = activeList()
+        if (ch.kind == ContentKind.LIVE && abierta?.profileId == SHARED && !com.fitotv.data.FuenteCuenta.esFuente(abierta)) return Triple("canal", null, url)
         return null
     }
 
@@ -1448,7 +1494,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val list = activeList() ?: return
         if (repo.credsOf(list) == null) return
         if (!force && System.currentTimeMillis() - list.accountCheckedAt < 3600_000L) return
-        viewModelScope.launch { repo.account(list) }
+        viewModelScope.launch {
+            repo.account(list)
+            reportarFuente(list.id, force = true)
+        }
     }
 
     fun hasAccountInfo(list: Playlist): Boolean = repo.credsOf(list) != null
@@ -1517,6 +1566,84 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return c.kind.name + ":" + last
     }
 
+    // ----- Reproducciones de la fuente de la cuenta -----
+
+    /** ¿Sale de la fuente de la cuenta? (las películas y series del portal y las listas M3U no cuentan). */
+    fun esDeLaFuente(ch: Channel?): Boolean =
+        lanzamiento && ch != null && !com.fitotv.data.CatalogoFito.esDelCatalogo(ch) && com.fitotv.data.FuenteCuenta.deLaFuente(ch.url)
+
+    private val reproMutex = kotlinx.coroutines.sync.Mutex()
+    private var latidoJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Antes de abrir algo de la fuente: ¿hay lugar en la cuenta? Sin internet o con el portal caído se deja
+     * ver (la fuente sigue decidiendo). Si la sesión se cerró o se acabó el acceso, se dice eso.
+     */
+    suspend fun pedirReproduccion(ch: Channel): com.fitotv.data.Reproduccion {
+        if (!esDeLaFuente(ch) || !account.loggedIn) return com.fitotv.data.Reproduccion.Si
+        return reproMutex.withLock {
+            try {
+                account.reproduccion("iniciar", ch.name, profileId).also {
+                    android.util.Log.i("FitoConexiones", "portal: " + if (it is com.fitotv.data.Reproduccion.Lleno) "sin lugar (${it.viendo.size} teles viendo)" else "hay lugar")
+                }
+            } catch (e: com.fitotv.data.AccountException) {
+                when (e.code) {
+                    401 -> sessionClosed()
+                    403 -> syncAccount()
+                }
+                com.fitotv.data.Reproduccion.Si
+            } catch (e: Exception) {
+                android.util.Log.i("FitoConexiones", "portal: sin respuesta, se deja abrir")
+                com.fitotv.data.Reproduccion.Si
+            }
+        }
+    }
+
+    /** Mientras se ve algo de la fuente: un latido cada 30 s (si la tele se apaga de golpe, el lugar se libera en 90 s). */
+    fun latidos(ch: Channel) {
+        latidoJob?.cancel()
+        latidoJob = null
+        if (!esDeLaFuente(ch) || !account.loggedIn) return
+        val pid = profileId
+        latidoJob = viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(LATIDO_MS)
+                reproMutex.withLock { runCatching { account.reproduccion("latido", ch.name, pid) } }
+            }
+        }
+    }
+
+    /** Se dejó de ver (salir, Inicio, reposo, cambiar de perfil o cerrar sesión): el lugar se suelta ya. */
+    fun terminarReproduccion() {
+        val habia = latidoJob != null
+        latidoJob?.cancel()
+        latidoJob = null
+        if (!habia || !account.loggedIn) return
+        viewModelScope.launch { reproMutex.withLock { runCatching { account.reproduccion("terminar") } } }
+    }
+
+    /** Las otras teles de la cuenta que están viendo algo (vacío si no se sabe o sin cuenta). */
+    suspend fun otrasTelesViendo(): List<com.fitotv.data.TeleViendo> {
+        if (!lanzamiento || !account.loggedIn) return emptyList()
+        return runCatching { account.otrasViendo() }.getOrDefault(emptyList())
+    }
+
+    /** Cuándo le contó esta tele al portal cómo está la cuenta de la fuente (como mucho cada 6 horas). */
+    private var fuenteReportada = 0L
+
+    private fun reportarFuente(listId: String, force: Boolean = false) {
+        if (!lanzamiento || !account.loggedIn) return
+        val list = data.value.playlists.firstOrNull { it.id == listId } ?: return
+        if (!com.fitotv.data.FuenteCuenta.esFuente(list) || list.accountCheckedAt == 0L) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && fuenteReportada != 0L && now - fuenteReportada < 6 * 3_600_000L) return
+        fuenteReportada = now
+        viewModelScope.launch {
+            runCatching { account.fuenteEstado(list.accountStatus, list.expiresAt, list.maxScreens) }
+                .onFailure { fuenteReportada = 0L }
+        }
+    }
+
     // ----- Subtítulos e idioma -----
 
     /** Idioma y subtítulos del perfil; si nunca eligió, los que se usaban en la tele. */
@@ -1538,6 +1665,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Cada cuánto se vuelve a bajar la lista sola (al abrir, al regresar a la app y con la app abierta). */
         const val LIST_STALE_MS = 2 * 3600_000L
+
+        /** Fuente de la cuenta: canales cada 6 horas; películas y series cada 24. */
+        const val FUENTE_VIVO_MS = 6 * 3600_000L
+        const val FUENTE_VOD_MS = 24 * 3600_000L
+
+        /** Cada cuánto le dice la tele al portal que sigue viendo algo de la fuente. */
+        const val LATIDO_MS = 30_000L
 
         /** Versión de la guía guardada: 2 ya incluye la guía pública buscada por nombre. */
         const val EPG_VERSION = 7

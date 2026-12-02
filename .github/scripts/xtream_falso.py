@@ -62,6 +62,18 @@ LOCK = threading.Lock()
 ABIERTAS = {}  # id -> {tipo, stream, desde}
 HLS = {}  # stream -> {desde, visto}
 SEQ = [0]
+# Fase 4: la contraseña que acepta el servidor (vacía: cualquiera). El recorrido la cambia con /_clave
+# para probar que la tele usa la nueva cuando Fito la renueva en el portal. Nunca se anota.
+CLAVE = [os.environ.get("FALSO_CLAVE", "")]
+
+
+def clave_ok(path_o_clave, es_ruta=True):
+    if not CLAVE[0]:
+        return True
+    if es_ruta:
+        partes = path_o_clave.strip("/").split("/")
+        return CLAVE[0] in partes
+    return path_o_clave == CLAVE[0]
 
 
 def maximo():
@@ -124,7 +136,11 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         host = self.headers.get("Host", f"10.0.2.2:{PORT}")
         base = f"http://{host}"
-        if u.path.endswith("/player_api.php"):
+        if u.path.endswith("/player_api.php") and not clave_ok(q.get("password", ""), es_ruta=False):
+            # Contraseña vieja o equivocada: como los servidores de verdad, auth 0 y nada más.
+            self.start()
+            self.wfile.write(b'{"user_info":{"auth":0}}')
+        elif u.path.endswith("/player_api.php"):
             a = q.get("action")
             if a is None:
                 self.start()
@@ -219,6 +235,12 @@ class H(BaseHTTPRequestHandler):
                 anotar("marca", "-", q.get("paso", ""), desc=q.get("desc", ""))
             self.start()
             self.wfile.write(b"{}")
+        elif u.path == "/_clave":
+            # Solo el recorrido: desde ahora el servidor acepta otra contraseña.
+            CLAVE[0] = q.get("nueva", "")
+            anotar("clave", "-", "-")
+            self.start()
+            self.wfile.write(b"{}")
         elif u.path == "/_estado":
             # Para el recorrido: cuántas conexiones hay abiertas ahora (desde la compu, no desde la tele).
             with LOCK:
@@ -231,6 +253,10 @@ class H(BaseHTTPRequestHandler):
             self.hls_segmento(u.path)
         elif CONTAR and u.path.endswith(".m3u8"):
             self.hls_lista(u.path)
+        elif (u.path.startswith(("/live/", "/movie/", "/series/")) or (REAL and u.path.count("/") == 3)) and not clave_ok(u.path):
+            anotar("rechaza-clave", "-", os.path.basename(u.path).split(".")[0])
+            self.send_response(401)
+            self.end_headers()
         elif u.path.startswith(("/live/", "/movie/", "/series/")) or (REAL and u.path.count("/") == 3):
             if CONTAR:
                 self.media_contada(u.path)

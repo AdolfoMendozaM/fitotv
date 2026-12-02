@@ -468,6 +468,15 @@ async function api(req, env, url, ip) {
     return json({ ok: true, acceso: acceso(u, now) });
   }
 
+  // Las otras teles de la misma cuenta que están viendo algo ahora (el aviso de reproducciones las muestra).
+  // Solo lectura: el nombre de la tele y lo que ve; las que no avisan en 3 minutos ya no cuentan.
+  if (p === "/api/viendo" && m === "GET") {
+    const rows = (await env.DB.prepare(
+      "SELECT nombre, viendo, viendo_desde FROM teles WHERE usuario_id = ? AND id != ? AND viendo IS NOT NULL AND viendo != '' AND vista > ? ORDER BY viendo_desde DESC LIMIT 6",
+    ).bind(u.id, u.tele_id, now - 3 * 60_000).all()).results;
+    return json({ teles: rows.map((r) => ({ nombre: r.nombre, viendo: r.viendo, desde: r.viendo_desde || 0 })) });
+  }
+
   // Cuántas teles reproducen de la cuenta externa: iniciar, latido cada 30 s, terminar.
   if (p === "/api/reproduccion" && m === "POST") {
     if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);

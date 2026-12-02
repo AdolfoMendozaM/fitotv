@@ -59,6 +59,8 @@ data class Playlist(
     val epgUrl: String = "",
     val addedAt: Long = 0,
     val updatedAt: Long = 0,
+    /** Fuente de la cuenta: cuándo se bajaron películas y series (los canales se bajan más seguido). */
+    val vodUpdatedAt: Long = 0,
     val channelCount: Int = 0,
     val lastError: String? = null,
     /** Con qué versión de la limpieza se guardaron los nombres (para limpiar otra vez si mejora). */

@@ -122,6 +122,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     /** Cuándo se soltó el canal anterior al cambiar (el proveedor tarda un poco en notarlo). */
     var releasedAt by remember { mutableLongStateOf(0L) }
     var limitRetried by remember { mutableStateOf(false) }
+    /** En el aviso: en qué teles se está viendo (lo dice el portal). */
+    var viendoEn by remember { mutableStateOf<List<com.fitotv.data.TeleViendo>>(emptyList()) }
 
     // El idioma y los subtítulos que eligió este perfil se usan en todas sus películas y series.
     LaunchedEffect(Unit) {
@@ -178,15 +180,38 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         vm.back()
     }
 
-    /** Desde el aviso de pantallas: un intento más, solo porque lo pediste. */
+    /**
+     * El aviso de reproducciones: sin reintentos solos. [lista] es lo que dijo el portal (en qué teles se
+     * está viendo); si el aviso vino de la fuente, se le pregunta al portal.
+     */
+    fun mostrarLimite(lista: List<com.fitotv.data.TeleViendo>?) {
+        buffering = false
+        retried = true
+        retryAt = 0L
+        limiteBoton = 0
+        limite = true
+        error = LIMIT_TITLE
+        viendoEn = lista.orEmpty()
+        if (lista == null) scope.launch { viendoEn = vm.otrasTelesViendo() }
+    }
+
+    /** Desde el aviso de pantallas: un intento más, solo porque lo pediste (primero se pregunta al portal). */
     fun retryLimit() {
         val ch = current ?: return
-        limite = false
-        error = null
-        retried = true
-        attempts = 0
-        buffering = true
-        player.play(ch, if (ch.kind != ContentKind.LIVE) player.exo.currentPosition else 0L)
+        scope.launch {
+            val r = vm.pedirReproduccion(ch)
+            if (r is com.fitotv.data.Reproduccion.Lleno) {
+                viendoEn = r.viendo
+                return@launch
+            }
+            vm.latidos(ch)
+            limite = false
+            error = null
+            retried = true
+            attempts = 0
+            buffering = true
+            player.play(ch, if (ch.kind != ContentKind.LIVE) player.exo.currentPosition else 0L)
+        }
     }
 
     fun bumpInfo() {
@@ -217,10 +242,26 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         saveProgress()
         vm.flushData()
         vm.watching(null)
+        vm.terminarReproduccion()
     }
     val onForeground = androidx.compose.runtime.rememberUpdatedState {
         vm.watching(current?.name)
         bumpInfo()
+        // Algo de la fuente de la cuenta: antes de volver a abrirlo se pregunta si sigue habiendo lugar.
+        if (com.fitotv.player.SegundoPlano.esperaPermiso(player)) {
+            val ch = current
+            scope.launch {
+                val r = if (ch != null) vm.pedirReproduccion(ch) else com.fitotv.data.Reproduccion.Si
+                if (r is com.fitotv.data.Reproduccion.Lleno) {
+                    com.fitotv.player.SegundoPlano.descartar(player)
+                    player.stop()
+                    mostrarLimite(r.viendo)
+                } else {
+                    com.fitotv.player.SegundoPlano.reanudar(player)
+                    ch?.let { vm.latidos(it) }
+                }
+            }
+        }
     }
     DisposableEffect(Unit) {
         val l = object : com.fitotv.player.SegundoPlano.Listener {
@@ -277,12 +318,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         return
                     }
                     android.util.Log.i("FitoConexiones", "el proveedor no dejó abrir (HTTP $code): aviso de pantallas")
-                    buffering = false
-                    retried = true
-                    retryAt = 0L
-                    limiteBoton = 0
-                    limite = true
-                    error = LIMIT_TITLE
+                    // No se está viendo: el lugar que apartó esta tele en el portal se suelta.
+                    vm.terminarReproduccion()
+                    mostrarLimite(null)
                     // Si en realidad la cuenta venció o está suspendida, se dice eso en lugar del aviso.
                     scope.launch {
                         if (vm.cuentaActiva() == false && limite && current?.id == ch.id) {
@@ -327,6 +365,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         onDispose {
             saveProgress()
             vm.flushData()
+            vm.terminarReproduccion()
             player.exo.removeListener(listener)
             player.release()
         }
@@ -373,6 +412,17 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         // Si ese servidor pidió descansar (429), se espera lo que falta en lugar de que lo rechace otra vez.
         val rest = com.fitotv.player.Cooldown.left(ch.url)
         if (rest > 0) delay(rest)
+        // Fuente de la cuenta: primero se pregunta al portal si hay lugar. Si no, el aviso y no se abre nada.
+        if (vm.esDeLaFuente(ch)) {
+            val r = vm.pedirReproduccion(ch)
+            if (current?.id != ch.id) return@LaunchedEffect
+            if (r is com.fitotv.data.Reproduccion.Lleno) {
+                if (ch.kind == ContentKind.LIVE) vm.recordRecent(ch)
+                mostrarLimite(r.viendo)
+                return@LaunchedEffect
+            }
+            vm.latidos(ch)
+        }
         player.play(ch, if (start > 30_000) start - 3_000 else 0L)
         if (ch.kind == ContentKind.LIVE) vm.recordRecent(ch)
         bumpInfo()
@@ -584,7 +634,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         }
 
         if (limite) {
-            LimitScreen(current, vm.activeList(d)?.name.orEmpty(), limiteBoton)
+            LimitScreen(current, vm.activeList(d)?.name.orEmpty(), limiteBoton, viendoEn)
         }
 
         error?.takeIf { !limite }?.let { msg ->
@@ -663,7 +713,7 @@ private const val LIMIT_TEXT = "Finaliza la reproducción en otro dispositivo e 
  * aviso al centro y dos botones (◀ ▶ y OK). «Volver» regresa; «Intentar de nuevo» hace un solo intento.
  */
 @Composable
-private fun LimitScreen(ch: Channel?, listName: String, selected: Int) {
+private fun LimitScreen(ch: Channel?, listName: String, selected: Int, viendoEn: List<com.fitotv.data.TeleViendo>) {
     Box(
         Modifier
             .fillMaxSize()
@@ -701,6 +751,26 @@ private fun LimitScreen(ch: Channel?, listName: String, selected: Int) {
             }
             T(LIMIT_TITLE, size = 38.sp, display = true, letterSpacing = (-0.5).sp, maxLines = 3)
             T(LIMIT_TEXT, size = 21.sp, color = Fc.Muted2, maxLines = 2)
+            // Dónde se está viendo (sin cerrar ninguna: eso se decide en esas teles).
+            if (viendoEn.isNotEmpty()) {
+                Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    T("Se está viendo en", size = 15.sp, weight = FontWeight.ExtraBold, color = Fc.Muted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        viendoEn.take(4).forEach { t ->
+                            Column(
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0x12FFFFFF))
+                                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                T(t.nombre.ifBlank { "Otra tele" }, size = 17.sp, weight = FontWeight.Bold, maxLines = 1)
+                                if (t.viendo.isNotBlank()) T(t.viendo, size = 14.sp, color = Fc.Muted, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 LimitButton("Volver", selected == 0)
                 LimitButton("Intentar de nuevo", selected == 1)

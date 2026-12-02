@@ -91,6 +91,16 @@ await req("/api/viendo", "POST", { canal: "Canal 5" }, tele(t1));
 r = await req("/admin/api/inicio");
 const a1 = r.data.usuarios.find((u) => u.id === ana);
 ok(a1.viendo.includes("Sala") && a1.conectadas === 2, "el portal ve 'Viendo en Sala' y 2 teles");
+r = await req("/api/viendo", "GET", null, tele(t2));
+ok(r.status === 200 && r.data.teles.length === 1 && r.data.teles[0].viendo === "Canal 5" && r.data.teles[0].nombre === "Sala", "la otra tele sabe qué se ve en la Sala");
+r = await req("/api/viendo", "GET", null, tele(t1));
+ok(r.status === 200 && r.data.teles.length === 0, "una tele no se ve a sí misma");
+await req("/api/viendo", "POST", { canal: "" }, tele(t1));
+r = await req("/api/viendo", "GET", null, tele(t2));
+ok(r.data.teles.length === 0, "al dejar de ver, ya no sale");
+await req("/api/viendo", "POST", { canal: "Canal 5" }, tele(t1));
+r = await fetch(BASE + "/api/viendo");
+ok(r.status === 401, "sin sesión de tele, no");
 
 // Acceso: sumar, pausar, baja
 r = await req(`/admin/api/usuarios/${ana}`);
