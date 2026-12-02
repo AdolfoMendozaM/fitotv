@@ -26,16 +26,16 @@ MEDIA=/tmp/piloto; mkdir -p "$MEDIA"
 ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440 -t 120 -c:v libx264 -preset ultrafast -c:a aac -f mpegts "$MEDIA/aac.ts"
 FALSO_MODO=realista FALSO_MEDIA="$MEDIA" nohup python3 .github/scripts/xtream_falso.py 8770 >/dev/null 2>&1 &
 (
-  cd .github/scripts/fuente-prueba
-  printf 'PRUEBA_CLAVE=clave-emulador\n' > .dev.vars
-  nohup ../../../portal/node_modules/.bin/wrangler dev --port 8796 --ip 0.0.0.0 --inspector-port 9236 --local > /tmp/fuente-prueba.log 2>&1 &
-)
-(
   cd portal
   npm install --no-audit --no-fund --loglevel=error >/dev/null 2>&1
   printf 'ADMIN_CLAVE="prueba-emulador"\nFUENTES_LLAVE="llave-solo-para-el-emulador"\n' > .dev.vars
   npx wrangler d1 migrations apply fitotv --local >/dev/null 2>&1
   nohup npx wrangler dev --port 8787 --ip 0.0.0.0 --local > /tmp/wrangler.log 2>&1 &
+)
+(
+  cd .github/scripts/fuente-prueba
+  printf 'PRUEBA_CLAVE=clave-emulador\n' > .dev.vars
+  nohup ../../../portal/node_modules/.bin/wrangler dev --port 8796 --ip 0.0.0.0 --inspector-port 9236 --local > /tmp/fuente-prueba.log 2>&1 &
 )
 B=http://127.0.0.1:8787
 for i in $(seq 1 60); do curl -fs -o /dev/null "$B/" && curl -fs -o /dev/null http://127.0.0.1:8796/ && break; sleep 2; done
