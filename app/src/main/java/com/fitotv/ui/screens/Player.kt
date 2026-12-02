@@ -533,7 +533,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             }
             ultimo = ahora
             if (ahora > mejor) mejor = ahora
-            if (quietos >= 3) {
+            // Congelada desde el arranque: a los 2 s ya se prueba el arreglo (así tarda menos la primera vez).
+            if (quietos >= (if (mejor >= 50) 3 else 2)) {
                 val antes = player.datosDelVideo()
                 android.util.Log.w("FitoVideo", "imagen detenida en ${ch.name}\n$antes")
                 historia += "\n\nImagen detenida\n$antes"

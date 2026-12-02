@@ -160,7 +160,8 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val load = DefaultLoadControl.Builder()
             .apply {
                 if (preview) setBufferDurationsMs(2_000, 15_000, 500, 1_000)
-                else setBufferDurationsMs(12_000, 50_000, 1_000, 2_500)
+                // Arranca con medio segundo de video (antes 1 s) para que el canal se vea más rápido (1.0.50).
+                else setBufferDurationsMs(12_000, 50_000, 500, 2_000)
             }
             .build()
         // Sube a mejor calidad tras 5 s estables (por defecto son 10) y usa 75 % del ancho medido.
