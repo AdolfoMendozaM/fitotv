@@ -47,10 +47,19 @@ volver() { adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null; }
 
 # ---------------------------------------------------------------- videos y portadas de prueba (propios)
 mkdir -p "$MEDIA/hls"
-v="-f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k"
-ffmpeg -hide_banner -loglevel error -y $v -t 900 -f mpegts "$MEDIA/aac.ts"
+# Video de prueba tranquilo (degradado azul con «Video de prueba» y la hora), para que en las capturas
+# se lea lo que pone la app encima. Si este ffmpeg no lo sabe armar, barras de colores.
+video_prueba() { # video_prueba SALIDA SEGUNDOS [formato]
+  local font=app/src/main/res/font/jakarta_bold.ttf
+  local fondo="gradients=s=640x360:c0=0x0d2d5e:c1=0x1f4fa0:c2=0x2a8f9a:nb_colors=3:x0=0:y0=0:x1=640:y1=360:speed=0.004:rate=25"
+  local letras="drawtext=fontfile=$font:text='Video de prueba':fontcolor=white@0.80:fontsize=30:x=(w-text_w)/2:y=(h-text_h)/2-16,drawtext=fontfile=$font:text='%{pts\\:hms}':fontcolor=white@0.55:fontsize=18:x=(w-text_w)/2:y=h/2+22"
+  local audio="-f lavfi -i sine=frequency=440:sample_rate=48000 -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k"
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "$fondo,$letras" $audio -t "$2" ${3:+-f $3} "$1" \
+    || ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=25 $audio -t "$2" ${3:+-f $3} "$1"
+}
+video_prueba "$MEDIA/aac.ts" 900 mpegts
 ffmpeg -hide_banner -loglevel error -y -i "$MEDIA/aac.ts" -c copy -f segment -segment_time 6 -segment_format mpegts "$MEDIA/hls/seg%03d.ts"
-ffmpeg -hide_banner -loglevel error -y $v -t 300 "$MEDIA/pista.mkv"
+video_prueba "$MEDIA/pista.mkv" 300
 colores=("0x3de0be:0x0d2d5e" "0xff9a3d:0x5b1e6e" "0xff4a4a:0x1a0a14" "0x9db2ff:0x1b2a6b")
 for i in 0 1 2 3; do
   a=${colores[$i]%%:*}; b=${colores[$i]##*:}
@@ -207,7 +216,7 @@ espera 2
 ver_canal
 note "Con esta tele viendo: $(activas) de 3"
 paso M17 "Cambiar de canal 3 veces con la cuenta llena (uno cada 5 s)"
-for i in 1 2 3; do adb shell input keyevent KEYCODE_DPAD_UP; espera 5; done
+for i in 1 2 3; do adb shell input keyevent KEYCODE_DPAD_UP; sleep 2; shot F17-cambio-$i; espera 3; done
 espera 4
 shot F17-cambio-con-cuenta-llena
 note "Tras cambiar con la cuenta llena: $(texts)"
