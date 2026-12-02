@@ -30,7 +30,7 @@ jobs:
           set -o pipefail
           # Las ramas prueba-lanzamiento* arman la versión de lanzamiento (con cuentas).
           EXTRA=""; if [ "${GITHUB_REF_NAME#prueba-lanzamiento}" != "$GITHUB_REF_NAME" ]; then EXTRA="-Pfitotv.lanzamiento=true"; fi
-          MEDIR=""; if [ "${GITHUB_REF_NAME#prueba-fluidez}" != "$GITHUB_REF_NAME" ]; then MEDIR=":app:assembleGithubMedicion"; fi
+          MEDIR=""; if [ "${GITHUB_REF_NAME#prueba-fluidez}" != "$GITHUB_REF_NAME" ]; then MEDIR=":app:assembleGithubMedicion"; export FITOTV_VERSION_CODE=999999 FITOTV_VERSION_NAME=9.9.9; fi
           ./gradlew --no-daemon $EXTRA :app:testGithubDebugUnitTest :app:assembleGithubDebug $MEDIR 2>&1 | tee recorrido/armado.txt
 
       - name: Videos de prueba de sonido
