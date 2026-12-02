@@ -157,28 +157,12 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     var released = false
         private set
 
-    var isPreview = preview
-        private set
-
-    /** La vista previa ya pasó a pantalla completa: la vista previa ya no la toca. */
-    @Volatile
-    var promoted = false
-        private set
-
     /**
-     * La vista previa pasa a ser la de pantalla completa: el mismo video sigue, sin volver a conectar
-     * (así no se repite ni se corta al abrir el canal). Se quita el límite de calidad y se prende el sonido.
+     * Vista previa. Al abrir el canal en grande, la pantalla completa se conecta con su propio reproductor
+     * y esta se corta (1.0.46): pasar la misma vista previa a pantalla completa dejaba en algunos canales
+     * la imagen congelada con el sonido corriendo (en las teles de Fito, desde la 1.0.43).
      */
-    fun promote() {
-        if (!isPreview) return
-        isPreview = false
-        promoted = true
-        previews.remove(this)
-        mains += 1
-        previews.toList().forEach { it.exo.stop() }
-        selector.setParameters(selector.buildUponParameters().clearVideoSizeConstraints())
-        exo.volume = 1f
-    }
+    val isPreview = preview
 
     /**
      * Si el error vino del sonido, lo arregla y vuelve a intentar sin avisar a la pantalla.
@@ -651,20 +635,12 @@ private fun LivePlaying(
         player.exo.addListener(listener)
         onDispose {
             player.exo.removeListener(listener)
-            LiveShowing.forget(player)
-            // Si se abrió en grande, ese reproductor ya es de la pantalla completa: no se suelta.
-            if (!player.promoted) player.release()
+            player.release()
         }
-    }
-    // Mientras se ve, queda lista para pasar en grande tal cual (sin repetir ni cortar).
-    LaunchedEffect(channel?.id, state) {
-        if (state == 1 && channel != null && !player.promoted) LiveShowing.offer(channel.id, player)
-        else LiveShowing.forget(player)
     }
     LaunchedEffect(channel?.id) {
         state = 0
         retries = 0
-        if (player.promoted) return@LaunchedEffect
         player.stop()
         if (channel != null) {
             // Espera a que dejes el foco un momento: al recorrer la lista no se abre cada canal que pasas.
@@ -677,7 +653,7 @@ private fun LivePlaying(
         }
     }
     LaunchedEffect(retryKey) {
-        if (retryKey == 0 || channel == null || player.promoted) return@LaunchedEffect
+        if (retryKey == 0 || channel == null) return@LaunchedEffect
         delay(2_000)
         if (Cooldown.left(channel.url) > 0) state = 2 else player.play(channel)
     }
@@ -1074,31 +1050,6 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
  * La película que ya se ve de fondo en su pantalla pasa tal cual al reproductor en grande:
  * así "Continuar" sigue justo donde iba, sin volver a cargar ni empezar de nuevo.
  */
-/** Las vistas previas de canales que se están viendo ahora: al abrir ese canal en grande, sigue la misma. */
-object LiveShowing {
-    private val shown = HashMap<String, FitoPlayer>()
-
-    @Synchronized
-    fun offer(id: String, p: FitoPlayer) {
-        shown.values.removeAll { it === p }
-        shown[id] = p
-    }
-
-    @Synchronized
-    fun forget(p: FitoPlayer) {
-        shown.values.removeAll { it === p }
-    }
-
-    @Synchronized
-    fun take(id: String): FitoPlayer? {
-        val p = shown.remove(id) ?: return null
-        shown.values.removeAll { it === p }
-        if (p.promoted || p.exo.playbackState == Player.STATE_IDLE || p.exo.playerError != null) return null
-        p.promote()
-        return p
-    }
-}
-
 object PlayerHandoff {
     private var player: FitoPlayer? = null
     private var channelId: String? = null

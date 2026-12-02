@@ -84,8 +84,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val zap = remember(s) { s.zap.mapNotNull { vm.channel(it) } }
     var current by remember(s) { mutableStateOf(vm.channel(s.channelId)) }
     // Si venía de la pantalla de la película (ya se veía de fondo), es el mismo reproductor: sigue donde iba.
-    // Igual si venía de la vista previa de un canal (Guía, TV, Inicio): sigue sin repetir ni cortarse.
-    val handed = remember { com.fitotv.player.PlayerHandoff.take(s.channelId) ?: com.fitotv.player.LiveShowing.take(s.channelId) }
+    // Un canal en vivo se conecta aquí con su propio reproductor (la vista previa se corta al abrir).
+    val handed = remember { com.fitotv.player.PlayerHandoff.take(s.channelId) }
     val player = remember { handed ?: FitoPlayer(context, muted = false) }
     var useHanded by remember { mutableStateOf(handed != null) }
     var showInfo by remember { mutableStateOf(true) }

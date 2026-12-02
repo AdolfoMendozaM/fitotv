@@ -143,8 +143,8 @@ note "Otro grupo: $(texts)"
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_CENTER
 sleep 9; shot R17-canal
-# La vista previa pasa a pantalla completa tal cual (sin repetir ni cortarse).
-note "Abrir desde la vista previa sin cortar: $(adb logcat -d | grep -c 'sin empezar de nuevo') de 1 · errores: $(adb logcat -d | grep -c 'FitoPlayer.*rror')"
+# Desde la 1.0.46 el canal se conecta en grande con su propio reproductor (la vista previa se corta).
+note "Abrir desde la vista previa: $(adb logcat -d | grep -c 'sin empezar de nuevo') pasadas tal cual (deben ser 0) · errores: $(adb logcat -d | grep -c 'FitoPlayer.*rror')"
 # Con un solo canal visto, Inicio completa los cuatro cuadros (favoritos o los primeros canales).
 key KEYCODE_BACK; sleep 3
 rail 1; sleep 6; shot R17a-inicio-un-canal
@@ -159,7 +159,7 @@ sleep 1.5; shot R20-anteriores
 note "Anteriores: $(texts)"
 key KEYCODE_DPAD_DOWN; sleep 1; shot R21-anteriores-foco
 key KEYCODE_DPAD_CENTER; sleep 8; shot R22-cambio-desde-anteriores
-note "Vistas previas que pasaron en grande sin cortar: $(adb logcat -d | grep -c 'sin empezar de nuevo')"
+note "Vistas previas que pasaron en grande tal cual: $(adb logcat -d | grep -c 'sin empezar de nuevo') (deben ser 0)"
 key KEYCODE_BACK; sleep 3; shot R23-de-regreso-en-tv
 
 # ---------------------------------------------------------------- Inicio con recientes
