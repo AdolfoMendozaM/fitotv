@@ -14,32 +14,32 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.fitotv.R
 
-/** Colores de FitoTV (versión 2, azul rey). */
+/** Colores de FitoTV (versión 3, «medianoche eléctrica»: morado, turquesa y rosa). */
 object Fc {
-    val Noche = Color(0xFF0A1747)
-    val Panel = Color(0xFF0D1C55)
-    val S1 = Color(0xFF0F1F5C)
-    val S2 = Color(0xFF12235F)
-    val S3 = Color(0xFF1A2E78)
-    val Line = Color(0xFF1A2C6E)
-    val Line2 = Color(0xFF22397F)
-    val Line3 = Color(0xFF2A3F86)
+    val Noche = Color(0xFF0B0A24)
+    val Panel = Color(0xFF110F30)
+    val S1 = Color(0xFF14123A)
+    val S2 = Color(0xFF16143F)
+    val S3 = Color(0xFF241E60)
+    val Line = Color(0xFF241F5C)
+    val Line2 = Color(0xFF2E2872)
+    val Line3 = Color(0xFF3B3585)
     val Text = Color(0xFFF5F7FF)
-    val Muted = Color(0xFFAEBBEB)
-    val Muted2 = Color(0xFFC8D2F5)
-    val Dim = Color(0xFF8E9BD0)
-    val Num = Color(0xFF9DB2FF)
-    val Track = Color(0xFF1F3378)
-    val Azul = Color(0xFF2350E0)
-    val Menta = Color(0xFF3DE0BE)
+    val Muted = Color(0xFFAEB0E6)
+    val Muted2 = Color(0xFFCFCBF5)
+    val Dim = Color(0xFF9A94D6)
+    val Num = Color(0xFFB9A8FF)
+    val Track = Color(0xFF2A2470)
+    val Azul = Color(0xFF7C5CFF)
+    val Menta = Color(0xFF2EE6D6)
     val Ambar = Color(0xFFFFC53D)
-    val MentaSoft = Color(0x293DE0BE)
-    val Glow = Color(0xFF13298A)
+    val MentaSoft = Color(0x292EE6D6)
+    val Glow = Color(0xFF2A1F70)
 
     /** Colores para las iniciales de los canales que no traen logo. */
     val tiles = listOf(
-        Color(0xFF3A55B8), Color(0xFF1F3A9E), Color(0xFF6A4FC2), Color(0xFF1F7A8C),
-        Color(0xFF2E6A8F), Color(0xFF4B3FA8), Color(0xFF1F5F9E), Color(0xFF3A6FB8),
+        Color(0xFF5B3FD6), Color(0xFF3B2A86), Color(0xFF8A3FA0), Color(0xFF1F8F86),
+        Color(0xFF2E6A8F), Color(0xFF6A4FC2), Color(0xFFC23C82), Color(0xFF4C35B5),
     )
 
     fun tileFor(key: String): Color = tiles[(key.hashCode() and 0x7fffffff) % tiles.size]

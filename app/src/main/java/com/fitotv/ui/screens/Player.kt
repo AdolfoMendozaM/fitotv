@@ -855,7 +855,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     .align(Alignment.TopEnd)
                     .padding(top = 40.dp, end = 56.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xE612235F))
+                    .background(Color(0xE616143F))
                     .padding(horizontal = 26.dp, vertical = 12.dp)
             ) {
                 T(digits, size = 56.sp, display = true, color = Fc.Num)
@@ -880,7 +880,7 @@ private fun LimitScreen(ch: Channel?, listName: String, selected: Int, viendoEn:
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF1A2F7A), Fc.Noche, Color(0xFF050C2B)), center = androidx.compose.ui.geometry.Offset(380f, 140f), radius = 1500f))
+            .background(Brush.radialGradient(listOf(Color(0xFF241E60), Fc.Noche, Color(0xFF050C2B)), center = androidx.compose.ui.geometry.Offset(380f, 140f), radius = 1500f))
     ) {
         if (ch != null) {
             Row(
@@ -954,7 +954,7 @@ private fun LimitButton(label: String, on: Boolean) {
     Box(
         Modifier
             .height(56.dp)
-            .then(if (on) Modifier.background(Color(0x8C3DE0BE), RoundedCornerShape(32.dp)).padding(4.dp) else Modifier.padding(4.dp))
+            .then(if (on) Modifier.background(Color(0x8C2EE6D6), RoundedCornerShape(32.dp)).padding(4.dp) else Modifier.padding(4.dp))
             .clip(RoundedCornerShape(28.dp))
             .background(if (on) Fc.Text else Color(0x14FFFFFF))
             .padding(horizontal = 30.dp),
@@ -1037,14 +1037,14 @@ private fun Shade(content: @Composable () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .height(130.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xBF0A1747), Color(0x000A1747))))
+                .background(Brush.verticalGradient(listOf(Color(0xBF0B0A24), Color(0x000B0A24))))
         )
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(330.dp)
-                .background(Brush.verticalGradient(listOf(Color(0x000A1747), Color(0xE00A1747), Color(0xF70A1747))))
+                .background(Brush.verticalGradient(listOf(Color(0x000B0A24), Color(0xE00B0A24), Color(0xF70B0A24))))
         )
         content()
     }
@@ -1060,14 +1060,14 @@ private fun LiveBanner(vm: AppViewModel, ch: Channel, avatar: String?, profileNa
                     .padding(start = 56.dp, top = 40.dp)
                     .height(48.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xE612235F))
+                    .background(Color(0xE616143F))
                     .padding(start = 6.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AvatarImage(avatar, 36.dp)
                 T(profileName, size = 17.sp, weight = FontWeight.SemiBold)
-                Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFF5C6FB0)))
+                Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFF7A72C0)))
                 T(listName, size = 17.sp, color = Fc.Muted2)
             }
             Column(
@@ -1076,7 +1076,7 @@ private fun LiveBanner(vm: AppViewModel, ch: Channel, avatar: String?, profileNa
                     .padding(start = 56.dp, end = 56.dp, bottom = 44.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Pill("En vivo", bg = Color(0xE612235F), fg = Fc.Text, height = 32.dp, fontSize = 15f, dot = Fc.Menta)
+                Pill("En vivo", bg = Color(0xE616143F), fg = Fc.Text, height = 32.dp, fontSize = 15f, dot = Fc.Menta)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         if (ch.num > 0) T(ch.num.toString(), size = 60.sp, display = true, color = Fc.Num)
@@ -1241,7 +1241,7 @@ private fun TracksPanel(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.horizontalGradient(listOf(Color(0x000A1747), Color(0xCC0A1747), Color(0xF20A1747))))
+                .background(Brush.horizontalGradient(listOf(Color(0x000B0A24), Color(0xCC0B0A24), Color(0xF20B0A24))))
         )
         Column(
             Modifier
@@ -1390,7 +1390,7 @@ private fun PreviousPanel(
                                                 Modifier
                                                     .height(22.dp)
                                                     .clip(RoundedCornerShape(11.dp))
-                                                    .background(if (f) Color.White else Color(0xFF1F3378))
+                                                    .background(if (f) Color.White else Color(0xFF2A2470))
                                                     .padding(horizontal = 9.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) { T("Anterior", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Azul else Fc.Menta) }
@@ -1398,17 +1398,17 @@ private fun PreviousPanel(
                                     }
                                     if (cur != null) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            ProgressBar(progressOf(cur, now), 44.dp, 4.dp, track = if (f) Color(0xFF5B7BF0) else Fc.Track)
-                                            T("Ahora: ${cur.title}", size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted2)
+                                            ProgressBar(progressOf(cur, now), 44.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                                            T("Ahora: ${cur.title}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
                                         }
                                     } else {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
-                                            T("En vivo", size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted2)
+                                            T("En vivo", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
                                         }
                                     }
                                 }
-                                T(visitedShort(r.at, now), size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Dim)
+                                T(visitedShort(r.at, now), size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
                             }
                         }
                     }

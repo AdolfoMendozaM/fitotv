@@ -149,11 +149,11 @@ fun rowItem(rf: RowFocus, i: Int): Modifier {
 }
 
 private val sideShade = Brush.horizontalGradient(
-    0f to Color(0xE6060C28),
-    0.5f to Color(0x8C060C28),
-    0.8f to Color(0x00060C28),
+    0f to Color(0xE6060516),
+    0.5f to Color(0x8C060516),
+    0.8f to Color(0x00060516),
 )
-private val bottomShade = Brush.verticalGradient(0.35f to Color(0x00060C28), 1f to Color(0xD9060C28))
+private val bottomShade = Brush.verticalGradient(0.35f to Color(0x00060516), 1f to Color(0xD9060516))
 
 /**
  * El fondo de la portada abierta y de "Sigue viendo": la foto horizontal tal cual; si lo que hay
@@ -183,7 +183,7 @@ fun WideArt(image: String, name: String, modifier: Modifier = Modifier, inset: B
             },
         )
         if (portrait) {
-            Box(Modifier.fillMaxSize().background(Color(0x99060C28)))
+            Box(Modifier.fillMaxSize().background(Color(0x99060516)))
             if (inset) {
                 AsyncImage(
                     model = image,
@@ -218,7 +218,7 @@ private fun MetaLine(ch: Channel, d: VodDetails?) {
     }
     if (parts.isEmpty() && d?.rating.isNullOrEmpty()) {
         // La lista no trae más datos (M3U): qué es y de qué categoría.
-        T(listOf(if (ch.kind == ContentKind.MOVIE) "Película" else "Serie", ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 13.sp, color = Color(0xFFDCE4FF))
+        T(listOf(if (ch.kind == ContentKind.MOVIE) "Película" else "Serie", ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 13.sp, color = Color(0xFFECE8FF))
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -229,8 +229,8 @@ private fun MetaLine(ch: Channel, d: VodDetails?) {
             }
         }
         parts.forEachIndexed { i, p ->
-            if (i > 0) T("|", size = 13.sp, color = Color(0xFF6F7DB8))
-            T(p, size = 13.sp, color = Color(0xFFDCE4FF))
+            if (i > 0) T("|", size = 13.sp, color = Color(0xFF8A84C8))
+            T(p, size = 13.sp, color = Color(0xFFECE8FF))
         }
     }
 }
@@ -388,7 +388,7 @@ fun OpeningPoster(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(5.dp)
-                        .background(Color(0xB30A1747))
+                        .background(Color(0xB30B0A24))
                 ) {
                     Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
                 }
@@ -466,7 +466,7 @@ fun ContinueCard(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(5.dp)
-                    .background(Color(0xBF0A1747))
+                    .background(Color(0xBF0B0A24))
             ) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(5.dp).background(Fc.Menta))
             }

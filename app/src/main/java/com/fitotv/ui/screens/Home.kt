@@ -351,7 +351,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
     }
 }
 
-private val shade = Brush.verticalGradient(listOf(Color(0x00060C28), Color(0x99060C28), Color(0xEB060C28)))
+private val shade = Brush.verticalGradient(listOf(Color(0x00060516), Color(0x99060516), Color(0xEB060516)))
 
 @Composable
 private fun RecentTile(
@@ -413,12 +413,12 @@ private fun RecentTile(
         // Cuándo lo viste; los que completan los cuatro cuadros dicen si son de tus favoritos.
         if (r != null) {
             Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
-                T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFDCE4FF))
+                T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFECE8FF))
             }
         } else if (favorite) {
             Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
                 Ico(Icons.STAR, if (big) 14.dp else 11.dp, Fc.Ambar, fill = true)
-                T("Favorito", size = if (big) 14.sp else 11.5.sp, color = Color(0xFFDCE4FF))
+                T("Favorito", size = if (big) 14.sp else 11.5.sp, color = Color(0xFFECE8FF))
             }
         }
         Column(
@@ -436,9 +436,9 @@ private fun RecentTile(
                 T(cur.title, size = if (big) 36.sp else 18.sp, display = true, letterSpacing = if (big) (-0.4).sp else 0.sp)
                 if (big) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 14.sp, color = Color(0xFFDCE4FF))
+                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 14.sp, color = Color(0xFFECE8FF))
                         ProgressBar(progressOf(cur, now), 140.dp, 5.dp, track = Color(0x47F5F7FF))
-                        T(minutesLeft(cur, now), size = 14.sp, color = Color(0xFFDCE4FF))
+                        T(minutesLeft(cur, now), size = 14.sp, color = Color(0xFFECE8FF))
                     }
                 } else {
                     ProgressBar(progressOf(cur, now), 150.dp, 4.dp, track = Color(0x47F5F7FF))
@@ -459,7 +459,7 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
         modifier
             .height(if (big) 30.dp else 24.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(Color(0x9E060C28))
+            .background(Color(0x9E060516))
             .padding(horizontal = if (big) 13.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),

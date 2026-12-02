@@ -195,11 +195,11 @@ private fun TimelineEntry(
                 ChannelLogo(l.ch.name, l.ch.logo, width = 54.dp, height = 36.dp, corner = 9.dp, fontSize = 12f)
                 T(l.ch.name, size = 16.sp, weight = FontWeight.Bold, modifier = Modifier.width(170.dp))
                 if (cur != null) {
-                    ProgressBar(progressOf(cur, now), 60.dp, 4.dp, track = if (f) Color(0xFF5B7BF0) else Fc.Track)
-                    T("Ahora: ${cur.title}", size = 14.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted, modifier = Modifier.weight(1f))
+                    ProgressBar(progressOf(cur, now), 60.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                    T("Ahora: ${cur.title}", size = 14.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, modifier = Modifier.weight(1f))
                 } else {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
-                    T("En vivo", size = 14.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted, modifier = Modifier.weight(1f))
+                    T("En vivo", size = 14.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, modifier = Modifier.weight(1f))
                 }
             }
         }

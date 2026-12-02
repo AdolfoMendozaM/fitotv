@@ -24,4 +24,28 @@ class FitoApp : Application() {
         super.onCreate()
         container = AppContainer(this)
     }
+
+    /**
+     * En el Fire Stick la app sale en la fila con el logo sin fondo; en las demás teles, con su fondo
+     * morado. Son dos entradas de la misma app y solo una está prendida a la vez. Se acomoda al
+     * salir de la app (nunca mientras arranca), y el cambio se ve la siguiente vez.
+     */
+    fun acomodarLogo() {
+        val pm = packageManager
+        val principal = android.content.ComponentName(this, MainActivity::class.java)
+        val deFire = android.content.ComponentName(this, MainActivityFire::class.java)
+        val esFire = pm.hasSystemFeature("amazon.hardware.fire_tv") ||
+            (android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true) && android.os.Build.MODEL.startsWith("AFT"))
+        val on = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val off = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        val porDefecto = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        val sinCerrar = android.content.pm.PackageManager.DONT_KILL_APP
+        if (esFire) {
+            if (pm.getComponentEnabledSetting(deFire) != on) pm.setComponentEnabledSetting(deFire, on, sinCerrar)
+            if (pm.getComponentEnabledSetting(principal) != off) pm.setComponentEnabledSetting(principal, off, sinCerrar)
+        } else {
+            if (pm.getComponentEnabledSetting(deFire) != porDefecto) pm.setComponentEnabledSetting(deFire, porDefecto, sinCerrar)
+            if (pm.getComponentEnabledSetting(principal) != porDefecto) pm.setComponentEnabledSetting(principal, porDefecto, sinCerrar)
+        }
+    }
 }

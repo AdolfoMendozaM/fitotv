@@ -519,7 +519,7 @@ private fun PosterCard(ch: Channel, progress: Float, fr: androidx.compose.ui.foc
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(5.dp)
-                        .background(Color(0xB30A1747))
+                        .background(Color(0xB30B0A24))
                 ) {
                     Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
                 }

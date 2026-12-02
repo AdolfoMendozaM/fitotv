@@ -286,7 +286,7 @@ private fun StatusOverlay(status: AddStatus, editing: Boolean, onContinue: () ->
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xF20A1747)),
+            .background(Color(0xF20B0A24)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(720.dp)) {

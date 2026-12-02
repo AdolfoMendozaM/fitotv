@@ -269,14 +269,14 @@ fun AvatarImage(key: String?, size: Dp, modifier: Modifier = Modifier) {
 
 @Composable
 fun LogoIcon(size: Dp, modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.logo_icono), contentDescription = "FitoTV", modifier = modifier.size(size))
+    LogoMarca(size, modifier)
 }
 
 @Composable
 fun LogoFull(height: Dp, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(height * 0.22f)) {
-        LogoIcon(height)
-        T("FitoTV", size = (height.value * 0.62f).sp, display = true, letterSpacing = (-0.5).sp)
+        LogoMarca(height)
+        T("FitoTV", size = (height.value * 0.6f).sp, display = true, letterSpacing = (-0.5).sp)
     }
 }
 
@@ -452,7 +452,7 @@ fun Keycap(label: String? = null, icon: String? = null) {
     Box(
         Modifier
             .height(26.dp)
-            .border(1.5.dp, Color(0xFF5C6FB0), RoundedCornerShape(6.dp))
+            .border(1.5.dp, Color(0xFF7A72C0), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -494,7 +494,7 @@ fun ToastHost(toast: Toast?, onDone: () -> Unit, modifier: Modifier = Modifier) 
                 Modifier
                     .width(430.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xF512235F))
+                    .background(Color(0xF516143F))
                     .border(1.dp, Fc.Line2, RoundedCornerShape(18.dp))
                     .padding(start = 16.dp, top = 16.dp, end = 20.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),

@@ -61,6 +61,7 @@ import com.fitotv.sound.Sfx
 import com.fitotv.ui.AppViewModel
 import com.fitotv.ui.Screen
 import com.fitotv.ui.components.AvatarImage
+import com.fitotv.ui.components.avatarCompartido
 import com.fitotv.ui.components.FocusBox
 import com.fitotv.ui.components.Gap
 import com.fitotv.ui.components.Ico
@@ -451,7 +452,7 @@ private fun TutorialPelis() {
                         .background(Brush.verticalGradient(listOf(Fc.tileFor(n), Fc.Noche))),
                 ) {
                     if (q != null) Box(
-                        Modifier.align(Alignment.TopEnd).padding(8.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC70A1747)).padding(horizontal = 7.dp),
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC70B0A24)).padding(horizontal = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
                     if (cinta != null) Box(
@@ -488,8 +489,8 @@ private fun TutorialChannels() {
                 .clip(RoundedCornerShape(20.dp))
                 .background(Fc.S3),
         ) {
-            Pill("Vista previa", bg = Color(0xD90A1747), fg = Fc.Text, fontSize = 14f, height = 30.dp)
-            Box(Modifier.offset(40.dp, 50.dp).size(190.dp, 110.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2B48B5)))
+            Pill("Vista previa", bg = Color(0xD90B0A24), fg = Fc.Text, fontSize = 14f, height = 30.dp)
+            Box(Modifier.offset(40.dp, 50.dp).size(190.dp, 110.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF5B3FD6)))
             Box(Modifier.offset(290.dp, 70.dp).size(70.dp).clip(CircleShape).background(Fc.Noche))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -522,24 +523,47 @@ fun ProfilesScreen(vm: AppViewModel) {
     val ordered = d.profiles.sortedBy { it.createdAt }
     val focusId = ordered.firstOrNull { it.id == d.settings.lastProfileId }?.id ?: ordered.firstOrNull()?.id
     val firstFr = rememberAutoFocus()
+    // Entrada: si viene de la pantalla de carga, el logo ya está arriba y lo demás aparece en cascada.
+    val motion = com.fitotv.ui.components.LocalMotion.current
+    val entrada = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        vm.logoArriba = false
+        entrada.animateTo(1f, tween(900, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+    }
+    fun Modifier.cascada(desde: Float) = graphicsLayer {
+        val p = ((entrada.value - desde) / 0.55f).coerceIn(0f, 1f)
+        alpha = p
+        translationY = (1f - p) * 24.dp.toPx()
+    }
     Box(
         Modifier
             .fillMaxSize()
             .background(Fc.Noche)
     ) {
-        LogoFull(48.dp, Modifier.offset(56.dp, 40.dp))
+        com.fitotv.ui.components.FondoPerfiles(subida = entrada.value)
+        LogoGrande(
+            Modifier
+                .align(Alignment.Center)
+                .offset(x = (-20).dp)
+                .graphicsLayer {
+                    scaleX = LOGO_ARRIBA_ESCALA
+                    scaleY = LOGO_ARRIBA_ESCALA
+                    translationY = -LOGO_ARRIBA_SUBE.toPx()
+                }
+        )
         Column(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().padding(top = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            T(if (manage) "Administrar perfiles" else "¿Quién va a ver?", size = 56.sp, display = true, letterSpacing = (-1).sp)
+            T(if (manage) "Administrar perfiles" else "¿Quién va a ver?", size = 56.sp, display = true, letterSpacing = (-1).sp, modifier = Modifier.cascada(0f))
             Gap(h = 56.dp)
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.cascada(0.15f), horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
                 ordered.forEach { p ->
                     val isFirst = p.id == focusId
                     val lists = d.playlists.count { it.profileId == p.id }
                     ProfileBubble(
+                        id = p.id,
                         avatar = p.avatar,
                         name = p.name,
                         sub = if (p.kids) "Solo infantil" else if (lists == 1) "1 lista" else "$lists listas",
@@ -550,7 +574,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                             if (manage) vm.go(Screen.CreateProfile(firstTime = false, editId = p.id))
                             else {
                                 vm.startSession(p.id)
-                                vm.replaceAll(Screen.Hola)
+                                vm.replaceAll(Screen.Home)
                             }
                         },
                     )
@@ -567,7 +591,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                             focusedBg = Fc.S2,
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.fillMaxSize().border(3.dp, Color(0xFF3550A8), CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize().border(3.dp, Color(0xFF4C35B5), CircleShape), contentAlignment = Alignment.Center) {
                                 Ico(Icons.PLUS, 44.dp, Fc.Num)
                             }
                         }
@@ -576,21 +600,16 @@ fun ProfilesScreen(vm: AppViewModel) {
                 }
             }
             Gap(h = 56.dp)
-            SecondaryButton(if (manage) "Listo" else "Administrar perfiles", onClick = { manage = !manage }, icon = if (manage) Icons.CHECK else Icons.EDIT)
+            Box(Modifier.cascada(0.3f)) {
+                SecondaryButton(if (manage) "Listo" else "Administrar perfiles", onClick = { manage = !manage }, icon = if (manage) Icons.CHECK else Icons.EDIT)
+            }
         }
-        T(
-            if (vm.lanzamiento) "Los perfiles se guardan en tu cuenta: en otra tele aparecen igual." else "Cada perfil guarda sus propias listas, favoritos y lo último que vio.",
-            size = 16.sp,
-            color = Fc.Muted,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 40.dp),
-        )
     }
 }
 
 @Composable
 private fun ProfileBubble(
+    id: String,
     avatar: String,
     name: String,
     sub: String,
@@ -611,9 +630,9 @@ private fun ProfileBubble(
             focusRequester = focusRequester,
             onFocusChange = { focused = it },
         ) {
-            AvatarImage(avatar, 150.dp)
+            AvatarImage(avatar, 150.dp, Modifier.avatarCompartido(if (editing) null else id))
             if (editing) {
-                Box(Modifier.fillMaxSize().background(Color(0x990A1747)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Color(0x990B0A24)), contentAlignment = Alignment.Center) {
                     Ico(Icons.EDIT, 40.dp, Color.White)
                 }
             }
@@ -651,7 +670,7 @@ fun CreateProfileScreen(vm: AppViewModel, s: Screen.CreateProfile) {
                 if (vm.lanzamiento) {
                     // Las listas llegan de la cuenta: directo a su inicio.
                     vm.finishOnboarding()
-                    vm.replaceAll(Screen.Hola)
+                    vm.replaceAll(Screen.Home)
                 } else vm.go(Screen.AddList(firstTime = true))
             }
             else -> {

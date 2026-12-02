@@ -61,12 +61,12 @@ import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
 
 private val leftShade = Brush.horizontalGradient(
-    0f to Color(0xFF0A1747),
-    0.3f to Color(0xF00A1747),
-    0.58f to Color(0x8C0A1747),
-    0.85f to Color(0x1A0A1747),
+    0f to Color(0xFF0B0A24),
+    0.3f to Color(0xF00B0A24),
+    0.58f to Color(0x8C0B0A24),
+    0.85f to Color(0x1A0B0A24),
 )
-private val bottomFade = Brush.verticalGradient(0.55f to Color(0x000A1747), 1f to Color(0xFF0A1747))
+private val bottomFade = Brush.verticalGradient(0.55f to Color(0x000B0A24), 1f to Color(0xFF0B0A24))
 
 /**
  * La pantalla de una película o una serie (como Netflix): al entrar empieza la película misma
@@ -217,7 +217,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
             T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
             DetailMeta(item, det, seasons.size)
             val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }
-            if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFDCE4FF), maxLines = 3, lineHeight = 25.sp)
+            if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFECE8FF), maxLines = 3, lineHeight = 25.sp)
             val cast = det?.cast.orEmpty()
             val director = det?.director.orEmpty()
             if (cast.isNotBlank() || director.isNotBlank()) {
@@ -299,8 +299,8 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
             }
         }
         parts.forEachIndexed { i, p ->
-            if (i > 0 || rating.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF6F7DB8))
-            T(p, size = 16.sp, color = Color(0xFFDCE4FF))
+            if (i > 0 || rating.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF8A84C8))
+            T(p, size = 16.sp, color = Color(0xFFECE8FF))
         }
     }
 }
@@ -314,7 +314,7 @@ private fun BigButton(label: String, sub: String?, icon: String, progress: Float
         modifier = Modifier.height(58.dp),
         shape = RoundedCornerShape(29.dp),
         radius = 29.dp,
-        bg = if (primary) Fc.Azul else Color(0xD912235F),
+        bg = if (primary) Fc.Azul else Color(0xD916143F),
         focusedBg = Color.White,
     ) { f ->
         Row(
@@ -333,7 +333,7 @@ private fun BigButton(label: String, sub: String?, icon: String, progress: Float
                 }
                 if (progress != null) {
                     Gap(h = 6.dp)
-                    Box(Modifier.width(220.dp).height(4.dp).background(if (f) Color(0xFFC9D3F5) else Color(0x4DF5F7FF), RoundedCornerShape(2.dp))) {
+                    Box(Modifier.width(220.dp).height(4.dp).background(if (f) Color(0xFFCFCBF5) else Color(0x4DF5F7FF), RoundedCornerShape(2.dp))) {
                         Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(4.dp).background(if (f) Fc.Azul else Fc.Menta, RoundedCornerShape(2.dp)))
                     }
                 }
@@ -413,7 +413,7 @@ private fun SeasonsRow(vm: AppViewModel, show: Channel, info: XtreamApi.SeriesIn
                     modifier = Modifier.height(40.dp),
                     shape = RoundedCornerShape(20.dp),
                     radius = 20.dp,
-                    bg = if (sel) Color.White else Color(0xD912235F),
+                    bg = if (sel) Color.White else Color(0xD916143F),
                     focusedBg = if (sel) Color.White else Fc.S3,
                 ) {
                     Box(Modifier.height(40.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
@@ -453,7 +453,7 @@ private fun EpisodeCard(ep: Channel, r: RecentItem?, width: Dp, onClick: () -> U
         ) {
             WideArt(ep.logo, ep.name, Modifier.fillMaxSize(), inset = false)
             if (fraction > 0f) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xBF0A1747))) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xBF0B0A24))) {
                     Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Fc.Menta))
                 }
             }

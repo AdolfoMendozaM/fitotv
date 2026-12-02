@@ -21,7 +21,7 @@ import com.fitotv.ui.Root
 import com.fitotv.ui.components.LocalSounds
 import com.fitotv.ui.theme.Fc
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
     private val appVm: AppViewModel by viewModels()
 
     override fun onResume() {
@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         com.fitotv.player.SegundoPlano.irse()
         appVm.onAppStopped()
+        runCatching { (application as FitoApp).acomodarLogo() }
     }
 
     override fun onStart() {
@@ -84,3 +85,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** La misma pantalla principal, con el logo sin fondo en la fila de apps del Fire Stick. */
+class MainActivityFire : MainActivity()

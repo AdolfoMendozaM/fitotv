@@ -63,7 +63,7 @@ fun UpdateDialog(vm: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    Image(painterResource(R.drawable.logo_icono), contentDescription = null, modifier = Modifier.size(64.dp))
+                    LogoMarca(64.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         T("Hay una versión nueva de FitoTV", size = 28.sp, display = true)
                         T("Versión ${info.versionName} · Tienes la ${BuildConfig.VERSION_NAME}", size = 15.sp, color = Fc.Muted)

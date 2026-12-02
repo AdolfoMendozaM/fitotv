@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teléfonos con Android 8 o más: el sistema lo recorta cuadrado, redondo o como quiera; los plays quedan en la zona segura. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/icono_fondo" />
+    <foreground android:drawable="@drawable/icono_frente" />
+</adaptive-icon>

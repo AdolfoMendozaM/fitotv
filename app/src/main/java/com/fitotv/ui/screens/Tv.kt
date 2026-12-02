@@ -376,13 +376,13 @@ private fun GroupButton(title: String, count: Int, favorites: Boolean, fr: Focus
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
-                Modifier.size(34.dp).clip(CircleShape).background(if (f) Color(0xFF3C64EA) else Fc.S3),
+                Modifier.size(34.dp).clip(CircleShape).background(if (f) Color(0xFF8F75FF) else Fc.S3),
                 contentAlignment = Alignment.Center,
             ) {
                 Ico(if (favorites) Icons.STAR else groupIcon(title), 19.dp, if (favorites) Fc.Menta else Color.White, fill = favorites)
             }
             T(title, size = 22.sp, display = true)
-            T(if (count == 1) "1 canal" else "$count canales", size = 15.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted)
+            T(if (count == 1) "1 canal" else "$count canales", size = 15.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
             Ico(Icons.CHEVRON_DOWN, 20.dp, if (f) Color.White else Fc.Muted, stroke = 2.2f)
         }
     }
@@ -423,7 +423,7 @@ fun LiveRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            T(if (ch.num > 0) ch.num.toString() else "", size = 21.sp, display = true, color = if (f) Color(0xFFDCE4FF) else Fc.Num, modifier = Modifier.width(44.dp))
+            T(if (ch.num > 0) ch.num.toString() else "", size = 21.sp, display = true, color = if (f) Color(0xFFECE8FF) else Fc.Num, modifier = Modifier.width(44.dp))
             ChannelLogo(ch.name, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
             Row(Modifier.width(nameWidth), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 T(ch.name, size = 16.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
@@ -433,22 +433,22 @@ fun LiveRow(
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(Fc.Menta))
                     T("En vivo", size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
-                    T("Este canal no trae guía", size = 13.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted)
+                    T("Este canal no trae guía", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
                 }
             } else {
                 Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     T(cur.title, size = 16.sp, weight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 12.5.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted)
-                        ProgressBar(progressOf(cur, now), 100.dp, 4.dp, track = if (f) Color(0xFF5B7BF0) else Fc.Track)
-                        T(minutesLeft(cur, now), size = 12.5.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted)
+                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 12.5.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
+                        ProgressBar(progressOf(cur, now), 100.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        T(minutesLeft(cur, now), size = 12.5.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
                     }
                 }
                 Box(
                     Modifier
                         .width(1.dp)
                         .height(36.dp)
-                        .background(if (f) Color(0xFF5B7BF0) else Fc.Line2)
+                        .background(if (f) Color(0xFF8F75FF) else Fc.Line2)
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (next != null) {
@@ -456,7 +456,7 @@ fun LiveRow(
                         T(next.title, size = 15.sp, color = if (f) Color.White else Fc.Muted2)
                     } else {
                         T("Después", size = 12.5.sp, weight = FontWeight.Bold, color = if (f) Color.White else Fc.Menta)
-                        T("Sin información", size = 15.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted)
+                        T("Sin información", size = 15.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
                     }
                 }
             }
@@ -481,7 +481,7 @@ private fun BoxScope.GroupsPanel(vm: AppViewModel, list: Playlist, visible: Bool
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0x9E060E2E))
+                .background(Color(0x9E07061C))
         )
     }
     AnimatedVisibility(
@@ -549,7 +549,7 @@ private fun BoxScope.GroupsPanel(vm: AppViewModel, list: Playlist, visible: Bool
                             if (fav) Ico(Icons.STAR, 18.dp, Fc.Ambar, fill = true) else Box(Modifier.width(18.dp))
                             T(if (fav) "Favoritos" else g.name, size = 17.sp, weight = if (sel || f) FontWeight.ExtraBold else FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             if (sel) T("Viendo", size = 12.sp, weight = FontWeight.Bold, color = if (f) Color.White else Fc.Menta)
-                            T("${g.count}", size = 14.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Dim)
+                            T("${g.count}", size = 14.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
                         }
                     }
                 }
@@ -616,7 +616,7 @@ private fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, on
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Color(0x9E060E2E))
+                .background(Color(0x9E07061C))
         )
     }
     var last by remember { mutableStateOf<Channel?>(null) }
@@ -762,8 +762,8 @@ private fun FixOption(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (progress != null) ProgressBar(progress, 40.dp, 4.dp, track = if (f) Color(0xFF5B7BF0) else Fc.Track)
-                T(line, size = 14.sp, color = if (f) Color(0xFFDCE4FF) else Fc.Muted2)
+                if (progress != null) ProgressBar(progress, 40.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                T(line, size = 14.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
             }
         }
     }

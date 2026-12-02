@@ -104,6 +104,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Pantalla de carga: se muestra encima mientras se abre la siguiente. */
     var revealing by mutableStateOf(false)
 
+    /** La pantalla de carga acaba de subir el logo: los perfiles aparecen con su entrada. */
+    var logoArriba by mutableStateOf(false)
+
     fun beginReveal(next: Screen) {
         replaceAll(next)
         revealing = true
@@ -870,6 +873,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun nextAfterSplash(): Screen {
         if (lanzamiento) {
             if (!account.loggedIn) return Screen.Login
+            val guardada = account.cached
+            if (guardada != null) {
+                applyCuenta(guardada)
+                viewModelScope.launch { revisarCuentaPorDetras() }
+                if (!guardada.acceso.ok) return Screen.NoAccess
+                if (guardada.usuario.cambiarClave && !passwordLater) return Screen.NewPassword
+                return afterAccount()
+            }
             val c = try {
                 kotlinx.coroutines.withTimeout(6_000) { account.cuenta() }
             } catch (e: com.fitotv.data.AccountException) {
@@ -890,6 +901,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return afterAccount()
     }
 
+    /**
+     * La cuenta al día, sin hacer esperar al arranque: si el servidor dice que la sesión ya no vale,
+     * se regresa a entrar; si se quitó el acceso, se avisa; si no, solo se actualizan listas y perfiles.
+     */
+    private suspend fun revisarCuentaPorDetras() {
+        val c = try {
+            kotlinx.coroutines.withTimeout(15_000) { account.cuenta() }
+        } catch (e: com.fitotv.data.AccountException) {
+            if (e.code == 401) {
+                clearAccountData()
+                replaceAll(Screen.Login)
+            }
+            return
+        } catch (e: Exception) {
+            return
+        }
+        applyCuenta(c)
+        if (!c.acceso.ok && screen !is Screen.NoAccess) replaceAll(Screen.NoAccess)
+    }
+
     /** Con la cuenta lista: elegir perfil (o crear el primero). */
     fun afterAccount(): Screen {
         // Versión con cuenta: la primera vez en esta tele, el tutorial (una sola vez).
@@ -899,7 +930,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             profiles.isEmpty() -> if (lanzamiento) Screen.CreateProfile(firstTime = true) else Screen.Tutorial
             profiles.size == 1 -> {
                 startSession(profiles.first().id)
-                Screen.Hola
+                Screen.Home
             }
             else -> Screen.Profiles
         }

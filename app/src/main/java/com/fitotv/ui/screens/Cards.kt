@@ -115,7 +115,7 @@ private fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fit
                 .padding(8.dp)
                 .height(22.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xC70A1747))
+                .background(Color(0xC70B0A24))
                 .padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
@@ -156,7 +156,7 @@ fun VodCard(
                         .padding(8.dp)
                         .height(22.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(Color(0xD10A1747))
+                        .background(Color(0xD10B0A24))
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) { T(typeLabel(ch.kind), size = 12.sp, weight = FontWeight.SemiBold) }
@@ -165,7 +165,7 @@ fun VodCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(Color(0xB30A1747))
+                        .background(Color(0xB30B0A24))
                 ) {
                     Box(
                         Modifier
@@ -202,7 +202,7 @@ fun RecentChannelCard(
             T(
                 visitedShort(visited),
                 size = 13.sp,
-                color = if (f) Color(0xFFDCE4FF) else Fc.Dim,
+                color = if (f) Color(0xFFECE8FF) else Fc.Dim,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 12.dp, top = 8.dp),
@@ -317,4 +317,4 @@ fun ChannelCard(
 }
 
 /** Fondo con degradado para leer texto sobre video o imagen. */
-fun bottomShade() = Brush.verticalGradient(listOf(Color(0x000A1747), Color(0xE00A1747), Color(0xF70A1747)))
+fun bottomShade() = Brush.verticalGradient(listOf(Color(0x000B0A24), Color(0xE00B0A24), Color(0xF70B0A24)))

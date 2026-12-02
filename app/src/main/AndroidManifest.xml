@@ -16,6 +16,7 @@
         android:allowBackup="true"
         android:banner="@drawable/banner"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/icono_redondo"
         android:label="${appName}"
         android:largeHeap="true"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -23,10 +24,33 @@
         android:theme="@style/Theme.FitoTV"
         android:usesCleartextTraffic="true">
 
+        <!-- Google TV, Android TV y teléfonos: el logo con su fondo morado (banner, cuadro y bolita). -->
         <activity
             android:name=".MainActivity"
+            android:banner="@drawable/banner"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
             android:exported="true"
+            android:icon="@mipmap/icono_morado"
+            android:launchMode="singleTask"
+            android:roundIcon="@mipmap/icono_redondo"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustPan">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Fire Stick: la misma app con el logo sin fondo. Se activa sola la primera vez que abre en un Fire. -->
+        <activity
+            android:name=".MainActivityFire"
+            android:banner="@drawable/banner_fire"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icono_fire"
+            android:label="${appName}"
             android:launchMode="singleTask"
             android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustPan">

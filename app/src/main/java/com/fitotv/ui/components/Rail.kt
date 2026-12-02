@@ -97,7 +97,6 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     Row(
         Modifier
             .fillMaxSize()
-            .background(Fc.Noche)
     ) {
         Column(
             Modifier
@@ -126,7 +125,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                         .fillMaxSize()
                         .border(3.dp, Fc.Menta, CircleShape)
                 ) {
-                    AvatarImage(profile?.avatar, 50.dp)
+                    AvatarImage(profile?.avatar, 50.dp, Modifier.avatarCompartido(profile?.id))
                 }
             }
             Gap(h = 16.dp)

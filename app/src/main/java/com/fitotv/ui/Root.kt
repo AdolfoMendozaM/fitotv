@@ -30,6 +30,7 @@ import com.fitotv.ui.screens.SplashScreen
 import com.fitotv.ui.screens.TutorialScreen
 import kotlinx.coroutines.delay
 
+@OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
 @Composable
 fun Root(vm: AppViewModel) {
     BackHandler(enabled = vm.stack.size > 1 && vm.screen !is Screen.Player) { vm.back() }
@@ -38,12 +39,22 @@ fun Root(vm: AppViewModel) {
         // Cada pantalla guarda su desplazamiento: al regresar de un canal o una película queda igual.
         val saved = rememberSaveableStateHolder()
         val motion = com.fitotv.ui.components.LocalMotion.current
+        // Nieve de temporada (diciembre a Reyes): detrás de todo, solo en las secciones principales.
+        if (com.fitotv.ui.components.esTemporadaDeNieve() && esPrincipal(vm.screen)) com.fitotv.ui.components.Nieve()
+        androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
+        val compartido = this
         androidx.compose.animation.AnimatedContent(
             targetState = vm.screen,
             contentKey = { screenKey(it) },
             transitionSpec = {
                 val ms = if (motion) 1 else 0
                 when {
+                    // De la carga a los perfiles: el logo ya subió a su lugar, no hay fundido.
+                    initialState is Screen.Splash && targetState is Screen.Profiles ->
+                        androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
+                    // Elegir perfil: el avatar vuela a su lugar en el menú mientras entra Inicio.
+                    initialState is Screen.Profiles && targetState !is Screen.Profiles && targetState !is Screen.CreateProfile ->
+                        androidx.compose.animation.fadeIn(tween(420 * ms, delayMillis = 120 * ms)).togetherWith(androidx.compose.animation.fadeOut(tween(260 * ms)))
                     // Abrir un canal o una película: la imagen crece hasta llenar la pantalla.
                     targetState is Screen.Player && initialState !is Screen.Player ->
                         (androidx.compose.animation.fadeIn(tween(260 * ms)) + androidx.compose.animation.scaleIn(tween(360 * ms, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.86f))
@@ -57,9 +68,13 @@ fun Root(vm: AppViewModel) {
             },
             label = "pantallas",
         ) { s ->
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.fitotv.ui.components.LocalTransicion provides compartido,
+                com.fitotv.ui.components.LocalVisibilidad provides this,
+            ) {
             saved.SaveableStateProvider(screenKey(s)) {
             when (s) {
-                Screen.Splash -> SplashScreen(vm)
+                Screen.Splash -> com.fitotv.ui.screens.CargaScreen(vm)
                 Screen.Login -> com.fitotv.ui.screens.LoginScreen(vm)
                 Screen.NoAccess -> com.fitotv.ui.screens.NoAccessScreen(vm)
                 Screen.NewPassword -> com.fitotv.ui.screens.NewPasswordScreen(vm)
@@ -82,6 +97,8 @@ fun Root(vm: AppViewModel) {
                 is Screen.Player -> PlayerScreen(vm, s)
             }
             }
+            }
+        }
         }
         if (vm.revealing) RevealOverlay(onDone = { vm.revealing = false })
         ToastHost(vm.toast, onDone = { vm.toast = null })
@@ -92,6 +109,12 @@ fun Root(vm: AppViewModel) {
         }
         if (vm.updatePrompt && vm.update != null && main && !vm.revealing) UpdateDialog(vm)
     }
+}
+
+/** Secciones con el menú a la izquierda (donde va la nieve de temporada). */
+fun esPrincipal(s: Screen): Boolean = when (s) {
+    Screen.Home, Screen.Tv, Screen.Recents, Screen.Guide, Screen.Search, Screen.Settings, is Screen.Catalog -> true
+    else -> false
 }
 
 fun screenKey(s: Screen): String = when (s) {
