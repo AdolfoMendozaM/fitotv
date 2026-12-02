@@ -312,16 +312,46 @@ fun ListPill(name: String, sub: String, onClick: () -> Unit) {
 @Composable
 fun ListSwitcher(vm: AppViewModel, list: Playlist) {
     val lists = vm.listsOf()
-    if (lists.size !in 2..3) {
-        ListPill(list.name, "${vm.lib.live.size} canales") { vm.go(Screen.Lists) }
-        return
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        lists.forEach { l ->
+    // Una pestaña por lista (hasta 4); con más, la abierta y «Más listas».
+    val visibles = if (lists.size <= 4) lists else listOf(list)
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xB8241E60))
+            .border(1.dp, Color(0xFF3B3585), RoundedCornerShape(22.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        visibles.forEach { l ->
             val on = l.id == list.id
-            val count = if (on) vm.lib.live.size else l.channelCount
-            ListButton(l.name, if (count > 0) "$count canales" else "", on) { if (!on) vm.setActiveList(l.id) }
+            Pestana(l.name, on) {
+                if (!on) vm.setActiveList(l.id) else if (lists.size == 1) vm.go(Screen.Lists)
+            }
         }
+        if (lists.size > 4) Pestana("Más listas", false) { vm.go(Screen.Lists) }
+    }
+}
+
+/** Una pestaña de lista: la abierta va clara; con el foco, borde blanco. */
+@Composable
+private fun Pestana(nombre: String, on: Boolean, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        modifier = Modifier.height(36.dp),
+        shape = RoundedCornerShape(18.dp),
+        radius = 18.dp,
+        bg = if (on) Color(0xFFECE8FF) else Color.Transparent,
+        focusedBg = if (on) Color(0xFFECE8FF) else Fc.S3,
+        contentAlignment = Alignment.Center,
+    ) {
+        T(
+            nombre,
+            size = 15.sp,
+            weight = FontWeight.Bold,
+            color = if (on) Fc.Noche else Fc.Muted2,
+            modifier = Modifier.padding(horizontal = 18.dp),
+        )
     }
 }
 

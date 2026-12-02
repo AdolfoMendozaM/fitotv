@@ -1,6 +1,13 @@
 package com.fitotv.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +57,7 @@ private val navItems = listOf(
     NavItem(Tab.SEARCH, "Buscar", Icons.SEARCH, Screen.Search),
 )
 
-private val ITEM_H = 64.dp
+private val ITEM_H = 52.dp
 private val ITEM_GAP = 6.dp
 
 /**
@@ -69,6 +76,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     val d by vm.data.collectAsState()
     val profile = vm.profile(d)
     val current = remember { FocusRequester() }
+    val contenido = remember { FocusRequester() }
     val motion = LocalMotion.current
     val items = navItems.filter { item ->
         when (item.tab) {
@@ -77,89 +85,39 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
             else -> true
         }
     }
-    val index = items.indexOfFirst { it.tab == tab }
-    val fromIndex = items.indexOfFirst { it.tab == vm.railTab }.takeIf { it >= 0 } ?: index
-    val step = ITEM_H + ITEM_GAP
-    // El fondo azul sale de donde estaba la sección anterior y se desliza a la nueva.
-    val pill = remember { androidx.compose.animation.core.Animatable(fromIndex.coerceAtLeast(0).toFloat()) }
-    androidx.compose.runtime.LaunchedEffect(index) {
-        if (index >= 0) {
-            if (motion) pill.animateTo(index.toFloat(), androidx.compose.animation.core.tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            else pill.snapTo(index.toFloat())
+    // El menú se abre cuando el control entra en él (como en Disney+): encima de la pantalla, sin moverla.
+    var abierto by remember { mutableStateOf(false) }
+    val apertura = androidx.compose.animation.core.animateFloatAsState(
+        if (abierto) 1f else 0f,
+        androidx.compose.animation.core.tween(if (motion) 240 else 0, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "menu",
+    )
+    // La caja de foco recorre las secciones de una a otra.
+    var enfocado by remember { mutableStateOf(-1) }
+    val caja = remember { androidx.compose.animation.core.Animatable(items.indexOfFirst { it.tab == tab }.coerceAtLeast(0).toFloat()) }
+    androidx.compose.runtime.LaunchedEffect(enfocado) {
+        if (enfocado >= 0) {
+            if (motion && abierto) caja.animateTo(enfocado.toFloat(), androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            else caja.snapTo(enfocado.toFloat())
         }
-        vm.railTab = tab
     }
+    androidx.compose.runtime.LaunchedEffect(tab) { vm.railTab = tab }
     // La pantalla nueva entra suave desde un lado (solo si vienes de otra sección).
     val slideIn = remember { androidx.compose.animation.core.Animatable(if (motion && vm.railTab != tab) 1f else 0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (slideIn.value > 0f) slideIn.animateTo(0f, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
-    Row(
-        Modifier
-            .fillMaxSize()
-    ) {
-        Column(
-            Modifier
-                .width(96.dp)
-                .fillMaxHeight()
-                .background(Fc.Panel)
-                .border(width = 1.dp, color = Fc.Line, shape = RoundedCornerShape(0.dp))
-                .focusProperties { enter = { current } }
-                .focusGroup()
-                .padding(vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            LogoIcon(44.dp)
-            Gap(h = 10.dp)
-            FocusBox(
-                onClick = { vm.go(Screen.Profiles) },
-                modifier = Modifier.size(50.dp),
-                shape = CircleShape,
-                radius = 25.dp,
-                bg = Color.Transparent,
-                focusedBg = Color.Transparent,
-            ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .border(3.dp, Fc.Menta, CircleShape)
-                ) {
-                    AvatarImage(profile?.avatar, 50.dp, Modifier.avatarCompartido(profile?.id))
-                }
-            }
-            Gap(h = 16.dp)
-            Box {
-                if (index >= 0) {
-                    Box(
-                        Modifier
-                            .padding(start = 0.dp)
-                            .graphicsLayer { translationY = (pill.value * step.toPx()) }
-                            .size(72.dp, ITEM_H)
-                            .background(Fc.Azul, RoundedCornerShape(16.dp))
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
-                    items.forEach { item ->
-                        RailButton(item.label, item.icon, item.fillIcon, selected = item.tab == tab, fr = if (item.tab == tab) current else null) {
-                            if (item.tab != tab) vm.openTab(item.screen)
-                        }
-                    }
-                }
-            }
-            Box(Modifier.weight(1f))
-            RailButton("Ajustes", Icons.SETTINGS, null, selected = tab == Tab.SETTINGS, fr = if (tab == Tab.SETTINGS) current else null, solid = true) {
-                if (tab != Tab.SETTINGS) vm.openTab(Screen.Settings)
-            }
-        }
+    val ancho = RAIL_CERRADO + (RAIL_ABIERTO - RAIL_CERRADO) * apertura.value
+    Box(Modifier.fillMaxSize()) {
         Box(
             Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
+                .padding(start = RAIL_CERRADO)
                 .graphicsLayer {
                     translationX = slideIn.value * 28.dp.toPx()
                     alpha = 1f - slideIn.value
                 }
+                .focusRequester(contenido)
                 .focusProperties {
                     exit = { dir ->
                         if (dir == FocusDirection.Up || dir == FocusDirection.Down) FocusRequester.Cancel else FocusRequester.Default
@@ -170,8 +128,104 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
         ) {
             content()
         }
+        // Al abrirse, la pantalla de atrás se oscurece desde la izquierda.
+        if (apertura.value > 0f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = apertura.value }
+                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Fc.Noche.copy(alpha = 0.92f), 0.55f to Fc.Noche.copy(alpha = 0.55f), 1f to Color.Transparent))
+            )
+        }
+        Column(
+            Modifier
+                .width(ancho)
+                .fillMaxHeight()
+                .padding(start = 12.dp * apertura.value, top = 12.dp * apertura.value, bottom = 12.dp * apertura.value)
+                .then(
+                    if (apertura.value > 0f) Modifier
+                        .background(Fc.S1.copy(alpha = 0.97f * apertura.value), RoundedCornerShape(24.dp))
+                        .border(1.dp, Fc.Line2.copy(alpha = apertura.value), RoundedCornerShape(24.dp))
+                    else Modifier
+                )
+                .onFocusChanged { abierto = it.hasFocus }
+                .focusProperties {
+                    enter = { current }
+                    exit = { dir -> if (dir == FocusDirection.Right) contenido else FocusRequester.Default }
+                }
+                .focusGroup()
+                .padding(horizontal = 12.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            // Perfil arriba: el avatar y, abierto, el nombre con «Cambiar perfil».
+            FocusBox(
+                onClick = { vm.go(Screen.Profiles) },
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+                radius = 18.dp,
+                bg = Color.Transparent,
+                focusedBg = Fc.S3,
+                ring = false,
+            ) { foco ->
+                Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).then(if (foco) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)) {
+                        AvatarImage(profile?.avatar, 40.dp, Modifier.avatarCompartido(profile?.id))
+                    }
+                    if (apertura.value > 0.3f) {
+                        Column(Modifier.padding(start = 14.dp).graphicsLayer { alpha = ((apertura.value - 0.3f) / 0.7f).coerceIn(0f, 1f) }) {
+                            T(profile?.name ?: "", size = 17.sp, weight = FontWeight.Bold)
+                            T("Cambiar perfil", size = 13.sp, color = Fc.Muted)
+                        }
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                Box {
+                    // La caja blanca que recorre las secciones (solo con el menú abierto).
+                    if (enfocado >= 0 && apertura.value > 0f) {
+                        Box(
+                            Modifier
+                                .graphicsLayer { translationY = caja.value * (ITEM_H + ITEM_GAP).toPx(); alpha = apertura.value }
+                                .fillMaxWidth()
+                                .height(ITEM_H)
+                                .background(Color(0xFFECE8FF), RoundedCornerShape(16.dp))
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
+                        items.forEachIndexed { i, item ->
+                            RailButton(
+                                item.label, item.icon, item.fillIcon,
+                                selected = item.tab == tab,
+                                abierto = apertura.value,
+                                fr = if (item.tab == tab) current else null,
+                                onFocusChange = { f -> if (f) enfocado = i else if (enfocado == i) enfocado = -1 },
+                            ) {
+                                if (item.tab != tab) vm.openTab(item.screen)
+                            }
+                        }
+                    }
+                }
+            }
+            RailButton(
+                "Ajustes", Icons.SETTINGS, null,
+                selected = tab == Tab.SETTINGS,
+                abierto = apertura.value,
+                fr = if (tab == Tab.SETTINGS) current else null,
+                cajaPropia = true,
+            ) {
+                if (tab != Tab.SETTINGS) vm.openTab(Screen.Settings)
+            }
+            Gap(h = 10.dp)
+            // El logo abajo: los tres plays cerrado; con el nombre, abierto.
+            Box(Modifier.fillMaxWidth().height(40.dp).padding(start = 11.dp), contentAlignment = Alignment.CenterStart) {
+                if (apertura.value < 0.5f) LogoMarca(34.dp, Modifier.graphicsLayer { alpha = 1f - apertura.value * 2f })
+                else LogoCompleto(34.dp, Modifier.graphicsLayer { alpha = (apertura.value - 0.5f) * 2f })
+            }
+        }
     }
 }
+
+private val RAIL_CERRADO = 80.dp
+private val RAIL_ABIERTO = 300.dp
 
 @Composable
 private fun RailButton(
@@ -179,27 +233,53 @@ private fun RailButton(
     icon: String,
     fillIcon: String?,
     selected: Boolean,
+    abierto: Float,
     fr: FocusRequester? = null,
-    solid: Boolean = false,
+    cajaPropia: Boolean = false,
+    onFocusChange: ((Boolean) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    // La sección elegida no pinta su fondo: lo pinta el fondo azul que se desliza (salvo Ajustes).
-    val selectedBg = if (solid) Fc.Azul else Color.Transparent
+    var foco by remember { mutableStateOf(false) }
+    // Abierto, la caja blanca que recorre pinta el foco (Ajustes pinta la suya); cerrado, un fondo suave.
+    val fondoFoco = when {
+        abierto > 0.5f && !cajaPropia -> Color.Transparent
+        abierto > 0.5f -> Color(0xFFECE8FF)
+        else -> Fc.S3
+    }
     FocusBox(
         onClick = onClick,
         focusRequester = fr,
-        modifier = Modifier.size(72.dp, ITEM_H),
-        bg = if (selected) selectedBg else Color.Transparent,
-        focusedBg = if (selected) selectedBg else Fc.S3,
-        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth().height(ITEM_H),
+        bg = Color.Transparent,
+        focusedBg = fondoFoco,
+        ring = false,
+        onFocusChange = { foco = it; onFocusChange?.invoke(it) },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val tint = if (selected) Color.White else Fc.Muted
+        val oscuro = foco && abierto > 0.5f
+        val tint = when {
+            oscuro -> Fc.Noche
+            selected || foco -> Color.White
+            else -> Fc.Dim
+        }
+        // La sección donde estás: una rayita blanca a la izquierda.
+        if (selected && !oscuro) {
+            Box(Modifier.padding(start = 0.dp).size(3.dp, 22.dp).background(Color.White, RoundedCornerShape(2.dp)))
+        }
+        Row(Modifier.fillMaxSize().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
                 Ico(icon, 24.dp, tint)
                 if (fillIcon != null) Ico(fillIcon, 24.dp, tint, fill = true)
             }
-            T(label, size = 12.sp, weight = FontWeight.SemiBold, color = tint)
+            if (abierto > 0.3f) {
+                T(
+                    label,
+                    size = 18.sp,
+                    weight = if (selected || oscuro) FontWeight.Bold else FontWeight.SemiBold,
+                    color = tint,
+                    modifier = Modifier.padding(start = 18.dp).graphicsLayer { alpha = ((abierto - 0.3f) / 0.7f).coerceIn(0f, 1f) },
+                )
+            }
         }
     }
 }

@@ -700,6 +700,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     var providerPreview by mutableStateOf(false)
 
+    // ----- Novedades (el carrusel grande de Inicio) -----
+
+    /** Títulos cuya imagen «horizontal» resultó vertical: no entran a Novedades. */
+    val novedadesVerticales = androidx.compose.runtime.mutableStateListOf<String>()
+
+    /** Recién elegiste perfil: Inicio entra en cascada. */
+    var entradaInicio by mutableStateOf(false)
+
+    /**
+     * Candidatas a Novedades, solas: lo más nuevo que agregó el proveedor (o Fito en el portal),
+     * alternando película y serie para que ninguna se adueñe del carrusel. Se piden sus detalles
+     * para saber si traen imagen horizontal; las que no, no entran.
+     */
+    fun candidatasNovedades(): List<Channel> {
+        fun nuevas(items: List<Channel>) = items.filter { it.added > 0 }.sortedByDescending { it.added }.take(14)
+        val pelis = nuevas(lib.movies.items)
+        val series = nuevas(lib.shows.items)
+        val out = ArrayList<Channel>(28)
+        for (i in 0 until maxOf(pelis.size, series.size)) {
+            pelis.getOrNull(i)?.let { out += it }
+            series.getOrNull(i)?.let { out += it }
+        }
+        return out
+    }
+
+    /** Las 8 de Novedades: solo las que ya tienen su imagen horizontal. */
+    fun novedades(candidatas: List<Channel>): List<Channel> =
+        candidatas.filter { c -> c.id !in novedadesVerticales && vodDetails[c.id]?.backdrop?.isNotBlank() == true }.take(8)
+
     /** Lo que dice el proveedor de cada película o serie (se pide al pasarle encima). */
     val vodDetails = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.VodDetails>()
     private val detailsAsked = HashSet<String>()

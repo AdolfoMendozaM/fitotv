@@ -574,6 +574,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                             if (manage) vm.go(Screen.CreateProfile(firstTime = false, editId = p.id))
                             else {
                                 vm.startSession(p.id)
+                                vm.entradaInicio = true
                                 vm.replaceAll(Screen.Home)
                             }
                         },

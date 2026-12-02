@@ -63,6 +63,12 @@ import com.fitotv.ui.components.Tab
 import com.fitotv.ui.rememberEntryFocus
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -151,6 +157,32 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val miLista = remember(d, vm.byId) { vm.miLista(vm.profileData(d)) }
     val ef = rememberEntryFocus(vm, "home", list.id)
     val now = rememberNow()
+    // Novedades: lo más nuevo, solo con imagen horizontal (se piden los detalles para saberlo).
+    val candidatas = remember(vm.lib) { vm.candidatasNovedades() }
+    LaunchedEffect(candidatas) { candidatas.forEach { vm.wantDetails(it) } }
+    val novedades = vm.novedades(candidatas)
+    val heroFr = remember { FocusRequester() }
+    var heroListo by remember { mutableStateOf(false) }
+    LaunchedEffect(novedades.isNotEmpty()) {
+        // Al entrar a Inicio (no al regresar de algo), el foco empieza en Novedades.
+        if (novedades.isNotEmpty() && ef.backKey == null && !heroListo) {
+            heroListo = true
+            delay(160)
+            runCatching { heroFr.requestFocus() }
+        }
+    }
+    // Recién elegiste perfil: todo entra en cascada (menú, Novedades y filas).
+    val motion = com.fitotv.ui.components.LocalMotion.current
+    val entrada = remember { Animatable(if (motion && vm.entradaInicio) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        vm.entradaInicio = false
+        if (entrada.value < 1f) entrada.animateTo(1f, tween(900, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+    }
+    fun Modifier.cascada(desde: Float) = graphicsLayer {
+        val p = ((entrada.value - desde) / 0.5f).coerceIn(0f, 1f)
+        alpha = p
+        translationY = (1f - p) * 26.dp.toPx()
+    }
 
     fun openVod(ch: Channel, key: String) {
         vm.markReturn("home", key)
@@ -163,9 +195,23 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         contentPadding = PaddingValues(top = 30.dp, bottom = 56.dp),
         verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
-        item(key = "barra") { Box(Modifier.padding(horizontal = 56.dp)) { TopBar(vm, list, now) } }
+        item(key = "barra") { Box(Modifier.padding(horizontal = 56.dp).cascada(0.1f)) { TopBar(vm, list, now) } }
+        if (novedades.isNotEmpty()) item(key = "novedades") {
+            Box(
+                Modifier
+                    .padding(start = 56.dp, end = 0.dp)
+                    .graphicsLayer {
+                        val p = ((entrada.value - 0.15f) / 0.5f).coerceIn(0f, 1f)
+                        alpha = p
+                        scaleX = 1.04f - 0.04f * p
+                        scaleY = scaleX
+                    }
+            ) {
+                NovedadesHero(vm, novedades, heroFr) { ch -> openVod(ch, "n:" + ch.id) }
+            }
+        }
         item(key = "recientes") {
-            Column(Modifier.padding(horizontal = 56.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.padding(horizontal = 56.dp).cascada(0.3f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 T("Viste hace poco", size = 24.sp, display = true)
                 if (liveRecents.isEmpty()) {
                     StartBlock(onGo = { vm.openTab(Screen.Tv) }, fr = ef.first)
@@ -253,12 +299,12 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
 /** La lista (sin moverla de lugar) y, a la derecha, la fecha y la hora. */
 @Composable
 private fun TopBar(vm: AppViewModel, list: Playlist, now: Long) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ListSwitcher(vm, list)
-        Box(Modifier.weight(1f))
-        T(dayFmt.format(Date(now)).replaceFirstChar { it.uppercase() }, size = 15.sp, color = Fc.Muted)
-        Gap(w = 12.dp)
-        T(hhmm(now), size = 28.sp, display = true)
+    // Las pestañas de tus listas, centradas con Novedades; la hora a la derecha.
+    Box(Modifier.fillMaxWidth().height(44.dp)) {
+        Row(Modifier.fillMaxWidth().padding(end = 60.dp), horizontalArrangement = Arrangement.Center) {
+            ListSwitcher(vm, list)
+        }
+        T(hhmm(now), size = 20.sp, display = true, color = Fc.Muted2, modifier = Modifier.align(Alignment.CenterEnd))
     }
 }
 
