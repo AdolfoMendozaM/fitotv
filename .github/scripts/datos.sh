@@ -50,7 +50,9 @@ CLAVE2="clave-prueba-dos"
 REG="$OUT/fuente4-registro.jsonl"
 : > "$REG"
 # La fuente: cuenta conexiones, permite 3 y solo acepta la contraseña vigente.
-FALSO_MODO=realista FALSO_MEDIA="$MEDIA" FALSO_PANTALLAS=3 FALSO_CONTAR=1 FALSO_FORMATOS=ts FALSO_TS_DURACION=600 FALSO_REGISTRO="$REG" FALSO_CLAVE="$CLAVE1" \
+# Logo de título de prueba (letras blancas sin fondo), para ver las portadas con logo.
+ffmpeg -y -loglevel error -f lavfi -i "color=c=black@0.0:s=600x220,format=rgba" -vf "drawtext=text='FARO DEL NORTE':fontcolor=white:fontsize=68:x=(w-tw)/2:y=(h-th)/2:borderw=3:bordercolor=0xFF4FA3" -frames:v 1 "$MEDIA/logo_titulo.png" || true
+FALSO_RECIENTES=1 FALSO_MODO=realista FALSO_MEDIA="$MEDIA" FALSO_PANTALLAS=3 FALSO_CONTAR=1 FALSO_FORMATOS=ts FALSO_TS_DURACION=600 FALSO_REGISTRO="$REG" FALSO_CLAVE="$CLAVE1" \
   nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 # La lista M3U de la cuenta: otro servidor, sin límite.
 REG_M3U="$OUT/fuente4-registro-m3u.jsonl"
@@ -61,8 +63,25 @@ X=http://127.0.0.1:8769
 (
   cd portal
   npm install --no-audit --no-fund --loglevel=error >/dev/null 2>&1
-  printf 'ADMIN_CLAVE="prueba-emulador"\nFUENTES_LLAVE="llave-solo-para-el-emulador"\n' > .dev.vars
+  printf 'ADMIN_CLAVE="prueba-emulador"\nFUENTES_LLAVE="llave-solo-para-el-emulador"\nTMDB_TOKEN="falso-solo-para-el-emulador"\n' > .dev.vars
   npx wrangler d1 migrations apply fitotv --local >/dev/null 2>&1
+  # Datos de TMDB de prueba ya guardados para unas cuantas (con logo y póster sin letras), así se ven sin internet.
+  AHORA=$(date +%s)000; HOY=$(date -u +%F); IMG=http://10.0.2.2:8769/img
+  FILAS=""
+  for n in 120 119 118 117 116 115 114 113; do
+    anio=$((1990 + n % 36))
+    est=$([ $((n % 2)) -eq 0 ] && echo "$HOY" || echo "2001-05-01")
+    for a in $anio 2026; do
+      FILAS="$FILAS('peli:pelicula numero $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una guardafaros descubre que la luz de su faro guía a alguien más.','tt0000001','','7.4',$AHORA,'',0,'$IMG/logo_titulo.png','$IMG/portada$((n % 8)).jpg','$est','',$AHORA),"
+    done
+  done
+  for n in 40 39 38; do
+    ult=$([ $n -eq 40 ] && echo "2|1|$HOY" || echo "1|5|$HOY")
+    for a in "" 2021 2020; do
+      FILAS="$FILAS('serie:serie $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una serie de prueba.','','','8.1',$AHORA,'',0,'$IMG/logo_titulo.png','$IMG/portada$((n % 8)).jpg','2020-01-01','$ult',$AHORA),"
+    done
+  done
+  npx wrangler d1 execute fitotv --local --command "INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle) VALUES ${FILAS%,}" >/dev/null 2>&1 && echo "tmdb de prueba: listo" >> "$F"
   nohup npx wrangler dev --port 8787 --ip 0.0.0.0 --local > /tmp/wrangler.log 2>&1 &
 )
 B=http://127.0.0.1:8787
@@ -157,7 +176,12 @@ estado() { note "  $1: $(fondos) pedidos, $(titulos) títulos"; }
 note ""
 note "=== Datos del portal ==="
 estado "con el inicio abierto"
+shot D-00-inicio
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 3; shot D-00b-inicio-filas
+key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP; sleep 1
 menu 4; sleep 8; shot D-01-peliculas
+key KEYCODE_DPAD_RIGHT; sleep 4; shot D-01b-portada-abierta
+key KEYCODE_DPAD_LEFT; sleep 1
 note "Películas: $(texts | cut -c1-300)"
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_RIGHT; sleep 1.5; done
 sleep 5; estado "Películas, primera fila recorrida"

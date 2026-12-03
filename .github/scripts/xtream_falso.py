@@ -58,6 +58,14 @@ HLS_TTL = float(os.environ.get("FALSO_HLS_TTL", "30"))
 HLS_SEG = 6.0
 REGISTRO = os.environ.get("FALSO_REGISTRO", "")
 INICIO = time.time()
+
+
+def agregada(i, total):
+    """Cuándo «subió» el proveedor cada película o serie. Con FALSO_RECIENTES=1 las más nuevas son de esta
+    semana (para ver las etiquetas de lo nuevo); si no, todas son de 2023."""
+    if os.environ.get("FALSO_RECIENTES") == "1" and i > total - 12:
+        return int(INICIO) - (total - i) * 43200
+    return 1700000000 + i * 60
 LOCK = threading.Lock()
 ABIERTAS = {}  # id -> {tipo, stream, desde}
 HLS = {}  # stream -> {desde, visto}
@@ -456,7 +464,7 @@ class H(BaseHTTPRequestHandler):
             sep = "," if i > 1 else ""
             icon = f"{base}/img/portada{(100000 + i) % 4}.jpg" if REAL else ""
             yield (f'{sep}{{"num":{i},"name":"Película número {i} ({1990 + i % 36})","stream_type":"movie","stream_id":{100000 + i},'
-                   f'"stream_icon":"{icon}","rating":"7.1","added":"{1700000000 + i * 60}","category_id":"{cat}","container_extension":"{"mkv" if REAL else "mp4"}"}}')
+                   f'"stream_icon":"{icon}","rating":"7.1","added":"{agregada(i, VOD)}","category_id":"{cat}","container_extension":"{"mkv" if REAL else "mp4"}"}}')
         yield "]"
 
     def series_items(self, base=""):
@@ -466,7 +474,7 @@ class H(BaseHTTPRequestHandler):
             sep = "," if i > 1 else ""
             cover = f"{base}/img/portada{i % 4}.jpg" if REAL else ""
             yield (f'{sep}{{"num":{i},"name":"Serie {i}","series_id":{i},"cover":"{cover}","plot":"Trama","category_id":"{cat}",'
-                   f'"last_modified":"{1700000000 + i * 60}"}}')
+                   f'"last_modified":"{agregada(i, SERIES)}"}}')
         yield "]"
 
     def m3u(self, base, user="u", pw="p"):
