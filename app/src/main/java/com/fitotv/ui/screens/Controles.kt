@@ -1,5 +1,6 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -329,53 +330,94 @@ fun PanelEpisodios(vm: AppViewModel, episodios: List<Channel>, actual: String?, 
  * llegar a cero. OK lo pone ya; Atrás deja ver los créditos.
  */
 @Composable
-fun SiguienteEpisodio(siguiente: Channel, segundos: Int, fraccion: Float, elegido: Int = 0) {
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.35f to Color(0x00060516), 1f to Color(0xF2060516))))
+fun FinalEpisodio(
+    actual: Channel?,
+    siguiente: Channel,
+    info: com.fitotv.data.XtreamApi.EpisodioInfo?,
+    segundos: Int,
+    fraccion: Float,
+    elegido: Int = 0,
+    /** 0 a 1 mientras el video se hace chico (todo entra con él). */
+    aparece: Float = 1f,
+) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = aparece }) {
+        // Abajo del video chico: el episodio que terminó.
+        if (actual != null) {
+            val termino = listOfNotNull(
+                "Terminó",
+                actual.season.takeIf { it > 0 }?.let { "Temporada $it" },
+                actual.episode.takeIf { it > 0 }?.let { "Episodio $it" },
+                actual.name.takeIf { it.isNotBlank() },
+            ).joinToString(" · ")
+            T(termino, size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(start = 42.dp, top = 397.dp).width(528.dp))
+        }
+        // A la derecha: el siguiente episodio.
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 56.dp).width(440.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier
+                .padding(start = 600.dp, top = 88.dp)
+                .width(318.dp)
+                .graphicsLayer { translationX = (1f - aparece) * 40.dp.toPx() },
         ) {
-            Box(Modifier.fillMaxWidth().height(236.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Fc.Menta, Color(0xFF2A1F70))))) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(179.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Fc.Menta, Color(0xFF2A6FB0), Color(0xFF2A1F70))))
+            ) {
                 if (siguiente.logo.isNotBlank()) coil.compose.AsyncImage(model = siguiente.logo, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            T("Siguiente episodio", size = 14.sp, weight = FontWeight.Bold, color = Fc.Menta)
-            T(siguiente.name, size = 30.sp, display = true, maxLines = 2)
-            val sub = listOfNotNull(siguiente.season.takeIf { it > 0 }?.let { "Temporada $it" }, siguiente.episode.takeIf { it > 0 }?.let { "Episodio $it" }).joinToString(" · ")
-            if (sub.isNotBlank()) T(sub, size = 14.sp, color = Fc.Muted2)
-            // ◀ ▶ eligen y OK usa. «Siguiente episodio» lleva la cuenta (se detiene sobre «Ver créditos»).
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                val sig = elegido == 0
+            Spacer(Modifier.height(18.dp))
+            T("Siguiente episodio", size = 13.sp, weight = FontWeight.Bold, color = Fc.Menta)
+            Spacer(Modifier.height(6.dp))
+            T(siguiente.name, size = 28.sp, display = true, maxLines = 2, lineHeight = 30.sp)
+            val meta = listOfNotNull(
+                siguiente.season.takeIf { it > 0 }?.let { "Temporada $it" },
+                siguiente.episode.takeIf { it > 0 }?.let { "Episodio $it" },
+                info?.minutos?.takeIf { it > 0 }?.let { "$it min" },
+            ).joinToString(" · ")
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                T(meta, size = 14.sp, color = Fc.Muted2)
+            }
+            info?.trama?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(10.dp))
+                T(it, size = 14.sp, color = Fc.Text, maxLines = 2, lineHeight = 19.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            // ◀ ▶ eligen y OK usa. «Ver ahora» lleva la cuenta (se detiene sobre «Ver créditos»).
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val ya = elegido == 0
                 Row(
                     Modifier
-                        .height(50.dp)
-                        .then(if (sig) Modifier.border(3.dp, Color.White, RoundedCornerShape(25.dp)) else Modifier)
-                        .clip(RoundedCornerShape(25.dp))
-                        .background(if (sig) Claro else Vidrio)
-                        .padding(start = 12.dp, end = 22.dp),
+                        .height(44.dp)
+                        .then(if (ya) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(22.dp)) else Modifier)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (ya) Claro else Vidrio)
+                        .padding(start = 9.dp, end = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
                 ) {
-                    Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
-                            val w = 3.dp.toPx()
-                            drawCircle(if (sig) Color(0x2E0B0A24) else Color(0x40FFFFFF), size.minDimension / 2 - w / 2, style = Stroke(w))
-                            drawArc(if (sig) Fc.Azul else Fc.Menta, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+                            val w = 2.5.dp.toPx()
+                            drawCircle(if (ya) Color(0x2E0B0A24) else Color(0x40FFFFFF), size.minDimension / 2 - w / 2, style = Stroke(w))
+                            drawArc(if (ya) Fc.Azul else Fc.Menta, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
                         }
-                        T(segundos.toString(), size = 12.sp, weight = FontWeight.Bold, color = if (sig) Fc.Noche else Fc.Text)
+                        T(segundos.toString(), size = 11.sp, weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
                     }
-                    T("Siguiente episodio", size = 16.sp, weight = FontWeight.Bold, color = if (sig) Fc.Noche else Fc.Text)
+                    T("Ver ahora", size = 16.sp, weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
                 }
                 Row(
                     Modifier
-                        .height(50.dp)
-                        .then(if (!sig) Modifier.border(3.dp, Color.White, RoundedCornerShape(25.dp)) else Modifier)
-                        .clip(RoundedCornerShape(25.dp))
-                        .background(if (!sig) Claro else Vidrio)
-                        .padding(horizontal = 22.dp),
+                        .height(44.dp)
+                        .then(if (!ya) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(22.dp)) else Modifier)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(if (!ya) Claro else Vidrio)
+                        .padding(horizontal = 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    T("Ver créditos", size = 16.sp, weight = FontWeight.SemiBold, color = if (!sig) Fc.Noche else Fc.Text)
+                    T("Ver créditos", size = 16.sp, weight = FontWeight.SemiBold, color = if (!ya) Fc.Noche else Fc.Text)
                 }
             }
         }
