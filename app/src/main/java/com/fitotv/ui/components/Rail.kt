@@ -71,7 +71,7 @@ private val ITEM_GAP = 6.dp
  * Películas y Series solo aparecen si la lista activa las trae. El fondo azul de la sección
  * elegida se desliza desde la sección anterior, y la pantalla nueva entra suave desde un lado.
  */
-@OptIn(ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() -> Unit) {
     val d by vm.data.collectAsState()
