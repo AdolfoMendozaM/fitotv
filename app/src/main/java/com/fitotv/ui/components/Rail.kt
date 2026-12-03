@@ -203,7 +203,10 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
         ) {
             // Perfil arriba: el avatar y, abierto, el nombre con «Cambiar perfil».
             FocusBox(
-                onClick = { vm.go(Screen.Profiles) },
+                onClick = {
+                    vm.avatarVuela = true
+                    vm.go(Screen.Profiles)
+                },
                 modifier = Modifier.fillMaxWidth().height(60.dp),
                 radius = 18.dp,
                 bg = Color.Transparent,
@@ -212,7 +215,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
             ) { foco ->
                 Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(CircleShape).then(if (foco) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)) {
-                        AvatarImage(profile?.avatar, 40.dp, Modifier.avatarCompartido(profile?.id))
+                        AvatarImage(profile?.avatar, 40.dp, Modifier.avatarCompartido(profile?.id?.takeIf { vm.avatarVuela }))
                     }
                     if (apertura.value > 0.3f) {
                         Column(Modifier.padding(start = 14.dp).graphicsLayer { alpha = ((apertura.value - 0.3f) / 0.7f).coerceIn(0f, 1f) }) {
