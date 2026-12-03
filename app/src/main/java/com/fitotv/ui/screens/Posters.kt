@@ -371,7 +371,11 @@ fun OpeningPoster(
                         vm.fondoAncho(ch),
                         ch.name,
                         Modifier.fillMaxSize().graphicsLayer { alpha = photoOut },
-                        onPortrait = { portrait = it },
+                        onPortrait = {
+                            portrait = it
+                            // La «horizontal» del proveedor salió vertical: se usa la de TMDB en cuanto llegue.
+                            if (it) vm.fondoDe(ch)?.let { u -> vm.imagenesMalas.add(u) }
+                        },
                     )
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = letters }.background(sideShade))
                     val inset = portrait && !shown

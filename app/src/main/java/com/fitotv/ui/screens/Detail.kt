@@ -201,6 +201,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
             item.name,
             Modifier.fillMaxSize().graphicsLayer { alpha = photo },
             inset = false,
+            onPortrait = { if (it) vm.fondoDe(item)?.let { u -> vm.imagenesMalas.add(u) } },
         )
         Box(Modifier.fillMaxSize().background(leftShade))
         Box(Modifier.fillMaxSize().background(bottomFade))
