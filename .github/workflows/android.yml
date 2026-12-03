@@ -26,6 +26,7 @@ on:
       - ".github/workflows/fuente-prueba.yml"
       # Diagnósticos de solo lectura: no arman otra versión de la app.
       - ".github/workflows/revisar-*.yml"
+      - ".github/workflows/auditar-*.yml"
       - ".github/workflows/cf-api.yml"
   pull_request:
   workflow_dispatch:

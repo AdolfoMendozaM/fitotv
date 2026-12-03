@@ -375,6 +375,8 @@ data class ExtraTitulo(
     val trailer: String = "",
     /** El tráiler del portal está en español (se prefiere al del proveedor, que suele venir en inglés). */
     @SerialName("trailer_es") val trailerEs: Boolean = false,
+    /** Otros tráilers del portal, en orden: si YouTube no deja ver uno fuera de su página, se pasa al siguiente. */
+    val trailers: List<String> = emptyList(),
     /** El logo del título (PNG sin fondo) de TMDB. */
     val logo: String = "",
     /** El póster sin letras de TMDB (para poner el logo encima). */
