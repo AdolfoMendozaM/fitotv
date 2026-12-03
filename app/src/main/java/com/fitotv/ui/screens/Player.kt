@@ -833,7 +833,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     // En los últimos minutos se revisa cada 2 s si la imagen ya pasó a los créditos (letras sobre negro):
     // en cuanto se ve dos veces seguidas, sale el aviso, y la serie aprende cuándo empiezan.
     val buscarCreditos = isVod && siguienteEp != null && duration > 5 * 60_000 && creditosVistos != current?.id &&
-        creditos != current?.id && restante in 15_000..minOf(duration / 4, 6 * 60_000L) && error == null
+        creditos != current?.id && restante in 15_000..minOf(duration / 5, 12 * 60_000L) && error == null
     LaunchedEffect(buscarCreditos, current?.id) {
         if (!buscarCreditos) return@LaunchedEffect
         var seguidas = 0
@@ -842,7 +842,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             if (!player.exo.isPlaying) continue
             val si = com.fitotv.player.Frames.pareceCreditos(playerView) ?: continue
             seguidas = if (si) seguidas + 1 else 0
-            if (seguidas >= 2) {
+            if (seguidas >= 3) {
                 val falta = player.exo.duration - player.exo.currentPosition
                 android.util.Log.i("FitoCreditos", "empezaron los créditos a ${falta / 1000} s del final")
                 vm.aprenderCreditos(serieClave, falta + 4_000)
@@ -1124,13 +1124,16 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         .background(Brush.radialGradient(listOf(Color(0x593A2A9A), Color.Transparent), center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f), radius = 1400f))
                 )
             }
-            val ancho = maxWidth + (528.dp - maxWidth) * pf
-            val alto = maxHeight + (297.dp - maxHeight) * pf
+            // Medidas del diseño (pantalla de 960 de ancho), a escala de esta tele.
+            val e = maxWidth / 960.dp
+            val ancho = maxWidth + (528.dp * e - maxWidth) * pf
+            val alto = maxHeight + (297.dp * e - maxHeight) * pf
             Box(
                 Modifier
-                    .offset(x = 42.dp * pf, y = 88.dp * pf)
+                    .offset(x = 42.dp * e * pf, y = 88.dp * e * pf)
                     .size(ancho, alto)
-                    .clip(RoundedCornerShape(16.dp * pf))
+                    .clip(RoundedCornerShape(16.dp * e * pf))
+                    .background(Color.Black.copy(alpha = pf))
             ) {
                 VideoSurface(player, Modifier.fillMaxSize(), onView = { playerView = it })
             }

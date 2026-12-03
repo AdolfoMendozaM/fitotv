@@ -1100,8 +1100,8 @@ object Frames {
      */
     suspend fun pareceCreditos(view: PlayerView?): Boolean? {
         val surface = view?.videoSurfaceView ?: return null
-        val w = 96
-        val h = 54
+        val w = 160
+        val h = 90
         val bmp: android.graphics.Bitmap = try {
             when (surface) {
                 is android.view.TextureView -> surface.getBitmap(w, h) ?: return null
@@ -1122,16 +1122,24 @@ object Frames {
         }
         val px = IntArray(w * h)
         bmp.getPixels(px, 0, w, 0, 0, w, h)
-        var oscuros = 0
-        var claros = 0
-        for (p in px) {
-            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
-            val luz = (r * 299 + g * 587 + b * 114) / 1000
-            if (luz < 32) oscuros++ else if (luz > 165) claros++
+        var negros = 0
+        var medios = 0
+        var letras = 0
+        var letrasArriba = 0
+        for (y in 0 until h) for (x in 0 until w) {
+            val p = px[y * w + x]
+            val luz = (((p shr 16) and 0xFF) * 299 + ((p shr 8) and 0xFF) * 587 + (p and 0xFF) * 114) / 1000
+            when {
+                luz < 24 -> negros++
+                luz < 90 -> medios++
+                else -> { letras++; if (y < h * 0.7f) letrasArriba++ }
+            }
         }
         val total = px.size.toFloat()
-        // Letras sobre negro: mucho oscuro, algo de blanco y casi nada en medio (no es una escena oscura).
-        return oscuros / total >= 0.80f && claros / total in 0.003f..0.16f
+        // Créditos: fondo negro parejo (no una escena oscura, que tiene muchos grises), algo de letras y
+        // no solo abajo (eso serían subtítulos).
+        return negros / total >= 0.78f && medios / total <= 0.12f &&
+            letras / total in 0.002f..0.20f && letrasArriba >= letras / 2
     }
 
     fun capture(view: PlayerView?, ctx: Context, channelId: String) {

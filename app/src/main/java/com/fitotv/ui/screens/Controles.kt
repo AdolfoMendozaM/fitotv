@@ -340,7 +340,11 @@ fun FinalEpisodio(
     /** 0 a 1 mientras el video se hace chico (todo entra con él). */
     aparece: Float = 1f,
 ) {
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = aparece }) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = aparece }) {
+        // Medidas del diseño (pantalla de 960 × 540) a escala de esta tele: hay teles que miden más.
+        val e = maxWidth.value / 960f
+        fun d(v: Float) = (v * e).dp
+        fun t(v: Float) = (v * e).sp
         // Abajo del video chico: el episodio que terminó.
         if (actual != null) {
             val termino = listOfNotNull(
@@ -349,75 +353,75 @@ fun FinalEpisodio(
                 actual.episode.takeIf { it > 0 }?.let { "Episodio $it" },
                 actual.name.takeIf { it.isNotBlank() },
             ).joinToString(" · ")
-            T(termino, size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(start = 42.dp, top = 397.dp).width(528.dp))
+            T(termino, size = t(14f), color = Fc.Muted, modifier = Modifier.padding(start = d(42f), top = d(397f)).width(d(528f)))
         }
         // A la derecha: el siguiente episodio.
         Column(
             Modifier
-                .padding(start = 600.dp, top = 88.dp)
-                .width(318.dp)
-                .graphicsLayer { translationX = (1f - aparece) * 40.dp.toPx() },
+                .padding(start = d(600f), top = d(88f))
+                .width(d(318f))
+                .graphicsLayer { translationX = (1f - aparece) * d(40f).toPx() },
         ) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(179.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .height(d(179f))
+                    .clip(RoundedCornerShape(d(16f)))
                     .background(Brush.linearGradient(listOf(Fc.Menta, Color(0xFF2A6FB0), Color(0xFF2A1F70))))
             ) {
                 if (siguiente.logo.isNotBlank()) coil.compose.AsyncImage(model = siguiente.logo, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
-            Spacer(Modifier.height(18.dp))
-            T("Siguiente episodio", size = 13.sp, weight = FontWeight.Bold, color = Fc.Menta)
-            Spacer(Modifier.height(6.dp))
-            T(siguiente.name, size = 28.sp, display = true, maxLines = 2, lineHeight = 30.sp)
+            Spacer(Modifier.height(d(18f)))
+            T("Siguiente episodio", size = t(13f), weight = FontWeight.Bold, color = Fc.Menta)
+            Spacer(Modifier.height(d(6f)))
+            T(siguiente.name, size = t(28f), display = true, maxLines = 2, lineHeight = t(30f))
             val meta = listOfNotNull(
                 siguiente.season.takeIf { it > 0 }?.let { "Temporada $it" },
                 siguiente.episode.takeIf { it > 0 }?.let { "Episodio $it" },
                 info?.minutos?.takeIf { it > 0 }?.let { "$it min" },
             ).joinToString(" · ")
             if (meta.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
-                T(meta, size = 14.sp, color = Fc.Muted2)
+                Spacer(Modifier.height(d(6f)))
+                T(meta, size = t(14f), color = Fc.Muted2)
             }
             info?.trama?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(10.dp))
-                T(it, size = 14.sp, color = Fc.Text, maxLines = 2, lineHeight = 19.sp)
+                Spacer(Modifier.height(d(10f)))
+                T(it, size = t(14f), color = Fc.Text, maxLines = 2, lineHeight = t(19f))
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(d(18f)))
             // ◀ ▶ eligen y OK usa. «Ver ahora» lleva la cuenta (se detiene sobre «Ver créditos»).
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(d(10f))) {
                 val ya = elegido == 0
                 Row(
                     Modifier
-                        .height(44.dp)
-                        .then(if (ya) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(22.dp)) else Modifier)
-                        .clip(RoundedCornerShape(22.dp))
+                        .height(d(44f))
+                        .then(if (ya) Modifier.border(d(2.5f), Color.White, RoundedCornerShape(d(22f))) else Modifier)
+                        .clip(RoundedCornerShape(d(22f)))
                         .background(if (ya) Claro else Vidrio)
-                        .padding(start = 9.dp, end = 18.dp),
+                        .padding(start = d(9f), end = d(18f)),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(d(9f)),
                 ) {
-                    Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(d(26f)), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
-                            val w = 2.5.dp.toPx()
+                            val w = d(2.5f).toPx()
                             drawCircle(if (ya) Color(0x2E0B0A24) else Color(0x40FFFFFF), size.minDimension / 2 - w / 2, style = Stroke(w))
                             drawArc(if (ya) Fc.Azul else Fc.Menta, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
                         }
-                        T(segundos.toString(), size = 11.sp, weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
+                        T(segundos.toString(), size = t(11f), weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
                     }
-                    T("Ver ahora", size = 16.sp, weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
+                    T("Ver ahora", size = t(16f), weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
                 }
                 Row(
                     Modifier
-                        .height(44.dp)
-                        .then(if (!ya) Modifier.border(2.5.dp, Color.White, RoundedCornerShape(22.dp)) else Modifier)
-                        .clip(RoundedCornerShape(22.dp))
+                        .height(d(44f))
+                        .then(if (!ya) Modifier.border(d(2.5f), Color.White, RoundedCornerShape(d(22f))) else Modifier)
+                        .clip(RoundedCornerShape(d(22f)))
                         .background(if (!ya) Claro else Vidrio)
-                        .padding(horizontal = 18.dp),
+                        .padding(horizontal = d(18f)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    T("Ver créditos", size = 16.sp, weight = FontWeight.SemiBold, color = if (!ya) Fc.Noche else Fc.Text)
+                    T("Ver créditos", size = t(16f), weight = FontWeight.SemiBold, color = if (!ya) Fc.Noche else Fc.Text)
                 }
             }
         }

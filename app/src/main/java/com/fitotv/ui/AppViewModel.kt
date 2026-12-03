@@ -1577,7 +1577,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun creditosAntes(serie: String, duracionMs: Long): Long {
         val aprendido = creditosPrefs.getLong(serie, -1L)
-        if (aprendido in 15_000L..600_000L) return aprendido
+        if (aprendido in 15_000L..900_000L) return aprendido
         // Sin aprender todavía: el aviso lo pone la detección de créditos (la imagen pasa a letras sobre
         // negro); esto es solo por si no se detectan (créditos encima de una escena).
         return (duracionMs * 0.02).toLong().coerceIn(25_000L, 45_000L)
@@ -1585,7 +1585,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Aprende cuándo empiezan los créditos de una serie (se guarda en esta tele). */
     fun aprenderCreditos(serie: String, msAntesDelFinal: Long) {
-        if (serie.isBlank() || msAntesDelFinal !in 15_000L..600_000L) return
+        if (serie.isBlank() || msAntesDelFinal !in 15_000L..900_000L) return
         creditosPrefs.edit().putLong(serie, msAntesDelFinal).apply()
     }
 
