@@ -9,6 +9,7 @@ const DIA = 86_400_000;
 const POR_PEDIDO = 24;          // títulos por pedido de la tele
 const BUSQUEDAS = 6;            // títulos por pedido: hasta 5 consultas cada uno, más 12 de búsquedas de más (el plan gratis permite 50 por vez)
 const BUSQUEDA_MEJORADA = 1796311800000;   // 3 dic 2026, 9:30: los que no se encontraron antes se buscan otra vez
+const SERIES_SIN_ANIO = 1796331600000;     // 3 dic 2026, 15:00: las series sin año se buscan otra vez (la versión más reciente)
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
 /** «ES| Avatar: El camino del agua (2022) 4K» → { t: "avatar el camino del agua", anio: "2022" }. */
@@ -76,14 +77,23 @@ async function buscar(env, tipo, t, anio, extra = { n: 0 }) {
   });
   if (!res.ok) return null;                       // falla de TMDB: no se guarda, se vuelve a intentar
   const j = await res.json().catch(() => ({}));
-  let r = (j.results || []).find((x) => coincide(t, x, anio));
+  // Series con el mismo nombre exacto y sin año (remakes como «Mujeres asesinas» 2005, 2008 y 2022): la más reciente.
+  const elegir = (lista) => {
+    const ok = (lista || []).filter((x) => coincide(t, x, anio));
+    if (tipo === "serie" && !anio) {
+      const exactos = ok.filter((x) => [x.name, x.original_name].filter(Boolean).map(plano).includes(t));
+      if (exactos.length > 1) return [...exactos].sort((a, b) => String(b.first_air_date || "").localeCompare(String(a.first_air_date || "")))[0];
+    }
+    return ok[0];
+  };
+  let r = elegir(j.results);
   // Con el año a veces no sale (el proveedor pone el de su estreno aquí): otra vez sin el año.
   if (!r && anio) {
     q.delete(tipo === "serie" ? "first_air_date_year" : "year");
     const otra = await fetch(`https://api.themoviedb.org/3/search/${ruta}?${q}`, {
       headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
     }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
-    r = (otra.results || []).find((x) => coincide(t, x, anio));
+    r = elegir(otra.results);
   }
   // Tampoco: con el nombre de España («Entre fantasmas» es «Ghost Whisperer» en México) y otras formas de
   // escribirlo (sin año), comparando siempre con el nombre que trae el proveedor. Hay un tope de búsquedas
@@ -96,7 +106,7 @@ async function buscar(env, tipo, t, anio, extra = { n: 0 }) {
     const otra = await fetch(`https://api.themoviedb.org/3/search/${ruta}?${q2}`, {
       headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
     }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
-    r = (otra.results || []).find((x) => coincide(t, x, anio));
+    r = elegir(otra.results);
     if (r) break;
   }
   if (!r) return { fondo: "", id: null, sinopsis: "" };
@@ -146,6 +156,17 @@ function elegirTrailer(lista) {
   return v[0] ? { key: v[0].key, es: v[0].iso_639_1 === "es" } : { key: "", es: false };
 }
 
+/** La clasificación como en Disney+ («13+», «18+», «Todos»); "" si no se conoce. */
+function edad(c) {
+  const k = String(c || "").trim().toUpperCase();
+  const tabla = {
+    AA: "Todos", A: "Todos", B: "12+", B15: "15+", C: "18+", D: "18+",          // México
+    G: "Todos", PG: "7+", "PG-13": "13+", R: "18+", "NC-17": "18+",            // EE. UU., cine
+    "TV-Y": "Todos", "TV-Y7": "7+", "TV-G": "Todos", "TV-PG": "7+", "TV-14": "14+", "TV-MA": "18+", // EE. UU., tele
+  };
+  return tabla[k] || "";
+}
+
 /**
  * Todo lo demás de un título en UNA consulta: el logo del título (PNG sin fondo, en español o si no en
  * inglés), la foto horizontal y el póster sin letras (para poner el logo encima), la fecha de estreno,
@@ -154,7 +175,7 @@ function elegirTrailer(lista) {
 async function detalles(env, tipo, id) {
   const ruta = tipo === "serie" ? "tv" : "movie";
   const q = new URLSearchParams({
-    language: "es-MX", append_to_response: "images,videos,external_ids",
+    language: "es-MX", append_to_response: `images,videos,external_ids,${ruta === "tv" ? "content_ratings" : "release_dates"}`,
     include_image_language: "es,en,null", include_video_language: "es,en",
   });
   const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}?${q}`, {
@@ -172,7 +193,13 @@ async function detalles(env, tipo, id) {
   const logo = mejor(logos.filter((x) => x.iso_639_1 === "es")) || mejor(logos.filter((x) => x.iso_639_1 === "en")) || mejor(logos.filter((x) => x.iso_639_1 == null));
   const ult = j.last_episode_to_air;
   const imdb = String(j.external_ids?.imdb_id || j.imdb_id || "");
+  // Clasificación de México y, si no tiene, la de Estados Unidos.
+  const cert = (pais) => ruta === "tv"
+    ? ((j.content_ratings?.results || []).find((x) => x.iso_3166_1 === pais)?.rating || "")
+    : ((j.release_dates?.results || []).find((x) => x.iso_3166_1 === pais)?.release_dates || []).map((x) => x.certification).find((x) => x) || "";
   return {
+    clasif: edad(cert("MX")) || edad(cert("US")),
+    generos: (j.genres || []).map((g) => g.name).filter(Boolean).slice(0, 2).join(", "),
     fondo: fondo ? IMG + fondo.file_path : "",
     poster: poster ? IMG + poster.file_path : "",
     logo: logo ? IMG + logo.file_path : "",
@@ -226,9 +253,10 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     // Se busca si no está, si no se encontró hace 30 días, o si se encontró antes de que se guardara la
     // sinopsis (esos nunca se calificaron): así las de antes también reciben su descripción.
     const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado) ||
-      (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA) || (!g.tmdb_id && tmdbDe.has(c));
+      (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA) || (!g.tmdb_id && tmdbDe.has(c)) ||
+      (serie && c.endsWith(":") && g.tmdb_id && (g.buscado || 0) < SERIES_SIN_ANIO);
     // Logo, fotos sin letras y fechas: una vez; las series, una vez al día (para saber del último episodio).
-    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || (serie && g.detalle <= now - DIA));
+    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.clasif == null || (serie && g.detalle <= now - DIA));
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !detalle_ && !calificar_) continue;
     const prioridad = buscar_ ? 0 : !g.detalle ? 1 : detalle_ ? 2 : 3;
@@ -240,7 +268,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
   const extra = { n: 12 };   // búsquedas de más (otras formas de escribir) para todo el pedido
   const listos = await Promise.all(trabajo.map(async ({ c, g, buscar_ }) => {
     const [tipo, t, anio] = c.split(":");
-    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null, logo: null, poster_limpio: null, estreno: null, ultimo: null, detalle: null }) };
+    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null, logo: null, poster_limpio: null, estreno: null, ultimo: null, detalle: null, clasif: null, generos: null }) };
     if (buscar_) {
       const porNumero = tmdbDe.has(c) ? await porId(env, tipo, tmdbDe.get(c)).catch(() => null) : null;
       const b = porNumero || await buscar(env, tipo, t, anio, extra).catch(() => null);
@@ -249,10 +277,10 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
     const serie = tipo === "serie";
-    if (r.tmdb_id && (!r.detalle || r.trailer == null || (serie && r.detalle <= now - DIA))) {
+    if (r.tmdb_id && (!r.detalle || r.trailer == null || r.clasif == null || (serie && r.detalle <= now - DIA))) {
       const d = await detalles(env, tipo, r.tmdb_id).catch(() => null);
       if (d) {
-        Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, detalle: now });
+        Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, clasif: d.clasif, generos: d.generos, detalle: now });
         if (d.fondo) r.fondo = d.fondo;              // la foto horizontal sin letras (para el logo encima)
         if (!r.sinopsis && d.sinopsis) r.sinopsis = d.sinopsis;
         if (r.trailer == null) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
@@ -270,9 +298,9 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     if (!x) continue;
     const [c, r] = x;
     guardados.set(c, r);
-    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null,
-      r.logo ?? null, r.poster_limpio ?? null, r.estreno ?? null, r.ultimo ?? null, r.detalle ?? null));
+    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle, clasif, generos)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null,
+      r.logo ?? null, r.poster_limpio ?? null, r.estreno ?? null, r.ultimo ?? null, r.detalle ?? null, r.clasif ?? null, r.generos ?? null));
   }
   if (nuevos.length) await env.DB.batch(nuevos);
   const out = { fondos: {}, datos: {} };
@@ -285,6 +313,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "", trailer: g.trailer || "", trailer_es: !!g.trailer_es,
       logo: g.logo || "", poster: g.poster_limpio || "", estreno: g.estreno || "",
       temporada: Number(temporada) || 0, episodio: Number(episodio) || 0, ep_fecha: epFecha || "",
+      clasif: g.clasif || "", generos: g.generos || "",
     };
   }
   // Solo conteos, para el diagnóstico en vivo: pedidos, buscados ahora, con datos, con foto.
