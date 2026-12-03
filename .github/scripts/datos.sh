@@ -151,22 +151,34 @@ if echo "$I1" | grep -q "Servidor de prueba FitoTV" && echo "$I1" | grep -q "Pel
 note "Conexiones con el inicio abierto: $(activas)"
 
 
-fondos() { grep -c "/api/fondos" /tmp/wrangler.log 2>/dev/null || echo 0; }
+fondos() { grep -c "POST /api/fondos" /tmp/wrangler.log 2>/dev/null || echo 0; }
+titulos() { grep -o "fondos llegan=[0-9]*" /tmp/wrangler.log | cut -d= -f2 | paste -sd+ | bc 2>/dev/null || echo 0; }
+estado() { note "  $1: $(fondos) pedidos, $(titulos) títulos"; }
 note ""
 note "=== Datos del portal ==="
-note "Pedidos a /api/fondos con el inicio abierto: $(fondos)"
+estado "con el inicio abierto"
 menu 4; sleep 8; shot D-01-peliculas
 note "Películas: $(texts | cut -c1-300)"
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_RIGHT; sleep 1.5; done
-sleep 5; shot D-02-peliculas-recorridas
-note "Pedidos a /api/fondos después de Películas: $(fondos)"
+sleep 5; estado "Películas, primera fila recorrida"
+for f in 1 2 3; do
+  key KEYCODE_DPAD_DOWN; sleep 3
+  for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_RIGHT; sleep 1.2; done
+  sleep 5; shot D-02-fila$f; estado "Películas, fila $((f + 1)) recorrida"
+done
 menu 5; sleep 8
-for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; sleep 1.5; done
-sleep 5; shot D-03-series
-note "Pedidos a /api/fondos después de Series: $(fondos)"
-N=$(fondos)
-if [ "$N" -gt 0 ]; then ok "la tele pidió datos al portal ($N pedidos)"; else falta "la tele no pidió datos al portal"; fi
+for f in 1 2; do
+  for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_RIGHT; sleep 1.2; done
+  key KEYCODE_DPAD_DOWN; sleep 3
+done
+sleep 5; shot D-03-series; estado "Series recorridas"
+B0=$(titulos)
+menu 4; sleep 2; key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 2
+for i in $(seq 1 12); do key KEYCODE_DPAD_RIGHT; sleep 1; done
+sleep 6; estado "Películas otra vez, más adentro"
+N=$(fondos); T=$(titulos)
+if [ "$T" -gt 40 ]; then ok "la tele pidió datos de lo que fue mostrando ($T títulos en $N pedidos)"; else falta "la tele pidió pocos títulos ($T en $N pedidos)"; fi
 note "Lo que vio el portal (rutas, sin datos):"
-grep -oE "(GET|POST) /api/[a-z/]+[^ ]* [0-9]{3}" /tmp/wrangler.log | sed -E 's#/api/perfiles/[^/ ]+#/api/perfiles/…#; s#/api/catalogo/serie/[^ ]+#/api/catalogo/serie/…#' | sort | uniq -c | sort -rn | head -20 | tee -a "$F"
-note "La tele (errores):"
-adb logcat -d | grep -E "AndroidRuntime|FATAL|FitoTV.*(fondos|Fondos|extras)" | tail -20 | tee -a "$F"
+grep -oE "(GET|POST) /api/[a-z/]+[^ ]* [0-9]{3}" /tmp/wrangler.log | sed -E 's#/api/perfiles/[^/ ]+#/api/perfiles/…#; s#/api/catalogo/serie/[^ ]+#/api/catalogo/serie/…#; s#/api/codigo/[^ ]+#/api/codigo/…#' | sort | uniq -c | sort -rn | head -20 | tee -a "$F"
+note "La tele (cierres):"
+adb logcat -d | grep -E "FATAL|E AndroidRuntime" | tail -20 | tee -a "$F"
