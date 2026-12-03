@@ -34,6 +34,13 @@ import kotlinx.coroutines.delay
 @Composable
 fun Root(vm: AppViewModel) {
     BackHandler(enabled = vm.stack.size > 1 && vm.screen !is Screen.Player) { vm.back() }
+    // El vuelo del avatar dura 0.7 s; después el del menú vuelve a ser uno normal.
+    androidx.compose.runtime.LaunchedEffect(vm.avatarVuela) {
+        if (vm.avatarVuela) {
+            delay(1_400)
+            vm.avatarVuela = false
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         // Cada pantalla guarda su desplazamiento: al regresar de un canal o una película queda igual.

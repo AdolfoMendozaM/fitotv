@@ -907,6 +907,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var entradaInicio by mutableStateOf(false)
 
     /**
+     * El avatar vuela entre «¿Quién va a ver?» y el menú solo al elegir o cambiar de perfil: en los demás
+     * cambios de sección el avatar del menú no se anima (esa animación le cuesta a la tele en cada cambio).
+     */
+    var avatarVuela by mutableStateOf(false)
+
+    /**
      * Candidatas a Novedades, solas: lo más nuevo que agregó el proveedor (o Fito en el portal),
      * alternando película y serie para que ninguna se adueñe del carrusel. Se piden sus detalles
      * para saber si traen imagen horizontal; las que no, no entran.
