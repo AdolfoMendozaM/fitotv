@@ -1,5 +1,7 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
@@ -192,6 +194,16 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
                 Gap(h = 8.dp)
                 LazyColumn(
                     state = estadoGuia,
+                    // Al regresar a la lista (desde la vista previa o el menú), al canal donde estabas.
+                    modifier = Modifier
+                        .focusProperties {
+                            enter = {
+                                val i = channels.indexOfFirst { it.id == focusedCh.id }
+                                if (i >= 0 && estadoGuia.layoutInfo.visibleItemsInfo.any { it.index == i }) ahoraDe(focusedCh)
+                                else androidx.compose.ui.focus.FocusRequester.Default
+                            }
+                        }
+                        .focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
                 ) {

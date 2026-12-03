@@ -79,6 +79,22 @@ sleep 5; shot V08-tv
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
 sleep 3.5; shot V09-canal-controles
 key KEYCODE_DPAD_RIGHT; sleep 0.6; shot V10-canal-boton
+# La Guía desde el canal (botón Guía) y recorrerla: no se debe cerrar la app.
+adb logcat -c
+key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_CENTER; sleep 3; shot V10b-guia
+for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_DOWN; done
+for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
+for i in 1 2 3 4; do key KEYCODE_DPAD_UP; done
+for i in 1 2; do key KEYCODE_DPAD_LEFT; done
+sleep 1; shot V10c-guia-recorrida
+for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_UP; done
+sleep 0.6; shot V10d-guia-arriba
+key KEYCODE_DPAD_DOWN; sleep 1; shot V10e-guia-regresa
+key KEYCODE_DPAD_CENTER; sleep 3; key KEYCODE_DPAD_CENTER; sleep 3; shot V10f-guia-ok
+echo "--- ¿Se cerró la app en la Guía? ---"
+adb logcat -d -b crash 2>/dev/null | head -60
+adb logcat -d | grep -A45 "FATAL EXCEPTION" | head -60
+[ "$(adb shell "ps -A" | grep -c fitotv)" -gt 0 ] && echo "la app sigue abierta" || echo "LA APP SE CERRÓ"
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 3
 # Película con los controles nuevos
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done

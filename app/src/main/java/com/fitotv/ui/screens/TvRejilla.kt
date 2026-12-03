@@ -1,5 +1,6 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.animateScrollBy
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.key.Key
@@ -141,6 +142,9 @@ fun RejillaCanales(
     val ahoras = remember { HashMap<String, FocusRequester>() }
     fun ahoraDe(c: Channel) = ahoras.getOrPut(c.id) { FocusRequester() }
     val mover = rememberMoverEntreFilas(estado, canales.size) { j -> ahoraDe(canales[j]) }
+    // Al regresar a la rejilla desde arriba (Grupos, «Ver ahora», «Corregir guía»), el foco vuelve al
+    // canal donde estabas y no al que quede más cerca en pantalla.
+    var ultimo by remember(canales) { mutableStateOf<String?>(null) }
     val fin = inicio + SPAN_TV * 60_000L
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gap = 8.dp
@@ -169,6 +173,16 @@ fun RejillaCanales(
             Box(Modifier.height(8.dp))
             LazyColumn(
                 state = estado,
+                modifier = Modifier
+                    .focusProperties {
+                        enter = {
+                            val id = ultimo
+                            val i = canales.indexOfFirst { it.id == id }
+                            if (i >= 0 && estado.layoutInfo.visibleItemsInfo.any { it.index == i }) ahoras[id] ?: FocusRequester.Default
+                            else FocusRequester.Default
+                        }
+                    }
+                    .focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 contentPadding = PaddingValues(bottom = 40.dp),
             ) {
@@ -183,7 +197,7 @@ fun RejillaCanales(
                         propio = ahoraDe(ch),
                         modifier = Modifier.filaConFlechas(i, mover),
                         arriba = if (i == 0) gruposFr else null,
-                        onFoco = { onFoco(ch) },
+                        onFoco = { ultimo = ch.id; onFoco(ch) },
                         onVer = { onVer(ch) },
                     )
                 }
