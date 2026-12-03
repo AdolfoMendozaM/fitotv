@@ -1086,6 +1086,46 @@ object Frames {
             .crossfade(true)
             .build()
 
+    /**
+     * ¿Ya son los créditos? Una foto chiquita de lo que se ve: casi toda oscura y con poquito blanco
+     * (letras) = créditos. null si no se pudo tomar.
+     */
+    suspend fun pareceCreditos(view: PlayerView?): Boolean? {
+        val surface = view?.videoSurfaceView ?: return null
+        val w = 96
+        val h = 54
+        val bmp: android.graphics.Bitmap = try {
+            when (surface) {
+                is android.view.TextureView -> surface.getBitmap(w, h) ?: return null
+                is android.view.SurfaceView -> {
+                    if (android.os.Build.VERSION.SDK_INT < 24) return null
+                    if (surface.width <= 0 || surface.holder.surface?.isValid != true) return null
+                    val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                    val ok = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { cont ->
+                        android.view.PixelCopy.request(surface, b, { r -> if (cont.isActive) cont.resumeWith(Result.success(r == android.view.PixelCopy.SUCCESS)) }, Handler(android.os.Looper.getMainLooper()))
+                    }
+                    if (!ok) return null
+                    b
+                }
+                else -> return null
+            }
+        } catch (e: Exception) {
+            return null
+        }
+        val px = IntArray(w * h)
+        bmp.getPixels(px, 0, w, 0, 0, w, h)
+        var oscuros = 0
+        var claros = 0
+        for (p in px) {
+            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
+            val luz = (r * 299 + g * 587 + b * 114) / 1000
+            if (luz < 32) oscuros++ else if (luz > 165) claros++
+        }
+        val total = px.size.toFloat()
+        // Letras sobre negro: mucho oscuro, algo de blanco y casi nada en medio (no es una escena oscura).
+        return oscuros / total >= 0.80f && claros / total in 0.003f..0.16f
+    }
+
     fun capture(view: PlayerView?, ctx: Context, channelId: String) {
         val surface = view?.videoSurfaceView ?: return
         val w = 384

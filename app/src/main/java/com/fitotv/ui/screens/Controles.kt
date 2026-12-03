@@ -329,11 +329,11 @@ fun PanelEpisodios(vm: AppViewModel, episodios: List<Channel>, actual: String?, 
  * llegar a cero. OK lo pone ya; Atrás deja ver los créditos.
  */
 @Composable
-fun SiguienteEpisodio(siguiente: Channel, segundos: Int, fraccion: Float) {
+fun SiguienteEpisodio(siguiente: Channel, segundos: Int, fraccion: Float, elegido: Int = 0) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0.35f to Color(0x00060516), 1f to Color(0xF2060516))))
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 56.dp).width(420.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 56.dp).width(440.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(Modifier.fillMaxWidth().height(236.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(Fc.Menta, Color(0xFF2A1F70))))) {
@@ -343,24 +343,39 @@ fun SiguienteEpisodio(siguiente: Channel, segundos: Int, fraccion: Float) {
             T(siguiente.name, size = 30.sp, display = true, maxLines = 2)
             val sub = listOfNotNull(siguiente.season.takeIf { it > 0 }?.let { "Temporada $it" }, siguiente.episode.takeIf { it > 0 }?.let { "Episodio $it" }).joinToString(" · ")
             if (sub.isNotBlank()) T(sub, size = 14.sp, color = Fc.Muted2)
+            // ◀ ▶ eligen y OK usa. «Siguiente episodio» lleva la cuenta (se detiene sobre «Ver créditos»).
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val sig = elegido == 0
                 Row(
-                    Modifier.height(50.dp).clip(RoundedCornerShape(25.dp)).background(Claro).padding(start = 12.dp, end = 22.dp),
+                    Modifier
+                        .height(50.dp)
+                        .then(if (sig) Modifier.border(3.dp, Color.White, RoundedCornerShape(25.dp)) else Modifier)
+                        .clip(RoundedCornerShape(25.dp))
+                        .background(if (sig) Claro else Vidrio)
+                        .padding(start = 12.dp, end = 22.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             val w = 3.dp.toPx()
-                            drawCircle(Color(0x2E0B0A24), size.minDimension / 2 - w / 2, style = Stroke(w))
-                            drawArc(Fc.Azul, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+                            drawCircle(if (sig) Color(0x2E0B0A24) else Color(0x40FFFFFF), size.minDimension / 2 - w / 2, style = Stroke(w))
+                            drawArc(if (sig) Fc.Azul else Fc.Menta, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
                         }
-                        T(segundos.toString(), size = 12.sp, weight = FontWeight.Bold, color = Fc.Noche)
+                        T(segundos.toString(), size = 12.sp, weight = FontWeight.Bold, color = if (sig) Fc.Noche else Fc.Text)
                     }
-                    T("Ver ahora", size = 16.sp, weight = FontWeight.Bold, color = Fc.Noche)
+                    T("Siguiente episodio", size = 16.sp, weight = FontWeight.Bold, color = if (sig) Fc.Noche else Fc.Text)
                 }
-                Row(Modifier.height(50.dp).clip(RoundedCornerShape(25.dp)).background(Vidrio).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("Atrás: ver créditos", size = 16.sp, weight = FontWeight.SemiBold)
+                Row(
+                    Modifier
+                        .height(50.dp)
+                        .then(if (!sig) Modifier.border(3.dp, Color.White, RoundedCornerShape(25.dp)) else Modifier)
+                        .clip(RoundedCornerShape(25.dp))
+                        .background(if (!sig) Claro else Vidrio)
+                        .padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    T("Ver créditos", size = 16.sp, weight = FontWeight.SemiBold, color = if (!sig) Fc.Noche else Fc.Text)
                 }
             }
         }
