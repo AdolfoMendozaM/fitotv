@@ -22,12 +22,16 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -193,6 +197,16 @@ private fun FilaCanal(
     onFoco: () -> Unit,
     onVer: () -> Unit,
 ) {
+    // Si la guía llega mientras el foco está en esta fila, el bloque enfocado se cambia por los programas:
+    // el foco pasa al de ahora en vez de perderse (y que el menú se quede abierto).
+    val propio = remember { FocusRequester() }
+    var tenia by remember { mutableStateOf(false) }
+    // Al quitar el bloque enfocado, Compose avisa «perdió el foco»: se cuenta como suyo un momento más.
+    var perdio by remember { mutableStateOf(0L) }
+    val conFoco = progs.indexOfFirst { it.start <= now && it.stop > now }.takeIf { it >= 0 } ?: 0
+    LaunchedEffect(progs.size, conFoco) {
+        if (tenia || System.currentTimeMillis() - perdio < 1_500) runCatching { propio.requestFocus() }
+    }
     Row(Modifier.height(ALTO_FILA)) {
         Box(
             Modifier.width(COL_CANAL).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Fc.S1).padding(horizontal = 8.dp),
@@ -205,11 +219,11 @@ private fun FilaCanal(
             if (progs.isEmpty()) {
                 Bloque(
                     titulo = "Sin guía por ahora · En vivo", arriba = null, izq = 0.dp, ancho = linea, pasado = false,
-                    transcurrido = 0f, fr = primerFoco, extra = subir, onFoco = onFoco, onVer = onVer,
+                    transcurrido = 0f, fr = primerFoco, extra = subir.focusRequester(propio), onFoco = onFoco, onVer = onVer,
+                    alFoco = { tenia = it; if (!it) perdio = System.currentTimeMillis() },
                 )
             } else {
                 // El foco de entrada va a lo que pasa ahora; si en la ventana no hay nada en vivo, al primero.
-                val conFoco = progs.indexOfFirst { it.start <= now && it.stop > now }.takeIf { it >= 0 } ?: 0
                 progs.forEachIndexed { k, p ->
                     val l = x(p.start.coerceAtLeast(inicio))
                     val r = x(p.stop.coerceAtMost(fin))
@@ -222,7 +236,8 @@ private fun FilaCanal(
                         arriba = if (vivo) "${((p.stop - now) / 60_000L).coerceAtLeast(1)} MIN RESTANTES" else null,
                         izq = l, ancho = w, pasado = p.stop <= now, transcurrido = trans,
                         fr = if (k == conFoco) primerFoco else null,
-                        extra = subir, onFoco = onFoco, onVer = onVer,
+                        extra = if (k == conFoco) subir.focusRequester(propio) else subir, onFoco = onFoco, onVer = onVer,
+                        alFoco = { tenia = it; if (!it) perdio = System.currentTimeMillis() },
                     )
                 }
             }
@@ -243,10 +258,12 @@ private fun Bloque(
     extra: Modifier,
     onFoco: () -> Unit,
     onVer: () -> Unit,
+    alFoco: (Boolean) -> Unit = {},
 ) {
     FocusBox(
         onClick = onVer,
         onFocus = onFoco,
+        onFocusChange = alFoco,
         focusRequester = fr,
         modifier = Modifier.offset(x = izq).width(ancho).fillMaxHeight().then(extra),
         radius = 12.dp,
