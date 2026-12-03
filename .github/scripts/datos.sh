@@ -178,6 +178,11 @@ note "=== Datos del portal ==="
 estado "con el inicio abierto"
 shot D-00-inicio
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 3; shot D-00b-inicio-filas
+# Al menú lateral y de regreso: el foco y la pantalla deben quedar donde estaban.
+key KEYCODE_DPAD_RIGHT; sleep 1.5; shot D-00c-antes-del-menu
+key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; sleep 2; shot D-00d-menu
+key KEYCODE_DPAD_RIGHT; sleep 3; shot D-00e-regreso-del-menu
+key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; sleep 2; key KEYCODE_DPAD_RIGHT; sleep 3; shot D-00f-regreso-del-menu-2
 key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP; sleep 1
 menu 4; sleep 8; shot D-01-peliculas
 key KEYCODE_DPAD_RIGHT; sleep 4; shot D-01b-portada-abierta
