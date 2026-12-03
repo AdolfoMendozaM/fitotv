@@ -164,7 +164,11 @@ fun rememberEntryFocus(vm: AppViewModel, screenKey: String, key: Any? = Unit): E
                 delay(60)
             }
         }
-        runCatching { ef.first.requestFocus() }
+        // Lo primero también puede tardar un poco en aparecer (la rejilla de TV se arma después de medirse).
+        repeat(10) {
+            if (runCatching { ef.first.requestFocus() }.isSuccess) return@LaunchedEffect
+            delay(60)
+        }
     }
     return ef
 }

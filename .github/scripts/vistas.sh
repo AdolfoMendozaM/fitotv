@@ -5,7 +5,8 @@ OUT=recorrido; mkdir -p "$OUT"
 PKG=com.fitotv.app.dev
 APK=app/build/outputs/apk/github/debug/app-github-debug.apk
 # Fotos horizontales y portadas de prueba (para ver Novedades con su imagen)
-export FALSO_MEDIA=/tmp/vistas-media FALSO_EVENTOS=1; mkdir -p "$FALSO_MEDIA"
+# Van junto a los videos de prueba (misma carpeta que usa el servidor falso).
+export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1; mkdir -p "$FALSO_MEDIA"
 colores=("0x2ee6d6:0x2a1f70" "0xff4fa3:0x16143f" "0xffb347:0x3a0f2e" "0x7c5cff:0x0b0a24")
 for i in 0 1 2 3; do
   a=${colores[$i]%%:*}; b=${colores[$i]##*:}

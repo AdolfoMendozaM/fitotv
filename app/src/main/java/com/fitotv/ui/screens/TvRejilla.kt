@@ -208,8 +208,9 @@ private fun FilaCanal(
                     transcurrido = 0f, fr = primerFoco, extra = subir, onFoco = onFoco, onVer = onVer,
                 )
             } else {
-                var primero = true
-                progs.forEach { p ->
+                // El foco de entrada va a lo que pasa ahora; si en la ventana no hay nada en vivo, al primero.
+                val conFoco = progs.indexOfFirst { it.start <= now && it.stop > now }.takeIf { it >= 0 } ?: 0
+                progs.forEachIndexed { k, p ->
                     val l = x(p.start.coerceAtLeast(inicio))
                     val r = x(p.stop.coerceAtMost(fin))
                     val w = (r - l - 6.dp).coerceAtLeast(24.dp)
@@ -220,10 +221,9 @@ private fun FilaCanal(
                         titulo = p.title,
                         arriba = if (vivo) "${((p.stop - now) / 60_000L).coerceAtLeast(1)} MIN RESTANTES" else null,
                         izq = l, ancho = w, pasado = p.stop <= now, transcurrido = trans,
-                        fr = if (vivo && primero) primerFoco else null,
+                        fr = if (k == conFoco) primerFoco else null,
                         extra = subir, onFoco = onFoco, onVer = onVer,
                     )
-                    if (vivo) primero = false
                 }
             }
             Box(Modifier.offset(x = x(now) - 1.dp).width(2.dp).fillMaxHeight().background(ROJO))
