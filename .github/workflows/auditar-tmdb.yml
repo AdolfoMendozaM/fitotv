@@ -12,6 +12,9 @@ on:
         description: Volver a buscar los que quedaron con otra película y limpiar tráilers o calificaciones de otro título
         type: boolean
         default: false
+      volver_a_buscar:
+        description: Claves exactas que se buscan otra vez (tipo:título:año), separadas por coma (opcional)
+        default: ""
 
 jobs:
   auditar:
@@ -31,10 +34,15 @@ jobs:
         env:
           TITULOS: ${{ inputs.titulos }}
           REPARAR: ${{ inputs.reparar }}
+          OTRA_VEZ: ${{ inputs.volver_a_buscar }}
         run: |
           npm install --no-audit --no-fund --loglevel=error >/dev/null
           id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          if [ -n "$OTRA_VEZ" ]; then
+            node -e 'const c=process.env.OTRA_VEZ.split(",").map(x=>x.trim()).filter(x=>/^(peli|serie):[a-z0-9ñ ]+:(\d{4})?$/.test(x));require("fs").writeFileSync("/tmp/otra.sql",c.map(x=>`DELETE FROM tmdb_fondos WHERE clave = '"'"'${x}'"'"';`).join("\n")+"\n");console.log("Se buscan otra vez:",c.length)'
+            [ -s /tmp/otra.sql ] && npx wrangler d1 execute fitotv --remote --file /tmp/otra.sql >/dev/null 2>&1 && echo "listo"
+          fi
           npx wrangler d1 execute fitotv --remote --json --command "SELECT clave, tmdb_id, logo, poster_limpio, trailer, trailer_es, imdb_id FROM tmdb_fondos WHERE tmdb_id IS NOT NULL" > /tmp/filas.json 2>/dev/null
           if [ "$REPARAR" = "true" ]; then SQL=/tmp/reparar.sql; else SQL=""; fi
           node ../.github/scripts/auditar_tmdb.mjs /tmp/filas.json "$TITULOS" $SQL

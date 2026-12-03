@@ -120,16 +120,19 @@ async function buscar(env, tipo, t, anio, extra = { n: 0 }, corto = "") {
   });
   if (!res.ok) return null;                       // falla de TMDB: no se guarda, se vuelve a intentar
   const j = await res.json().catch(() => ({}));
-  // El primero que TMDB pone (el más visto) de los que sí son; series con el mismo nombre exacto y sin
-  // año (remakes como «Mujeres asesinas» 2005, 2008 y 2022): la más reciente.
+  // Primero los que se llaman igual (o con las mismas palabras) y luego los parecidos; en cada grupo, el
+  // primero que pone TMDB (el más visto): «Pecados» es la película «Pecados» aunque «Se7en: Los siete
+  // pecados capitales» sea más vista. Series con el mismo nombre exacto y sin año (remakes como «Mujeres
+  // asesinas» 2005, 2008 y 2022): la más reciente.
   const elegir = (lista) => {
     vistos.push(...(lista || []));
-    const ok = (lista || []).filter((x) => nivel(t, x, anio, tipo) >= 0);
+    const ok = (lista || []).map((x) => ({ x, n: nivel(t, x, anio, tipo) })).filter((o) => o.n >= 0);
+    const iguales = ok.filter((o) => o.n <= 1).map((o) => o.x);
     if (tipo === "serie" && !anio) {
-      const exactos = ok.filter((x) => nivel(t, x, anio, tipo) === 0);
+      const exactos = ok.filter((o) => o.n === 0).map((o) => o.x);
       if (exactos.length > 1) return [...exactos].sort((a, b) => String(b.first_air_date || "").localeCompare(String(a.first_air_date || "")))[0];
     }
-    return ok[0];
+    return iguales[0] || ok[0]?.x;
   };
   let r = elegir(j.results);
   // Con el año a veces no sale (el proveedor pone el de su estreno aquí): otra vez sin el año.
