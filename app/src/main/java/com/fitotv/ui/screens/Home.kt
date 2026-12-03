@@ -203,10 +203,12 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     // pasar por debajo de ellas). Las filas de portadas llegan hasta la orilla; lo demás lleva su margen.
     Column(Modifier.fillMaxSize()) {
     Box(Modifier.padding(start = 56.dp, end = 56.dp, top = 30.dp, bottom = 6.dp).cascada(0.1f)) { TopBar(vm, list, now) }
+    val cf = rememberColumnaFocus()
     LazyColumn(
         Modifier
             .weight(1f)
             .fillMaxWidth()
+            .columnaEntry(cf)
             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
@@ -218,7 +220,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         contentPadding = PaddingValues(top = 24.dp, bottom = 56.dp),
         verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
-        if (novedades.isNotEmpty()) item(key = "novedades") {
+        if (novedades.isNotEmpty()) fila(cf, "novedades") {
             Box(
                 Modifier
                     .padding(start = 56.dp, end = 0.dp)
@@ -236,7 +238,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 )
             }
         }
-        if (eventosFila.isNotEmpty()) item(key = "eventos") {
+        if (eventosFila.isNotEmpty()) fila(cf, "eventos") {
             val rf = rememberRowFocus()
             Box(Modifier.cascada(0.25f)) {
                 PosterLine("En vivo y más tarde", rf, gap = 20.dp) {
@@ -246,7 +248,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 }
             }
         }
-        item(key = "recientes") {
+        fila(cf, "recientes") {
             if (liveRecents.isEmpty()) {
                 Column(Modifier.padding(horizontal = 56.dp).cascada(0.3f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     T("Viste hace poco", size = 24.sp, display = true)
@@ -270,7 +272,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             }
         }
         if (vodRecents.isNotEmpty()) {
-            item(key = "sigue") {
+            fila(cf, "sigue") {
                 val rf = rememberRowFocus()
                 PosterLine("Sigue viendo", rf, gap = 18.dp) {
                     itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
@@ -284,7 +286,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             }
         }
         if (miLista.isNotEmpty()) {
-            item(key = "milista") {
+            fila(cf, "milista") {
                 val rf = rememberRowFocus()
                 val note = if (miLista.size == 1) "1 título guardado" else "${miLista.size} títulos guardados"
                 PosterLine("Mi lista", rf, note = note) {
@@ -305,7 +307,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             }
         }
         if (newMovies.isNotEmpty()) {
-            item(key = "pelis") {
+            fila(cf, "pelis") {
                 val rf = rememberRowFocus()
                 PosterLine("Películas recién añadidas", rf) {
                     itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { i, ch ->
@@ -325,7 +327,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             }
         }
         if (newShows.isNotEmpty()) {
-            item(key = "series") {
+            fila(cf, "series") {
                 val rf = rememberRowFocus()
                 PosterLine("Series recién añadidas", rf) {
                     itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { i, ch ->

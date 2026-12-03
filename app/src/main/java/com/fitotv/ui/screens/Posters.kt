@@ -132,6 +132,52 @@ fun PinnedRow(state: androidx.compose.foundation.lazy.LazyListState, content: @C
     }
 }
 
+/**
+ * La columna de filas (Inicio, Películas, Series) recuerda en qué fila estabas: al regresar del menú lateral
+ * con ▶ (o al pedirle el foco a la columna), vuelves a esa fila y a la portada donde ibas. Sin esto el foco
+ * caía en la fila que quedaba enfrente del menú, a veces la de arriba.
+ */
+class ColumnaFocus {
+    var ultima: Any? = null
+    private val reqs = HashMap<Any, FocusRequester>()
+    val vistas = HashSet<Any>()
+    fun of(k: Any): FocusRequester = reqs.getOrPut(k) { FocusRequester() }
+    fun entry(): FocusRequester = ultima?.takeIf { it in vistas }?.let { of(it) } ?: FocusRequester.Default
+}
+
+@Composable
+fun rememberColumnaFocus(): ColumnaFocus = remember { ColumnaFocus() }
+
+/** Va en la columna (el LazyColumn): al entrar desde el menú lateral, a la fila de antes. Desde arriba, como siempre. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun Modifier.columnaEntry(cf: ColumnaFocus): Modifier = this
+    .focusProperties {
+        enter = { dir ->
+            if (dir == androidx.compose.ui.focus.FocusDirection.Right || dir == androidx.compose.ui.focus.FocusDirection.Enter) cf.entry()
+            else FocusRequester.Default
+        }
+    }
+    .focusGroup()
+
+@Composable
+private fun FilaDeColumna(cf: ColumnaFocus, key: Any, content: @Composable () -> Unit) {
+    DisposableEffect(cf, key) {
+        cf.vistas.add(key)
+        onDispose { cf.vistas.remove(key) }
+    }
+    Box(Modifier.focusRequester(cf.of(key)).onFocusChanged { if (it.hasFocus) cf.ultima = key }) { content() }
+}
+
+/** Una fila de la columna que se recuerda (ver [ColumnaFocus]). */
+fun androidx.compose.foundation.lazy.LazyListScope.fila(cf: ColumnaFocus, key: Any, content: @Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit) =
+    item(key = key) { FilaDeColumna(cf, key) { content(this@item) } }
+
+/** Varias filas de la columna que se recuerdan (ver [ColumnaFocus]). */
+fun <T : Any> androidx.compose.foundation.lazy.LazyListScope.filas(
+    cf: ColumnaFocus, lista: List<T>, key: (T) -> Any,
+    content: @Composable androidx.compose.foundation.lazy.LazyItemScope.(T) -> Unit,
+) = items(lista.size, key = { key(lista[it]) }) { i -> FilaDeColumna(cf, key(lista[i])) { content(this@items, lista[i]) } }
+
 /** Va en la fila (el LazyRow): al entrar, a la portada que dice [RowFocus]. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun Modifier.rowEntry(rf: RowFocus): Modifier = this

@@ -346,7 +346,9 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
             Gap(h = 10.dp)
             val selected = cat
             if (selected == null) {
+                val cf = rememberColumnaFocus()
                 LazyColumn(
+                    modifier = Modifier.columnaEntry(cf),
                     verticalArrangement = Arrangement.spacedBy(26.dp),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 48.dp),
                 ) {
@@ -354,7 +356,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                     fun isFirst(): Boolean = if (!firstUsed) { firstUsed = true; true } else false
                     if (continueItems.isNotEmpty()) {
                         val first = isFirst()
-                        item(key = "continua") {
+                        fila(cf, "continua") {
                             val rf = rememberRowFocus()
                             PosterRow("Sigue viendo", null, rf) {
                                 itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
@@ -368,7 +370,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                     }
                     val newest = all.take(24)
                     val firstNew = isFirst()
-                    item(key = "nuevo") {
+                    fila(cf, "nuevo") {
                         val rf = rememberRowFocus()
                         PosterRow("Lo más nuevo", null, rf) {
                             itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
@@ -376,7 +378,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                             }
                         }
                     }
-                    items(cats, key = { "row:$it" }) { c ->
+                    filas(cf, cats, key = { "row:$it" }) { c ->
                         val inCat = catalog.byCat[c].orEmpty()
                         val rf = rememberRowFocus()
                         PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos", rf) {
