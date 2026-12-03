@@ -13,6 +13,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       OMDB_LLAVE: ${{ secrets.OMDB_LLAVE }}
+      TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +40,18 @@ jobs:
           q "SELECT clave, tmdb_id, fondo != '', length(sinopsis), calificado IS NOT NULL, rt FROM tmdb_fondos ORDER BY buscado DESC LIMIT 15"
           echo "== Cuándo se buscaron o calificaron (hora de México | buscados | calificados), últimos 3 días"
           q "SELECT h, SUM(b), SUM(c) FROM (SELECT strftime('%m-%d %H:00', buscado/1000, 'unixepoch', '-6 hours') h, 1 b, 0 c FROM tmdb_fondos WHERE buscado > (strftime('%s','now')-259200)*1000 UNION ALL SELECT strftime('%m-%d %H:00', calificado/1000, 'unixepoch', '-6 hours'), 0, 1 FROM tmdb_fondos WHERE calificado > (strftime('%s','now')-259200)*1000) GROUP BY h ORDER BY h"
+          echo "== Los no encontrados, buscados otra vez con la búsqueda de ahora (sin guardar nada)"
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT clave FROM tmdb_fondos WHERE tmdb_id IS NULL LIMIT 30" > /tmp/nf.json 2>/dev/null || echo "[]" > /tmp/nf.json
+          node --input-type=module -e '
+            import fs from "fs";
+            const { fondosTmdb } = await import(process.cwd() + "/src/tmdb.js");
+            const filas = (JSON.parse(fs.readFileSync("/tmp/nf.json", "utf8"))[0]?.results) || [];
+            const DB = { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }) }) }), batch: async () => {} };
+            for (const { clave } of filas) {
+              const [tipo, t, anio] = clave.split(":");
+              const r = await fondosTmdb({ TMDB_TOKEN: process.env.TMDB_TOKEN, DB }, [{ id: "x", nombre: t, tipo, anio }]).catch((e) => ({ error: e.message }));
+              console.log(clave, "→", r.fondos?.x ? "con foto" : "sin foto", "·", (r.datos?.x?.sinopsis || r.error || "sin descripción").slice(0, 70));
+            }' 2>&1 | grep -v "^fondos pedidos"
           echo "== No encontrados en TMDB (hasta 80)"
           q "SELECT clave FROM tmdb_fondos WHERE tmdb_id IS NULL ORDER BY buscado DESC LIMIT 80"
           echo "== ¿La llave de OMDb contesta? (solo el código y si dice error, con una película conocida)"
