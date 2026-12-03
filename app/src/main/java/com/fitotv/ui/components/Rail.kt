@@ -2,6 +2,7 @@ package com.fitotv.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.setValue
@@ -87,8 +88,11 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     }
     // El menú se abre cuando el control entra en él (como en Disney+): encima de la pantalla, sin moverla.
     var abierto by remember { mutableStateOf(false) }
+    // Si el foco cayó en el menú sin que lo pidieras (al entrar a Inicio mientras carga, por ejemplo), se
+    // queda cerrado: solo se abre con ◀ / Atrás o en cuanto aprietas algo estando en él.
+    var mostrar by remember { mutableStateOf(false) }
     val apertura = androidx.compose.animation.core.animateFloatAsState(
-        if (abierto) 1f else 0f,
+        if (abierto && mostrar) 1f else 0f,
         androidx.compose.animation.core.tween(if (motion) 240 else 0, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "menu",
     )
@@ -97,7 +101,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     val caja = remember { androidx.compose.animation.core.Animatable(items.indexOfFirst { it.tab == tab }.coerceAtLeast(0).toFloat()) }
     androidx.compose.runtime.LaunchedEffect(enfocado) {
         if (enfocado >= 0) {
-            if (motion && abierto) caja.animateTo(enfocado.toFloat(), androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            if (motion && abierto && mostrar) caja.animateTo(enfocado.toFloat(), androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing))
             else caja.snapTo(enfocado.toFloat())
         }
     }
@@ -166,8 +170,16 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                         val hace = android.os.SystemClock.uptimeMillis() - vm.ultimaTecla
                         val pedido = hace < 900 && vm.ultimaTeclaCodigo in TECLAS_MENU
                         if (!pedido) sinPedir++
+                        mostrar = pedido
                     }
+                    if (!it.hasFocus) mostrar = false
                     abierto = it.hasFocus
+                }
+                .onPreviewKeyEvent {
+                    // Ya estás usando el menú: se abre.
+                    if (abierto && !mostrar && it.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
+                        it.nativeKeyEvent.keyCode != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) mostrar = true
+                    false
                 }
                 .focusProperties {
                     enter = { current }
