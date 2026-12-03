@@ -58,10 +58,16 @@ const comoSale = (r) => ({
   en_fila: !!r.en_fila, en_novedades: !!r.en_novedades, imagen_fila: r.imagen_fila, imagen_novedades: r.imagen_novedades,
 });
 
-/** Lo que piden las teles: los que no han terminado y empiezan en los próximos 7 días. */
+/** Los que piden las teles: los que no han terminado y empiezan en los próximos 7 días. */
 export async function eventosParaTele(env, now = Date.now()) {
   const rows = (await env.DB.prepare("SELECT * FROM eventos WHERE fin > ? AND inicio < ? ORDER BY inicio LIMIT 60").bind(now, now + 7 * DIA).all()).results;
   return rows.map(comoSale);
+}
+
+/** ¿Las teles también muestran los eventos que encuentran solas en la guía (con el logo del canal)? Apagado de entrada. */
+export async function eventosAutomaticos(env) {
+  const r = await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'eventos_auto'").first();
+  return r?.valor === "1";
 }
 
 /** Los que terminaron hace más de 2 días se borran solos, con sus imágenes. */
@@ -89,8 +95,14 @@ export async function eventosApi(req, env, url, now, h) {
     const canales = [...new Set([...propios, ...vistos, ...CONOCIDOS].map((s) => linea(s, 80)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
     return json({
       eventos: eventos.map((r) => ({ ...comoSale(r), img_fila: imgs[`${r.id}:fila`] || null, img_novedades: imgs[`${r.id}:novedades`] || null })),
-      canales, tipos: TIPOS_EVENTO, ahora: now,
+      canales, tipos: TIPOS_EVENTO, ahora: now, automaticos: await eventosAutomaticos(env),
     });
+  }
+
+  if (p === "/admin/api/eventos/automaticos" && m === "PATCH") {
+    const b = await body(req);
+    await env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES ('eventos_auto', ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor").bind(b.activo ? "1" : "0").run();
+    return json({ ok: true });
   }
 
   if (p === "/admin/api/eventos" && m === "POST") {

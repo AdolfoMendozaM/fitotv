@@ -728,13 +728,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Los que agregó Fito en el portal: se piden cada 10 minutos (solo con cuenta del portal).
             if (com.fitotv.BuildConfig.LANZAMIENTO && account.cached != null && eventosFitoDe != bloque) {
                 eventosFitoDe = bloque
-                runCatching { withContext(Dispatchers.IO) { account.eventos() } }.onSuccess { eventosFito = it }
+                runCatching { withContext(Dispatchers.IO) { account.eventos() } }.onSuccess { eventosFito = it.eventos; eventosAuto = it.automaticos }
             }
             val fito = eventosFito
             val ahora = System.currentTimeMillis()
+            // Los que la app encuentra sola en la guía (sin foto) solo si Fito los prende en el portal.
+            val auto = eventosAuto
             eventos = withContext(Dispatchers.Default) {
                 com.fitotv.data.DetectorEventos.combinar(
-                    com.fitotv.data.DetectorEventos.buscar(canales, e, ahora),
+                    if (auto) com.fitotv.data.DetectorEventos.buscar(canales, e, ahora) else emptyList(),
                     com.fitotv.data.DetectorEventos.deFito(fito, canales, ahora),
                     ahora,
                 )
@@ -742,6 +744,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     private var eventosFito: List<com.fitotv.data.EventoPortal> = emptyList()
+    private var eventosAuto = false
     private var eventosFitoDe = -1L
 
     /**

@@ -29,16 +29,25 @@ data class Evento(
  * conciertos y galas. Se descartan noticieros, resúmenes, previas y repeticiones.
  */
 object DetectorEventos {
+    // Palabras que por sí solas ya dicen «evento».
     private val si = Regex(
-        "(^| )(vs|contra|final|semifinal|cuartos de final|clasico|liga mx|liga bbva|champions|premier league|laliga|la liga|serie a|bundesliga|" +
-            "nfl|super bowl|nba|mlb|serie mundial|formula 1|f1|gran premio|box|boxeo|pelea|ufc|wwe|seleccion mexicana|seleccion nacional|mundial|" +
-            "copa del mundo|copa oro|libertadores|concachampions|concierto|gala|premios|teleton|ceremonia)( |$)"
+        "(^| )(vs|clasico|liga mx|liga bbva|champions|premier league|laliga|la liga|bundesliga|" +
+            "nfl|super bowl|nba|mlb|serie mundial|formula 1|f1|gran premio|boxeo|ufc|wwe|seleccion mexicana|seleccion nacional|" +
+            "copa del mundo|copa oro|libertadores|concachampions|concierto|premios|teleton)( |$)"
     )
-    private val no = Regex("(^| )(noticias|noticiero|resumen|resumenes|repeticion|highlights|previa|post partido|postpartido|analisis|programa|magazine|informativo)( |$)")
+    // Palabras que solo cuentan con otra de deporte al lado («Enfoque Final» o «Desafío: The Box» no son eventos).
+    private val debil = Regex("\\b(final|semifinal|cuartos de final|mundial|box|pelea|gala|ceremonia)\\b")
+    private val contexto = Regex("(^| )(vs|liga|copa|partido|futbol|torneo|campeonato|titulo|estelar|funcion|en vivo|seleccion|jornada|round)( |$)")
+    private val no = Regex("(^| )(noticias|noticiero|resumen|resumenes|repeticion|highlights|previa|post partido|postpartido|analisis|programa|magazine|informativo|enfoque|reality)( |$)")
 
     fun esEvento(titulo: String): Boolean {
         val t = Conocidos.limpiar(titulo)
-        return si.containsMatchIn(t) && !no.containsMatchIn(t)
+        if (no.containsMatchIn(t)) return false
+        if (si.containsMatchIn(t)) return true
+        // «Final: …», «Box: …» o «Gala …» al principio, dos de estas juntas («La final del mundial») o con contexto de deporte.
+        val debiles = debil.findAll(t).toList()
+        if (debiles.isEmpty()) return false
+        return contexto.containsMatchIn(t) || debiles.first().range.first == 0 || debiles.map { it.value }.toSet().size >= 2
     }
 
     /**

@@ -217,8 +217,8 @@ class Account(context: Context) {
     }
 
     /** Eventos que Fito agregó en el portal (los de la guía los busca la tele sola). */
-    suspend fun eventos(): List<EventoPortal> =
-        json.decodeFromString(EventosPortal.serializer(), call("GET", "/api/eventos")).eventos
+    suspend fun eventos(): EventosPortal =
+        json.decodeFromString(EventosPortal.serializer(), call("GET", "/api/eventos"))
 
     /** Fotos horizontales de TMDB (las busca el portal con su llave): ((id, nombre, tipo), año) → id a foto. */
     suspend fun fondos(titulos: List<Pair<Triple<String, String, String>, String>>): Map<String, String> {
@@ -352,7 +352,7 @@ data class EventoPortal(
 )
 
 @Serializable
-data class EventosPortal(val eventos: List<EventoPortal> = emptyList())
+data class EventosPortal(val eventos: List<EventoPortal> = emptyList(), val automaticos: Boolean = false)
 
 @Serializable
 data class Fondos(val fondos: Map<String, String> = emptyMap())

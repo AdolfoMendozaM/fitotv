@@ -8,7 +8,7 @@ import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./v
 import { senalTele } from "./senal.js";
 import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
-import { eventosApi, eventosParaTele, limpiarEventos } from "./eventos.js";
+import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb } from "./tmdb.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
@@ -464,7 +464,7 @@ async function api(req, env, url, ip) {
   // Eventos que agregó Fito (los de la guía los busca cada tele sola).
   if (p === "/api/eventos" && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
-    return json({ eventos: await eventosParaTele(env, now), ahora: now }, 200, { "cache-control": "no-store" });
+    return json({ eventos: await eventosParaTele(env, now), automaticos: await eventosAutomaticos(env), ahora: now }, 200, { "cache-control": "no-store" });
   }
   const ms = p.match(/^\/api\/catalogo\/serie\/([\w-]{8,64})$/);
   if (ms && m === "GET") {

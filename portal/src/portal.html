@@ -1203,12 +1203,22 @@ async function vistaEventos() {
       <span class="chips">${e.en_fila ? `<span class="pill azul">① Fila de Inicio</span>` : ""}${e.en_novedades ? `<span class="pill azul">② Novedades</span>` : ""}</span>
       <span class="pill ${cuandoEvento(e, ahora) === "En vivo" ? "mal" : e.fin <= ahora ? "off" : "ok"}">${esc(cuandoEvento(e, ahora))}</span></a>`;
   armazon("eventos", `<div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h1>Eventos</h1>
-      <div class="sub">Los partidos, peleas, carreras y conciertos que vienen en la guía salen solos en las teles, sin que hagas nada. Aquí agregas los tuyos: con tu propia imagen, en grande en Novedades o los que la guía no trae.</div></div>
+      <div class="sub">Los partidos, peleas, carreras y conciertos que quieres anunciar en Inicio, cada uno con su imagen: en la fila «En vivo y más tarde», en grande en Novedades o en los dos.</div></div>
       <a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>
+    <label class="card" style="flex-direction:row;align-items:center;gap:14px;cursor:pointer"><span style="flex:1;min-width:220px"><b>También los de la guía</b>
+      <small style="display:block;color:var(--gris2);font-size:13px;margin-top:2px;line-height:1.45">Partidos, peleas y conciertos que la app encuentra sola en la guía de tus canales. Como la guía no trae foto, su tarjeta lleva el nombre del canal. Salen en la fila y, si queda lugar, en Novedades.</small></span>
+      <span class="switch"><input type="checkbox" id="evAuto" ${d.automaticos ? "checked" : ""} aria-label="También los de la guía"><span></span></span></label>
     ${enNov.length > 2 ? `<div class="aviso amarillo"><span style="flex-shrink:0;display:flex">${ico("info", 18)}</span><span>Tienes ${enNov.length} eventos marcados para Novedades y caben 2 a la vez: salen los 2 que empiezan primero y los demás entran cuando esos terminan.</span></div>` : ""}
     ${proximos.length ? `<div class="ev-lista">${proximos.map(renglon).join("")}</div>`
-      : `<div class="card" style="align-items:center;text-align:center;gap:10px;padding:34px"><b style="font-size:17px">No has agregado eventos</b><span class="sub" style="margin:0;max-width:520px">No hace falta para que salgan los de la guía. Agrega uno cuando quieras ponerle tu imagen, subirlo a Novedades o anunciar algo que la guía no trae.</span><a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>`}
+      : `<div class="card" style="align-items:center;text-align:center;gap:10px;padding:34px"><b style="font-size:17px">No has agregado eventos</b><span class="sub" style="margin:0;max-width:520px">Agrega el primero: el nombre, la hora, el canal y su imagen. Sale en las teles en cuanto lo guardes.</span><a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>`}
     ${pasados.length ? `<span class="tcampo" style="margin-top:6px">Ya pasaron · se borran solos a los 2 días</span><div class="ev-lista">${pasados.map(renglon).join("")}</div>` : ""}`);
+  armarInterruptorEventos();
+}
+
+function armarInterruptorEventos() {
+  const c = $("#evAuto");
+  if (c) c.onchange = () => pedir("/admin/api/eventos/automaticos", "PATCH", { activo: c.checked })
+    .then(() => toast(c.checked ? "Ahora también salen los de la guía" : "Solo salen los tuyos"), (e) => { c.checked = !c.checked; toast(e.message); });
 }
 
 async function vistaEvento(id) {
@@ -1234,8 +1244,8 @@ async function vistaEvento(id) {
           <datalist id="evCanales">${d.canales.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
         </div>
         <div class="card" style="gap:14px"><span class="t">¿Dónde sale y con qué imagen?</span>
-          ${caja("①", "en_fila", "En la fila «En vivo y más tarde»", "Las tarjetas de Inicio con la agenda completa, junto a los eventos que la app encuentra sola en la guía.", "campoFila", "<b>16:9 · 1920 × 1080</b> (mínimo 1280 × 720). Se ve completa, sin recortes. Si no subes una, se arma con el nombre del canal.")}
-          ${caja("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba de Inicio. Caben 2 eventos a la vez; van antes que los que encuentra la app.", "campoNov", "<b>Alargada · 3200 × 900</b> (mínimo 1600 × 450). Opcional: si no la subes, se usa la de ① completa, a la derecha, sin recortarla.")}
+          ${caja("①", "en_fila", "En la fila «En vivo y más tarde»", "Las tarjetas de Inicio con la agenda de eventos, en vivo primero y luego por hora.", "campoFila", "<b>16:9 · 1920 × 1080</b> (mínimo 1280 × 720). Se ve completa, sin recortes. Si no subes una, se arma con el nombre del canal.")}
+          ${caja("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba de Inicio, junto a las pelis y series nuevas. Caben 2 eventos a la vez.", "campoNov", "<b>Alargada · 3200 × 900</b> (mínimo 1600 × 450). Opcional: si no la subes, se usa la de ① completa, a la derecha, sin recortarla.")}
         </div>
       </div>
       <div class="col">
@@ -1272,7 +1282,7 @@ async function vistaEvento(id) {
   };
   f.addEventListener("input", (ev) => { if (ev.target.closest("#campoFila,#campoNov")) return; if (ev.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Agregar evento"; pintar(); });
   f.addEventListener("change", pintar);
-  if (!nuevo) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(x.titulo)}?</h2><p class="sub" style="margin:0">Deja de salir en las teles y se borra con sus imágenes. Si la guía también lo trae, la app lo sigue mostrando solo, con el logo del canal.</p>
+  if (!nuevo) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(x.titulo)}?</h2><p class="sub" style="margin:0">Deja de salir en las teles y se borra con sus imágenes.</p>
     <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v, cerrar) => {
     v.querySelector("[data-no]").onclick = cerrar;
     v.querySelector("[data-si]").onclick = () => pedir(`/admin/api/eventos/${id}`, "DELETE").then(() => { cerrar(); toast(`${x.titulo} se eliminó`); location.hash = "#/eventos"; }, (er) => toast(er.message));
