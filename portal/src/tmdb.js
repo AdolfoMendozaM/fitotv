@@ -66,7 +66,7 @@ function parecido(a, b) {
   return 1 - prev[n] / Math.max(m, n);
 }
 
-async function buscar(env, tipo, t, anio) {
+async function buscar(env, tipo, t, anio, extra = { n: 0 }) {
   const ruta = tipo === "serie" ? "tv" : "movie";
   const q = new URLSearchParams({ query: t, language: "es-MX", include_adult: "false" });
   if (anio) q.set(tipo === "serie" ? "first_air_date_year" : "year", anio);
@@ -84,9 +84,14 @@ async function buscar(env, tipo, t, anio) {
     }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
     r = (otra.results || []).find((x) => coincide(t, x, anio));
   }
-  // Tampoco: otras formas de escribirlo (sin año), comparando siempre con el nombre que trae el proveedor.
-  for (const v of r ? [] : variantes(t)) {
-    const q2 = new URLSearchParams({ query: v, language: "es-MX", include_adult: "false" });
+  // Tampoco: con el nombre de España («Entre fantasmas» es «Ghost Whisperer» en México) y otras formas de
+  // escribirlo (sin año), comparando siempre con el nombre que trae el proveedor. Hay un tope de búsquedas
+  // de más por pedido para no pasar las 50 consultas que permite el plan gratis.
+  const intentos = [[t, "es-ES"], ...variantes(t).map((v) => [v, "es-MX"])];
+  for (const [v, idioma] of r ? [] : intentos) {
+    if (extra.n <= 0) break;
+    extra.n--;
+    const q2 = new URLSearchParams({ query: v, language: idioma, include_adult: "false" });
     const otra = await fetch(`https://api.themoviedb.org/3/search/${ruta}?${q2}`, {
       headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
     }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
@@ -199,12 +204,13 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     trabajo.push({ c, g, buscar_ });
   }
   const busquedas = trabajo.length;
+  const extra = { n: 12 };   // búsquedas de más (otras formas de escribir) para todo el pedido
   const listos = await Promise.all(trabajo.map(async ({ c, g, buscar_ }) => {
     const [tipo, t, anio] = c.split(":");
     const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null }) };
     if (buscar_) {
       const porNumero = tmdbDe.has(c) ? await porId(env, tipo, tmdbDe.get(c)).catch(() => null) : null;
-      const b = porNumero || await buscar(env, tipo, t, anio).catch(() => null);
+      const b = porNumero || await buscar(env, tipo, t, anio, extra).catch(() => null);
       if (!b) return null;                           // falla de TMDB: se vuelve a intentar la próxima vez
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
