@@ -58,10 +58,11 @@ const ponerGeneros = (env, tituloId, ids) => [
 
 // ---------------------------------------------------------------- validar
 
-// Etiqueta en la portada («Recién agregado» o, en series, «Nuevo episodio») y su calidad. La etiqueta se
+// Etiqueta en la portada («Recién agregada» o «Estreno»; en series también «Nueva serie», «Nueva temporada» y
+// «Nuevo episodio») y su calidad. La etiqueta se
 // quita sola a las 2 semanas de ponerse; las teles reciben hasta cuándo dura (no depende de que cambie el catálogo).
 const ETIQUETA_MS = 14 * 86400e3;
-const ETIQUETAS = { pelicula: ["nuevo"], serie: ["nuevo", "episodio"] };
+const ETIQUETAS = { pelicula: ["nuevo", "estreno"], serie: ["nuevo", "serie", "temporada", "episodio"] };
 const CALIDADES = ["HD", "4K"];
 /** La etiqueta si todavía no se vence (o null). */
 const etiquetaVigente = (x, now = Date.now()) => (x.etiqueta && x.etiqueta_desde && x.etiqueta_desde > now - ETIQUETA_MS ? x.etiqueta : null);

@@ -129,11 +129,11 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:v
 .etq-vista{width:128px;flex-shrink:0;background:#0A1747;border-radius:14px;padding:12px;display:flex;justify-content:center;box-sizing:border-box}
 .portada-tele{position:relative;width:104px;height:156px;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:18px}
 .portada-tele img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.portada-tele .cinta{position:absolute;left:6px;right:6px;bottom:6px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;white-space:nowrap}
-.cinta.nuevo{background:#3DE0BE;color:#0A1747}.cinta.episodio{background:#2350E0;color:#F5F7FF}
+.portada-tele .cinta{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;padding:0 8px;font-size:10.5px;font-weight:800;white-space:nowrap;background:rgba(245,247,255,.94);color:#0B0A24}
+
 .portada-tele .sello{position:absolute;right:6px;top:6px;height:18px;border-radius:5px;background:rgba(10,23,71,.78);color:#F5F7FF;padding:0 5px;display:flex;align-items:center;font-size:10px;font-weight:800}
 .etq-mini{display:inline-flex;align-items:center;height:18px;border-radius:5px;padding:0 6px;font-size:11px;font-weight:800;margin-left:6px;vertical-align:1px}
-.etq-mini.nuevo{background:#D9FBF2;color:#0E7C62}.etq-mini.episodio{background:var(--suave);color:var(--azul)}.etq-mini.cal{background:var(--offf);color:var(--texto2)}
+.etq-mini.nuevo,.etq-mini.estreno,.etq-mini.serie{background:#D9FBF2;color:#0E7C62}.etq-mini.episodio,.etq-mini.temporada{background:var(--suave);color:var(--azul)}.etq-mini.cal{background:var(--offf);color:var(--texto2)}
 .res-teles{flex-basis:100%;display:flex;flex-direction:column;gap:10px;background:#F4F6FC;border-radius:12px;padding:14px 16px}
 .res-linea{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .res-linea .ayuda{flex:1;min-width:200px}
@@ -2079,7 +2079,7 @@ function posterDe(t, w = 40, h = 60) {
 }
 
 // Etiqueta en la portada y calidad, como salen en la tele (la etiqueta se quita sola a las 2 semanas).
-const ETIQUETAS = { nuevo: "Recién agregado", episodio: "Nuevo episodio" };
+const ETIQUETAS = { nuevo: "Recién agregada", estreno: "Estreno", serie: "Nueva serie", temporada: "Nueva temporada", episodio: "Nuevo episodio" };
 const etqMini = (x) => `${x.etiqueta ? `<span class="etq-mini ${esc(x.etiqueta)}">${ETIQUETAS[x.etiqueta] || ""}</span>` : ""}${x.calidad ? `<span class="etq-mini cal">${esc(x.calidad)}</span>` : ""}`;
 function portadaTele(t) {
   const ini = esc(String(t.titulo || "?").replace(/^(el|la|los|las|the)\s+/i, "").slice(0, 2).toUpperCase());
@@ -2087,7 +2087,7 @@ function portadaTele(t) {
   return `<span class="portada-tele" style="background:${color(t.titulo || "?")}">${ini}${img}${t.calidad ? `<span class="sello">${esc(t.calidad)}</span>` : ""}${t.etiqueta ? `<span class="cinta ${esc(t.etiqueta)}">${ETIQUETAS[t.etiqueta]}</span>` : ""}</span>`;
 }
 function cardEtiqueta(st, serie) {
-  const ops = [["", "Ninguna"], ["nuevo", "Recién agregado"], ...(serie ? [["episodio", "Nuevo episodio"]] : [])];
+  const ops = [["", "Ninguna"], ...(serie ? [["serie", "Nueva serie"], ["temporada", "Nueva temporada"], ["episodio", "Nuevo episodio"], ["nuevo", "Recién agregada"]] : [["estreno", "Estreno"], ["nuevo", "Recién agregada"]])];
   const cal = [["", "Sin marcar"], ["HD", "HD"], ["4K", "4K"]];
   const b = (attr, k, t, on) => `<button type="button" class="chip ${on ? "on" : ""}" data-${attr}="${k}" aria-pressed="${on}">${t}</button>`;
   return `<div class="card" style="gap:12px"><div class="etq-fila"><div class="etq-campos">

@@ -1,12 +1,13 @@
-// Datos de TMDB y OMDb para lo que el proveedor no trae: la foto horizontal y la sinopsis en español
-// (TMDB) y las calificaciones de Rotten Tomatoes e IMDb (OMDb). Las llaves TMDB_TOKEN y OMDB_LLAVE las
+// Datos de TMDB y OMDb para lo que el proveedor no trae: la foto horizontal y el póster sin letras, el logo
+// del título, la sinopsis en español, la fecha de estreno y el último episodio (TMDB) y la calificación
+// de IMDb (OMDb). Las llaves TMDB_TOKEN y OMDB_LLAVE las
 // crea y guarda Fito en GitHub y nunca salen de este servidor. Lo encontrado se guarda en D1: cada
 // título se busca una sola vez (otra vez a los 30 días si no se encontró; las calificaciones, cada 7).
 // Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.
 
 const DIA = 86_400_000;
 const POR_PEDIDO = 24;          // títulos por pedido de la tele
-const BUSQUEDAS = 6;            // títulos por pedido: hasta 6 consultas cada uno (el plan gratis permite 50 por vez)
+const BUSQUEDAS = 6;            // títulos por pedido: hasta 5 consultas cada uno, más 12 de búsquedas de más (el plan gratis permite 50 por vez)
 const BUSQUEDA_MEJORADA = 1796311800000;   // 3 dic 2026, 9:30: los que no se encontraron antes se buscan otra vez
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
@@ -131,13 +132,8 @@ async function datosDe(env, ruta, r) {
  * oficiales antes que los «Teaser». { key, es } ("" si no tiene); null si TMDB no contestó.
  */
 const LATAM = new Set(["MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR", "US"]);
-async function trailerDe(env, tipo, id) {
-  const ruta = tipo === "serie" ? "tv" : "movie";
-  const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}/videos?include_video_language=es,en`, {
-    headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
-  });
-  if (!res.ok) return null;
-  const v = ((await res.json().catch(() => ({}))).results || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && (x.type === "Trailer" || x.type === "Teaser"));
+function elegirTrailer(lista) {
+  const v = (lista || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && (x.type === "Trailer" || x.type === "Teaser"));
   const idioma = (x) => {
     if (x.iso_639_1 !== "es") return 8;
     const n = String(x.name || "");
@@ -150,22 +146,55 @@ async function trailerDe(env, tipo, id) {
   return v[0] ? { key: v[0].key, es: v[0].iso_639_1 === "es" } : { key: "", es: false };
 }
 
-/** Rotten Tomatoes e IMDb (OMDb, por el id de IMDb que da TMDB). null si no se pudo preguntar. */
-async function calificar(env, tipo, id) {
-  if (!env.OMDB_LLAVE || !id) return null;
-  const ext = await fetch(`https://api.themoviedb.org/3/${tipo === "serie" ? "tv" : "movie"}/${id}/external_ids`, {
+/**
+ * Todo lo demás de un título en UNA consulta: el logo del título (PNG sin fondo, en español o si no en
+ * inglés), la foto horizontal y el póster sin letras (para poner el logo encima), la fecha de estreno,
+ * el último episodio que salió (series), el tráiler y su número de IMDb. null si TMDB no contestó.
+ */
+async function detalles(env, tipo, id) {
+  const ruta = tipo === "serie" ? "tv" : "movie";
+  const q = new URLSearchParams({
+    language: "es-MX", append_to_response: "images,videos,external_ids",
+    include_image_language: "es,en,null", include_video_language: "es,en",
+  });
+  const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}?${q}`, {
     headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
   });
-  if (!ext.ok) return null;
-  const imdb = String((await ext.json().catch(() => ({}))).imdb_id || "");
-  if (!/^tt\d{5,10}$/.test(imdb)) return { imdb: "", rt: "", nota: "" };
+  if (!res.ok) return null;
+  const j = await res.json().catch(() => null);
+  if (!j?.id) return null;
+  const img = j.images || {};
+  const mejor = (l) => [...l].sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0) || (b.width || 0) - (a.width || 0))[0];
+  const sinLetras = (l) => (l || []).filter((x) => x.iso_639_1 == null && x.file_path);
+  const fondo = mejor(sinLetras(img.backdrops));
+  const poster = mejor(sinLetras(img.posters));
+  const logos = (img.logos || []).filter((x) => /\.png$/i.test(x.file_path || ""));
+  const logo = mejor(logos.filter((x) => x.iso_639_1 === "es")) || mejor(logos.filter((x) => x.iso_639_1 === "en")) || mejor(logos.filter((x) => x.iso_639_1 == null));
+  const ult = j.last_episode_to_air;
+  const imdb = String(j.external_ids?.imdb_id || j.imdb_id || "");
+  return {
+    fondo: fondo ? IMG + fondo.file_path : "",
+    poster: poster ? IMG + poster.file_path : "",
+    logo: logo ? IMG + logo.file_path : "",
+    estreno: String((ruta === "tv" ? j.first_air_date : j.release_date) || "").slice(0, 10),
+    ultimo: ult && ult.season_number != null ? `${ult.season_number}|${ult.episode_number || 0}|${String(ult.air_date || "").slice(0, 10)}` : "",
+    sinopsis: String(j.overview || "").slice(0, 1200),
+    trailer: elegirTrailer(j.videos?.results),
+    imdb: /^tt\d{5,10}$/.test(imdb) ? imdb : "",
+  };
+}
+
+/** Rotten Tomatoes e IMDb (OMDb) con el número de IMDb del título; null si OMDb no contestó. */
+async function calificar(env, imdb) {
+  if (!env.OMDB_LLAVE) return null;
+  if (!/^tt\d{5,10}$/.test(imdb || "")) return { rt: "", nota: "" };
   const res = await fetch(`https://www.omdbapi.com/?i=${imdb}&apikey=${encodeURIComponent(env.OMDB_LLAVE)}`);
   if (!res.ok) return null;
   const o = await res.json().catch(() => ({}));
-  if (o.Response === "False") return { imdb, rt: "", nota: "" };
+  if (o.Response === "False") return { rt: "", nota: "" };
   const rt = ((o.Ratings || []).find((x) => x.Source === "Rotten Tomatoes") || {}).Value || "";
   const nota = /^\d+(\.\d)?$/.test(o.imdbRating || "") ? o.imdbRating : "";
-  return { imdb, rt: /^\d{1,3}%$/.test(rt) ? rt : "", nota };
+  return { rt: /^\d{1,3}%$/.test(rt) ? rt : "", nota };
 }
 
 /**
@@ -193,33 +222,47 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
   const trabajo = [];
   for (const c of claves) {
     const g = guardados.get(c);
+    const serie = c.startsWith("serie:");
     // Se busca si no está, si no se encontró hace 30 días, o si se encontró antes de que se guardara la
     // sinopsis (esos nunca se calificaron): así las de antes también reciben su descripción.
     const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado) ||
       (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA) || (!g.tmdb_id && tmdbDe.has(c));
+    // Logo, fotos sin letras y fechas: una vez; las series, una vez al día (para saber del último episodio).
+    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || (serie && g.detalle <= now - DIA));
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
-    const trailer_ = g?.tmdb_id && g.trailer == null;
-    if (!buscar_ && !calificar_ && !trailer_) continue;
-    if (trabajo.length >= BUSQUEDAS) break;
-    trabajo.push({ c, g, buscar_ });
+    if (!buscar_ && !detalle_ && !calificar_) continue;
+    const prioridad = buscar_ ? 0 : !g.detalle ? 1 : detalle_ ? 2 : 3;
+    trabajo.push({ c, g, buscar_, prioridad });
   }
+  trabajo.sort((a, b) => a.prioridad - b.prioridad);
+  trabajo.splice(BUSQUEDAS);
   const busquedas = trabajo.length;
   const extra = { n: 12 };   // búsquedas de más (otras formas de escribir) para todo el pedido
   const listos = await Promise.all(trabajo.map(async ({ c, g, buscar_ }) => {
     const [tipo, t, anio] = c.split(":");
-    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null }) };
+    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null, logo: null, poster_limpio: null, estreno: null, ultimo: null, detalle: null }) };
     if (buscar_) {
       const porNumero = tmdbDe.has(c) ? await porId(env, tipo, tmdbDe.get(c)).catch(() => null) : null;
       const b = porNumero || await buscar(env, tipo, t, anio, extra).catch(() => null);
       if (!b) return null;                           // falla de TMDB: se vuelve a intentar la próxima vez
+      if (b.id !== r.tmdb_id) r.detalle = null;      // otro título: sus detalles se piden otra vez
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
-    const [tr, q] = await Promise.all([
-      r.tmdb_id && r.trailer == null ? trailerDe(env, tipo, r.tmdb_id).catch(() => null) : null,
-      env.OMDB_LLAVE && r.tmdb_id && (!r.calificado || r.calificado <= now - 7 * DIA) ? calificar(env, tipo, r.tmdb_id).catch(() => null) : null,
-    ]);
-    if (tr != null) { r.trailer = tr.key; r.trailer_es = tr.es ? 1 : 0; }
-    if (q) Object.assign(r, { imdb_id: q.imdb, rt: q.rt, imdb_nota: q.nota, calificado: now });
+    const serie = tipo === "serie";
+    if (r.tmdb_id && (!r.detalle || r.trailer == null || (serie && r.detalle <= now - DIA))) {
+      const d = await detalles(env, tipo, r.tmdb_id).catch(() => null);
+      if (d) {
+        Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, detalle: now });
+        if (d.fondo) r.fondo = d.fondo;              // la foto horizontal sin letras (para el logo encima)
+        if (!r.sinopsis && d.sinopsis) r.sinopsis = d.sinopsis;
+        if (r.trailer == null) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
+        if (d.imdb) r.imdb_id = d.imdb;
+      }
+    }
+    if (env.OMDB_LLAVE && r.tmdb_id && r.detalle && (!r.calificado || r.calificado <= now - 7 * DIA)) {
+      const q = await calificar(env, r.imdb_id).catch(() => null);
+      if (q) Object.assign(r, { rt: q.rt, imdb_nota: q.nota, calificado: now });
+    }
     return [c, r];
   }));
   const nuevos = [];
@@ -227,8 +270,9 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     if (!x) continue;
     const [c, r] = x;
     guardados.set(c, r);
-    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null));
+    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null,
+      r.logo ?? null, r.poster_limpio ?? null, r.estreno ?? null, r.ultimo ?? null, r.detalle ?? null));
   }
   if (nuevos.length) await env.DB.batch(nuevos);
   const out = { fondos: {}, datos: {} };
@@ -236,7 +280,12 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     const g = guardados.get(x.clave);
     if (!g) continue;
     if (g.fondo) out.fondos[x.id] = g.fondo;
-    if (g.sinopsis || g.rt || g.imdb_nota || g.trailer) out.datos[x.id] = { sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "", trailer: g.trailer || "", trailer_es: !!g.trailer_es };
+    const [temporada, episodio, epFecha] = String(g.ultimo || "").split("|");
+    if (g.sinopsis || g.rt || g.imdb_nota || g.trailer || g.logo || g.poster_limpio || g.estreno) out.datos[x.id] = {
+      sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "", trailer: g.trailer || "", trailer_es: !!g.trailer_es,
+      logo: g.logo || "", poster: g.poster_limpio || "", estreno: g.estreno || "",
+      temporada: Number(temporada) || 0, episodio: Number(episodio) || 0, ep_fecha: epFecha || "",
+    };
   }
   // Solo conteos, para el diagnóstico en vivo: pedidos, buscados ahora, con datos, con foto.
   console.log(`fondos pedidos=${pedidos.length} buscados=${busquedas} datos=${Object.keys(out.datos).length} fotos=${Object.keys(out.fondos).length}`);

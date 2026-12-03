@@ -28,6 +28,8 @@ jobs:
           q() { npx wrangler d1 execute fitotv --remote --json --command "$1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0].results;for(const x of r)console.log(Object.values(x).map(v=>String(v).slice(0,60)).join(" | "))})'; }
           echo "== Totales (total | con id de TMDB | con foto | con sinopsis | calificados | con RT | con IMDb)"
           q "SELECT COUNT(*), SUM(tmdb_id IS NOT NULL), SUM(fondo != ''), SUM(sinopsis != ''), SUM(calificado IS NOT NULL), SUM(rt != ''), SUM(imdb_nota != '') FROM tmdb_fondos"
+          echo "== Logos y fotos sin letras (con detalles | con logo | con póster sin letras | con estreno | series con último episodio)"
+          q "SELECT SUM(detalle IS NOT NULL), SUM(logo != ''), SUM(poster_limpio != ''), SUM(estreno != ''), SUM(ultimo != '') FROM tmdb_fondos"
           echo "== Por tipo"
           q "SELECT substr(clave,1,instr(clave,':')-1) t, COUNT(*), SUM(tmdb_id IS NOT NULL), SUM(sinopsis != ''), SUM(rt != '') FROM tmdb_fondos GROUP BY t"
           echo "== Encontrados sin foto horizontal (hasta 40)"
