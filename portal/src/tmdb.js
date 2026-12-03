@@ -23,19 +23,54 @@ export function limpiarTitulo(s) {
 const plano = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " y ").replace(/[^a-z0-9ñ]+/g, " ").trim();
 
 /**
- * El título de TMDB tiene que ser el mismo (o contener al otro), o casi igual (una letra de más o de menos,
- * como «Contrareloj» y «Contrarreloj») si además es del mismo año: mejor sin foto que con la de otra película.
+ * Qué tan bien se parece un resultado de TMDB al título del proveedor (menos es mejor; -1: no es):
+ * 0 el mismo nombre, 1 las mismas palabras en otro orden, 2 el del proveedor trae palabras de más que
+ * solo dicen la versión («Endgame Encore», «versión extendida»), 3 el de TMDB es más largo («Pecados» →
+ * «Pecados capitales»), 4 casi igual (una letra de más o de menos, como «Contrareloj» y «Contrarreloj»).
+ * Con palabras de más que cambian la película («Toy Story 4» no es «Toy Story») o con otro año (más de un
+ * año en películas; una serie que empezó después del año del proveedor) no es: mejor sin foto que con la
+ * de otra película.
  */
-function coincide(buscado, r, anio = "") {
-  const nombres = [r.title, r.original_title, r.name, r.original_name].filter(Boolean).map(plano);
-  if (nombres.some((n) => n === buscado || (buscado.length > 3 && (n.includes(buscado) || buscado.includes(n))))) return true;
-  // Las mismas palabras en otro orden: «Georgie y Mandy su primer matrimonio» y «El primer matrimonio de Georgie y Mandy».
-  const pb = palabras(buscado).sort().join(" ");
-  if (pb.split(" ").length >= 3 && nombres.some((n) => palabras(n).sort().join(" ") === pb)) return true;
+export function nivel(buscado, r, anio = "", tipo = "peli") {
   const anioDe = String(r.release_date || r.first_air_date || "").slice(0, 4);
+  if (anio && anioDe) {
+    const d = Number(anioDe) - Number(anio);
+    if (tipo === "serie" ? d > 1 : Math.abs(d) > 1) return -1;
+  }
+  // Los nombres en otro alfabeto (japonés, coreano…) quedan vacíos: no cuentan.
+  const nombres = [r.title, r.original_title, r.name, r.original_name].filter(Boolean).map(plano).filter((n) => n.length >= 2);
+  if (nombres.includes(buscado)) return 0;
+  const pb = palabras(buscado).sort().join(" ");
+  if (pb.split(" ").length >= 3 && nombres.some((n) => palabras(n).sort().join(" ") === pb)) return 1;
+  const dentro = (a, b) => ` ${a} `.includes(` ${b} `);
+  if (buscado.length > 3) {
+    if (nombres.some((n) => n.length > 3 && dentro(buscado, n) && deMas(buscado, n).every((w) => VERSION.has(w)))) return 2;
+    if (nombres.some((n) => dentro(n, buscado))) return 3;
+  }
+  // Casi igual: más estricto si no es del mismo año.
   const minimo = anio && anioDe === anio ? 0.8 : 0.9;
-  return buscado.length >= 6 && nombres.some((n) => parecido(n, buscado) >= minimo);
+  return buscado.length >= 6 && nombres.some((n) => parecido(n, buscado) >= minimo) ? 4 : -1;
 }
+/**
+ * El número de TMDB que manda el proveedor a veces es de otra película («Toy Story 4» con el de «Toy Story»,
+ * «Endgame» de otro año): se usa salvo que el nombre o el año digan claramente que es otra.
+ */
+function contradice(buscado, r, anio = "", tipo = "peli") {
+  const anioDe = String(r.release_date || r.first_air_date || "").slice(0, 4);
+  if (anio && anioDe) {
+    const d = Number(anioDe) - Number(anio);
+    if (tipo === "serie" ? d > 1 : Math.abs(d) > 1) return true;
+  }
+  const nombres = [r.title, r.original_title, r.name, r.original_name].filter(Boolean).map(plano).filter((n) => n.length >= 2);
+  if (nombres.includes(buscado)) return false;
+  return nombres.some((n) => n.length > 3 && ` ${buscado} `.includes(` ${n} `) && deMas(buscado, n).some((w) => !VERSION.has(w)));
+}
+/** Las palabras de [largo] que no están en [corto]. */
+const deMas = (largo, corto) => { const c = new Set(palabras(corto)); return palabras(largo).filter((w) => !c.has(w)); };
+/** Palabras que dicen la versión de la misma película o serie, no otra. */
+const VERSION = new Set(["pelicula", "movie", "film", "serie", "series", "tv", "version", "extendida", "extendido", "extended", "edicion", "edition",
+  "especial", "special", "remasterizada", "remasterizado", "remastered", "remaster", "completa", "completo", "cut", "corte", "director", "directors",
+  "sin", "censura", "uncut", "imax", "3d", "oficial", "encore", "aniversario", "anniversary"]);
 
 const VACIAS = new Set(["y", "e", "su", "sus", "el", "la", "los", "las", "lo", "de", "del", "un", "una", "en", "al", "a", "con", "the", "of", "and", "an"]);
 /** Las palabras que importan de un título (sin «el», «de», «y»…). */
@@ -77,11 +112,12 @@ async function buscar(env, tipo, t, anio, extra = { n: 0 }) {
   });
   if (!res.ok) return null;                       // falla de TMDB: no se guarda, se vuelve a intentar
   const j = await res.json().catch(() => ({}));
-  // Series con el mismo nombre exacto y sin año (remakes como «Mujeres asesinas» 2005, 2008 y 2022): la más reciente.
+  // El primero que TMDB pone (el más visto) de los que sí son; series con el mismo nombre exacto y sin
+  // año (remakes como «Mujeres asesinas» 2005, 2008 y 2022): la más reciente.
   const elegir = (lista) => {
-    const ok = (lista || []).filter((x) => coincide(t, x, anio));
+    const ok = (lista || []).filter((x) => nivel(t, x, anio, tipo) >= 0);
     if (tipo === "serie" && !anio) {
-      const exactos = ok.filter((x) => [x.name, x.original_name].filter(Boolean).map(plano).includes(t));
+      const exactos = ok.filter((x) => nivel(t, x, anio, tipo) === 0);
       if (exactos.length > 1) return [...exactos].sort((a, b) => String(b.first_air_date || "").localeCompare(String(a.first_air_date || "")))[0];
     }
     return ok[0];
@@ -114,14 +150,14 @@ async function buscar(env, tipo, t, anio, extra = { n: 0 }) {
 }
 
 /** El título con el número de TMDB que mandó el proveedor; null si TMDB no lo tiene (entonces se busca por nombre). */
-async function porId(env, tipo, id) {
+async function porId(env, tipo, id, t = "", anio = "") {
   const ruta = tipo === "serie" ? "tv" : "movie";
   const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}?language=es-MX`, {
     headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
   });
   if (!res.ok) return null;
   const r = await res.json().catch(() => null);
-  return r?.id ? datosDe(env, ruta, r) : null;
+  return r?.id && !contradice(t, r, anio, tipo) ? datosDe(env, ruta, r) : null;
 }
 
 async function datosDe(env, ruta, r) {
@@ -142,7 +178,7 @@ async function datosDe(env, ruta, r) {
  * oficiales antes que los «Teaser». { key, es } ("" si no tiene); null si TMDB no contestó.
  */
 const LATAM = new Set(["MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR", "US"]);
-function elegirTrailer(lista) {
+function ordenTrailers(lista) {
   const v = (lista || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && (x.type === "Trailer" || x.type === "Teaser"));
   const idioma = (x) => {
     if (x.iso_639_1 !== "es") return 8;
@@ -152,9 +188,14 @@ function elegirTrailer(lista) {
     return 2;
   };
   const nota = (x) => idioma(x) + (x.type === "Trailer" ? 0 : 1) + (x.official ? 0 : 0.5);
-  v.sort((a, b) => nota(a) - nota(b));
+  return v.sort((a, b) => nota(a) - nota(b));
+}
+function elegirTrailer(lista) {
+  const v = ordenTrailers(lista);
   return v[0] ? { key: v[0].key, es: v[0].iso_639_1 === "es" } : { key: "", es: false };
 }
+/** Hasta 4 tráilers en el mismo orden (sin repetir): si YouTube no deja ver uno fuera de su página, la tele pasa al siguiente. */
+const listaTrailers = (lista) => [...new Set(ordenTrailers(lista).map((x) => x.key))].slice(0, 4);
 
 /** La clasificación como en Disney+ («13+», «18+», «Todos»); "" si no se conoce. */
 function edad(c) {
@@ -207,6 +248,7 @@ async function detalles(env, tipo, id) {
     ultimo: ult && ult.season_number != null ? `${ult.season_number}|${ult.episode_number || 0}|${String(ult.air_date || "").slice(0, 10)}` : "",
     sinopsis: String(j.overview || "").slice(0, 1200),
     trailer: elegirTrailer(j.videos?.results),
+    trailers: listaTrailers(j.videos?.results),
     imdb: /^tt\d{5,10}$/.test(imdb) ? imdb : "",
   };
 }
@@ -256,7 +298,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA) || (!g.tmdb_id && tmdbDe.has(c)) ||
       (serie && c.endsWith(":") && g.tmdb_id && (g.buscado || 0) < SERIES_SIN_ANIO);
     // Logo, fotos sin letras y fechas: una vez; las series, una vez al día (para saber del último episodio).
-    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.clasif == null || (serie && g.detalle <= now - DIA));
+    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.trailers == null || g.clasif == null || (serie && g.detalle <= now - DIA));
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !detalle_ && !calificar_) continue;
     const prioridad = buscar_ ? 0 : !g.detalle ? 1 : detalle_ ? 2 : 3;
@@ -268,22 +310,25 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
   const extra = { n: 12 };   // búsquedas de más (otras formas de escribir) para todo el pedido
   const listos = await Promise.all(trabajo.map(async ({ c, g, buscar_ }) => {
     const [tipo, t, anio] = c.split(":");
-    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null, logo: null, poster_limpio: null, estreno: null, ultimo: null, detalle: null, clasif: null, generos: null }) };
+    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null, trailers: null, logo: null, poster_limpio: null, estreno: null, ultimo: null, detalle: null, clasif: null, generos: null }) };
     if (buscar_) {
-      const porNumero = tmdbDe.has(c) ? await porId(env, tipo, tmdbDe.get(c)).catch(() => null) : null;
+      const porNumero = tmdbDe.has(c) ? await porId(env, tipo, tmdbDe.get(c), t, anio).catch(() => null) : null;
       const b = porNumero || await buscar(env, tipo, t, anio, extra).catch(() => null);
       if (!b) return null;                           // falla de TMDB: se vuelve a intentar la próxima vez
-      if (b.id !== r.tmdb_id) r.detalle = null;      // otro título: sus detalles se piden otra vez
+      // Otro título: todo lo del anterior se borra (tráiler y calificaciones incluidos) y se pide otra vez.
+      if (b.id !== r.tmdb_id) Object.assign(r, { detalle: null, trailer: null, trailer_es: null, trailers: null, logo: null, poster_limpio: null,
+        estreno: null, ultimo: null, clasif: null, generos: null, imdb_id: "", rt: "", imdb_nota: "", calificado: null });
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
     const serie = tipo === "serie";
-    if (r.tmdb_id && (!r.detalle || r.trailer == null || r.clasif == null || (serie && r.detalle <= now - DIA))) {
+    if (r.tmdb_id && (!r.detalle || r.trailer == null || r.trailers == null || r.clasif == null || (serie && r.detalle <= now - DIA))) {
       const d = await detalles(env, tipo, r.tmdb_id).catch(() => null);
       if (d) {
         Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, clasif: d.clasif, generos: d.generos, detalle: now });
         if (d.fondo) r.fondo = d.fondo;              // la foto horizontal sin letras (para el logo encima)
         if (!r.sinopsis && d.sinopsis) r.sinopsis = d.sinopsis;
         if (r.trailer == null) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
+        r.trailers = d.trailers.join(",");      // los demás, por si uno no se deja ver fuera de YouTube
         if (d.imdb) r.imdb_id = d.imdb;
       }
     }
@@ -298,9 +343,9 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     if (!x) continue;
     const [c, r] = x;
     guardados.set(c, r);
-    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle, clasif, generos)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null,
-      r.logo ?? null, r.poster_limpio ?? null, r.estreno ?? null, r.ultimo ?? null, r.detalle ?? null, r.clasif ?? null, r.generos ?? null));
+    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle, clasif, generos, trailers)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null,
+      r.logo ?? null, r.poster_limpio ?? null, r.estreno ?? null, r.ultimo ?? null, r.detalle ?? null, r.clasif ?? null, r.generos ?? null, r.trailers ?? null));
   }
   if (nuevos.length) await env.DB.batch(nuevos);
   const out = { fondos: {}, datos: {} };
@@ -313,7 +358,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "", trailer: g.trailer || "", trailer_es: !!g.trailer_es,
       logo: g.logo || "", poster: g.poster_limpio || "", estreno: g.estreno || "",
       temporada: Number(temporada) || 0, episodio: Number(episodio) || 0, ep_fecha: epFecha || "",
-      clasif: g.clasif || "", generos: g.generos || "",
+      clasif: g.clasif || "", generos: g.generos || "", trailers: String(g.trailers || "").split(",").filter(Boolean),
     };
   }
   // Solo conteos, para el diagnóstico en vivo: pedidos, buscados ahora, con datos, con foto.

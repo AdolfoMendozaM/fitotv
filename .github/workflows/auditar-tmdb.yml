@@ -8,6 +8,10 @@ on:
       titulos:
         description: Palabras de títulos para ver con detalle, separadas por coma (opcional)
         default: ""
+      reparar:
+        description: Volver a buscar los que quedaron con otra película y limpiar tráilers o calificaciones de otro título
+        type: boolean
+        default: false
 
 jobs:
   auditar:
@@ -26,9 +30,14 @@ jobs:
         working-directory: portal
         env:
           TITULOS: ${{ inputs.titulos }}
+          REPARAR: ${{ inputs.reparar }}
         run: |
           npm install --no-audit --no-fund --loglevel=error >/dev/null
           id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
-          npx wrangler d1 execute fitotv --remote --json --command "SELECT clave, tmdb_id, logo, trailer, trailer_es FROM tmdb_fondos WHERE tmdb_id IS NOT NULL" > /tmp/filas.json 2>/dev/null
-          node ../.github/scripts/auditar_tmdb.mjs /tmp/filas.json "$TITULOS"
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT clave, tmdb_id, logo, poster_limpio, trailer, trailer_es, imdb_id FROM tmdb_fondos WHERE tmdb_id IS NOT NULL" > /tmp/filas.json 2>/dev/null
+          if [ "$REPARAR" = "true" ]; then SQL=/tmp/reparar.sql; else SQL=""; fi
+          node ../.github/scripts/auditar_tmdb.mjs /tmp/filas.json "$TITULOS" $SQL
+          if [ -n "$SQL" ] && [ -s "$SQL" ] && grep -q . "$SQL"; then
+            npx wrangler d1 execute fitotv --remote --file "$SQL" >/dev/null 2>&1 && echo "Arreglados: $(grep -c . "$SQL") cambios" || echo "No se pudo arreglar"
+          fi
