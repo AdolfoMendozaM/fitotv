@@ -109,7 +109,8 @@ if wait_list "API"; then
   adb shell am force-stop "$PKG"; sleep 1
   adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
   sleep 2; shot G11-arranque-2s
-  wait_text "API al volver a abrir" "Ver ahora"
+  # Inicio ya no tiene «Ver ahora» (arriba van Novedades): se espera su fila «Viste hace poco».
+  wait_text "API al volver a abrir" "Viste hace poco"
   shot G12-arranque-listo
   mem "API, al volver a abrir"
 fi
