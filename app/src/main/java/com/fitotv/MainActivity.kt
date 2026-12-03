@@ -83,6 +83,8 @@ open class MainActivity : ComponentActivity() {
                     com.fitotv.ui.components.LocalMotion provides settings.settings.animations,
                     // Cambia junto con la biblioteca (cuando llega un catálogo nuevo, las portadas se vuelven a pintar).
                     com.fitotv.ui.screens.LocalEtiquetas provides androidx.compose.runtime.remember(vm.lib) { { ch: com.fitotv.data.Channel -> vm.etiquetaDe(ch) } },
+                    // El póster sin letras y el logo del título que trajo el portal (de TMDB).
+                    com.fitotv.ui.screens.LocalArteTmdb provides androidx.compose.runtime.remember { { ch: com.fitotv.data.Channel -> vm.extras[ch.id] } },
                 ) {
                     Root(vm)
                 }

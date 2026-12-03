@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -93,19 +94,75 @@ fun epgFor(epg: Map<String, List<Programme>>, ch: Channel): Pair<Programme?, Pro
 /** De dónde sacan las portadas su etiqueta (la app la da con lo que puso Fito en el portal). */
 val LocalEtiquetas = androidx.compose.runtime.compositionLocalOf<(Channel) -> com.fitotv.data.EtiquetaPortada?> { { null } }
 
-/** Imagen de una película o serie; si no trae, sus iniciales sobre un color. Con su cinta y su sello, si los tiene. */
+/** Lo que trajo el portal de TMDB para cada título (póster sin letras y logo), para las portadas. */
+val LocalArteTmdb = androidx.compose.runtime.compositionLocalOf<(Channel) -> com.fitotv.data.ExtraTitulo?> { { null } }
+
+/** La etiqueta de las portadas («Estreno», «Nuevo episodio»…): blanca y chiquita, como en Novedades. */
 @Composable
-fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f, etiqueta: Boolean = true) {
-    Box(modifier.background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
-        T(initials(ch.name), size = fontSize.sp, display = true, color = Color.White.copy(alpha = 0.9f))
-        if (ch.logo.isNotBlank()) {
-            AsyncImage(model = ch.logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-        if (etiqueta) LocalEtiquetas.current(ch)?.let { EtiquetaSobre(it) }
+fun EtiquetaBlanca(texto: String, modifier: Modifier = Modifier, tam: Float = 12f) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0xF0F5F7FF))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) { T(texto, size = tam.sp, weight = FontWeight.ExtraBold, color = Fc.Noche, maxLines = 1) }
+}
+
+/** El logo del título (imagen de TMDB) o, si no hay, el nombre escrito. */
+@Composable
+fun LogoOTitulo(ch: Channel, logo: String?, modifier: Modifier, tamTexto: Float, alineacion: Alignment = Alignment.Center, lineas: Int = 2) {
+    if (!logo.isNullOrBlank()) {
+        AsyncImage(
+            model = com.fitotv.data.Tmdb.tam(logo, 500),
+            contentDescription = ch.name,
+            contentScale = ContentScale.Fit,
+            alignment = alineacion,
+            modifier = modifier,
+        )
+    } else {
+        T(
+            ch.name, size = tamTexto.sp, display = true, maxLines = lineas, lineHeight = (tamTexto * 1.04f).sp,
+            align = if (alineacion == Alignment.Center) androidx.compose.ui.text.style.TextAlign.Center else null,
+        )
     }
 }
 
-/** «Recién agregado» (menta) o «Nuevo episodio» (azul) abajo, y el sello HD/4K arriba a la derecha. */
+/** Imagen de una película o serie; si no trae, sus iniciales sobre un color. Con su cinta y su sello, si los tiene. */
+@Composable
+fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f, etiqueta: Boolean = true) {
+    // Con póster sin letras de TMDB: la imagen, abajo la etiqueta y el logo del título (como Disney+).
+    val arte = LocalArteTmdb.current(ch)?.takeIf { it.poster.isNotBlank() }
+    val e = if (etiqueta) LocalEtiquetas.current(ch) else null
+    Box(modifier.background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
+        T(initials(ch.name), size = fontSize.sp, display = true, color = Color.White.copy(alpha = 0.9f))
+        if (arte != null) {
+            AsyncImage(model = com.fitotv.data.Tmdb.tam(arte.poster, 500), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(sombraLogo))
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                e?.cinta?.let { EtiquetaBlanca(it, tam = 11f) }
+                LogoOTitulo(ch, arte.logo, Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.22f), tamTexto = fontSize * 0.62f)
+            }
+        } else if (ch.logo.isNotBlank()) {
+            AsyncImage(model = ch.logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), tam = 11f) }
+        } else {
+            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), tam = 11f) }
+        }
+        e?.let { EtiquetaSobre(it) }
+    }
+}
+
+/** La sombra de abajo de un póster sin letras, para que se lean la etiqueta y el logo. */
+private val sombraLogo = Brush.verticalGradient(
+    0f to Color.Transparent, 0.45f to Color.Transparent, 0.78f to Color(0xC70B0A24), 1f to Color(0xF20B0A24),
+)
+
+/** El sello HD/4K arriba a la derecha (la etiqueta va con el logo o abajo, en blanco). */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fitotv.data.EtiquetaPortada) {
     e.calidad?.let { q ->
@@ -119,18 +176,6 @@ private fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fit
                 .padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
-    }
-    e.cinta?.let { t ->
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(8.dp)
-                .fillMaxWidth()
-                .height(28.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (e.episodio) Fc.Azul else Fc.Menta),
-            contentAlignment = Alignment.Center,
-        ) { T(t, size = 13.sp, weight = FontWeight.ExtraBold, color = if (e.episodio) Fc.Text else Fc.Noche, maxLines = 1) }
     }
 }
 

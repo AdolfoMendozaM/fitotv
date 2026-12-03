@@ -418,7 +418,13 @@ fun OpeningPoster(
                             },
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
-                        T(ch.name, size = titleSize.sp, display = true, maxLines = 2, lineHeight = (titleSize * 1.04f).sp, letterSpacing = (-0.3).sp)
+                        LocalEtiquetas.current(ch)?.cinta?.let { EtiquetaBlanca(it) }
+                        // El logo del título (de TMDB) en lugar del nombre escrito, si lo hay.
+                        if (!extra?.logo.isNullOrBlank()) {
+                            LogoOTitulo(ch, extra?.logo, Modifier.height((titleSize * 2.3f).dp).fillMaxWidth(0.82f), titleSize, Alignment.CenterStart)
+                        } else {
+                            T(ch.name, size = titleSize.sp, display = true, maxLines = 2, lineHeight = (titleSize * 1.04f).sp, letterSpacing = (-0.3).sp)
+                        }
                         MetaLine(ch, det, vm.extras[ch.id]?.imdb.orEmpty())
                         val plot = vm.sinopsisDe(ch, det)
                         if (plot.isNotEmpty() && !inset) T(plot, size = 12.5.sp, color = Fc.Muted2, maxLines = 2, lineHeight = 17.5.sp)

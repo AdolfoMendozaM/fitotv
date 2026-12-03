@@ -240,14 +240,19 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
         ) {
-            val etiqueta = vm.etiquetaDe(ch)?.cinta ?: if (ch.kind == ContentKind.SERIES) "Nuevo episodio" else "Recién agregada"
+            val etiqueta = vm.etiquetaDe(ch)?.cinta ?: "Recién agregada"
             Box(
                 Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(Fc.Text)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
             ) { T(etiqueta, size = 13.sp, weight = FontWeight.Bold, color = Fc.Noche) }
-            T(ch.name, size = 46.sp, display = true, maxLines = 2, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
+            val logo = vm.extras[ch.id]?.logo
+            if (!logo.isNullOrBlank()) {
+                com.fitotv.ui.screens.LogoOTitulo(ch, logo, Modifier.height(104.dp).fillMaxWidth(0.92f), 46f, Alignment.CenterStart)
+            } else {
+                T(ch.name, size = 46.sp, display = true, maxLines = 2, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
+            }
             val meta = listOfNotNull(
                 if (ch.kind == ContentKind.SERIES) "Serie" else "Película",
                 det?.year?.takeIf { it.isNotBlank() },

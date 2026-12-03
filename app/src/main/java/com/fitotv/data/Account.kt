@@ -375,4 +375,14 @@ data class ExtraTitulo(
     val trailer: String = "",
     /** El tráiler del portal está en español (se prefiere al del proveedor, que suele venir en inglés). */
     @SerialName("trailer_es") val trailerEs: Boolean = false,
+    /** El logo del título (PNG sin fondo) de TMDB. */
+    val logo: String = "",
+    /** El póster sin letras de TMDB (para poner el logo encima). */
+    val poster: String = "",
+    /** Fecha de estreno (películas) o de su primer episodio (series): «2025-10-31». */
+    val estreno: String = "",
+    /** Series: el último episodio que salió (temporada, episodio y fecha). */
+    val temporada: Int = 0,
+    val episodio: Int = 0,
+    @SerialName("ep_fecha") val epFecha: String = "",
 )
