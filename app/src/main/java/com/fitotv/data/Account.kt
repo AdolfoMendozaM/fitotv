@@ -220,14 +220,17 @@ class Account(context: Context) {
     suspend fun eventos(): EventosPortal =
         json.decodeFromString(EventosPortal.serializer(), call("GET", "/api/eventos"))
 
-    /** Fotos horizontales de TMDB (las busca el portal con su llave): ((id, nombre, tipo), año) → id a foto. */
-    suspend fun fondos(titulos: List<Pair<Triple<String, String, String>, String>>): Map<String, String> {
+    /**
+     * Lo que el portal busca en TMDB y OMDb con sus llaves (la foto horizontal, la sinopsis en español y
+     * Rotten Tomatoes): ((id, nombre, tipo), año) → por id.
+     */
+    suspend fun fondos(titulos: List<Pair<Triple<String, String, String>, String>>): Fondos {
         val cuerpo = buildJsonObject {
             put("titulos", kotlinx.serialization.json.buildJsonArray {
                 for ((t, anio) in titulos) add(buildJsonObject { put("id", t.first); put("nombre", t.second); put("tipo", t.third); put("anio", anio) })
             })
         }
-        return json.decodeFromString(Fondos.serializer(), call("POST", "/api/fondos", cuerpo.toString())).fondos
+        return json.decodeFromString(Fondos.serializer(), call("POST", "/api/fondos", cuerpo.toString()))
     }
 
     /** Películas y Series del portal (JSON), con la sesión de esta tele. */
@@ -355,4 +358,8 @@ data class EventoPortal(
 data class EventosPortal(val eventos: List<EventoPortal> = emptyList(), val automaticos: Boolean = false)
 
 @Serializable
-data class Fondos(val fondos: Map<String, String> = emptyMap())
+data class Fondos(val fondos: Map<String, String> = emptyMap(), val datos: Map<String, ExtraTitulo> = emptyMap())
+
+/** Sinopsis en español (TMDB) y calificaciones: Rotten Tomatoes («92%») e IMDb («7.8»). */
+@Serializable
+data class ExtraTitulo(val sinopsis: String = "", val rt: String = "", val imdb: String = "")

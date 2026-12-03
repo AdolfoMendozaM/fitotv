@@ -1,11 +1,12 @@
-// Fotos horizontales de TMDB para Novedades, cuando el proveedor no trae la suya (o la trae vertical).
-// Usa la llave TMDB_TOKEN (la crea y la guarda Fito en GitHub; nunca sale de este servidor). Lo encontrado
-// se guarda en D1: cada título se busca una sola vez (y otra vez a los 30 días si no se encontró).
+// Datos de TMDB y OMDb para lo que el proveedor no trae: la foto horizontal y la sinopsis en español
+// (TMDB) y las calificaciones de Rotten Tomatoes e IMDb (OMDb). Las llaves TMDB_TOKEN y OMDB_LLAVE las
+// crea y guarda Fito en GitHub y nunca salen de este servidor. Lo encontrado se guarda en D1: cada
+// título se busca una sola vez (otra vez a los 30 días si no se encontró; las calificaciones, cada 7).
 // Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.
 
 const DIA = 86_400_000;
 const POR_PEDIDO = 24;          // títulos por pedido de la tele
-const BUSQUEDAS = 18;           // búsquedas a TMDB por pedido (el plan gratis permite 50 pedidos por vez)
+const BUSQUEDAS = 10;           // títulos nuevos por pedido: hasta 3 pedidos cada uno (el plan gratis permite 50 por vez)
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
 /** «ES| Avatar: El camino del agua (2022) 4K» → { t: "avatar el camino del agua", anio: "2022" }. */
@@ -32,38 +33,76 @@ async function buscar(env, tipo, t, anio) {
   });
   if (!res.ok) return null;                       // falla de TMDB: no se guarda, se vuelve a intentar
   const j = await res.json().catch(() => ({}));
-  const r = (j.results || []).find((x) => x.backdrop_path && coincide(t, x));
-  return r ? { fondo: IMG + r.backdrop_path, id: r.id } : { fondo: "", id: null };
+  const r = (j.results || []).find((x) => coincide(t, x));
+  return r ? { fondo: r.backdrop_path ? IMG + r.backdrop_path : "", id: r.id, sinopsis: String(r.overview || "").slice(0, 1200) } : { fondo: "", id: null, sinopsis: "" };
 }
 
-/** [titulos]: [{ id, nombre, tipo: "peli" | "serie", anio }] → { id: url } (solo los que tienen foto). */
+/** Rotten Tomatoes e IMDb (OMDb, por el id de IMDb que da TMDB). null si no se pudo preguntar. */
+async function calificar(env, tipo, id) {
+  if (!env.OMDB_LLAVE || !id) return null;
+  const ext = await fetch(`https://api.themoviedb.org/3/${tipo === "serie" ? "tv" : "movie"}/${id}/external_ids`, {
+    headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
+  });
+  if (!ext.ok) return null;
+  const imdb = String((await ext.json().catch(() => ({}))).imdb_id || "");
+  if (!/^tt\d{5,10}$/.test(imdb)) return { imdb: "", rt: "", nota: "" };
+  const res = await fetch(`https://www.omdbapi.com/?i=${imdb}&apikey=${encodeURIComponent(env.OMDB_LLAVE)}`);
+  if (!res.ok) return null;
+  const o = await res.json().catch(() => ({}));
+  if (o.Response === "False") return { imdb, rt: "", nota: "" };
+  const rt = ((o.Ratings || []).find((x) => x.Source === "Rotten Tomatoes") || {}).Value || "";
+  const nota = /^\d+(\.\d)?$/.test(o.imdbRating || "") ? o.imdbRating : "";
+  return { imdb, rt: /^\d{1,3}%$/.test(rt) ? rt : "", nota };
+}
+
+/**
+ * [titulos]: [{ id, nombre, tipo: "peli" | "serie", anio }] → { fondos: { id: url }, datos: { id: { sinopsis, rt, imdb } } }
+ * (solo lo que se encontró).
+ */
 export async function fondosTmdb(env, titulos, now = Date.now()) {
-  if (!env.TMDB_TOKEN || !Array.isArray(titulos)) return {};
+  const vacio = { fondos: {}, datos: {} };
+  if (!env.TMDB_TOKEN || !Array.isArray(titulos)) return vacio;
   const pedidos = titulos.slice(0, POR_PEDIDO).map((x) => {
     const tipo = x?.tipo === "serie" ? "serie" : "peli";
     const { t, anio } = limpiarTitulo(x?.nombre);
     const a = /^(19|20)\d\d$/.test(String(x?.anio || "")) ? String(x.anio) : anio;
     return { id: String(x?.id || "").slice(0, 80), tipo, t, anio: a, clave: `${tipo}:${t}:${a}` };
   }).filter((x) => x.id && x.t.length >= 2);
-  if (!pedidos.length) return {};
+  if (!pedidos.length) return vacio;
   const claves = [...new Set(pedidos.map((x) => x.clave))];
-  const guardados = new Map((await env.DB.prepare("SELECT clave, fondo, buscado FROM tmdb_fondos WHERE clave IN (SELECT value FROM json_each(?))")
+  const guardados = new Map((await env.DB.prepare("SELECT * FROM tmdb_fondos WHERE clave IN (SELECT value FROM json_each(?))")
     .bind(JSON.stringify(claves)).all()).results.map((r) => [r.clave, r]));
   const nuevos = [];
   let busquedas = 0;
   for (const c of claves) {
     const g = guardados.get(c);
-    if (g && (g.fondo || g.buscado > now - 30 * DIA)) continue;
+    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA);
+    const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
+    if (!buscar_ && !calificar_) continue;
     if (busquedas >= BUSQUEDAS) break;
     busquedas++;
     const [tipo, t, anio] = c.split(":");
-    const r = await buscar(env, tipo, t, anio).catch(() => null);
-    if (!r) continue;
-    guardados.set(c, { clave: c, fondo: r.fondo, buscado: now });
-    nuevos.push(env.DB.prepare("INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado) VALUES (?, ?, ?, ?)").bind(c, r.fondo, r.id, now));
+    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null }) };
+    if (buscar_) {
+      const b = await buscar(env, tipo, t, anio).catch(() => null);
+      if (!b) continue;                              // falla de TMDB: se vuelve a intentar la próxima vez
+      Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
+    }
+    if (env.OMDB_LLAVE && r.tmdb_id && (!r.calificado || r.calificado <= now - 7 * DIA)) {
+      const q = await calificar(env, tipo, r.tmdb_id).catch(() => null);
+      if (q) Object.assign(r, { imdb_id: q.imdb, rt: q.rt, imdb_nota: q.nota, calificado: now });
+    }
+    guardados.set(c, r);
+    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null));
   }
   if (nuevos.length) await env.DB.batch(nuevos);
-  const out = {};
-  for (const x of pedidos) { const f = guardados.get(x.clave)?.fondo; if (f) out[x.id] = f; }
+  const out = { fondos: {}, datos: {} };
+  for (const x of pedidos) {
+    const g = guardados.get(x.clave);
+    if (!g) continue;
+    if (g.fondo) out.fondos[x.id] = g.fondo;
+    if (g.sinopsis || g.rt || g.imdb_nota) out.datos[x.id] = { sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "" };
+  }
   return out;
 }

@@ -208,7 +208,7 @@ fun durationText(min: Int): String = when {
 
 /** ★ 7.4 · 2026 | 1 h 52 min | Comedia (solo lo que haya). */
 @Composable
-private fun MetaLine(ch: Channel, d: VodDetails?) {
+private fun MetaLine(ch: Channel, d: VodDetails?, rt: String = "") {
     val parts = ArrayList<String>()
     if (d != null) {
         if (d.year.isNotEmpty()) parts.add(d.year)
@@ -216,7 +216,7 @@ private fun MetaLine(ch: Channel, d: VodDetails?) {
         else durationText(d.durationMin).takeIf { it.isNotEmpty() }?.let { parts.add(it) }
         if (d.genre.isNotEmpty()) parts.add(d.genre)
     }
-    if (parts.isEmpty() && d?.rating.isNullOrEmpty()) {
+    if (parts.isEmpty() && d?.rating.isNullOrEmpty() && rt.isEmpty()) {
         // La lista no trae más datos (M3U): qué es y de qué categoría.
         T(listOf(if (ch.kind == ContentKind.MOVIE) "Película" else "Serie", ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 13.sp, color = Color(0xFFECE8FF))
         return
@@ -228,10 +228,24 @@ private fun MetaLine(ch: Channel, d: VodDetails?) {
                 T(d!!.rating, size = 13.sp, weight = FontWeight.Bold, color = Fc.Ambar)
             }
         }
+        if (rt.isNotEmpty()) Tomate(rt, 13.dp, 13f)
         parts.forEachIndexed { i, p ->
             if (i > 0) T("|", size = 13.sp, color = Color(0xFF8A84C8))
             T(p, size = 13.sp, color = Color(0xFFECE8FF))
         }
+    }
+}
+
+/** Rotten Tomatoes: un tomate y el porcentaje de la crítica («97%»). */
+@Composable
+fun Tomate(rt: String, tam: Dp, texto: Float) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(tam)) {
+            val r = size.minDimension / 2f
+            drawCircle(Color(0xFFFA320A), r * 0.86f, androidx.compose.ui.geometry.Offset(r, r * 1.1f))
+            drawOval(Color(0xFF00912D), topLeft = androidx.compose.ui.geometry.Offset(r * 0.55f, 0f), size = androidx.compose.ui.geometry.Size(r * 0.9f, r * 0.5f))
+        }
+        T(rt, size = texto.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF))
     }
 }
 
@@ -293,7 +307,7 @@ fun OpeningPoster(
     LaunchedEffect(Unit) {
         // YouTube cargado desde antes, y los datos de las primeras portadas pedidos de una vez.
         delay(1_200)
-        if (early) vm.wantDetails(ch)
+        if (early) { vm.wantDetails(ch); if (!ch.isEpisodio()) vm.quiereExtras(ch) }
         delay(1_500)
         com.fitotv.player.TrailerHost.warm(context)
     }
@@ -304,6 +318,7 @@ fun OpeningPoster(
             return@LaunchedEffect
         }
         vm.wantDetails(ch)
+        if (!ch.isEpisodio()) vm.quiereExtras(ch)
         // Si solo vas pasando, no se carga nada; si te detienes, arranca casi de inmediato.
         delay(350)
         playing = true
@@ -353,7 +368,7 @@ fun OpeningPoster(
                         VodPreview(url, ch.name, highlightStart(det, ch.isShow), Modifier.fillMaxSize(), muted = false) { shown = it }
                     }
                     WideArt(
-                        det?.backdrop?.takeIf { it.isNotEmpty() } ?: ch.logo,
+                        vm.fondoAncho(ch),
                         ch.name,
                         Modifier.fillMaxSize().graphicsLayer { alpha = photoOut },
                         onPortrait = { portrait = it },
@@ -372,8 +387,8 @@ fun OpeningPoster(
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         T(ch.name, size = titleSize.sp, display = true, maxLines = 2, lineHeight = (titleSize * 1.04f).sp, letterSpacing = (-0.3).sp)
-                        MetaLine(ch, det)
-                        val plot = det?.plot.orEmpty()
+                        MetaLine(ch, det, vm.extras[ch.id]?.rt.orEmpty())
+                        val plot = vm.sinopsisDe(ch, det)
                         if (plot.isNotEmpty() && !inset) T(plot, size = 12.5.sp, color = Fc.Muted2, maxLines = 2, lineHeight = 17.5.sp)
                     }
                 }
@@ -449,7 +464,7 @@ fun ContinueCard(
             zoom = 1.04f,
         ) {
             var portrait by remember { mutableStateOf(false) }
-            WideArt(det?.backdrop?.takeIf { it.isNotEmpty() } ?: ch.logo, title, Modifier.fillMaxSize(), inset = true, onPortrait = { portrait = it })
+            WideArt(vm.fondoAncho(ch), title, Modifier.fillMaxSize(), inset = true, onPortrait = { portrait = it })
             Box(Modifier.fillMaxSize().background(bottomShade))
             T(
                 title,
@@ -475,3 +490,6 @@ fun ContinueCard(
         T(caption, size = 13.sp, color = if (focused) Fc.Text else Fc.Muted)
     }
 }
+
+/** Un episodio suelto (no la película o la serie completa): esos no se buscan en TMDB. */
+fun Channel.isEpisodio(): Boolean = kind == ContentKind.SERIES && !isShow

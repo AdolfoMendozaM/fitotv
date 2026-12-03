@@ -61,6 +61,7 @@ fun SeriesScreen(vm: AppViewModel, s: Screen.Series) {
     var info by remember(s.showId) { mutableStateOf<XtreamApi.SeriesInfo?>(null) }
     var error by remember(s.showId) { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(show?.id) { show?.let { vm.quiereExtras(it) } }
     LaunchedEffect(show?.id, attempt) {
         val sh = show ?: return@LaunchedEffect
         error = null
@@ -99,7 +100,7 @@ fun SeriesScreen(vm: AppViewModel, s: Screen.Series) {
                     if (eps > 0) add(if (eps == 1) "1 episodio" else "$eps episodios")
                 }
                 if (parts.isNotEmpty()) T(parts.joinToString(", "), size = 15.sp, color = Fc.Muted)
-                info?.plot?.takeIf { it.isNotBlank() }?.let {
+                (info?.plot?.takeIf { it.isNotBlank() } ?: vm.extras[show.id]?.sinopsis?.takeIf { it.isNotBlank() })?.let {
                     Gap(h = 12.dp)
                     T(it, size = 14.sp, color = Fc.Muted2, maxLines = 8, lineHeight = 20.sp)
                 }

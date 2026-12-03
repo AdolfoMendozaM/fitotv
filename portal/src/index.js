@@ -459,7 +459,7 @@ async function api(req, env, url, ip) {
   if (p === "/api/fondos" && m === "POST") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
     const b = await body(req);
-    return json({ fondos: await fondosTmdb(env, b.titulos, now) }, 200, { "cache-control": "no-store" });
+    return json(await fondosTmdb(env, b.titulos, now), 200, { "cache-control": "no-store" });
   }
   // Eventos que agregó Fito (los de la guía los busca cada tele sola).
   if (p === "/api/eventos" && m === "GET") {

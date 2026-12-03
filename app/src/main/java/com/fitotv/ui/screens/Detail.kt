@@ -195,8 +195,9 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     Box(Modifier.fillMaxSize().background(Fc.Noche)) {
         VideoSurface(bg, Modifier.fillMaxSize(), zoom = true)
         val photo by animateFloatAsState(if (firstFrame) 0f else 1f, tween(if (motion) 700 else 0), label = "foto")
+        LaunchedEffect(item.id) { if (!item.isEpisodio()) vm.quiereExtras(item) }
         WideArt(
-            det?.backdrop?.takeIf { it.isNotEmpty() } ?: item.logo,
+            vm.fondoAncho(item),
             item.name,
             Modifier.fillMaxSize().graphicsLayer { alpha = photo },
             inset = false,
@@ -215,8 +216,8 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 T(listOf(if (item.isShow) "Series" else "Películas", item.group).filter { it.isNotBlank() }.joinToString(" · "), size = 14.sp, color = Fc.Muted)
             }
             T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
-            DetailMeta(item, det, seasons.size)
-            val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }
+            DetailMeta(item, det, seasons.size, vm.extras[item.id]?.rt.orEmpty())
+            val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }.ifEmpty { vm.extras[item.id]?.sinopsis.orEmpty() }
             if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFECE8FF), maxLines = 3, lineHeight = 25.sp)
             val cast = det?.cast.orEmpty()
             val director = det?.director.orEmpty()
@@ -282,7 +283,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
 
 /** ★ 7.4 | 2026 | 1 h 52 min | Comedia (solo lo que haya). */
 @Composable
-private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons: Int) {
+private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons: Int, rt: String = "") {
     val parts = ArrayList<String>()
     if (det != null && det.year.isNotEmpty()) parts.add(det.year)
     val s = if (seasons > 0) seasons else det?.seasons ?: 0
@@ -290,7 +291,7 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
     if (!item.isShow && det != null) durationText(det.durationMin).takeIf { it.isNotEmpty() }?.let { parts.add(it) }
     det?.genre?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
     val rating = det?.rating.orEmpty()
-    if (parts.isEmpty() && rating.isEmpty()) return
+    if (parts.isEmpty() && rating.isEmpty() && rt.isEmpty()) return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (rating.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -298,8 +299,9 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
                 T(rating, size = 16.sp, weight = FontWeight.Bold, color = Fc.Ambar)
             }
         }
+        if (rt.isNotEmpty()) Tomate(rt, 16.dp, 16f)
         parts.forEachIndexed { i, p ->
-            if (i > 0 || rating.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF8A84C8))
+            if (i > 0 || rating.isNotEmpty() || rt.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF8A84C8))
             T(p, size = 16.sp, color = Color(0xFFECE8FF))
         }
     }

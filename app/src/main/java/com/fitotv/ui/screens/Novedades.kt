@@ -83,6 +83,7 @@ fun cuandoEvento(e: com.fitotv.data.Evento, ahora: Long): String {
  */
 @Composable
 fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, ahora: Long, onOpen: (Channel) -> Unit, onEvento: (com.fitotv.data.Evento) -> Unit) {
+    val menu = com.fitotv.ui.components.LocalMenu.current
     if (items.isEmpty()) return
     var idx by remember { mutableIntStateOf(0) }
     var toque by remember { mutableIntStateOf(0) }
@@ -107,10 +108,12 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
                     .weight(1f)
                     .fillMaxHeight()
                     .onPreviewKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown || items.size < 2) return@onPreviewKeyEvent false
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key) {
-                            Key.DirectionRight -> { idx = (idx + 1) % items.size; toque++; sounds?.play(Sfx.TICK); true }
-                            Key.DirectionLeft -> if (idx > 0) { idx -= 1; toque++; sounds?.play(Sfx.TICK); true } else false
+                            Key.DirectionRight -> if (items.size > 1) { idx = (idx + 1) % items.size; toque++; sounds?.play(Sfx.TICK); true } else false
+                            Key.DirectionLeft -> if (idx > 0) { idx -= 1; toque++; sounds?.play(Sfx.TICK); true }
+                                // En la primera, ◀ abre el menú (y no se va a la fila de abajo).
+                                else menu?.let { runCatching { it.requestFocus() }; true } ?: false
                             else -> false
                         }
                     },
@@ -211,7 +214,10 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
                 det?.genre?.split(",", "/")?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() },
                 det?.durationMin?.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
             ).joinToString(" · ")
-            T(meta, size = 16.sp, color = Fc.Muted2)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                vm.extras[ch.id]?.rt?.takeIf { it.isNotEmpty() }?.let { Tomate(it, 16.dp, 16f) }
+                T(meta, size = 16.sp, color = Fc.Muted2)
+            }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     Modifier

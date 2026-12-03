@@ -10,6 +10,7 @@ name: Portal FitoTV
 # No se cambia después: con otra llave, las contraseñas guardadas ya no se pueden leer y hay que escribirlas de nuevo.
 # Para las fotos horizontales de Novedades: TMDB_TOKEN (el «token de lectura» de tu cuenta de themoviedb.org).
 # Sin él, Novedades solo usa las fotos que trae el proveedor.
+# Para las calificaciones de Rotten Tomatoes e IMDb: OMDB_LLAVE (la llave de omdbapi.com).
 on:
   workflow_dispatch:
   push:
@@ -69,6 +70,7 @@ jobs:
           WA_NUMERO: ${{ secrets.WA_NUMERO }}
           FUENTES_LLAVE: ${{ secrets.FUENTES_LLAVE }}
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+          OMDB_LLAVE: ${{ secrets.OMDB_LLAVE }}
         run: |
           # La dirección del portal es fitotv-portal.<subdominio>.workers.dev; la cuenta necesita ese subdominio.
           sub=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log((JSON.parse(s).result||{}).subdomain||"")}catch(e){console.log("")}})')
@@ -80,7 +82,7 @@ jobs:
           # La llave con que GitHub lee las listas para preparar las guías (sale de la de Cloudflare).
           GUIA_TOKEN=$(printf '%s' "${CLOUDFLARE_API_TOKEN}guias" | sha256sum | cut -c1-40)
           WA_VERIFICAR=$(printf '%s' "${CLOUDFLARE_API_TOKEN}whatsapp" | sha256sum | cut -c1-32)
-          for n in GUIA_TOKEN WA_VERIFICAR PORTAL_CLAVE WA_TOKEN WA_PHONE_ID WA_NUMERO FUENTES_LLAVE TMDB_TOKEN; do
+          for n in GUIA_TOKEN WA_VERIFICAR PORTAL_CLAVE WA_TOKEN WA_PHONE_ID WA_NUMERO FUENTES_LLAVE TMDB_TOKEN OMDB_LLAVE; do
             v="${!n}"
             [ "$n" = PORTAL_CLAVE ] && n=ADMIN_CLAVE
             if [ -n "$v" ]; then printf '%s' "$v" | npx wrangler secret put "$n" >/dev/null && echo "secreto $n listo"; fi

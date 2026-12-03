@@ -107,6 +107,18 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (slideIn.value > 0f) slideIn.animateTo(0f, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
+    // El menú se abrió solo (al volver de elegir una lista, por ejemplo): el foco baja al contenido
+    // en cuanto haya algo que enfocar, salvo que ya estés usando el menú.
+    var sinPedir by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(sinPedir) {
+        if (sinPedir == 0) return@LaunchedEffect
+        val tecla = vm.ultimaTecla
+        repeat(40) {
+            if (!abierto || vm.ultimaTecla != tecla) return@LaunchedEffect
+            runCatching { contenido.requestFocus() }
+            kotlinx.coroutines.delay(100)
+        }
+    }
     val ancho = RAIL_CERRADO + (RAIL_ABIERTO - RAIL_CERRADO) * apertura.value
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -126,7 +138,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                 .focusRestorer()
                 .focusGroup()
         ) {
-            content()
+            androidx.compose.runtime.CompositionLocalProvider(LocalMenu provides current) { content() }
         }
         // Al abrirse, la pantalla de atrás se oscurece desde la izquierda.
         if (apertura.value > 0f) {
@@ -148,7 +160,15 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                         .border(1.dp, Fc.Line2.copy(alpha = apertura.value), RoundedCornerShape(24.dp))
                     else Modifier
                 )
-                .onFocusChanged { abierto = it.hasFocus }
+                .onFocusChanged {
+                    if (it.hasFocus && !abierto) {
+                        // ¿Lo abriste tú (◀ o Atrás hace un momento)? Si no, el foco cayó aquí al cambiar de pantalla.
+                        val hace = android.os.SystemClock.uptimeMillis() - vm.ultimaTecla
+                        val pedido = hace < 900 && vm.ultimaTeclaCodigo in TECLAS_MENU
+                        if (!pedido) sinPedir++
+                    }
+                    abierto = it.hasFocus
+                }
                 .focusProperties {
                     enter = { current }
                     exit = { dir -> if (dir == FocusDirection.Right) contenido else FocusRequester.Default }
@@ -223,6 +243,11 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
         }
     }
 }
+
+/** La sección del menú donde estás: para mandarle el foco con ◀ desde la pantalla (Novedades, por ejemplo). */
+val LocalMenu = androidx.compose.runtime.staticCompositionLocalOf<FocusRequester?> { null }
+
+private val TECLAS_MENU = setOf(android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE)
 
 private val RAIL_CERRADO = 80.dp
 private val RAIL_ABIERTO = 300.dp

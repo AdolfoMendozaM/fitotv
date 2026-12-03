@@ -105,7 +105,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var revealing by mutableStateOf(false)
 
     /** Cuándo se apretó la última tecla del control (la nieve se queda quieta mientras te mueves). */
-    var ultimaTecla by androidx.compose.runtime.mutableLongStateOf(0L)
+    // La última tecla del control (uptime) y cuál fue: para saber si el menú se abrió porque lo pediste.
+    // No es estado de Compose: cambiar de tecla no redibuja nada.
+    @Volatile var ultimaTecla = 0L
+    @Volatile var ultimaTeclaCodigo = 0
 
     /** La pantalla de carga acaba de subir el logo: los perfiles aparecen con su entrada. */
     var logoArriba by mutableStateOf(false)
@@ -796,43 +799,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun fondoDe(c: Channel): String? =
         listOfNotNull(vodDetails[c.id]?.backdrop, fondosTmdb[c.id]).firstOrNull { it.isNotBlank() && it !in imagenesMalas }
 
-    /** Pide al portal la foto de TMDB de las candidatas que ya se revisaron y no tienen una que sirva. */
-    fun pedirFondos(candidatas: List<Channel>) {
-        if (!com.fitotv.BuildConfig.LANZAMIENTO || account.cached == null) return
-        val faltan = candidatas.filter { c -> vodDetails.containsKey(c.id) && fondoDe(c) == null && c.id !in fondosPedidos }.take(24)
-        fondosPedidos.addAll(faltan.map { it.id })
-        if (faltan.isEmpty()) return
-        viewModelScope.launch {
-            val r = runCatching {
-                withContext(Dispatchers.IO) {
-                    account.fondos(faltan.map { c ->
-                        Triple(c.id, c.name, if (c.kind == ContentKind.SERIES) "serie" else "peli") to vodDetails[c.id]?.year.orEmpty()
-                    })
-                }
-            }.getOrNull() ?: return@launch
-            fondosTmdb.putAll(r)
-        }
-    }
+    /** Sinopsis en español y calificaciones (Rotten Tomatoes, IMDb) que trajo el portal, por título. */
+    val extras = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.ExtraTitulo>()
+    private val extrasCola = LinkedHashMap<String, Channel>()
+    private var extrasTrabajo: kotlinx.coroutines.Job? = null
 
-    /** Recién elegiste perfil: Inicio entra en cascada. */
-    var entradaInicio by mutableStateOf(false)
+    /** La foto horizontal para un cuadro ancho: la del proveedor, la de TMDB o (si no hay) la portada. */
+    fun fondoAncho(c: Channel): String = fondoDe(c) ?: c.logo
+
+    /** De qué trata: lo del proveedor o, si no trae, la sinopsis en español de TMDB. */
+    fun sinopsisDe(c: Channel, det: com.fitotv.data.VodDetails? = vodDetails[c.id]): String =
+        det?.plot?.takeIf { it.isNotBlank() } ?: extras[c.id]?.sinopsis.orEmpty()
 
     /**
-     * Candidatas a Novedades, solas: lo más nuevo que agregó el proveedor (o Fito en el portal),
-     * alternando película y serie para que ninguna se adueñe del carrusel. Se piden sus detalles
-     * para saber si traen imagen horizontal; las que no, no entran.
+     * Pide al portal lo que el proveedor no trae de este título (foto horizontal, sinopsis, Rotten
+     * Tomatoes). Se juntan unos cuantos y se piden de una vez; cada título se pide una sola vez.
      */
-    fun candidatasNovedades(): List<Channel> {
-        fun nuevas(items: List<Channel>) = items.filter { it.added > 0 }.sortedByDescending { it.added }.take(14)
-        val pelis = nuevas(lib.movies.items)
-        val series = nuevas(lib.shows.items)
-        val out = ArrayList<Channel>(28)
-        for (i in 0 until maxOf(pelis.size, series.size)) {
-            pelis.getOrNull(i)?.let { out += it }
-            series.getOrNull(i)?.let { out += it }
+    fun quiereExtras(c: Channel) {
+        if (!com.fitotv.BuildConfig.LANZAMIENTO || account.cached == null) return
+        if (c.kind == ContentKind.LIVE || c.id in fondosPedidos) return
+        fondosPedidos.add(c.id)
+        synchronized(extrasCola) { extrasCola[c.id] = c }
+        if (extrasTrabajo?.isActive == true) return
+        extrasTrabajo = viewModelScope.launch {
+            kotlinx.coroutines.delay(400)
+            while (true) {
+                val lote = synchronized(extrasCola) { extrasCola.values.take(8).also { l -> l.forEach { extrasCola.remove(it.id) } } }
+                if (lote.isEmpty()) break
+                val r = runCatching {
+                    withContext(Dispatchers.IO) {
+                        account.fondos(lote.map { x ->
+                            Triple(x.id, x.name, if (x.kind == ContentKind.SERIES) "serie" else "peli") to vodDetails[x.id]?.year.orEmpty()
+                        })
+                    }
+                }.getOrNull() ?: continue
+                fondosTmdb.putAll(r.fondos)
+                extras.putAll(r.datos)
+            }
         }
-        return out
     }
+
+    /** Novedades: pide los datos de TMDB de las candidatas. */
+    fun pedirFondos(candidatas: List<Channel>) = candidatas.forEach { quiereExtras(it) }
 
     /** Las 8 de Novedades: solo las que ya tienen su imagen horizontal. */
     fun novedades(candidatas: List<Channel>): List<Channel> =

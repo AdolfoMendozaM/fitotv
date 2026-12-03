@@ -1,5 +1,6 @@
 package com.fitotv.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -123,34 +124,15 @@ private class Capa(val copos: List<Copo>, val vuelta: Float, val meneo: Float, v
  * Si en Ajustes están apagadas las animaciones, no sale.
  */
 @Composable
-fun Nieve(ultimaTecla: Long = 0L, modifier: Modifier = Modifier) {
+fun Nieve(modifier: Modifier = Modifier) {
     val motion = LocalMotion.current
     if (!motion) return
-    // La nieve se mueve a 30 cuadros por segundo: se ve igual de suave y cuesta la mitad.
+    // Cae parejo todo el tiempo, también mientras te mueves: el reloj solo se lee al dibujar (no
+    // redibuja la pantalla, solo esta capa) y la posición sale de la hora, así que un cuadro que la
+    // tele tarde en dibujar no la detiene ni la hace brincar.
     val reloj = rememberInfiniteTransition(label = "nieve").animateFloat(
         0f, 120f, infiniteRepeatable(tween(120_000, easing = LinearEasing), RepeatMode.Restart), label = "t",
     )
-    // Mientras te mueves con el control, la nieve se queda quieta (toda la fuerza de la tele va a la
-    // pantalla); sigue cayendo, desde donde iba, en cuanto paras.
-    var quieta by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var desde by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    var corrimiento by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(ultimaTecla) {
-        if (ultimaTecla == 0L) return@LaunchedEffect
-        if (!quieta) {
-            desde = reloj.value
-            quieta = true
-        }
-        kotlinx.coroutines.delay(1_200)
-        corrimiento = (corrimiento + ((reloj.value - desde) % 120f + 120f) % 120f) % 120f
-        quieta = false
-    }
-    val paso by remember {
-        androidx.compose.runtime.derivedStateOf {
-            val t = if (quieta) desde else reloj.value
-            ((((t - corrimiento) % 120f) + 120f) % 120f * 30f).toInt()
-        }
-    }
     val capas = remember {
         fun capa(seed: Long, n: Int, rmin: Float, rmax: Float, op: Float, vuelta: Float, meneo: Float, suave: Boolean = false, color: Color = Color.White): Capa {
             val r = java.util.Random(seed)
@@ -162,8 +144,11 @@ fun Nieve(ultimaTecla: Long = 0L, modifier: Modifier = Modifier) {
             capa(3, 9, 4f, 6.5f, 0.22f, 12f, 4f, suave = true, color = Color(0xFFE8E4FF)),
         )
     }
-    Canvas(modifier.fillMaxSize()) {
-        val t = paso / 30f
+    Canvas(modifier.fillMaxSize().graphicsLayer()) {
+        // El reloj de la animación solo pide el siguiente cuadro; la posición sale de la hora del
+        // aparato, así que al volver de una película la nieve sigue donde iba (no vuelve a empezar).
+        reloj.value
+        val t = (android.os.SystemClock.uptimeMillis() % 120_000L) / 1000f
         val k = size.width / 1280f
         for (c in capas) {
             val baja = (t / c.vuelta % 1f) * 720f
