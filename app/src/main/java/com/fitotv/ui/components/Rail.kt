@@ -182,7 +182,10 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                     false
                 }
                 .focusProperties {
-                    enter = { current }
+                    // Al entrar al menú, a la sección donde estás. En pantallas que no están en el menú (la Guía
+                    // que se abre desde un canal), a la que quede más cerca: pedir el foco a una sección que no
+                    // existe cerraba la app.
+                    enter = { if (items.any { it.tab == tab } || tab == Tab.SETTINGS) current else FocusRequester.Default }
                     exit = { dir -> if (dir == FocusDirection.Right) contenido else FocusRequester.Default }
                 }
                 .focusGroup()

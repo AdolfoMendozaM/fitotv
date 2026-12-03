@@ -106,6 +106,17 @@ key KEYCODE_DPAD_CENTER; sleep 8; shot V13-pelicula-controles
 key KEYCODE_DPAD_RIGHT; sleep 0.5; shot V14-pelicula-adelanta
 key KEYCODE_DPAD_DOWN; sleep 0.6; shot V15-pelicula-botones
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 3
+# Serie: llegar al final de un episodio (el video chico a la izquierda y el siguiente a la derecha)
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
+for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
+for i in 1 2 3 4 5; do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER
+sleep 5; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; sleep 5; shot V15b-serie
+key KEYCODE_DPAD_CENTER; sleep 8; shot V15c-episodio
+key KEYCODE_DPAD_UP; sleep 0.4
+for i in $(seq 1 36); do adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 0.25; done
+sleep 4; shot V15d-final-episodio
+sleep 3; shot V15e-final-episodio-2
+key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 3
 # Perfiles: el fondo animado y el avatar que vuela al menú
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
 for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done

@@ -180,7 +180,7 @@ class H(BaseHTTPRequestHandler):
                 for s in range(1, SEASONS + 1):
                     items = ",".join(
                         f'{{"id":"{sid * 100 + s * 10 + e}","episode_num":{e},"title":"Serie {sid} S{s:02d} E{e:02d} - Capítulo {e}",'
-                        f'"container_extension":"{"mkv" if REAL else "mp4"}","info":{{"duration":"00:42:00"}}}}'
+                        f'"container_extension":"{"mkv" if REAL else "mp4"}","info":{{"duration":"00:42:00","plot":"Después de la tormenta, Clara encuentra algo bajo el muelle que cambia lo que sabía de la casa."}}}}'
                         for e in range(1, EPISODES + 1))
                     eps.append(f'"{s}":[{items}]')
                 seasons = ",".join(f'{{"season_number":{s},"name":"Season {s}"}}' for s in range(1, SEASONS + 1))

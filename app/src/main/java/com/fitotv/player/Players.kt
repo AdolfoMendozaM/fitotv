@@ -281,16 +281,25 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val ahora = System.currentTimeMillis()
         if (ahora - ultimoSalto < 15_000) return
         ultimoSalto = ahora
-        Log.w(DatosVideo.TAG, "canal=$playing: la señal reinició su reloj; se vuelve a conectar")
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            if (released || actual !== ch) return@post
+        // Muchas señales brincan el reloj del sonido un poquito cada rato y el video sigue bien. Solo se
+        // reconecta si la imagen de verdad se quedó parada (antes se reconectaba siempre: el canal se
+        // cortaba y «regresaba un poco» cada ~30 s).
+        val antes = cuadrosMostrados()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (released || actual !== ch) return@postDelayed
+            val avanzo = cuadrosMostrados() - antes
+            if (avanzo > 8 || !exo.isPlaying) {
+                Log.i(DatosVideo.TAG, "canal=$playing: la señal reinició su reloj pero la imagen siguió ($avanzo cuadros): no se reconecta")
+                return@postDelayed
+            }
+            Log.w(DatosVideo.TAG, "canal=$playing: la señal reinició su reloj y la imagen se quedó parada; se vuelve a conectar")
             exo.stop()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 if (released || actual !== ch) return@postDelayed
                 ponerMedia(ch, 0L)
                 exo.prepare()
             }, 400)
-        }
+        }, 2_500)
     }
 
     /** La imagen ya se mueve con lo que se probó: en esta tele, ese proveedor se abre así desde el inicio. */
