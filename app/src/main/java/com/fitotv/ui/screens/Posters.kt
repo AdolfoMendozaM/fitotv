@@ -492,6 +492,12 @@ fun ContinueCard(
     val title = if (episode) showNameOf(vm, ch) else ch.name
     val caption = if (episode && ch.season > 0 && ch.episode > 0) "T${ch.season} E${ch.episode} · $left" else left
     if (!episode) LaunchedEffect(ch.id) { vm.wantDetails(ch) }
+    // Como en Disney+: la foto sin letras con el logo del título (de la serie, si es un episodio).
+    val serie = if (episode) remember(ch.seriesId, vm.lib) { vm.lib.shows.items.firstOrNull { it.isShow && it.seriesId == ch.seriesId } } else null
+    val ref = serie ?: ch
+    LaunchedEffect(ref.id) { if (!ref.isEpisodio()) vm.quiereExtras(ref) }
+    val logo = vm.extras[ref.id]?.logo?.takeIf { it.isNotBlank() }
+    val foto = if (logo != null) vm.fondoAncho(ref) else vm.fondoAncho(ch)
     val det = vm.vodDetails[ch.id]
     val h = width * (9f / 16f)
     var focused by remember { mutableStateOf(false) }
@@ -509,9 +515,16 @@ fun ContinueCard(
             zoom = 1.04f,
         ) {
             var portrait by remember { mutableStateOf(false) }
-            WideArt(vm.fondoAncho(ch), title, Modifier.fillMaxSize(), inset = true, onPortrait = { portrait = it })
+            WideArt(foto, title, Modifier.fillMaxSize(), inset = true, onPortrait = { portrait = it })
             Box(Modifier.fillMaxSize().background(bottomShade))
-            T(
+            if (logo != null && !portrait) {
+                Box(Modifier.fillMaxSize().background(sideShade))
+                LogoOTitulo(
+                    ref, logo,
+                    Modifier.align(Alignment.CenterStart).padding(start = 16.dp, top = 4.dp).fillMaxWidth(0.5f).fillMaxHeight(0.42f),
+                    19f, Alignment.CenterStart,
+                )
+            } else T(
                 title,
                 size = if (width >= 280.dp) 21.sp else 19.sp,
                 display = true,
