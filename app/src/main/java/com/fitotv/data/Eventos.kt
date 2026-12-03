@@ -7,7 +7,10 @@ data class Evento(
     val inicio: Long,
     val fin: Long,
     val manual: Boolean = false,
+    /** Casilla ② del portal: también en grande en Novedades. */
     val destacado: Boolean = false,
+    /** Casilla ① del portal: en la fila «En vivo y más tarde». Los automáticos siempre van. */
+    val enFila: Boolean = true,
     val imagen: String = "",
 ) {
     fun enVivo(ahora: Long) = inicio <= ahora && ahora < fin

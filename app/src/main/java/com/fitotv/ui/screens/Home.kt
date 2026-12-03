@@ -163,6 +163,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     // Eventos de la guía: máximo 2 en Novedades; todos en «En vivo y más tarde».
     LaunchedEffect(vm.epg, vm.lib, now / 600_000L) { vm.revisarEventos() }
     val eventosNov = vm.eventosParaNovedades(now)
+    val eventosFila = vm.eventos.filter { it.enFila }
     val novedades: List<Novedad> = eventosNov.map { Novedad.DeEvento(it) } + vm.novedades(candidatas).take(8 - eventosNov.size).map { Novedad.Titulo(it) }
     fun usarEvento(e: com.fitotv.data.Evento) {
         if (e.enVivo(System.currentTimeMillis())) {
@@ -219,11 +220,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 NovedadesHero(vm, novedades, heroFr, now, onOpen = { ch -> openVod(ch, "n:" + ch.id) }, onEvento = { usarEvento(it) })
             }
         }
-        if (vm.eventos.isNotEmpty()) item(key = "eventos") {
+        if (eventosFila.isNotEmpty()) item(key = "eventos") {
             val rf = rememberRowFocus()
             Box(Modifier.cascada(0.25f)) {
                 PosterLine("En vivo y más tarde", rf, gap = 20.dp) {
-                    itemsIndexed(vm.eventos, key = { _, e -> e.clave }) { i, e ->
+                    itemsIndexed(eventosFila, key = { _, e -> e.clave }) { i, e ->
                         TarjetaEvento(e, now, e.clave in vm.avisarme, ef.of("ev:" + e.clave, false), rowItem(rf, i)) { usarEvento(e) }
                     }
                 }
