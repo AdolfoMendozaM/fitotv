@@ -61,7 +61,7 @@ fun SeriesScreen(vm: AppViewModel, s: Screen.Series) {
     var info by remember(s.showId) { mutableStateOf<XtreamApi.SeriesInfo?>(null) }
     var error by remember(s.showId) { mutableStateOf<String?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(show?.id) { show?.let { vm.quiereExtras(it) } }
+    LaunchedEffect(show?.id) { show?.let { vm.quiereExtras(it, urgente = true) } }
     LaunchedEffect(show?.id, attempt) {
         val sh = show ?: return@LaunchedEffect
         error = null

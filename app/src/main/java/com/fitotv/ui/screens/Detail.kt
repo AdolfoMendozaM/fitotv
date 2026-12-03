@@ -195,7 +195,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     Box(Modifier.fillMaxSize().background(Fc.Noche)) {
         VideoSurface(bg, Modifier.fillMaxSize(), zoom = true)
         val photo by animateFloatAsState(if (firstFrame) 0f else 1f, tween(if (motion) 700 else 0), label = "foto")
-        LaunchedEffect(item.id) { if (!item.isEpisodio()) vm.quiereExtras(item) }
+        LaunchedEffect(item.id) { if (!item.isEpisodio()) vm.quiereExtras(item, urgente = true) }
         WideArt(
             vm.fondoAncho(item),
             item.name,

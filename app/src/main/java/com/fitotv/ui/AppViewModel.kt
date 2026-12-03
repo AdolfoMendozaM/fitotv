@@ -793,7 +793,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val imagenesMalas = androidx.compose.runtime.mutableStateListOf<String>()
     /** Fotos horizontales de TMDB (por el portal) para los títulos cuyo proveedor no trae la suya. */
     val fondosTmdb = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    private val fondosPedidos = HashSet<String>()
+    /** Cuándo se pidió cada título al portal (los que regresaron sin nada se vuelven a pedir a los 5 min). */
+    private val fondosPedidos = HashMap<String, Long>()
 
     /** La foto horizontal de un título: la del proveedor y, si no sirve, la de TMDB. */
     fun fondoDe(c: Channel): String? =
@@ -815,11 +816,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Pide al portal lo que el proveedor no trae de este título (foto horizontal, sinopsis, Rotten
      * Tomatoes). Se juntan unos cuantos y se piden de una vez; cada título se pide una sola vez.
      */
-    fun quiereExtras(c: Channel) {
+    fun quiereExtras(c: Channel, urgente: Boolean = false) {
         if (!com.fitotv.BuildConfig.LANZAMIENTO || account.cached == null) return
-        if (c.kind == ContentKind.LIVE || c.id in fondosPedidos) return
-        fondosPedidos.add(c.id)
-        synchronized(extrasCola) { extrasCola[c.id] = c }
+        if (c.kind == ContentKind.LIVE) return
+        // El que tienes enfrente se adelanta en la fila (si todavía no se había pedido).
+        if (urgente) synchronized(extrasCola) {
+            if (extrasCola.containsKey(c.id) && extrasCola.keys.first() != c.id) {
+                val resto = LinkedHashMap(extrasCola)
+                resto.remove(c.id)
+                extrasCola.clear()
+                extrasCola[c.id] = c
+                extrasCola.putAll(resto)
+            }
+        }
+        val antes = fondosPedidos[c.id]
+        val ahora = System.currentTimeMillis()
+        if (antes != null && (extras.containsKey(c.id) || fondosTmdb.containsKey(c.id) || ahora - antes < 5 * 60_000L)) return
+        fondosPedidos[c.id] = ahora
+        synchronized(extrasCola) {
+            if (urgente) {
+                val resto = LinkedHashMap(extrasCola)
+                extrasCola.clear()
+                extrasCola[c.id] = c
+                extrasCola.putAll(resto)
+            } else extrasCola[c.id] = c
+        }
         if (extrasTrabajo?.isActive == true) return
         extrasTrabajo = viewModelScope.launch {
             kotlinx.coroutines.delay(400)

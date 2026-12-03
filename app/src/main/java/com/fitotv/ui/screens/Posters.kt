@@ -336,7 +336,7 @@ fun OpeningPoster(
             return@LaunchedEffect
         }
         vm.wantDetails(ch)
-        if (!ch.isEpisodio()) vm.quiereExtras(ch)
+        if (!ch.isEpisodio()) vm.quiereExtras(ch, urgente = true)
         // Si solo vas pasando, no se carga nada; si te detienes, arranca casi de inmediato.
         delay(250)
         playing = true
