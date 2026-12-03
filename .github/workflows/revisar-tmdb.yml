@@ -12,7 +12,7 @@ on:
 jobs:
   revisar:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -41,6 +41,27 @@ jobs:
               q "SELECT clave, tmdb_id, CASE WHEN logo != '' THEN 'sí' ELSE 'no' END, CASE WHEN poster_limpio != '' THEN 'sí' ELSE 'no' END, estreno, ultimo, datetime(detalle/1000,'unixepoch','-6 hours'), substr(fondo, -24) FROM tmdb_fondos WHERE clave LIKE '%$w%' LIMIT 8"
             done
           fi
+          if [ -n "$TITULOS" ]; then
+            echo "== Qué imágenes tiene TMDB (tipo · título · año · id | pósters sin letras/es/en | fondos sin letras | logos png es/en/otros)"
+            node --input-type=module -e '
+              const h = { authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: "application/json" };
+              for (const w of process.env.TITULOS.split(",").map((x) => x.trim()).filter(Boolean)) {
+                for (const ruta of ["tv", "movie"]) {
+                  const s = await fetch(`https://api.themoviedb.org/3/search/${ruta}?query=${encodeURIComponent(w)}&language=es-MX`, { headers: h }).then((r) => r.json()).catch(() => ({}));
+                  for (const r of (s.results || []).slice(0, 3)) {
+                    const im = await fetch(`https://api.themoviedb.org/3/${ruta}/${r.id}/images?include_image_language=es,en,null`, { headers: h }).then((x) => x.json()).catch(() => ({}));
+                    const c = (l, f) => (l || []).filter(f).length;
+                    const png = (im.logos || []).filter((x) => /\.png$/i.test(x.file_path || ""));
+                    console.log(ruta, "·", r.name || r.title, "·", String(r.first_air_date || r.release_date || "").slice(0, 4), "·", r.id, "|",
+                      c(im.posters, (x) => x.iso_639_1 == null) + "/" + c(im.posters, (x) => x.iso_639_1 === "es") + "/" + c(im.posters, (x) => x.iso_639_1 === "en"), "|",
+                      c(im.backdrops, (x) => x.iso_639_1 == null), "|",
+                      c(png, (x) => x.iso_639_1 === "es") + "/" + c(png, (x) => x.iso_639_1 === "en") + "/" + c(png, (x) => x.iso_639_1 !== "es" && x.iso_639_1 !== "en"));
+                  }
+                }
+              }' 2>&1 | head -40
+          fi
+          echo "== Mismo título con dos resultados distintos de TMDB (por el año), hasta 30"
+          q "SELECT substr(clave, 1, length(clave) - length(replace(clave, rtrim(clave, '0123456789'), '')) ) base, COUNT(*), COUNT(DISTINCT tmdb_id), group_concat(clave || '=' || ifnull(tmdb_id,'-'), ' ; ') FROM tmdb_fondos GROUP BY rtrim(rtrim(clave, '0123456789'), ':') HAVING COUNT(DISTINCT ifnull(tmdb_id, 0)) > 1 LIMIT 30"
           echo "== Totales (total | con id de TMDB | con foto | con sinopsis | calificados | con RT | con IMDb)"
           q "SELECT COUNT(*), SUM(tmdb_id IS NOT NULL), SUM(fondo != ''), SUM(sinopsis != ''), SUM(calificado IS NOT NULL), SUM(rt != ''), SUM(imdb_nota != '') FROM tmdb_fondos"
           echo "== Logos y fotos sin letras (con detalles | con logo | con póster sin letras | con estreno | series con último episodio)"
