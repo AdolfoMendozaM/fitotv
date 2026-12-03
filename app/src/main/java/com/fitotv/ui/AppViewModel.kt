@@ -1525,7 +1525,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         schedulePush(pid)
     }
 
-    fun recordRecent(channel: Channel, positionMs: Long = 0, durationMs: Long = 0) {
+    fun recordRecent(channel: Channel, positionMs: Long = 0, durationMs: Long = 0, siguiente: Channel? = null) {
         // Películas y series del portal: no dependen de la lista abierta.
         val listId = if (com.fitotv.data.CatalogoFito.esDelCatalogo(channel)) com.fitotv.data.CatalogoFito.LISTA else activeList()?.id ?: return
         // Los episodios de Xtream no están en la lista guardada: se guarda una copia para "Continuar viendo".
@@ -1536,9 +1536,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // (así otra tele con el mismo perfil tampoco lo muestra a medias).
             val finished = channel.kind != ContentKind.LIVE && durationMs > 0 && positionMs > durationMs * 0.95
             val rest = pd.recents.filterNot { it.channelId == channel.id && it.listId == listId }
-            if (finished) pd.copy(recents = rest, vistos = pd.vistos + (com.fitotv.data.PerfilMezcla.clave(listId, channel.id) to item.at))
+            // Terminaste un episodio: el siguiente queda en «Sigue viendo» (sin empezar) aunque todavía no lo abras.
+            val sig = siguiente?.takeIf { finished && it.id != channel.id }?.let { nx ->
+                RecentItem(nx.id, listId, nx.kind, item.at + 1, 0, 0, if (lib.byId[nx.id] == null) nx else null)
+            }
+            if (finished) pd.copy(
+                recents = (listOfNotNull(sig) + rest.filterNot { r -> sig != null && r.channelId == sig.channelId && r.listId == listId }).take(com.fitotv.data.PerfilMezcla.MAX_RECIENTES),
+                vistos = pd.vistos + (com.fitotv.data.PerfilMezcla.clave(listId, channel.id) to item.at),
+            )
             else pd.copy(recents = (listOf(item) + rest).take(com.fitotv.data.PerfilMezcla.MAX_RECIENTES))
         }
+    }
+
+    // ---- Créditos: cuánto antes del final sale «Siguiente episodio», por serie ----
+    private val creditosPrefs by lazy { getApplication<Application>().getSharedPreferences("creditos", android.content.Context.MODE_PRIVATE) }
+
+    /**
+     * Cuántos ms antes del final empiezan los créditos de esta serie: lo aprendido (cuando le diste
+     * «Siguiente» antes, o quitaste el aviso porque todavía no terminaba) o, si no, una estimación
+     * por la duración del episodio: entre 40 s y 90 s (el 3.5 %).
+     */
+    fun creditosAntes(serie: String, duracionMs: Long): Long {
+        val aprendido = creditosPrefs.getLong(serie, -1L)
+        if (aprendido in 15_000L..600_000L) return aprendido
+        return (duracionMs * 0.035).toLong().coerceIn(40_000L, 90_000L)
+    }
+
+    /** Aprende cuándo empiezan los créditos de una serie (se guarda en esta tele). */
+    fun aprenderCreditos(serie: String, msAntesDelFinal: Long) {
+        if (serie.isBlank() || msAntesDelFinal !in 15_000L..600_000L) return
+        creditosPrefs.edit().putLong(serie, msAntesDelFinal).apply()
     }
 
     fun recents(kindLive: Boolean): List<Pair<Channel, RecentItem>> {

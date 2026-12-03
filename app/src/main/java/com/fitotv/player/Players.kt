@@ -909,10 +909,17 @@ fun LivePreview(
     small: Boolean = false,
     /** Para que varios cuadros no arranquen todos al mismo tiempo. */
     startDelayMs: Long = 0L,
+    /**
+     * En cuentas con límite de pantallas (la Fuente Autorizada): la vista previa se conecta solo si se
+     * pidió con OK (y arranca ya). Otro OK lo abre en grande con esa misma conexión.
+     */
+    encendida: Boolean = false,
 ) {
-    // Cuenta con límite de pantallas: sin video, la última imagen que viste de ese canal o su logo.
+    // Cuenta con límite de pantallas: sin video (la última imagen que viste de ese canal o su logo)
+    // hasta que lo pides con OK.
     if (Conexiones.limitada(channel?.url)) {
-        StillPreview(channel, modifier, quietLoading)
+        if (encendida) LivePlaying(channel, modifier, muted, quietLoading, small, startDelayMs = -650L)
+        else StillPreview(channel, modifier, quietLoading, pista = "OK para verlo aquí · otra vez OK en grande")
         return
     }
     LivePlaying(channel, modifier, muted, quietLoading, small, startDelayMs)
@@ -920,7 +927,7 @@ fun LivePreview(
 
 /** La vista previa sin conectar: la última imagen que viste del canal o, si no hay, su logo. */
 @Composable
-private fun StillPreview(channel: Channel?, modifier: Modifier, quietLoading: Boolean) {
+private fun StillPreview(channel: Channel?, modifier: Modifier, quietLoading: Boolean, pista: String = "Presiona OK para verlo") {
     val context = LocalContext.current
     Box(modifier.background(Fc.S3), contentAlignment = Alignment.Center) {
         if (channel == null) return@Box
@@ -937,7 +944,7 @@ private fun StillPreview(channel: Channel?, modifier: Modifier, quietLoading: Bo
                 ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
                 if (!quietLoading) {
                     Spacer(Modifier.height(12.dp))
-                    T("Presiona OK para verlo", size = 14.sp, color = Fc.Muted)
+                    T(pista, size = 14.sp, color = Fc.Muted)
                 }
             }
         }
@@ -1007,7 +1014,7 @@ private fun LivePlaying(
         player.stop()
         if (channel != null) {
             // Espera a que dejes el foco un momento: al recorrer la lista no se abre cada canal que pasas.
-            delay(650 + startDelayMs)
+            delay((650 + startDelayMs).coerceAtLeast(0))
             if (Cooldown.left(channel.url) > 0) {
                 state = 2
                 return@LaunchedEffect

@@ -123,7 +123,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val fr = remember { FocusRequester() }
     val isVod = current?.kind != null && current?.kind != ContentKind.LIVE
     // En películas y series los controles abren sobre ⏯ (pausa).
-    LaunchedEffect(current?.id, isVod) { if (isVod) sel = 1 }
+    LaunchedEffect(current?.id, isVod) { if (isVod) { fila = 1; sel = 1 } }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
     var panel by remember { mutableStateOf(false) }
     /** Panel de "Canales anteriores" (◀ mientras ves un canal). */
@@ -185,12 +185,26 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         player.exo.trackSelectionParameters = b.build()
     }
 
+    /** El episodio que sigue a [ch] en la serie que se está viendo (si hay). */
+    fun siguienteDe(ch: Channel): Channel? {
+        if (ch.kind != ContentKind.SERIES) return null
+        val i = zap.indexOfFirst { it.id == ch.id }
+        return if (i >= 0) zap.getOrNull(i + 1) else null
+    }
+
+    /** Se pasa al siguiente episodio: este cuenta como visto y el siguiente queda en «Sigue viendo». */
+    fun terminarEpisodio() {
+        val ch = current ?: return
+        val dur = player.exo.duration
+        if (ch.kind != ContentKind.LIVE && dur > 0) vm.recordRecent(ch, dur, dur, siguiente = siguienteDe(ch))
+    }
+
     fun saveProgress() {
         val ch = current ?: return
         if (ch.kind == ContentKind.LIVE) return
         val pos = player.exo.currentPosition
         val dur = player.exo.duration
-        if (dur > 0 && pos > 5_000) vm.recordRecent(ch, pos, dur)
+        if (dur > 0 && pos > 5_000) vm.recordRecent(ch, pos, dur, siguiente = siguienteDe(ch))
     }
 
     /** Guarda cómo se ve el canal ahora, para su cuadro en "Viste hace poco". */
@@ -399,15 +413,20 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     }
                     return
                 }
-                // Hasta 3 reintentos callados (el proveedor a veces tarda en soltar la conexión anterior).
+                // Reintentos callados: el proveedor a veces tarda en soltar la conexión anterior o en
+                // arrancar el canal (contesta «no existe», 404, mientras lo prende). En canales, con 404
+                // o falla del servidor se espera hasta ~25 s (6 intentos) antes de avisar; lo demás, 3.
                 // Si el servidor dice que van demasiados pedidos (429), se espera lo que pida, sin insistir.
-                if (attempts < 3 && retryable(e)) {
+                val tardaEnArrancar = ch?.kind == ContentKind.LIVE && (code == 404 || code == 410 || (code != null && code in 500..599))
+                val maxIntentos = if (tardaEnArrancar) 6 else 3
+                if (attempts < maxIntentos && retryable(e)) {
                     attempts += 1
                     buffering = true
                     val wait = if (code == 429) {
                         ch?.let { com.fitotv.player.Cooldown.start(it.url, com.fitotv.player.Cooldown.waitMs(e)) }
                         maxOf(ch?.let { com.fitotv.player.Cooldown.left(it.url) } ?: 0L, 4_000L * attempts)
-                    } else 1_500L * attempts
+                    } else if (tardaEnArrancar) 2_000L + 1_500L * (attempts - 1)
+                    else 1_500L * attempts
                     retryAt = System.currentTimeMillis() + wait
                     return
                 }
@@ -608,7 +627,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             delay(6_000)
             showInfo = false
         }
-        if (!showInfo) { fila = 0; sel = if (isVod) 1 else 0 }
+        if (!showInfo) { fila = 1; sel = if (isVod) 1 else 0 }
     }
     LaunchedEffect(salto) {
         if (salto != 0) {
@@ -704,13 +723,22 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 episodiosAbierto = true
                 showInfo = false
             }
-            BotonOsd.SIGUIENTE -> siguienteEp?.let { snapshot(); current = it }
+            BotonOsd.SIGUIENTE -> siguienteEp?.let {
+                // Le diste «Siguiente» en los últimos 5 minutos: ahí empiezan los créditos de esta serie.
+                val falta = if (player.exo.duration > 0) player.exo.duration - player.exo.currentPosition else -1L
+                if (falta in 15_000..300_000) vm.aprenderCreditos(it.seriesId.ifBlank { current?.seriesId.orEmpty() }, falta)
+                terminarEpisodio()
+                snapshot(); current = it
+            }
             BotonOsd.INICIO -> { player.exo.seekTo(0); bumpInfo() }
         }
     }
     // Al final de un episodio: el siguiente con cuenta regresiva de 8 segundos.
     val restante = if (duration > 0) duration - position else Long.MAX_VALUE
-    val mostrarSig = isVod && siguienteEp != null && duration > 60_000 && restante in 1..20_000 && creditos != current?.id && error == null
+    // Sale antes de los créditos: lo aprendido de esta serie o una estimación por la duración.
+    val serieClave = current?.seriesId.orEmpty()
+    val antesDelFinal = if (duration > 0) vm.creditosAntes(serieClave, duration) else 20_000L
+    val mostrarSig = isVod && siguienteEp != null && duration > 60_000 && restante in 1..antesDelFinal && creditos != current?.id && error == null
     LaunchedEffect(mostrarSig, current?.id) {
         if (!mostrarSig) {
             cuentaSig = -1
@@ -722,7 +750,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             if (cuentaSig < 0) return@LaunchedEffect
             cuentaSig -= 1
         }
-        siguienteEp?.let { snapshot(); current = it }
+        siguienteEp?.let { terminarEpisodio(); snapshot(); current = it }
         cuentaSig = -1
     }
 
@@ -739,7 +767,12 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             }
             digits.isNotEmpty() -> digits = ""
             episodiosAbierto -> episodiosAbierto = false
-            cuentaSig >= 0 -> { creditos = current?.id; cuentaSig = -1 }
+            cuentaSig >= 0 -> {
+                creditos = current?.id
+                cuentaSig = -1
+                // Lo quitaste: todavía no empezaban los créditos. La próxima vez sale un poco más tarde.
+                if (restante in 1..600_000) vm.aprenderCreditos(serieClave, (restante - 10_000).coerceAtLeast(15_000))
+            }
             showInfo && !isVod -> showInfo = false
             showInfo && isVod && playing -> showInfo = false
             else -> exit()
@@ -808,7 +841,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     }
                     // Siguiente episodio en cuenta regresiva: OK lo pone ya.
                     cuentaSig >= 0 && ok -> {
-                        siguienteEp?.let { snapshot(); current = it }
+                        siguienteEp?.let { terminarEpisodio(); snapshot(); current = it }
                         cuentaSig = -1
                         true
                     }
@@ -824,9 +857,32 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     }
                     // Película o serie con los controles a la vista: ◀ ▶ eligen entre ⏪ ⏯ ⏩ y los botones
                     // (Episodios, Idioma…) y OK usa el elegido. Nada se adelanta ni se atrasa sin OK.
+                    // En la línea del tiempo (▲ desde los botones): ◀ ▶ atrasan o adelantan 10 s cada vez
+                    // (dejándolo presionado sigue), OK pausa o sigue, ▼ regresa a los botones.
+                    isVod && showInfo && fila == 0 && (code == AndroidKey.KEYCODE_DPAD_LEFT || code == AndroidKey.KEYCODE_DPAD_RIGHT || code == AndroidKey.KEYCODE_DPAD_UP || code == AndroidKey.KEYCODE_DPAD_DOWN || ok) -> {
+                        when {
+                            code == AndroidKey.KEYCODE_DPAD_RIGHT -> {
+                                salto = (if (salto > 0) salto else 0) + 10
+                                player.exo.seekTo((player.exo.currentPosition + 10_000).coerceAtMost((player.exo.duration - 1_000).coerceAtLeast(0)))
+                            }
+                            code == AndroidKey.KEYCODE_DPAD_LEFT -> {
+                                salto = (if (salto < 0) salto else 0) - 10
+                                player.exo.seekTo((player.exo.currentPosition - 10_000).coerceAtLeast(0))
+                            }
+                            code == AndroidKey.KEYCODE_DPAD_DOWN -> { fila = 1; vm.sounds.play(Sfx.TICK) }
+                            ok -> if (player.exo.isPlaying) {
+                                player.exo.pause()
+                                saveProgress()
+                                vm.flushData()
+                            } else player.exo.play()
+                        }
+                        bumpInfo()
+                        true
+                    }
                     isVod && showInfo && (code == AndroidKey.KEYCODE_DPAD_LEFT || code == AndroidKey.KEYCODE_DPAD_RIGHT || code == AndroidKey.KEYCODE_DPAD_UP || code == AndroidKey.KEYCODE_DPAD_DOWN || ok) -> {
                         val ultimo = 2 + botonesVod.size
                         when {
+                            code == AndroidKey.KEYCODE_DPAD_UP -> { fila = 0; vm.sounds.play(Sfx.TICK) }
                             code == AndroidKey.KEYCODE_DPAD_RIGHT -> if (sel < ultimo) { sel += 1; vm.sounds.play(Sfx.TICK) }
                             code == AndroidKey.KEYCODE_DPAD_LEFT -> if (sel > 0) { sel -= 1; vm.sounds.play(Sfx.TICK) }
                             ok -> when (sel) {
@@ -851,6 +907,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     }
                     // Película o serie con los controles escondidos: cualquier flecha u OK solo los muestra (en ⏯).
                     isVod && !showInfo && (code == AndroidKey.KEYCODE_DPAD_LEFT || code == AndroidKey.KEYCODE_DPAD_RIGHT || code == AndroidKey.KEYCODE_DPAD_UP || code == AndroidKey.KEYCODE_DPAD_DOWN || ok) -> {
+                        fila = 1
                         sel = 1
                         bumpInfo()
                         true
@@ -966,7 +1023,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             exit = fadeOut(tween(220)),
         ) {
             if (ch != null) {
-                if (isVod) OsdVod(vm, ch, position, duration, playing, botonesVod, sel, salto, ahora)
+                if (isVod) OsdVod(vm, ch, position, duration, playing, botonesVod, fila, sel, salto, ahora)
                 else OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora)
             }
         }

@@ -111,13 +111,17 @@ private fun Circulo(icono: String, elegido: Boolean, grande: Boolean = false, ll
 
 /** La barra de avance (turquesa) con su bolita. */
 @Composable
-private fun Barra(fraccion: Float, modifier: Modifier = Modifier) {
-    Box(modifier.height(16.dp), contentAlignment = Alignment.CenterStart) {
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x38FFFFFF)))
-        Box(Modifier.fillMaxWidth(fraccion.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Menta))
-        Canvas(Modifier.fillMaxWidth().height(16.dp)) {
+private fun Barra(fraccion: Float, modifier: Modifier = Modifier, elegida: Boolean = false) {
+    // Elegida (▲ desde los botones): más gruesa y con la bolita grande con aro, para que se note
+    // que ◀ ▶ ahora adelantan o atrasan.
+    val grueso = if (elegida) 10.dp else 6.dp
+    Box(modifier.height(24.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(grueso).clip(RoundedCornerShape(grueso / 2)).background(Color(0x38FFFFFF)))
+        Box(Modifier.fillMaxWidth(fraccion.coerceIn(0f, 1f)).height(grueso).clip(RoundedCornerShape(grueso / 2)).background(Fc.Menta))
+        Canvas(Modifier.fillMaxWidth().height(24.dp)) {
             val x = size.width * fraccion.coerceIn(0f, 1f)
-            drawCircle(Claro, 8.dp.toPx(), Offset(x, size.height / 2))
+            if (elegida) drawCircle(Color(0x66FFFFFF), 13.dp.toPx(), Offset(x, size.height / 2))
+            drawCircle(Claro, (if (elegida) 10.dp else 8.dp).toPx(), Offset(x, size.height / 2))
         }
     }
 }
@@ -207,7 +211,9 @@ fun OsdVod(
     duration: Long,
     playing: Boolean,
     botones: List<BotonOsd>,
-    /** 0 = ⏪, 1 = ⏯, 2 = ⏩ y luego los botones. */
+    /** 0 = la línea del tiempo (◀ ▶ adelantan o atrasan), 1 = los botones. */
+    fila: Int,
+    /** En los botones: 0 = ⏪, 1 = ⏯, 2 = ⏩ y luego los demás. */
     sel: Int,
     salto: Int,
     ahora: Long,
@@ -235,22 +241,22 @@ fun OsdVod(
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 56.dp, end = 56.dp, bottom = 44.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                T(reloj(position), size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
-                Barra(if (duration > 0) position.toFloat() / duration else 0f, Modifier.weight(1f))
+                T(reloj(position), size = 15.sp, weight = FontWeight.SemiBold, color = if (fila == 0) Color.White else Fc.Muted2)
+                Barra(if (duration > 0) position.toFloat() / duration else 0f, Modifier.weight(1f), elegida = fila == 0)
                 T(if (duration > 0) "−" + reloj(duration - position) else "--:--", size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box {
-                    Circulo("M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8", sel == 0, texto = "10")
+                    Circulo("M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8", fila == 1 && sel == 0, texto = "10")
                     if (salto < 0) Burbuja("−${-salto} s")
                 }
-                Circulo(if (playing) Icons.PAUSE else Icons.PLAY, sel == 1, grande = true, lleno = true)
+                Circulo(if (playing) Icons.PAUSE else Icons.PLAY, fila == 1 && sel == 1, grande = true, lleno = true)
                 Box {
-                    Circulo("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v3.5H16", sel == 2, texto = "10")
+                    Circulo("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v3.5H16", fila == 1 && sel == 2, texto = "10")
                     if (salto > 0) Burbuja("+$salto s")
                 }
                 if (botones.isNotEmpty()) Box(Modifier.width(1.dp).height(30.dp).background(Color(0x40FFFFFF)))
-                botones.forEachIndexed { i, b -> BotonPill(b, sel == i + 3) }
+                botones.forEachIndexed { i, b -> BotonPill(b, fila == 1 && sel == i + 3) }
                 Box(Modifier.weight(1f))
                 if (duration > 0 && ch.kind == ContentKind.MOVIE) {
                     T("Termina a las ${hhmm(ahora + (duration - position))}", size = 15.sp, color = Fc.Muted2)

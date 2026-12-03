@@ -131,14 +131,18 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val favorites = remember(d) { vm.profileData(d).favorites.toHashSet() }
     val groupTitle = if (group == AppViewModel.FAVORITES) "Favoritos" else group ?: "Canales"
     var hero by remember(list.id, group) { mutableStateOf<Channel?>(null) }
+    /** El canal cuya vista previa encendiste con OK (Fuente Autorizada). */
+    var previaDe by remember(list.id, group) { mutableStateOf<String?>(null) }
     val shown = hero ?: channels.firstOrNull()
     var panel by remember { mutableStateOf(false) }
+    var grupoAlAbrir by remember { mutableStateOf<String?>(null) }
     val groupFr = remember { FocusRequester() }
     var fixing by remember { mutableStateOf<Channel?>(null) }
     val fixFr = remember { FocusRequester() }
     val ef = rememberEntryFocus(vm, "tv", list.id + "|" + group)
     val now = rememberNow()
     val listState = rememberLazyListState()
+    val cierre = androidx.compose.runtime.rememberCoroutineScope()
 
     fun play(ch: Channel) {
         vm.markReturn("tv", "r:" + ch.id)
@@ -151,27 +155,47 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
             .padding(horizontal = 56.dp)
     ) {
         Gap(h = 32.dp)
-        TvHero(vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it })
+        TvHero(vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it }, previaEncendida = previaDe != null && previaDe == shown?.id)
         Gap(h = 24.dp)
         // Los grupos como pastillas («Grupos» abre el panel con todos) y abajo la rejilla con la hora.
         FilaGrupos(
             vm, group, groupFr,
             nota = if (com.fitotv.data.FuenteCuenta.esFuente(list)) "Los más vistos primero · sin guía al final" else null,
-            onTodos = { panel = true },
+            onTodos = { grupoAlAbrir = vm.selectedGroup; panel = true },
         )
         Gap(h = 14.dp)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             RejillaCanales(
                 vm, channels, now, listState, groupFr,
                 focoDe = { ch, primero -> ef.of("r:" + ch.id, primero) },
-                onFoco = { hero = it },
-                onVer = { play(it) },
+                onFoco = {
+                    // Te moviste a otro canal: la vista previa encendida se suelta.
+                    if (it.id != previaDe) previaDe = null
+                    hero = it
+                },
+                onVer = { ch ->
+                    // Fuente Autorizada (cuenta con límite): el primer OK lo pone en el cuadro de arriba;
+                    // el segundo lo abre en grande con esa misma conexión.
+                    if (com.fitotv.player.Conexiones.limitada(ch.url) && previaDe != ch.id) {
+                        hero = ch
+                        previaDe = ch.id
+                    } else play(ch)
+                },
             )
         }
     }
     GroupsPanel(vm, list, visible = panel, onClose = {
         panel = false
+        // El foco regresa a «Grupos» (fijo a la izquierda): se pide de nuevo un momento después,
+        // cuando el panel ya soltó el foco, para que no caiga en el menú ni en las listas de arriba.
+        if (vm.selectedGroup != grupoAlAbrir) return@GroupsPanel   // eligió otro grupo: el foco va a su primer canal
         runCatching { groupFr.requestFocus() }
+        cierre.launch {
+            repeat(3) {
+                delay(80)
+                runCatching { groupFr.requestFocus() }
+            }
+        }
     })
     GuideFixPanel(vm, fixing, now, onClose = {
         fixing = null
@@ -190,6 +214,7 @@ private fun TvHero(
     onPlay: (Channel) -> Unit,
     fixFr: FocusRequester,
     onFix: (Channel) -> Unit,
+    previaEncendida: Boolean = false,
 ) {
     Row(
         Modifier
@@ -262,7 +287,7 @@ private fun TvHero(
                 .background(Fc.S3)
                 .border(1.dp, Fc.Line2, RoundedCornerShape(20.dp))
         ) {
-            LivePreview(ch, Modifier.fillMaxSize())
+            LivePreview(ch, Modifier.fillMaxSize(), encendida = previaEncendida)
         }
     }
 }

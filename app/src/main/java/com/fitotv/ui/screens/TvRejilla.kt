@@ -1,5 +1,12 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,15 +74,17 @@ fun FilaGrupos(vm: AppViewModel, actual: String?, gruposFr: FocusRequester, nota
         if (i > 2) estado.animateScrollToItem((i - 2).coerceAtLeast(0))
     }
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        // «Grupos» va fijo (fuera de la fila que se desliza): así el foco siempre puede regresar a él
+        // al cerrar el panel, aunque la fila se haya movido al grupo elegido.
+        Box(Modifier.padding(start = 4.dp, end = 10.dp)) {
+            Pastilla("Grupos", on = false, icono = Icons.CHEVRON_DOWN, fr = gruposFr, onClick = onTodos)
+        }
         LazyRow(
             state = estado,
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 4.dp),
         ) {
-            item(key = "_todos") {
-                Pastilla("Grupos", on = false, icono = Icons.CHEVRON_DOWN, fr = gruposFr, onClick = onTodos)
-            }
             itemsIndexed(nombres, key = { _, n -> n }) { _, n ->
                 val fav = n == AppViewModel.FAVORITES
                 Pastilla(if (fav) "Favoritos" else n, on = n == sel, icono = if (fav) Icons.STAR else null) { vm.selectGroup(n) }
@@ -127,6 +136,11 @@ fun RejillaCanales(
     onVer: (Channel) -> Unit,
 ) {
     val inicio = remember(now / (30 * 60_000L)) { now - now % (30 * 60_000L) }
+    // ▲ ▼ siempre caen en lo que pasa ahora en el canal de arriba o de abajo (no en el programa de
+    // dentro de una hora, que es el que queda más cerca en pantalla). ◀ ▶ sí recorren lo que viene.
+    val ahoras = remember { HashMap<String, FocusRequester>() }
+    fun ahoraDe(c: Channel) = ahoras.getOrPut(c.id) { FocusRequester() }
+    val mover = rememberMoverEntreFilas(estado, canales.size) { j -> ahoraDe(canales[j]) }
     val fin = inicio + SPAN_TV * 60_000L
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val gap = 8.dp
@@ -166,6 +180,8 @@ fun RejillaCanales(
                     FilaCanal(
                         ch, progs, linea, gap, inicio, fin, now, ::x,
                         primerFoco = focoDe(ch, i == 0),
+                        propio = ahoraDe(ch),
+                        modifier = Modifier.filaConFlechas(i, mover),
                         arriba = if (i == 0) gruposFr else null,
                         onFoco = { onFoco(ch) },
                         onVer = { onVer(ch) },
@@ -193,13 +209,14 @@ private fun FilaCanal(
     now: Long,
     x: (Long) -> Dp,
     primerFoco: FocusRequester?,
+    propio: FocusRequester,
+    modifier: Modifier,
     arriba: FocusRequester?,
     onFoco: () -> Unit,
     onVer: () -> Unit,
 ) {
     // Si la guía llega mientras el foco está en esta fila, el bloque enfocado se cambia por los programas:
     // el foco pasa al de ahora en vez de perderse (y que el menú se quede abierto).
-    val propio = remember { FocusRequester() }
     var tenia by remember { mutableStateOf(false) }
     // Al quitar el bloque enfocado, Compose avisa «perdió el foco»: se cuenta como suyo un momento más.
     var perdio by remember { mutableStateOf(0L) }
@@ -207,7 +224,7 @@ private fun FilaCanal(
     LaunchedEffect(progs.size, conFoco) {
         if (tenia || System.currentTimeMillis() - perdio < 1_500) runCatching { propio.requestFocus() }
     }
-    Row(Modifier.height(ALTO_FILA)) {
+    Row(modifier.height(ALTO_FILA)) {
         Box(
             Modifier.width(COL_CANAL).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Fc.S1).padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
@@ -279,5 +296,50 @@ private fun Bloque(
                 T(titulo, size = 15.sp, weight = FontWeight.SemiBold, color = if (pasado && !f) Color(0xFFA49FDC) else Color.White, maxLines = 1)
             }
         }
+    }
+}
+
+/**
+ * ▲ ▼ en una rejilla de canales: lleva el foco a lo que pasa ahora en la fila de arriba o de abajo
+ * (desliza la lista si esa fila no se ve completa). Devuelve si atendió la tecla.
+ */
+@Composable
+fun rememberMoverEntreFilas(estado: LazyListState, total: Int, ahora: (Int) -> FocusRequester): (Int, Int) -> Boolean {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val totalActual by androidx.compose.runtime.rememberUpdatedState(total)
+    val ahoraActual by androidx.compose.runtime.rememberUpdatedState(ahora)
+    return remember(estado) {
+        { i: Int, d: Int ->
+            val j = i + d
+            when {
+                j < 0 -> false                      // arriba de la primera: lo que diga su ▲ (Grupos)
+                j >= totalActual -> true            // abajo de la última: nada
+                else -> {
+                    scope.launch {
+                        val info = estado.layoutInfo
+                        val fila = info.visibleItemsInfo.firstOrNull { it.index == j }
+                        val completa = fila != null && fila.offset >= info.viewportStartOffset && fila.offset + fila.size <= info.viewportEndOffset
+                        if (!completa) {
+                            val paso = (info.visibleItemsInfo.firstOrNull()?.size ?: 0) + info.mainAxisItemSpacing
+                            if (fila == null && info.visibleItemsInfo.none { it.index == j }) estado.scrollToItem((j - 1).coerceAtLeast(0))
+                            else estado.animateScrollBy((if (d > 0) paso else -paso).toFloat())
+                        }
+                        androidx.compose.runtime.withFrameNanos { }
+                        runCatching { ahoraActual(j).requestFocus() }
+                    }
+                    true
+                }
+            }
+        }
+    }
+}
+
+/** Atiende ▲ ▼ de la fila [i] con [mover] (antes que la búsqueda de foco normal). */
+fun Modifier.filaConFlechas(i: Int, mover: (Int, Int) -> Boolean): Modifier = onPreviewKeyEvent { e ->
+    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    when (e.key) {
+        Key.DirectionDown -> mover(i, 1)
+        Key.DirectionUp -> mover(i, -1)
+        else -> false
     }
 }

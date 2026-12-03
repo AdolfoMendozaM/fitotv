@@ -1,5 +1,6 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +78,14 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
     val winEnd = winStart + SPAN_MIN * 60_000L
     var focusedCh by remember { mutableStateOf(channels.first()) }
     var focusedProg by remember { mutableStateOf<Programme?>(null) }
+    /** El canal cuya vista previa encendiste con OK (Fuente Autorizada). */
+    var previaDe by remember { mutableStateOf<String?>(null) }
     val ef = rememberEntryFocus(vm, "guide")
+    // ▲ ▼ caen en lo que pasa ahora en cada canal; ◀ ▶ recorren lo que viene.
+    val estadoGuia = androidx.compose.foundation.lazy.rememberLazyListState()
+    val ahoras = remember { HashMap<String, androidx.compose.ui.focus.FocusRequester>() }
+    fun ahoraDe(c: Channel) = ahoras.getOrPut(c.id) { androidx.compose.ui.focus.FocusRequester() }
+    val mover = rememberMoverEntreFilas(estadoGuia, channels.size) { j -> ahoraDe(channels[j]) }
 
     Column(
         Modifier
@@ -121,7 +129,7 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
                     .clip(RoundedCornerShape(18.dp))
                     .background(Fc.S3)
             ) {
-                LivePreview(focusedCh, Modifier.fillMaxSize())
+                LivePreview(focusedCh, Modifier.fillMaxSize(), encendida = previaDe == focusedCh.id)
                 Row(
                     Modifier
                         .padding(12.dp)
@@ -176,6 +184,7 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
                 }
                 Gap(h = 8.dp)
                 LazyColumn(
+                    state = estadoGuia,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp),
                 ) {
@@ -196,10 +205,21 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
                             x = ::x,
                             highlighted = ch.id == focusedCh.id,
                             firstFr = ef.of(ch.id, i == 0),
-                            onFocus = { p -> focusedCh = ch; focusedProg = p },
+                            ahora = ahoraDe(ch),
+                            modifier = Modifier.filaConFlechas(i, mover),
+                            onFocus = { p ->
+                                if (ch.id != previaDe) previaDe = null
+                                focusedCh = ch; focusedProg = p
+                            },
                             onPlay = {
-                                vm.markReturn("guide", ch.id)
-                                vm.play(ch, channels)
+                                // Fuente Autorizada: el primer OK lo pone en el cuadro; el segundo, en grande.
+                                if (com.fitotv.player.Conexiones.limitada(ch.url) && previaDe != ch.id) {
+                                    focusedCh = ch
+                                    previaDe = ch.id
+                                } else {
+                                    vm.markReturn("guide", ch.id)
+                                    vm.play(ch, channels)
+                                }
                             },
                         )
                     }
@@ -222,10 +242,12 @@ private fun GuideRow(
     x: (Long) -> Dp,
     highlighted: Boolean,
     firstFr: androidx.compose.ui.focus.FocusRequester?,
+    ahora: androidx.compose.ui.focus.FocusRequester,
+    modifier: Modifier,
     onFocus: (Programme?) -> Unit,
     onPlay: () -> Unit,
 ) {
-    Row(Modifier.height(64.dp)) {
+    Row(modifier.height(64.dp)) {
         Row(
             Modifier
                 .width(chCol)
@@ -262,12 +284,14 @@ private fun GuideRow(
                     past = false,
                     live = true,
                     focusRequester = firstFr,
+                    extra = Modifier.focusRequester(ahora),
                     onFocus = { onFocus(null) },
                     onClick = onPlay,
                 )
             } else {
                 var first = true
-                progs.forEach { p ->
+                val conAhora = progs.indexOfFirst { it.start <= now && it.stop > now }.takeIf { it >= 0 } ?: 0
+                progs.forEachIndexed { k, p ->
                     val l = x(p.start.coerceAtLeast(winStart))
                     val r = x(p.stop.coerceAtMost(winEnd))
                     val w = (r - l - 6.dp).coerceAtLeast(24.dp)
@@ -280,6 +304,7 @@ private fun GuideRow(
                         past = p.stop <= now,
                         live = live,
                         focusRequester = if (live && first) firstFr else null,
+                        extra = if (k == conAhora) Modifier.focusRequester(ahora) else Modifier,
                         onFocus = { onFocus(p) },
                         onClick = onPlay,
                     )
@@ -299,6 +324,7 @@ private fun GuideBlock(
     past: Boolean,
     live: Boolean,
     focusRequester: androidx.compose.ui.focus.FocusRequester?,
+    extra: Modifier = Modifier,
     onFocus: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -309,7 +335,8 @@ private fun GuideBlock(
         modifier = Modifier
             .offset(x = left)
             .width(width)
-            .fillMaxHeight(),
+            .fillMaxHeight()
+            .then(extra),
         radius = 14.dp,
         shape = RoundedCornerShape(14.dp),
         bg = when {
