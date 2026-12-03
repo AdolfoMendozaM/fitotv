@@ -1,1 +1,1 @@
-Los tráilers salen de preferencia en español latino y aparecen más rápido. La foto horizontal, la descripción y la calificación de IMDb llegan antes: el título que tienes enfrente se pide primero, y si un título no las trajo se vuelve a pedir solo.
+El tráiler ya no enseña los botones de YouTube al empezar. Las películas y series cuyo nombre viene distinto que en TMDB (como Contrareloj o Entre fantasmas) ya traen su foto horizontal, descripción y calificación; y si tu proveedor manda el número de TMDB de cada título, se usa directo.
