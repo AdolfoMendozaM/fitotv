@@ -322,7 +322,8 @@ fun OpeningPoster(
     val det = vm.vodDetails[ch.id]
     var playing by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
-    var trailerFailed by remember { mutableStateOf(false) }
+    // Cuántos tráilers no se pudieron ver (YouTube no deja ver algunos fuera de su página): se pasa al siguiente.
+    var trailerFallas by remember { mutableStateOf(0) }
     var portrait by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
@@ -355,9 +356,15 @@ fun OpeningPoster(
     // El del proveedor; si no trae, el de YouTube que encontró el portal en TMDB (no usa la cuenta del proveedor).
     // De preferencia en español: el del portal si es en español; si no, el del proveedor o el del portal.
     val extra = vm.extras[ch.id]
-    val trailer = extra?.trailer?.takeIf { it.isNotEmpty() && extra.trailerEs }
-        ?: det?.trailer.orEmpty().ifEmpty { extra?.trailer.orEmpty() }
-    val useTrailer = playing && trailer.isNotEmpty() && !trailerFailed
+    val trailers = remember(extra, det?.trailer) {
+        listOfNotNull(
+            extra?.trailer?.takeIf { it.isNotEmpty() && extra.trailerEs },
+            det?.trailer?.takeIf { it.isNotEmpty() },
+            extra?.trailer?.takeIf { it.isNotEmpty() },
+        ).plus(extra?.trailers.orEmpty()).distinct()
+    }
+    val trailer = trailers.getOrNull(trailerFallas).orEmpty()
+    val useTrailer = playing && trailer.isNotEmpty()
     // Con el tráiler ya viéndose, el cuadro se vuelve transparente para dejarlo ver.
     val see = useTrailer && shown
     Column(Modifier.anchoAnimado(ancho)) {
@@ -366,7 +373,9 @@ fun OpeningPoster(
         // páginas de Android no se dibuja dentro de un cuadro con esquinas redondas, así que las
         // esquinas las redondea la misma página.
         if (useTrailer) {
-            TrailerPreview(trailer, Modifier.matchParentSize(), cornerDp = corner.value.toInt(), onShown = { shown = it }, onFail = { trailerFailed = true })
+            androidx.compose.runtime.key(trailer) {
+                TrailerPreview(trailer, Modifier.matchParentSize(), cornerDp = corner.value.toInt(), onShown = { shown = it }, onFail = { trailerFallas++ })
+            }
         }
         FocusBox(
             onClick = onClick,

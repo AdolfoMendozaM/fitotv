@@ -85,6 +85,7 @@ open class MainActivity : ComponentActivity() {
                     com.fitotv.ui.screens.LocalEtiquetas provides androidx.compose.runtime.remember(vm.lib) { { ch: com.fitotv.data.Channel -> vm.etiquetaDe(ch) } },
                     // El póster sin letras y el logo del título que trajo el portal (de TMDB).
                     com.fitotv.ui.screens.LocalArteTmdb provides androidx.compose.runtime.remember { { ch: com.fitotv.data.Channel -> vm.extras[ch.id] } },
+                    com.fitotv.ui.screens.LocalFondoTmdb provides androidx.compose.runtime.remember { { ch: com.fitotv.data.Channel -> vm.fondosTmdb[ch.id] } },
                 ) {
                     Root(vm)
                 }

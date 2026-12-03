@@ -98,6 +98,9 @@ val LocalEtiquetas = androidx.compose.runtime.compositionLocalOf<(Channel) -> co
 /** Lo que trajo el portal de TMDB para cada título (póster sin letras y logo), para las portadas. */
 val LocalArteTmdb = androidx.compose.runtime.compositionLocalOf<(Channel) -> com.fitotv.data.ExtraTitulo?> { { null } }
 
+/** La foto horizontal sin letras de TMDB de un título (para las portadas que no tienen póster sin letras). */
+val LocalFondoTmdb = androidx.compose.runtime.compositionLocalOf<(Channel) -> String?> { { null } }
+
 /** La etiqueta de las portadas («Estreno», «Nuevo episodio»…): blanca y chiquita, como en Novedades. */
 @Composable
 fun EtiquetaBlanca(texto: String, modifier: Modifier = Modifier, tam: Float = 12f) {
@@ -132,13 +135,23 @@ fun LogoOTitulo(ch: Channel, logo: String?, modifier: Modifier, tamTexto: Float,
 /** Imagen de una película o serie; si no trae, sus iniciales sobre un color. Con su cinta y su sello, si los tiene. */
 @Composable
 fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f, etiqueta: Boolean = true) {
-    // Con póster sin letras de TMDB: la imagen, abajo la etiqueta y el logo del título (como Disney+).
-    val arte = LocalArteTmdb.current(ch)?.takeIf { it.poster.isNotBlank() }
+    // Con póster sin letras de TMDB: la imagen, abajo la etiqueta y el logo del título (como Disney+). Si
+    // TMDB no tiene póster sin letras pero sí logo, su foto horizontal sin letras recortada en vertical (donde
+    // están las caras): la portada del proveedor ya trae el título dibujado y la etiqueta lo taparía.
+    val datos = LocalArteTmdb.current(ch)
+    val fondo = if (datos != null && datos.poster.isBlank() && datos.logo.isNotBlank()) LocalFondoTmdb.current(ch)?.takeIf { it.isNotBlank() } else null
+    val arte = datos?.takeIf { it.poster.isNotBlank() || fondo != null }
     val e = if (etiqueta) LocalEtiquetas.current(ch) else null
+    val context = androidx.compose.ui.platform.LocalContext.current
     Box(modifier.background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
         T(initials(ch.name), size = fontSize.sp, display = true, color = Color.White.copy(alpha = 0.9f))
         if (arte != null) {
-            AsyncImage(model = com.fitotv.data.Tmdb.tam(arte.poster, 500), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val foto: Any = if (arte.poster.isNotBlank()) com.fitotv.data.Tmdb.tam(arte.poster, 500)
+            else androidx.compose.runtime.remember(fondo) {
+                coil.request.ImageRequest.Builder(context).data(com.fitotv.data.Tmdb.tam(fondo.orEmpty(), 1280))
+                    .transformations(com.fitotv.ui.components.RecorteVertical).build()
+            }
+            AsyncImage(model = foto, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(sombraLogo))
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
@@ -150,11 +163,12 @@ fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f,
                 DatosBajoLogo(arte, fontSize)
             }
         } else if (ch.logo.isNotBlank()) {
-            // La portada del proveedor ya trae su título dibujado: la etiqueta va arriba para no taparlo.
+            // La portada del proveedor (sin nada de TMDB para armarla) ya trae su título dibujado, casi
+            // siempre abajo: la etiqueta va arriba, al centro, para no taparlo.
             AsyncImage(model = ch.logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopStart).padding(8.dp), tam = 11f) }
+            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopCenter).padding(top = 10.dp), tam = 11f) }
         } else {
-            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopStart).padding(8.dp), tam = 11f) }
+            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopCenter).padding(top = 10.dp), tam = 11f) }
         }
         e?.let { EtiquetaSobre(it) }
     }

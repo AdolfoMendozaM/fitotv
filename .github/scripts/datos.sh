@@ -72,16 +72,16 @@ X=http://127.0.0.1:8769
     anio=$((1990 + n % 36))
     est=$([ $((n % 2)) -eq 0 ] && echo "$HOY" || echo "2001-05-01")
     for a in $anio 2026; do
-      FILAS="$FILAS('peli:pelicula numero $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una guardafaros descubre que la luz de su faro guía a alguien más.','tt0000001','','7.4',$AHORA,'',0,'$IMG/logo_titulo.png','$IMG/portada$((n % 8)).jpg','$est','',$AHORA,'13+','Drama, Misterio'),"
+      FILAS="$FILAS('peli:pelicula numero $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una guardafaros descubre que la luz de su faro guía a alguien más.','tt0000001','','7.4',$AHORA,'',0,'$IMG/logo_titulo.png','$( [ $((n % 3)) = 0 ] || echo "$IMG/portada$((n % 8)).jpg")','$est','',$AHORA,'13+','Drama, Misterio',''),"
     done
   done
   for n in 40 39 38; do
     ult=$([ $n -eq 40 ] && echo "2|1|$HOY" || echo "1|5|$HOY")
     for a in "" 2021 2020; do
-      FILAS="$FILAS('serie:serie $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una serie de prueba.','','','8.1',$AHORA,'',0,'$IMG/logo_titulo.png','$IMG/portada$((n % 8)).jpg','2020-01-01','$ult',$AHORA,'14+','Comedia'),"
+      FILAS="$FILAS('serie:serie $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una serie de prueba.','','','8.1',$AHORA,'',0,'$IMG/logo_titulo.png','$IMG/portada$((n % 8)).jpg','2020-01-01','$ult',$AHORA,'14+','Comedia',''),"
     done
   done
-  npx wrangler d1 execute fitotv --local --command "INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle, clasif, generos) VALUES ${FILAS%,}" >/dev/null 2>&1 && echo "tmdb de prueba: listo" >> "$F"
+  npx wrangler d1 execute fitotv --local --command "INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle, clasif, generos, trailers) VALUES ${FILAS%,}" >/dev/null 2>&1 && echo "tmdb de prueba: listo" >> "$F"
   nohup npx wrangler dev --port 8787 --ip 0.0.0.0 --local > /tmp/wrangler.log 2>&1 &
 )
 B=http://127.0.0.1:8787
