@@ -9,7 +9,7 @@ import { senalTele } from "./senal.js";
 import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
-import { fondosTmdb } from "./tmdb.js";
+import { fondosTmdb, repartoTmdb } from "./tmdb.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -461,6 +461,12 @@ async function api(req, env, url, ip) {
     const b = await body(req);
     console.log(`fondos llegan=${Array.isArray(b.titulos) ? b.titulos.length : 0}`);
     return json(await fondosTmdb(env, b.titulos, now), 200, { "cache-control": "no-store" });
+  }
+  // Reparto y dirección de TMDB para la ficha (cuando el proveedor no los trae).
+  if (p === "/api/reparto" && m === "POST") {
+    if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    const b = await body(req);
+    return json(await repartoTmdb(env, b.tipo, b.id), 200, { "cache-control": "no-store" });
   }
   // Eventos que agregó Fito (los de la guía los busca cada tele sola).
   if (p === "/api/eventos" && m === "GET") {
