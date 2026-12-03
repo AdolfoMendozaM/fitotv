@@ -148,6 +148,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     var limitRetried by remember { mutableStateOf(false) }
     /** La fuente no dejó entrar: ya se revisó si Fito cambió los datos de acceso (una vez por video). */
     var credsRetried by remember { mutableStateOf(false) }
+    /** La Fuente contestó 404: ya se revisaron sus datos, su lista y las otras teles (una vez por canal). */
+    var fuente404 by remember { mutableStateOf(false) }
     /** En el aviso: en qué teles se está viendo (lo dice el portal). */
     var viendoEn by remember { mutableStateOf<List<com.fitotv.data.TeleViendo>>(emptyList()) }
 
@@ -400,6 +402,47 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     }
                     return
                 }
+                // La Fuente contesta 404 («no existe») también cuando los datos de acceso que tiene la tele
+                // no son los vigentes, cuando el proveedor le cambió el número al canal o cuando la cuenta
+                // está ocupada en otra tele. Se revisa todo eso al momento (sin esperas) y una sola vez.
+                if (ch != null && code == 404 && vm.esDeLaFuente(ch)) {
+                    if (!fuente404) {
+                        fuente404 = true
+                        buffering = true
+                        val pos = if (ch.kind != ContentKind.LIVE) player.exo.currentPosition else 0L
+                        scope.launch {
+                            if (vm.refrescarFuente() && current?.id == ch.id) {
+                                android.util.Log.i("FitoConexiones", "la fuente contestó 404: el portal tenía datos nuevos, otro intento")
+                                player.play(ch, pos)
+                                return@launch
+                            }
+                            val nuevo = vm.canalFuenteAlDia(ch)
+                            if (current?.id != ch.id) return@launch
+                            if (nuevo != null) {
+                                android.util.Log.i("FitoConexiones", "la fuente contestó 404: el canal cambió de dirección, se abre la nueva")
+                                current = nuevo
+                                if (nuevo.id == ch.id) player.play(nuevo, 0L)
+                                return@launch
+                            }
+                            val otras = vm.otrasTelesViendo()
+                            if (current?.id != ch.id) return@launch
+                            if (otras.isNotEmpty()) {
+                                android.util.Log.i("FitoConexiones", "la fuente contestó 404 con ${otras.size} teles viendo: aviso de pantallas")
+                                vm.terminarReproduccion()
+                                mostrarLimite(otras)
+                                return@launch
+                            }
+                            android.util.Log.i("FitoConexiones", "la fuente contestó 404: otro intento ya mismo")
+                            player.play(ch, pos)
+                        }
+                        return
+                    }
+                    // Ya se revisó todo: el aviso, sin más esperas.
+                    buffering = false
+                    errorDatos = player.datosDelError(e)
+                    error = "Tu Fuente Autorizada no abrió este canal."
+                    return
+                }
                 // La dirección del canal ya no sirve (las listas gratis la cambian seguido): antes de
                 // reintentar, se vuelve a bajar la lista y, si el canal tiene dirección nueva, se usa esa.
                 if (ch != null && ch.kind == ContentKind.LIVE && healedFor != ch.name && healable(e, code)) {
@@ -413,20 +456,15 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     }
                     return
                 }
-                // Reintentos callados: el proveedor a veces tarda en soltar la conexión anterior o en
-                // arrancar el canal (contesta «no existe», 404, mientras lo prende). En canales, con 404
-                // o falla del servidor se espera hasta ~25 s (6 intentos) antes de avisar; lo demás, 3.
-                // Si el servidor dice que van demasiados pedidos (429), se espera lo que pida, sin insistir.
-                val tardaEnArrancar = ch?.kind == ContentKind.LIVE && (code == 404 || code == 410 || (code != null && code in 500..599))
-                val maxIntentos = if (tardaEnArrancar) 6 else 3
-                if (attempts < maxIntentos && retryable(e)) {
+                // Reintentos callados (hasta 3). Si el servidor dice que van demasiados pedidos (429), se
+                // espera lo que pida, sin insistir.
+                if (attempts < 3 && retryable(e)) {
                     attempts += 1
                     buffering = true
                     val wait = if (code == 429) {
                         ch?.let { com.fitotv.player.Cooldown.start(it.url, com.fitotv.player.Cooldown.waitMs(e)) }
                         maxOf(ch?.let { com.fitotv.player.Cooldown.left(it.url) } ?: 0L, 4_000L * attempts)
-                    } else if (tardaEnArrancar) 2_000L + 1_500L * (attempts - 1)
-                    else 1_500L * attempts
+                    } else 1_500L * attempts
                     retryAt = System.currentTimeMillis() + wait
                     return
                 }
@@ -474,6 +512,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         limite = false
         limitRetried = false
         credsRetried = false
+        fuente404 = false
         retried = false
         attempts = 0
         retryAt = 0L
@@ -506,6 +545,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         if (rest > 0) delay(rest)
         // Fuente de la cuenta: primero se pregunta al portal si hay lugar. Si no, el aviso y no se abre nada.
         if (vm.esDeLaFuente(ch)) {
+            // Sin usuario y contraseña a la mano el proveedor contesta «no existe»: se piden antes de abrir.
+            vm.asegurarFuente()
+            if (current?.id != ch.id) return@LaunchedEffect
             val r = vm.pedirReproduccion(ch)
             if (current?.id != ch.id) return@LaunchedEffect
             if (r is com.fitotv.data.Reproduccion.Lleno) {

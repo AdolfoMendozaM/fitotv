@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -159,7 +160,12 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val now = rememberNow()
     // Novedades: lo más nuevo, solo con imagen horizontal (se piden los detalles para saberlo).
     val candidatas = remember(vm.lib) { vm.candidatasNovedades() }
-    LaunchedEffect(candidatas) { candidatas.forEach { vm.wantDetails(it) } }
+    // Al proveedor de la Fuente se le pide poquito y sin prisa (las imágenes y descripciones salen del
+    // portal): solo las que no trajeron imagen del portal, unas cuantas y unos segundos después de abrir.
+    LaunchedEffect(candidatas) {
+        delay(4_000)
+        candidatas.filter { vm.fondoDe(it) == null }.take(6).forEach { vm.wantDetails(it) }
+    }
     // Las que no traen foto horizontal (o la traen vertical): se le pide al portal la de TMDB.
     LaunchedEffect(candidatas, vm.vodDetails.size, vm.imagenesMalas.size) {
         kotlinx.coroutines.delay(600)
@@ -206,13 +212,25 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.go(Screen.Movie(ch.id))
     }
 
-    // Las filas de portadas llegan hasta la orilla al desplazarse; lo demás lleva su margen.
+    // Las pestañas de tus listas se quedan fijas arriba; lo demás se desplaza debajo (y se desvanece al
+    // pasar por debajo de ellas). Las filas de portadas llegan hasta la orilla; lo demás lleva su margen.
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.padding(start = 56.dp, end = 56.dp, top = 30.dp, bottom = 6.dp).cascada(0.1f)) { TopBar(vm, list, now) }
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 30.dp, bottom = 56.dp),
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 24.dp.toPx() / size.height to Color.Black),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            },
+        contentPadding = PaddingValues(top = 24.dp, bottom = 56.dp),
         verticalArrangement = Arrangement.spacedBy(30.dp),
     ) {
-        item(key = "barra") { Box(Modifier.padding(horizontal = 56.dp).cascada(0.1f)) { TopBar(vm, list, now) } }
         if (novedades.isNotEmpty()) item(key = "novedades") {
             Box(
                 Modifier
@@ -334,18 +352,13 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             }
         }
     }
+    }
 }
 
 /** La lista (sin moverla de lugar) y, a la derecha, la fecha y la hora. */
 @Composable
 private fun TopBar(vm: AppViewModel, list: Playlist, now: Long) {
-    // Las pestañas de tus listas, centradas con Novedades; la hora a la derecha.
-    Box(Modifier.fillMaxWidth().height(44.dp)) {
-        Row(Modifier.fillMaxWidth().padding(end = 60.dp), horizontalArrangement = Arrangement.Center) {
-            ListSwitcher(vm, list)
-        }
-        T(hhmm(now), size = 20.sp, display = true, color = Fc.Muted2, modifier = Modifier.align(Alignment.CenterEnd))
-    }
+    BarraListas(vm, list, now)
 }
 
 /** Sin canales vistos todavía: una invitación a TV en lugar de un hueco. */

@@ -155,9 +155,12 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
             .fillMaxSize()
             .padding(horizontal = 56.dp)
     ) {
-        Gap(h = 32.dp)
+        Gap(h = 26.dp)
+        // Las pestañas de tus listas, fijas arriba y al centro (como en Inicio); la hora a la derecha.
+        BarraListas(vm, list, now)
+        Gap(h = 14.dp)
         TvHero(vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it }, previaEncendida = previaDe != null && previaDe == shown?.id)
-        Gap(h = 24.dp)
+        Gap(h = 22.dp)
         // Los grupos como pastillas («Grupos» abre el panel con todos) y abajo la rejilla con la hora.
         FilaGrupos(
             vm, group, groupFr,
@@ -220,7 +223,7 @@ private fun TvHero(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(236.dp),
+            .height(190.dp),
         horizontalArrangement = Arrangement.spacedBy(40.dp),
     ) {
         Column(
@@ -228,8 +231,6 @@ private fun TvHero(
                 .weight(1f)
                 .fillMaxHeight()
         ) {
-            ListSwitcher(vm, list)
-            Gap(h = 16.dp)
             if (ch != null) {
                 val (cur, next) = vm.epgFor(ch)
                 val inMs = motionMs(220)
@@ -282,7 +283,7 @@ private fun TvHero(
         }
         Box(
             Modifier
-                .width(420.dp)
+                .width(338.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(20.dp))
                 .background(Fc.S3)
@@ -319,6 +320,17 @@ fun ListPill(name: String, sub: String, onClick: () -> Unit) {
             T(sub, size = 15.sp, color = Fc.Muted)
             Ico(Icons.CHEVRON_DOWN, 18.dp, Fc.Muted, stroke = 2.2f)
         }
+    }
+}
+
+/** Arriba de Inicio y de TV: las pestañas de tus listas al centro y la hora a la derecha (no se mueven). */
+@Composable
+fun BarraListas(vm: AppViewModel, list: Playlist, now: Long) {
+    Box(Modifier.fillMaxWidth().height(44.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 110.dp), horizontalArrangement = Arrangement.Center) {
+            ListSwitcher(vm, list)
+        }
+        T(hhmm(now), size = 20.sp, display = true, color = Fc.Muted2, modifier = Modifier.align(Alignment.CenterEnd))
     }
 }
 

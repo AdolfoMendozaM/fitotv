@@ -1062,7 +1062,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (lanzamiento) {
             if (!account.loggedIn) return Screen.Login
             val guardada = account.cached
-            if (guardada != null) {
+            // Entrar sin esperar solo si la tele tiene a la mano los datos de la Fuente; si no los pudo
+            // leer (o nunca los tuvo), se piden al portal como antes: sin ellos los canales no abren.
+            val fuenteLista = guardada?.fuente == null || com.fitotv.data.FuenteCuenta.datos() != null
+            if (guardada != null && fuenteLista) {
                 applyCuenta(guardada)
                 viewModelScope.launch { revisarCuentaPorDetras() }
                 if (!guardada.acceso.ok) return Screen.NoAccess
@@ -1909,6 +1912,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             false
         }
+    }
+
+    /**
+     * Antes de abrir algo de la Fuente: que la tele tenga su usuario y contraseña. Si no los tiene (no los
+     * pudo leer al arrancar), se piden al portal en ese momento. Devuelve si ya están.
+     */
+    suspend fun asegurarFuente(): Boolean {
+        if (com.fitotv.data.FuenteCuenta.datos() != null) return true
+        android.util.Log.i("FitoConexiones", "la tele no tenía los datos de la fuente: se piden al portal antes de abrir")
+        refrescarFuente()
+        return com.fitotv.data.FuenteCuenta.datos() != null
+    }
+
+    /**
+     * La Fuente contestó «no existe» (404) en un canal: quizá el proveedor le cambió el número. Se vuelven a
+     * bajar sus canales (si no se bajaron hace un momento) y, si el canal tiene dirección nueva, se usa esa.
+     */
+    suspend fun canalFuenteAlDia(ch: Channel): Channel? {
+        if (ch.kind != ContentKind.LIVE) return null
+        latest(ch).takeIf { it.url != ch.url }?.let { return it }
+        val list = activeList()?.takeIf { com.fitotv.data.FuenteCuenta.esFuente(it) } ?: return null
+        if (System.currentTimeMillis() - list.updatedAt > 60_000L) refreshNow(list, quietWhenSame = true, soloVivo = true)
+        return latest(ch).takeIf { it.url != ch.url }
     }
 
     /** Las otras teles de la cuenta que están viendo algo (vacío si no se sabe o sin cuenta). */
