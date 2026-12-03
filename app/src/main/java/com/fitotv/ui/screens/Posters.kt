@@ -222,17 +222,32 @@ private fun MetaLine(ch: Channel, d: VodDetails?, rt: String = "") {
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!d?.rating.isNullOrEmpty()) {
+        // La de IMDb si el portal la trae; si no, la del proveedor.
+        if (rt.isNotEmpty()) ImdbNota(rt, 13f)
+        else if (!d?.rating.isNullOrEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Ico(Icons.STAR, 13.dp, Fc.Ambar, fill = true)
                 T(d!!.rating, size = 13.sp, weight = FontWeight.Bold, color = Fc.Ambar)
             }
         }
-        if (rt.isNotEmpty()) Tomate(rt, 13.dp, 13f)
         parts.forEachIndexed { i, p ->
             if (i > 0) T("|", size = 13.sp, color = Color(0xFF8A84C8))
             T(p, size = 13.sp, color = Color(0xFFECE8FF))
         }
+    }
+}
+
+/** La calificación de IMDb: su etiqueta amarilla y la nota («8.7»). */
+@Composable
+fun ImdbNota(nota: String, texto: Float) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                .background(Color(0xFFF5C518))
+                .padding(horizontal = 5.dp, vertical = 1.dp)
+        ) { T("IMDb", size = (texto * 0.82f).sp, weight = FontWeight.ExtraBold, color = Color(0xFF000000)) }
+        T(nota, size = texto.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF))
     }
 }
 
@@ -391,7 +406,7 @@ fun OpeningPoster(
                         verticalArrangement = Arrangement.spacedBy(7.dp),
                     ) {
                         T(ch.name, size = titleSize.sp, display = true, maxLines = 2, lineHeight = (titleSize * 1.04f).sp, letterSpacing = (-0.3).sp)
-                        MetaLine(ch, det, vm.extras[ch.id]?.rt.orEmpty())
+                        MetaLine(ch, det, vm.extras[ch.id]?.imdb.orEmpty())
                         val plot = vm.sinopsisDe(ch, det)
                         if (plot.isNotEmpty() && !inset) T(plot, size = 12.5.sp, color = Fc.Muted2, maxLines = 2, lineHeight = 17.5.sp)
                     }

@@ -217,7 +217,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 T(listOf(if (item.isShow) "Series" else "Películas", item.group).filter { it.isNotBlank() }.joinToString(" · "), size = 14.sp, color = Fc.Muted)
             }
             T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
-            DetailMeta(item, det, seasons.size, vm.extras[item.id]?.rt.orEmpty())
+            DetailMeta(item, det, seasons.size, vm.extras[item.id]?.imdb.orEmpty())
             val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }.ifEmpty { vm.extras[item.id]?.sinopsis.orEmpty() }
             if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFECE8FF), maxLines = 3, lineHeight = 25.sp)
             val cast = det?.cast.orEmpty()
@@ -291,7 +291,8 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
     if (item.isShow && s > 0) parts.add(if (s == 1) "1 temporada" else "$s temporadas")
     if (!item.isShow && det != null) durationText(det.durationMin).takeIf { it.isNotEmpty() }?.let { parts.add(it) }
     det?.genre?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-    val rating = det?.rating.orEmpty()
+    // La de IMDb (del portal) si la hay; si no, la del proveedor.
+    val rating = if (rt.isNotEmpty()) "" else det?.rating.orEmpty()
     if (parts.isEmpty() && rating.isEmpty() && rt.isEmpty()) return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (rating.isNotEmpty()) {
@@ -300,7 +301,7 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
                 T(rating, size = 16.sp, weight = FontWeight.Bold, color = Fc.Ambar)
             }
         }
-        if (rt.isNotEmpty()) Tomate(rt, 16.dp, 16f)
+        if (rt.isNotEmpty()) ImdbNota(rt, 16f)
         parts.forEachIndexed { i, p ->
             if (i > 0 || rating.isNotEmpty() || rt.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF8A84C8))
             T(p, size = 16.sp, color = Color(0xFFECE8FF))

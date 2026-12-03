@@ -255,7 +255,7 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
                 det?.durationMin?.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
             ).joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                vm.extras[ch.id]?.rt?.takeIf { it.isNotEmpty() }?.let { Tomate(it, 16.dp, 16f) }
+                vm.extras[ch.id]?.imdb?.takeIf { it.isNotEmpty() }?.let { ImdbNota(it, 16f) }
                 T(meta, size = 16.sp, color = Fc.Muted2)
             }
             Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
