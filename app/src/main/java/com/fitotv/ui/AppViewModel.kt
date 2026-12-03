@@ -850,7 +850,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val r = runCatching {
                     withContext(Dispatchers.IO) {
                         account.fondos(lote.map { x ->
-                            Triple(x.id, x.name, if (x.kind == ContentKind.SERIES) "serie" else "peli") to vodDetails[x.id]?.year.orEmpty()
+                            val det = vodDetails[x.id]
+                            com.fitotv.data.Account.TituloPedido(
+                                x.id, x.name, if (x.kind == ContentKind.SERIES) "serie" else "peli",
+                                det?.year.orEmpty(), x.tmdb.ifEmpty { det?.tmdb.orEmpty() },
+                            )
                         })
                     }
                 }.getOrNull()

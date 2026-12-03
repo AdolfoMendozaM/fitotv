@@ -138,6 +138,7 @@ object XtreamApi {
                 group = group,
                 kind = ContentKind.MOVIE,
                 added = o.str("added").toLongOrNull() ?: 0,
+                tmdb = tmdbDe(o),
             )
         }
         if (!soloVivo) out += section(c, "get_series_categories", "get_series") { o, group ->
@@ -153,6 +154,7 @@ object XtreamApi {
                 seriesId = "x:$id",
                 // La fecha del último episodio subido: así las series con capítulos nuevos salen primero.
                 added = o.str("last_modified").toLongOrNull() ?: o.str("added").toLongOrNull() ?: 0,
+                tmdb = tmdbDe(o),
             )
         }
         // Los canales en vivo llevan número consecutivo si el proveedor no lo manda.
@@ -280,6 +282,10 @@ object XtreamApi {
     }
 
     /** Foto horizontal, sinopsis, año, duración, género y calificación de una película. */
+    /** El número de TMDB que mandan algunos proveedores («tmdb» o «tmdb_id»); vacío si no viene o no es un número. */
+    private fun tmdbDe(o: JsonObject): String =
+        o.str("tmdb").ifEmpty { o.str("tmdb_id") }.trim().takeIf { it.length in 1..9 && it.all(Char::isDigit) && it.trimStart('0').isNotEmpty() }.orEmpty()
+
     fun vodInfo(c: Creds, movie: Channel): VodDetails {
         val vid = movie.id.removePrefix("xm")
         val root = Http.open(c.api("get_vod_info", "&vod_id=$vid")) { readObject(it) }
@@ -298,6 +304,7 @@ object XtreamApi {
             backdrop = backdropOf(info),
             plot = info.str("plot").ifEmpty { info.str("description") }.trim(),
             year = year.takeIf { it.length == 4 && it.all(Char::isDigit) }.orEmpty(),
+            tmdb = tmdbDe(info),
             durationMin = (secs ?: 0) / 60,
             genre = genreOf(info),
             rating = ratingOf(info),

@@ -106,6 +106,8 @@ data class VodDetails(
     /** Reparto y dirección (para la pantalla de la película o serie). */
     val cast: String = "",
     val director: String = "",
+    /** El número de la película en TMDB, si el proveedor lo manda. */
+    val tmdb: String = "",
 )
 
 /** Lo que dice el proveedor de la cuenta (Xtream). */
@@ -138,6 +140,8 @@ data class Channel(
     val episode: Int = 0,
     /** Cuándo lo subió el proveedor (segundos), si lo dice. Sirve para ordenar de lo más nuevo a lo más viejo. */
     val added: Long = 0,
+    /** El número de la película o serie en TMDB, si el proveedor lo manda (así el portal no tiene que adivinar por el nombre). */
+    val tmdb: String = "",
 ) {
     /** Una serie completa: se abre para ver sus temporadas en lugar de reproducirse. */
     val isShow: Boolean get() = kind == ContentKind.SERIES && url.isEmpty() && seriesId.isNotEmpty()
