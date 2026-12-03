@@ -1,0 +1,29 @@
+name: Revisar el portal (solo lectura)
+
+# Diagnóstico: cómo terminan las peticiones del portal en las últimas horas (bien, con error, por
+# exceso de recursos…). Solo conteos.
+on:
+  workflow_dispatch:
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Revisar
+        run: |
+          desde=$(date -u -d '-12 hours' +%Y-%m-%dT%H:%M:%SZ); hasta=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          cat > /tmp/q.json <<JSON
+          {"query":"query(\$a:String!,\$d:Time!,\$h:Time!){viewer{accounts(filter:{accountTag:\$a}){workersInvocationsAdaptive(limit:50,filter:{scriptName:\"fitotv-portal\",datetime_geq:\$d,datetime_leq:\$h},orderBy:[sum_requests_DESC]){sum{requests errors subrequests} quantiles{cpuTimeP99 cpuTimeP50} dimensions{status}}}}}","variables":{"a":"$CLOUDFLARE_ACCOUNT_ID","d":"$desde","h":"$hasta"}}
+          JSON
+          curl -s https://api.cloudflare.com/client/v4/graphql -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data @/tmp/q.json | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)
+          if d.get("errors"): print("errores:", [e.get("message") for e in d["errors"]]); sys.exit()
+          for a in d["data"]["viewer"]["accounts"]:
+              for r in a["workersInvocationsAdaptive"]:
+                  print(r["dimensions"]["status"], "· peticiones", r["sum"]["requests"], "· errores", r["sum"]["errors"], "· subpeticiones", r["sum"]["subrequests"], "· CPU p50/p99 µs", r["quantiles"]["cpuTimeP50"], r["quantiles"]["cpuTimeP99"])
+          '
