@@ -207,7 +207,7 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
 .ev-medida{color:var(--warn)!important;font-weight:600}
 .ev-medida:empty{display:none}
 .ev-fondo{background:#0B0A24;border-radius:14px;padding:14px;color:#ECE8FF;overflow:hidden}
-.ev-tarjeta{display:flex;flex-direction:column;gap:6px}
+.ev-tarjeta{display:flex;flex-direction:column;gap:6px;max-width:340px;margin:0 auto}
 .ev-tarjeta b{font-size:15px;color:#ECE8FF}
 .ev-tarjeta small{font-size:12px;color:#AEB0E6}
 .ev-img{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:center/cover no-repeat}
@@ -226,6 +226,46 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
 .ev-hero-txt small{font-size:1.5cqw;color:#C9C5F0}
 .ev-hero-ok{font-size:1.35cqw;color:#AEB0E6;display:flex;align-items:center;gap:1cqw}
 .ev-hero-ok i{font-style:normal;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:1.05cqw;padding:.4cqw .6cqw;border-radius:.7cqw}
+.ev-pasos{display:flex;flex-direction:column;gap:18px}
+.ev-paso{gap:16px;padding:22px 24px}
+.ev-paso-cab{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ev-paso-cab span{font-size:13px;font-weight:800;color:var(--azul);white-space:nowrap}
+.ev-paso-cab h2{margin:0;font-family:var(--display);font-size:20px}
+.ev-paso-cab small{font-size:13.5px;color:var(--gris)}
+.ev-cuatro{display:grid;grid-template-columns:1fr 1fr 1.25fr .9fr;gap:14px;align-items:start}
+.ev-dos{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.ev-lugar{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:16px;border:1px solid var(--borde);min-width:0}
+.ev-lugar.on{border-color:var(--elegido-borde);background:var(--elegido)}
+.ev-lugar .ev-subir{margin-left:0}
+.ev-apagado{padding-left:32px}
+.ev-acciones{display:flex;align-items:center;gap:12px}
+.tv-marco{display:flex;justify-content:center}
+.tv-caja{width:min(100%,920px);border-radius:14px;overflow:hidden}
+.tv-inicio{position:relative;width:100%;aspect-ratio:16/9;container-type:inline-size;background:radial-gradient(70cqw 40cqw at 70% 0%,#1C1650 0%,#0B0A24 70%);color:#ECE8FF;overflow:hidden}
+.tv-riel{position:absolute;left:0;top:0;bottom:0;width:6.25cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqw}
+.tv-riel i{width:1.6cqw;height:1.6cqw;border-radius:.5cqw;border:.16cqw solid #9A94D6}
+.tv-pest{position:absolute;left:50%;top:2.2cqw;transform:translateX(-50%);height:2.8cqw;border-radius:1.4cqw;background:#ECE8FF;color:#0B0A24;font-size:1.15cqw;font-weight:800;padding:0 1.4cqw;display:flex;align-items:center;white-space:nowrap}
+.tv-hero{position:absolute;left:8.75cqw;top:6.4cqw;width:82.5cqw;height:23.44cqw;border-radius:1.7cqw;overflow:hidden}
+.tv-hero.ev-escala{aspect-ratio:auto;box-shadow:0 0 0 .3cqw #F5F7FF}
+.tv-peli{background:linear-gradient(100deg,#16143F 0%,#2A1F70 60%,#4C35B5 100%)}
+.tv-peli-txt{position:absolute;left:3cqw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1cqw}
+.tv-peli-txt span{align-self:flex-start;background:#ECE8FF;color:#0B0A24;font-size:1cqw;font-weight:800;padding:.3cqw .7cqw;border-radius:.6cqw}
+.tv-peli-txt b{font-family:var(--display);font-size:3.2cqw;color:#ECE8FF;opacity:.75}
+.tv-puntos{position:absolute;left:8.75cqw;width:82.5cqw;top:31cqw;display:flex;justify-content:center;gap:.6cqw}
+.tv-puntos i{width:.62cqw;height:.62cqw;border-radius:.31cqw;background:rgba(255,255,255,.3)}.tv-puntos i.on{width:1.7cqw;background:#F5F7FF}
+.tv-titulo{position:absolute;left:8.75cqw;top:33.4cqw;font-family:var(--display);font-size:1.72cqw;font-weight:800}
+.tv-fila{position:absolute;left:8.75cqw;top:36.4cqw;display:flex;gap:1.56cqw}
+.tv-tarj{width:23.44cqw;display:flex;flex-direction:column;gap:.6cqw}
+.tv-tarj b{font-size:1.2cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv-tarj small{font-size:1cqw;color:#AEB0E6;margin-top:-.3cqw}
+.tv-img{position:relative;aspect-ratio:16/9;border-radius:1.1cqw;overflow:hidden;background:center/cover no-repeat}
+.tv-tarj.mio .tv-img{box-shadow:0 0 0 .3cqw #F5F7FF}
+.tv-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:.8cqw 1.1cqw;border-radius:.8cqw;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:1.2cqw;white-space:nowrap}
+.tv-cuando{position:absolute;left:.8cqw;top:.8cqw;height:1.9cqw;border-radius:.95cqw;background:rgba(11,10,36,.85);color:#fff;font-size:.86cqw;font-weight:800;padding:0 .7cqw;display:flex;align-items:center;white-space:nowrap}
+.tv-cuando.vivo{background:#FF3D5A}
+.tv-vacio{width:23.44cqw;aspect-ratio:16/9;border-radius:1.1cqw;background:#16143F}
+.tv-marca{position:absolute;height:2.7cqw;border-radius:1.35cqw;background:#7C5CFF;color:#fff;font-size:1.3cqw;font-weight:800;padding:0 1.1cqw;display:flex;align-items:center;white-space:nowrap;box-shadow:0 .5cqw 1.4cqw rgba(0,0,0,.4);z-index:2}
+@media (max-width:900px){.ev-cuatro,.ev-dos{grid-template-columns:1fr}}
 .soltar{display:flex;align-items:center;gap:10px;min-height:52px;border-radius:12px;border:1.5px dashed #9DB2FF;background:var(--sup3);padding:0 16px;font-size:14px;color:var(--texto2);cursor:pointer;position:relative}
 .soltar input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .vodimp .cab,.vodimp .fila{grid-template-columns:24px minmax(0,1fr) 180px 230px 160px}
@@ -1258,6 +1298,27 @@ function armarInterruptorEventos() {
     .then(() => toast(c.checked ? "Ahora también salen los de la guía" : "Solo salen los tuyos"), (e) => { c.checked = !c.checked; toast(e.message); });
 }
 
+/** Inicio en la tele, en chico: Novedades arriba y la fila «En vivo y más tarde», según las casillas. */
+function teleInicio(e, enFila, enNov, imgFila, imgNov, otros) {
+  const ahora = Date.now();
+  const tarj = (x, img, mio) => {
+    const vivo = cuandoEvento(x, ahora) === "En vivo";
+    const fondo = img ? `background-image:${urlCss(img)}` : `background:linear-gradient(160deg,${color(x.canal || "?")},#16143F)`;
+    return `<div class="tv-tarj${mio ? " mio" : ""}"><div class="tv-img" style="${fondo}">${img ? "" : `<span class="tv-logo">${esc(x.canal || "Canal")}</span>`}<span class="tv-cuando${vivo ? " vivo" : ""}">${esc(cuandoEvento(x, ahora).toUpperCase())}</span></div><b>${esc(x.titulo || "Nombre del evento")}</b><small>${esc(x.canal || "Canal")}</small></div>`;
+  };
+  const fila = [...(enFila ? [{ ...e, mio: true }] : []), ...otros]
+    .sort((a, b) => ((b.inicio <= ahora && ahora < b.fin) - (a.inicio <= ahora && ahora < a.fin)) || a.inicio - b.inicio).slice(0, 4);
+  const arriba = enNov
+    ? `<div class="tv-hero ev-escala">${heroEvento(e, imgNov, imgFila)}</div><span class="tv-marca" style="left:68cqw;top:7.6cqw">② Novedades</span>`
+    : `<div class="tv-hero tv-peli"><div class="tv-peli-txt"><span>Recién agregada</span><b>Una película o serie nueva</b></div></div>`;
+  const abajo = fila.length
+    ? `<span class="tv-titulo">En vivo y más tarde</span>${enFila ? `<span class="tv-marca" style="left:27cqw;top:32.6cqw">① Fila</span>` : ""}
+       <div class="tv-fila">${fila.map((x) => tarj(x, x.mio ? imgFila : x.imagen_fila, x.mio)).join("")}</div>`
+    : `<span class="tv-titulo">Viste hace poco</span><div class="tv-fila"><div class="tv-vacio"></div><div class="tv-vacio"></div><div class="tv-vacio"></div></div>`;
+  return `<div class="tv-inicio"><div class="tv-riel">${"<i></i>".repeat(7)}</div><span class="tv-pest">Fuente Autorizada</span>${arriba}
+    <div class="tv-puntos">${Array.from({ length: 8 }, (_, i) => `<i class="${i === 0 ? "on" : ""}"></i>`).join("")}</div>${abajo}</div>`;
+}
+
 async function vistaEvento(id) {
   const d = await pedir("/admin/api/eventos");
   const nuevo = id === "nuevo";
@@ -1265,38 +1326,40 @@ async function vistaEvento(id) {
   const x = nuevo ? { titulo: "", canal: "", tipo: "Partido", inicio: prox, fin: prox + 2 * 3600e3, en_fila: true, en_novedades: false, imagen_fila: "", imagen_novedades: "" }
     : d.eventos.find((e) => e.id === id);
   if (!x) { toast("Ese evento ya no existe"); location.hash = "#/eventos"; return; }
-  const caja = (n, k, titulo, ayuda, campo, medida) => `<div class="ev-opcion"><label class="ev-check"><input type="checkbox" id="${k}" ${x[k] ? "checked" : ""}><span><b><i>${n}</i> ${titulo}</b><small>${ayuda}</small></span></label>
-      <div class="ev-subir" id="${campo}Caja"><span class="tcampo">Imagen para ${n}</span><div id="${campo}"></div><span class="ayuda">${medida}</span><span class="ayuda ev-medida" id="${campo}Medida"></span></div></div>`;
+  const otros = d.eventos.filter((e) => e.id !== id && e.en_fila && e.fin > Date.now());
+  const lugar = (n, k, titulo, ayuda, campo, medida, prev, nota) => `<div class="ev-lugar" id="${k}Lugar">
+      <label class="ev-check"><input type="checkbox" id="${k}" ${x[k] ? "checked" : ""}><span><b><i>${n}</i> ${titulo}</b><small>${ayuda}</small></span></label>
+      <div class="ev-subir" id="${campo}Caja"><span class="tcampo">Su imagen · <span style="color:var(--tinta)">${medida}</span></span><div id="${campo}"></div><span class="ayuda ev-medida" id="${campo}Medida"></span>
+        <span class="tcampo">Vista previa</span><div class="ev-fondo" id="${prev}"></div><span class="ayuda">${nota}</span></div>
+      <span class="ayuda ev-apagado" id="${campo}Apagado">No sale aquí. Márcalo si lo quieres en este lugar.</span></div>`;
   armazon("eventos", `
     <a class="link" href="#/eventos" style="font-weight:600;color:var(--gris)">‹ Eventos</a>
-    <div><h1 id="titulo">${esc(x.titulo || "Agregar evento")}</h1><div class="sub">${nuevo ? "Sale en las teles en cuanto lo guardes" : `Agregado el ${esc(corta(x.creado || Date.now()))}`}</div></div>
-    <form id="f" class="dos" novalidate>
-      <div class="col">
-        <div class="card" style="gap:16px">
-          <label class="campo">Nombre del evento<input name="titulo" required maxlength="80" value="${esc(x.titulo)}" autocomplete="off" placeholder="Final Liga MX: América vs Tigres"></label>
-          <div class="fila2"><label class="campo">Empieza<input name="inicio" type="datetime-local" required value="${esc(aLocal(x.inicio))}"></label>
-            <label class="campo">Termina<input name="fin" type="datetime-local" required value="${esc(aLocal(x.fin))}"></label></div>
-          <div class="fila2" style="grid-template-columns:1.4fr 1fr;align-items:start"><label class="campo">Canal<input name="canal" required maxlength="80" list="evCanales" value="${esc(x.canal)}" autocomplete="off" placeholder="Canal 5"><span class="ayuda">Escríbelo como sale en tus listas: la tele lo busca por su nombre.</span></label>
-            <label class="campo">Tipo<select name="tipo">${d.tipos.map((t) => `<option ${t === x.tipo ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
-          <datalist id="evCanales">${d.canales.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+    <div><h1 id="titulo">${esc(x.titulo || "Nuevo evento")}</h1><div class="sub">${nuevo ? "Sale en las teles en cuanto lo guardes y se quita solo cuando termina." : `Agregado el ${esc(corta(x.creado || Date.now()))} · se quita solo cuando termina`}</div></div>
+    <form id="f" class="ev-pasos" novalidate>
+      <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 1</span><h2>El evento</h2><small>Lo que la tele muestra en la tarjeta</small></div>
+        <label class="campo">Nombre del evento<input name="titulo" required maxlength="80" value="${esc(x.titulo)}" autocomplete="off" placeholder="Final Liga MX: América vs Tigres"></label>
+        <div class="ev-cuatro"><label class="campo">Empieza<input name="inicio" type="datetime-local" required value="${esc(aLocal(x.inicio))}"></label>
+          <label class="campo">Termina<input name="fin" type="datetime-local" required value="${esc(aLocal(x.fin))}"></label>
+          <label class="campo">Canal<input name="canal" required maxlength="80" list="evCanales" value="${esc(x.canal)}" autocomplete="off" placeholder="Canal 5"><span class="ayuda">Como sale en tus listas.</span></label>
+          <label class="campo">Tipo<select name="tipo">${d.tipos.map((t) => `<option ${t === x.tipo ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
+        <datalist id="evCanales">${d.canales.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+      </section>
+      <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 2</span><h2>¿Dónde sale y con qué imagen?</h2><small>Marca uno o los dos; cada lugar lleva su propia imagen</small></div>
+        <div class="ev-dos">
+          ${lugar("①", "en_fila", "En la fila «En vivo y más tarde»", "La agenda de eventos en Inicio: en vivo primero y luego por hora.", "campoFila", "16:9 · 1920 × 1080", "tarjeta", "Mínimo 1280 × 720. Si no subes una, la tarjeta lleva el nombre del canal.")}
+          ${lugar("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba, junto a las pelis y series nuevas. Caben 2 eventos a la vez.", "campoNov", "Alargada · 3200 × 900", "hero", "Mínimo 1600 × 450. Si no subes esta, se usa la de ① completa, pegada a la derecha, sin recortarla.")}
         </div>
-        <div class="card" style="gap:14px"><span class="t">¿Dónde sale y con qué imagen?</span>
-          ${caja("①", "en_fila", "En la fila «En vivo y más tarde»", "Las tarjetas de Inicio con la agenda de eventos, en vivo primero y luego por hora.", "campoFila", "<b>16:9 · 1920 × 1080</b> (mínimo 1280 × 720). Se ve completa, sin recortes. Si no subes una, se arma con el nombre del canal.")}
-          ${caja("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba de Inicio, junto a las pelis y series nuevas. Caben 2 eventos a la vez.", "campoNov", "<b>Alargada · 3200 × 900</b> (mínimo 1600 × 450). Opcional: si no la subes, se usa la de ① completa, a la derecha, sin recortarla.")}
-        </div>
-      </div>
-      <div class="col">
-        <div class="card" id="prevFila"><span class="t">① Así sale en la fila</span><div class="ev-fondo" id="tarjeta"></div><span class="ayuda">Tarjeta 16:9, igual que tu imagen.</span></div>
-        <div class="card" id="prevNov"><span class="t">② Así sale en Novedades</span><div class="ev-fondo" id="hero"></div><span class="ayuda">En la tele mide 1056 × 300 (3.5 a 1).</span></div>
-        <div class="error" id="error" role="alert"></div>
-        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nuevo ? "Guardar evento" : "Guardar cambios"}</button>
-        ${nuevo ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar evento</button></div>`}
-      </div>
+      </section>
+      <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 3</span><h2>Así se ve en Inicio</h2><small id="resumen"></small></div>
+        <div class="tv-marco"><div class="tv-caja" id="tele"></div></div>
+      </section>
+      <div class="error" id="error" role="alert"></div>
+      <div class="ev-acciones">${nuevo ? "" : `<button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar evento</button>`}<span style="flex:1"></span>
+        <a class="btn sec" href="#/eventos">Cancelar</a><button class="btn" type="submit">${nuevo ? "Guardar evento" : "Guardar cambios"}</button></div>
     </form>`);
   const f = $("#f");
   const fila = campoImagen($("#campoFila"), { forma: "eventoFila", valor: x.imagen_fila, info: x.img_fila, alCambiar: () => pintar() });
   const nov = campoImagen($("#campoNov"), { forma: "eventoNovedades", valor: x.imagen_novedades, info: x.img_novedades, alCambiar: () => pintar() });
-  /** Si la imagen no tiene la forma de su lugar, se avisa antes de guardar. */
   const revisarMedida = (c, el, w, h, minW, minH) => {
     const m = c.medida();
     if (!m || !m.ancho) { el.textContent = ""; return; }
@@ -1311,13 +1374,16 @@ async function vistaEvento(id) {
     if (!Number.isFinite(e.fin)) e.fin = x.fin;
     const enFila = $("#en_fila").checked, enNov = $("#en_novedades").checked;
     $("#campoFilaCaja").hidden = !enFila; $("#campoNovCaja").hidden = !enNov;
-    $("#prevFila").hidden = !enFila; $("#prevNov").hidden = !enNov;
+    $("#campoFilaApagado").hidden = enFila; $("#campoNovApagado").hidden = enNov;
+    $("#en_filaLugar").classList.toggle("on", enFila); $("#en_novedadesLugar").classList.toggle("on", enNov);
     $("#tarjeta").innerHTML = tarjetaEvento(e, fila.ver());
     $("#hero").innerHTML = `<div class="ev-escala">${heroEvento(e, nov.ver(), fila.ver())}</div>`;
+    $("#tele").innerHTML = teleInicio(e, enFila, enNov, fila.ver(), nov.ver(), otros);
+    $("#resumen").textContent = enFila && enNov ? "Sale en los dos lugares" : enFila ? "Sale solo en la fila" : enNov ? "Sale solo en grande en Novedades" : "Marca al menos un lugar para que salga";
     revisarMedida(fila, $("#campoFilaMedida"), 1920, 1080, 1280, 720);
     revisarMedida(nov, $("#campoNovMedida"), 3200, 900, 1600, 450);
   };
-  f.addEventListener("input", (ev) => { if (ev.target.closest("#campoFila,#campoNov")) return; if (ev.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Agregar evento"; pintar(); });
+  f.addEventListener("input", (ev) => { if (ev.target.closest("#campoFila,#campoNov")) return; if (ev.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Nuevo evento"; pintar(); });
   f.addEventListener("change", pintar);
   if (!nuevo) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(x.titulo)}?</h2><p class="sub" style="margin:0">Deja de salir en las teles y se borra con sus imágenes.</p>
     <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v, cerrar) => {
