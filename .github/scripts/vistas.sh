@@ -16,9 +16,12 @@ done
 nohup python3 .github/scripts/xtream_falso.py 8766 300 200 40 >/dev/null 2>&1 &
 sleep 2
 adb install -r "$APK" >/dev/null && echo "instalada"
+# En la rama de «guía» las capturas salen grandes (para el instructivo).
+ANCHO=640; CAL=7
+case "${GITHUB_REF_NAME:-}" in *guia*) ANCHO=1280; CAL=3 ;; esac
 shot() {
   adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"
-  ffmpeg -hide_banner -loglevel error -y -i "$OUT/$1.png" -vf scale=640:-1 -q:v 7 "/tmp/$1.jpg" && {
+  ffmpeg -hide_banner -loglevel error -y -i "$OUT/$1.png" -vf scale=$ANCHO:-1 -q:v $CAL "/tmp/$1.jpg" && {
     echo "IMG-INICIO $1"; base64 -w 0 "/tmp/$1.jpg"; echo; echo "IMG-FIN $1"; }
 }
 key() { adb shell input keyevent "$@"; sleep 0.8; }
