@@ -125,6 +125,7 @@ private fun Pastilla(texto: String, on: Boolean, icono: String? = null, fr: Focu
  * ahora con «X MIN RESTANTES» y lo ya transcurrido aclarado hasta la línea roja de «ahora».
  * Arriba de la primera fila, ▲ va a «Grupos».
  */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun RejillaCanales(
     vm: AppViewModel,

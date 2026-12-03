@@ -74,6 +74,7 @@ fun GuideScreen(vm: AppViewModel) {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: String) {
     val now = remember { System.currentTimeMillis() }
