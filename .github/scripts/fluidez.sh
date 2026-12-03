@@ -108,6 +108,15 @@ rafaga $(for i in $(seq 1 10); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
 rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_DOWN; done); sleep 2
 echo "Series:" | tee -a "$M"; cuadros; shot F08-series-movido
 
+# ---------- 6) Inicio paso a paso, como se usa: una portada a la vez, abrir una ficha y regresar, menú
+rail 1; sleep 6
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN
+for i in $(seq 1 8); do key KEYCODE_DPAD_RIGHT; done
+for v in 1 2; do key KEYCODE_DPAD_CENTER; sleep 2.5; key KEYCODE_BACK; sleep 2.5; key KEYCODE_DPAD_RIGHT; done
+for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_LEFT; done
+sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1.5
+echo "Inicio paso a paso (portadas, ficha y regreso, menú):" | tee -a "$M"; cuadros; shot F09-inicio-paso
 alive && echo "la app sigue abierta" | tee -a "$M"
 adb logcat -d > "$OUT/logcat-fluidez.txt"
 grep -E "FATAL EXCEPTION" -A 20 "$OUT/logcat-fluidez.txt" | head -40 | tee -a "$M"
