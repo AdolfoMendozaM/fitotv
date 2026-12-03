@@ -238,12 +238,25 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             }
         }
         item(key = "recientes") {
-            Column(Modifier.padding(horizontal = 56.dp).cascada(0.3f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                T("Viste hace poco", size = 24.sp, display = true)
-                if (liveRecents.isEmpty()) {
+            if (liveRecents.isEmpty()) {
+                Column(Modifier.padding(horizontal = 56.dp).cascada(0.3f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    T("Viste hace poco", size = 24.sp, display = true)
                     StartBlock(onGo = { vm.openTab(Screen.Tv) }, fr = ef.first)
-                } else {
-                    RecentsBlock(vm, liveRecents, now, ef)
+                }
+            } else {
+                // Tiras compactas: logo, lo que pasa ahora, cuándo lo viste y su avance. Nada se reproduce solo.
+                val rf = rememberRowFocus()
+                val tiras = remember(d, vm.byId) { vm.recents(kindLive = true).take(10) }
+                val zap = tiras.map { it.first }
+                Box(Modifier.cascada(0.3f)) {
+                    PosterLine("Viste hace poco", rf, gap = 16.dp) {
+                        itemsIndexed(tiras, key = { _, p -> "t" + p.first.id }) { i, (ch, r) ->
+                            TiraReciente(vm, ch, r, now, ef.of("t:" + ch.id, i == 0), rowItem(rf, i)) {
+                                vm.markReturn("home", "t:" + ch.id)
+                                vm.play(ch, zap)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -369,6 +382,36 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
  * logo), así solo hay una señal a la vez y no se ocupa otra pantalla de la cuenta. También se
  * pausa mientras suena el fragmento de una película (también usa la cuenta del proveedor).
  */
+/** Una tira de «Viste hace poco»: el logo, lo que pasa ahora en ese canal, cuándo lo viste y el avance. */
+@Composable
+private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long, fr: FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
+    LaunchedEffect(ch.id) { vm.wantEpg(ch) }
+    val (cur, _) = vm.epgFor(ch)
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = modifier.width(340.dp).height(84.dp),
+        shape = RoundedCornerShape(16.dp),
+        radius = 16.dp,
+        bg = Fc.S1,
+        focusedBg = Fc.Azul,
+        zoom = 1.04f,
+    ) { f ->
+        Row(
+            Modifier.fillMaxSize().padding(start = 12.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ChannelLogo(ch.name, ch.logo, width = 60.dp, height = 60.dp, corner = 14.dp, fontSize = 15f)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                T(cur?.title ?: "En vivo", size = 15.sp, weight = FontWeight.Bold)
+                T("${ch.name} · ${visitedAgo(r.at, now).removePrefix("Visitado ")}", size = 12.5.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
+                if (cur != null) ProgressBar(progressOf(cur, now), 200.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+            }
+        }
+    }
+}
+
 @Composable
 private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentItem>>, now: Long, ef: com.fitotv.ui.EntryFocus) {
     var liveIdx by remember(recents.firstOrNull()?.first?.id) { mutableIntStateOf(0) }

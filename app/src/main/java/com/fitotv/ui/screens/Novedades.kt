@@ -58,6 +58,12 @@ import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
 
+/**
+ * Alto de Novedades: 2.6 a 1 sobre los 1056 de ancho (prueba de la opción 3 del lienzo: más foto y
+ * recorte pegado arriba, donde suelen estar las caras). La de 3.5 a 1 medía 300.
+ */
+val ALTO_NOVEDADES = 406.dp
+
 /** Lo que va en el carrusel: una película o serie nueva, o un evento. */
 sealed interface Novedad {
     val clave: String
@@ -100,7 +106,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
     val actual = items[idx]
     val siguiente = items[(idx + 1) % items.size]
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth().height(300.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth().height(ALTO_NOVEDADES), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FocusBox(
                 onClick = { when (actual) { is Novedad.Titulo -> onOpen(actual.ch); is Novedad.DeEvento -> onEvento(actual.e) } },
                 focusRequester = fr,
@@ -147,6 +153,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
                     model = (siguiente as? Novedad.Titulo)?.let { vm.fondoDe(it.ch) } ?: (siguiente as? Novedad.DeEvento)?.e?.let { it.imagenNovedades.ifBlank { it.imagenFila } },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
                     modifier = Modifier.fillMaxSize().background(Fc.S2),
                     alpha = 0.75f,
                 )
@@ -179,6 +186,7 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
             model = fondo,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
             modifier = Modifier.fillMaxSize(),
             onSuccess = { r ->
                 // Si la «horizontal» resultó vertical, esa foto no sirve para Novedades.
@@ -239,7 +247,7 @@ private fun DiapositivaEvento(e: com.fitotv.data.Evento, ahora: Long) {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Fc.tileFor(e.titulo), Color(0xFF2A1F70), Fc.Noche)))) {
         if (e.imagenNovedades.isNotBlank()) {
             // Su imagen alargada (3200 × 900): llena todo el espacio.
-            AsyncImage(model = e.imagenNovedades, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = e.imagenNovedades, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.TopCenter, modifier = Modifier.fillMaxSize())
         } else if (e.imagenFila.isNotBlank()) {
             // Sin imagen alargada: la 16:9 completa a la derecha, sin recortarla, difuminada hacia el texto.
             AsyncImage(

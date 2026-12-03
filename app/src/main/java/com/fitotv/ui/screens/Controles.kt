@@ -207,7 +207,7 @@ fun OsdVod(
     duration: Long,
     playing: Boolean,
     botones: List<BotonOsd>,
-    fila: Int,
+    /** 0 = ⏪, 1 = ⏯, 2 = ⏩ y luego los botones. */
     sel: Int,
     salto: Int,
     ahora: Long,
@@ -240,18 +240,17 @@ fun OsdVod(
                 T(if (duration > 0) "−" + reloj(duration - position) else "--:--", size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                val enBarra = fila == 0
                 Box {
-                    Circulo("M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8", enBarra && salto < 0, texto = "10")
+                    Circulo("M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v3.5H8", sel == 0, texto = "10")
                     if (salto < 0) Burbuja("−${-salto} s")
                 }
-                Circulo(if (playing) Icons.PAUSE else Icons.PLAY, enBarra && salto == 0, grande = true, lleno = true)
+                Circulo(if (playing) Icons.PAUSE else Icons.PLAY, sel == 1, grande = true, lleno = true)
                 Box {
-                    Circulo("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v3.5H16", enBarra && salto > 0, texto = "10")
+                    Circulo("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v3.5H16", sel == 2, texto = "10")
                     if (salto > 0) Burbuja("+$salto s")
                 }
                 if (botones.isNotEmpty()) Box(Modifier.width(1.dp).height(30.dp).background(Color(0x40FFFFFF)))
-                botones.forEachIndexed { i, b -> BotonPill(b, fila == 1 && i == sel) }
+                botones.forEachIndexed { i, b -> BotonPill(b, sel == i + 3) }
                 Box(Modifier.weight(1f))
                 if (duration > 0 && ch.kind == ContentKind.MOVIE) {
                     T("Termina a las ${hhmm(ahora + (duration - position))}", size = 15.sp, color = Fc.Muted2)

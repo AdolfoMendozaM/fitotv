@@ -842,6 +842,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Novedades: pide los datos de TMDB de las candidatas. */
     fun pedirFondos(candidatas: List<Channel>) = candidatas.forEach { quiereExtras(it) }
 
+    /** Recién elegiste perfil: Inicio entra en cascada. */
+    var entradaInicio by mutableStateOf(false)
+
+    /**
+     * Candidatas a Novedades, solas: lo más nuevo que agregó el proveedor (o Fito en el portal),
+     * alternando película y serie para que ninguna se adueñe del carrusel. Se piden sus detalles
+     * para saber si traen imagen horizontal; las que no, no entran.
+     */
+    fun candidatasNovedades(): List<Channel> {
+        fun nuevas(items: List<Channel>) = items.filter { it.added > 0 }.sortedByDescending { it.added }.take(14)
+        val pelis = nuevas(lib.movies.items)
+        val series = nuevas(lib.shows.items)
+        val out = ArrayList<Channel>(28)
+        for (i in 0 until maxOf(pelis.size, series.size)) {
+            pelis.getOrNull(i)?.let { out += it }
+            series.getOrNull(i)?.let { out += it }
+        }
+        return out
+    }
+
     /** Las 8 de Novedades: solo las que ya tienen su imagen horizontal. */
     fun novedades(candidatas: List<Channel>): List<Channel> =
         candidatas.filter { c -> fondoDe(c) != null }.take(8)
