@@ -374,7 +374,11 @@ fun OpeningPoster(
         // esquinas las redondea la misma página.
         if (useTrailer) {
             androidx.compose.runtime.key(trailer) {
-                TrailerPreview(trailer, Modifier.matchParentSize(), cornerDp = corner.value.toInt(), onShown = { shown = it }, onFail = { trailerFallas++ })
+                TrailerPreview(trailer, Modifier.matchParentSize(), cornerDp = corner.value.toInt(), onShown = { shown = it }, onFail = { code ->
+                    // Si YouTube no lo deja ver fuera de su página, el siguiente; si no arrancó a tiempo (un anuncio
+                    // o la red lenta), ya no se intenta otro en esta portada.
+                    trailerFallas = if (code == "tardó") trailers.size else trailerFallas + 1
+                })
             }
         }
         FocusBox(
