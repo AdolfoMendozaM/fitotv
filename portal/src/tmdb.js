@@ -2,7 +2,7 @@
 // del título, la sinopsis en español, la fecha de estreno y el último episodio (TMDB) y la calificación
 // de IMDb (OMDb). Las llaves TMDB_TOKEN y OMDB_LLAVE las
 // crea y guarda Fito en GitHub y nunca salen de este servidor. Lo encontrado se guarda en D1: cada
-// título se busca una sola vez (otra vez a los 30 días si no se encontró; las calificaciones, cada 7).
+// título se busca una sola vez (otra vez a los 7 días si no se encontró; las calificaciones, cada 7).
 // Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.
 
 const DIA = 86_400_000;
@@ -292,13 +292,15 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
   for (const c of claves) {
     const g = guardados.get(c);
     const serie = c.startsWith("serie:");
-    // Se busca si no está, si no se encontró hace 30 días, o si se encontró antes de que se guardara la
+    // Se busca si no está, si no se encontró hace 7 días, o si se encontró antes de que se guardara la
     // sinopsis (esos nunca se calificaron): así las de antes también reciben su descripción.
-    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado) ||
+    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 7 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado) ||
       (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA) || (!g.tmdb_id && tmdbDe.has(c)) ||
       (serie && c.endsWith(":") && g.tmdb_id && (g.buscado || 0) < SERIES_SIN_ANIO);
     // Logo, fotos sin letras y fechas: una vez; las series, una vez al día (para saber del último episodio).
-    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.trailers == null || g.clasif == null || (serie && g.detalle <= now - DIA));
+    // Los recién estrenados a veces reciben su logo o su foto sin letras en TMDB días después: se revisan cada 3 días.
+    const faltaArte = g?.tmdb_id && g.detalle && (!g.logo || (!g.poster_limpio && !g.fondo)) && g.detalle <= now - 3 * DIA;
+    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.trailers == null || g.clasif == null || (serie && g.detalle <= now - DIA) || faltaArte);
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !detalle_ && !calificar_) continue;
     const prioridad = buscar_ ? 0 : !g.detalle ? 1 : detalle_ ? 2 : 3;
@@ -321,7 +323,8 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
     const serie = tipo === "serie";
-    if (r.tmdb_id && (!r.detalle || r.trailer == null || r.trailers == null || r.clasif == null || (serie && r.detalle <= now - DIA))) {
+    if (r.tmdb_id && (!r.detalle || r.trailer == null || r.trailers == null || r.clasif == null || (serie && r.detalle <= now - DIA) ||
+      ((!r.logo || (!r.poster_limpio && !r.fondo)) && r.detalle <= now - 3 * DIA))) {
       const d = await detalles(env, tipo, r.tmdb_id).catch(() => null);
       if (d) {
         Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, clasif: d.clasif, generos: d.generos, detalle: now });
