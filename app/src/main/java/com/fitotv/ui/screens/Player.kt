@@ -127,6 +127,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     var selEp by remember { mutableIntStateOf(0) }
     /** Al final de un episodio: segundos para que empiece el siguiente (-1: no se muestra). */
     var cuentaSig by remember { mutableIntStateOf(-1) }
+    /** En el aviso del siguiente episodio: 0 «Siguiente episodio», 1 «Ver créditos». */
+    var selSig by remember { mutableIntStateOf(0) }
+    /** El episodio en el que ya se vio que empezaron los créditos (la imagen pasó a letras sobre negro). */
+    var creditosVistos by remember { mutableStateOf<String?>(null) }
     var creditos by remember { mutableStateOf<String?>(null) }
     val fr = remember { FocusRequester() }
     val isVod = current?.kind != null && current?.kind != ContentKind.LIVE
@@ -800,17 +804,41 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     // Sale antes de los créditos: lo aprendido de esta serie o una estimación por la duración.
     val serieClave = current?.seriesId.orEmpty()
     val antesDelFinal = if (duration > 0) vm.creditosAntes(serieClave, duration) else 20_000L
-    val mostrarSig = isVod && siguienteEp != null && duration > 60_000 && restante in 1..antesDelFinal && creditos != current?.id && error == null
+    // En los últimos minutos se revisa cada 2 s si la imagen ya pasó a los créditos (letras sobre negro):
+    // en cuanto se ve dos veces seguidas, sale el aviso, y la serie aprende cuándo empiezan.
+    val buscarCreditos = isVod && siguienteEp != null && duration > 5 * 60_000 && creditosVistos != current?.id &&
+        creditos != current?.id && restante in 15_000..minOf(duration / 4, 6 * 60_000L) && error == null
+    LaunchedEffect(buscarCreditos, current?.id) {
+        if (!buscarCreditos) return@LaunchedEffect
+        var seguidas = 0
+        while (true) {
+            delay(2_000)
+            if (!player.exo.isPlaying) continue
+            val si = com.fitotv.player.Frames.pareceCreditos(playerView) ?: continue
+            seguidas = if (si) seguidas + 1 else 0
+            if (seguidas >= 2) {
+                val falta = player.exo.duration - player.exo.currentPosition
+                android.util.Log.i("FitoCreditos", "empezaron los créditos a ${falta / 1000} s del final")
+                vm.aprenderCreditos(serieClave, falta + 4_000)
+                creditosVistos = current?.id
+                return@LaunchedEffect
+            }
+        }
+    }
+    val mostrarSig = isVod && siguienteEp != null && duration > 60_000 && restante > 0 &&
+        (restante <= antesDelFinal || creditosVistos == current?.id) && creditos != current?.id && error == null
     LaunchedEffect(mostrarSig, current?.id) {
         if (!mostrarSig) {
             cuentaSig = -1
             return@LaunchedEffect
         }
-        cuentaSig = 8
+        selSig = 0
+        cuentaSig = 10
         while (cuentaSig > 0) {
             delay(1_000)
             if (cuentaSig < 0) return@LaunchedEffect
-            cuentaSig -= 1
+            // Mientras estés sobre «Ver créditos», la cuenta se detiene.
+            if (selSig == 0) cuentaSig -= 1
         }
         siguienteEp?.let { terminarEpisodio(); snapshot(); current = it }
         cuentaSig = -1
@@ -832,8 +860,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             cuentaSig >= 0 -> {
                 creditos = current?.id
                 cuentaSig = -1
-                // Lo quitaste: todavía no empezaban los créditos. La próxima vez sale un poco más tarde.
-                if (restante in 1..600_000) vm.aprenderCreditos(serieClave, (restante - 10_000).coerceAtLeast(15_000))
+                // Lo quitaste sin que se vieran los créditos: todavía no empezaban. La próxima vez, más tarde.
+                if (creditosVistos != current?.id && restante in 1..600_000) vm.aprenderCreditos(serieClave, (restante - 10_000).coerceAtLeast(15_000))
             }
             showInfo && !isVod -> showInfo = false
             showInfo && isVod && playing -> showInfo = false
@@ -901,10 +929,20 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         }
                         true
                     }
-                    // Siguiente episodio en cuenta regresiva: OK lo pone ya.
-                    cuentaSig >= 0 && ok -> {
-                        siguienteEp?.let { terminarEpisodio(); snapshot(); current = it }
-                        cuentaSig = -1
+                    // Aviso del siguiente episodio: ◀ ▶ eligen entre «Siguiente episodio» y «Ver créditos»; OK usa.
+                    cuentaSig >= 0 && (ok || code == AndroidKey.KEYCODE_DPAD_LEFT || code == AndroidKey.KEYCODE_DPAD_RIGHT) -> {
+                        when {
+                            code == AndroidKey.KEYCODE_DPAD_RIGHT -> if (selSig == 0) { selSig = 1; vm.sounds.play(Sfx.TICK) }
+                            code == AndroidKey.KEYCODE_DPAD_LEFT -> if (selSig == 1) { selSig = 0; vm.sounds.play(Sfx.TICK) }
+                            selSig == 0 -> {
+                                siguienteEp?.let { terminarEpisodio(); snapshot(); current = it }
+                                cuentaSig = -1
+                            }
+                            else -> {
+                                creditos = current?.id
+                                cuentaSig = -1
+                            }
+                        }
                         true
                     }
                     // Canal con los controles a la vista: ◀ ▶ eligen botón y OK lo usa.
@@ -1090,7 +1128,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             }
         }
         if (episodiosAbierto) PanelEpisodios(vm, episodiosLista, current?.id, selEp)
-        if (cuentaSig >= 0) siguienteEp?.let { SiguienteEpisodio(it, cuentaSig, cuentaSig / 8f) }
+        if (cuentaSig >= 0) siguienteEp?.let { SiguienteEpisodio(it, cuentaSig, cuentaSig / 10f, selSig) }
 
         PreviousPanel(
             visible = prevPanel,
