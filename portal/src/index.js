@@ -8,6 +8,7 @@ import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./v
 import { senalTele } from "./senal.js";
 import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
+import { eventosApi, eventosParaTele, limpiarEventos } from "./eventos.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -453,6 +454,11 @@ async function api(req, env, url, ip) {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
     return json(await catalogo(env), 200, { "cache-control": "no-store" });
   }
+  // Eventos que agregó Fito (los de la guía los busca cada tele sola).
+  if (p === "/api/eventos" && m === "GET") {
+    if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    return json({ eventos: await eventosParaTele(env, now), ahora: now }, 200, { "cache-control": "no-store" });
+  }
   const ms = p.match(/^\/api\/catalogo\/serie\/([\w-]{8,64})$/);
   if (ms && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
@@ -619,6 +625,10 @@ async function admin(req, env, url, ip) {
   }
   if (/^\/admin\/api\/(peliculas|series|temporadas|episodios|vod)(\/|$)/.test(p)) {
     const r = await vodApi(req, env, url, now, { json, err, body, demasiados });
+    if (r) return r;
+  }
+  if (p.startsWith("/admin/api/eventos")) {
+    const r = await eventosApi(req, env, url, now, { json, err, body });
     if (r) return r;
   }
   if (p.startsWith("/admin/api/fuentes") || /^\/admin\/api\/usuarios\/[\w-]+\/contenido(\/ver)?$/.test(p)) {
@@ -971,6 +981,9 @@ export async function tareas(env, now = Date.now()) {
 
   // Guías al día: cada 30 min, o ya si cambiaste canales hace poco.
   await guiasEnTareas(env, now);
+
+  // Los eventos que ya pasaron se borran solos.
+  await limpiarEventos(env, now);
 }
 
 export default {

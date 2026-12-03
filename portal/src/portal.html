@@ -183,6 +183,41 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid #D6DDF2;paddin
 .tele-meta{font-size:11px;color:#9DB2FF;font-weight:700}
 .tele-sin{font-size:10.5px;color:#DCE4FF;line-height:1.45}
 .tele-ver{margin-top:4px;height:26px;border-radius:13px;background:#3DE0BE;color:#06302A;font-size:11px;font-weight:800;padding:0 12px;display:inline-flex;align-self:flex-start;align-items:center}
+.ev-lista{display:flex;flex-direction:column;gap:10px}
+.ev-renglon{flex-direction:row!important;align-items:center;gap:14px;flex-wrap:wrap;text-decoration:none;color:inherit}
+.ev-renglon:hover{border-color:#BFCBFA}
+.ev-renglon small{display:block;color:var(--gris2);font-size:13px;margin-top:2px}
+.ev-mini{width:96px;height:54px;border-radius:10px;background:center/cover no-repeat;flex-shrink:0}
+.ev-opcion{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:14px;border:1px solid #D6DDF2}
+.ev-opcion:has(input:checked){border-color:#BFCBFA;background:#F3F6FF}
+.ev-check{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.ev-check input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--azul);flex-shrink:0}
+.ev-check b{font-size:14.5px}
+.ev-check i{font-style:normal;color:var(--azul)}
+.ev-check small{display:block;color:var(--gris2);font-size:12.5px;margin-top:3px;font-weight:400;line-height:1.45}
+.ev-subir{margin-left:32px;display:flex;flex-direction:column;gap:8px}
+.ev-medida{color:var(--warn)!important;font-weight:600}
+.ev-medida:empty{display:none}
+.ev-fondo{background:#0B0A24;border-radius:14px;padding:14px;color:#ECE8FF;overflow:hidden}
+.ev-tarjeta{display:flex;flex-direction:column;gap:6px}
+.ev-tarjeta b{font-size:15px;color:#ECE8FF}
+.ev-tarjeta small{font-size:12px;color:#AEB0E6}
+.ev-img{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:center/cover no-repeat}
+.ev-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 14px;border-radius:10px;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:15px;white-space:nowrap;max-width:80%;overflow:hidden;text-overflow:ellipsis}
+.ev-cuando,.ev-canal{position:absolute;top:10px;height:22px;border-radius:11px;background:rgba(11,10,36,.85);color:#fff;font-size:10.5px;font-weight:800;padding:0 9px;display:flex;align-items:center;white-space:nowrap}
+.ev-cuando{left:10px}.ev-cuando.vivo{background:#FF3D5A}.ev-canal{right:10px;border-radius:7px;max-width:42%;overflow:hidden}
+.ev-escala{position:relative;width:100%;aspect-ratio:1056/300;container-type:inline-size}
+.ev-hero{position:absolute;inset:0;border-radius:2cqw;overflow:hidden}
+.ev-hero-img{position:absolute;inset:0;background:center/cover no-repeat}
+.ev-hero-169{position:absolute;right:0;top:0;height:100%;aspect-ratio:16/9;background:center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 38%);mask-image:linear-gradient(90deg,transparent 0,#000 38%)}
+.ev-hero-logo{position:absolute;right:7cqw;top:50%;transform:translateY(-50%);padding:2cqw 3cqw;border-radius:2cqw;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:3.6cqw;white-space:nowrap}
+.ev-hero-velo{position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,10,36,.94) 0%,rgba(11,10,36,.6) 38%,rgba(11,10,36,0) 62%)}
+.ev-hero-txt{position:absolute;left:3.8cqw;top:0;bottom:0;width:52cqw;display:flex;flex-direction:column;justify-content:center;gap:1.1cqw}
+.ev-hero-cuando{align-self:flex-start;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:1.25cqw;padding:.4cqw .9cqw;border-radius:.8cqw}
+.ev-hero-txt b{font-family:var(--display);font-size:4.5cqw;line-height:1.02;color:#ECE8FF}
+.ev-hero-txt small{font-size:1.5cqw;color:#C9C5F0}
+.ev-hero-ok{font-size:1.35cqw;color:#AEB0E6;display:flex;align-items:center;gap:1cqw}
+.ev-hero-ok i{font-style:normal;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:1.05cqw;padding:.4cqw .6cqw;border-radius:.7cqw}
 .soltar{display:flex;align-items:center;gap:10px;min-height:52px;border-radius:12px;border:1.5px dashed #9DB2FF;background:#F7F9FF;padding:0 16px;font-size:14px;color:#33406B;cursor:pointer;position:relative}
 .soltar input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .vodimp .cab,.vodimp .fila{grid-template-columns:24px minmax(0,1fr) 180px 230px 160px}
@@ -340,6 +375,7 @@ const ICO = {
   edit: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   film: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/>',
+  evento: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9 1 5.6L12 16.6l-5.1 2.6 1-5.6-4-3.9 5.6-.8z"/>',
   series: '<rect x="3.5" y="7" width="13.5" height="13" rx="2.5"/><path d="M7 4h11.5a2 2 0 0 1 2 2v10.5"/><path d="M9 11.5v5l4-2.5z"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
@@ -402,7 +438,7 @@ function pantallaEntrar(error = "") {
 
 // ---------------------------------------------------------------- armazón
 
-const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
+const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
 
 /** Canales, Películas y Series en el menú (interruptor en Listas). null: todavía no se sabe → se ven. */
 let menuPropio = null;
@@ -1119,6 +1155,153 @@ async function vistaAvisos() {
     pedir(`/admin/api/avisos/${c.dataset.tipo}`, "PATCH", { activo: c.checked }).then(() => toast(c.checked ? "Encendido" : "Apagado"), (e) => toast(e.message));
 }
 
+// ---------------------------------------------------------------- eventos
+
+/** Fechas del portal en hora de México (como el resto): "2026-12-02T19:00" ↔ ms. */
+const aLocal = (ms) => mx(ms).toISOString().slice(0, 16);
+const deLocal = (v) => { const t = Date.parse(v + ":00Z"); return Number.isFinite(t) ? t + 6 * 3600e3 : NaN; };
+const DIAS_C = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const horaAmPm = (ms) => { const d = mx(ms); const h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, "0")} ${h < 12 ? "a.m." : "p.m."}`; };
+/** «En vivo», «Hoy 7:00 p.m.», «Mañana 1:00 p.m.» o «Sáb 1:00 p.m.», como en la tele. */
+function cuandoEvento(e, ahora = Date.now()) {
+  if (e.inicio <= ahora && ahora < e.fin) return "En vivo";
+  if (e.fin <= ahora) return "Ya terminó";
+  const dia = (ms) => Math.floor(mx(ms).getTime() / 86400e3);
+  const dd = dia(e.inicio) - dia(ahora);
+  return `${dd === 0 ? "Hoy" : dd === 1 ? "Mañana" : dd < 7 ? DIAS_C[mx(e.inicio).getUTCDay()] : corta(e.inicio)} ${horaAmPm(e.inicio)}`;
+}
+const urlCss = (u) => `url('${esc(u).replace(/'/g, "%27")}')`;
+
+/** La tarjeta de la fila «En vivo y más tarde» (16:9), como la ve la tele. */
+function tarjetaEvento(e, img) {
+  const vivo = cuandoEvento(e) === "En vivo";
+  const fondo = img ? `background-image:${urlCss(img)}` : `background:linear-gradient(160deg,${color(e.canal || "?")},#16143F)`;
+  return `<div class="ev-tarjeta"><div class="ev-img" style="${fondo}">${img ? "" : `<span class="ev-logo">${esc(e.canal || "Canal")}</span>`}
+    <span class="ev-cuando${vivo ? " vivo" : ""}">${esc(cuandoEvento(e).toUpperCase())}</span><span class="ev-canal">${esc((e.canal || "Canal").toUpperCase())}</span></div>
+    <b>${esc(e.titulo || "Nombre del evento")}</b><small>${esc(e.canal || "Canal")} · ${esc(e.tipo || "Evento especial")}</small></div>`;
+}
+
+/** El evento en grande en Novedades (1056 × 300), con su imagen alargada o, si no hay, la de la fila completa. */
+function heroEvento(e, imgNov, imgFila) {
+  let fondo;
+  if (imgNov) fondo = `<div class="ev-hero-img" style="background-image:${urlCss(imgNov)}"></div>`;
+  else if (imgFila) fondo = `<div class="ev-hero-img" style="background:linear-gradient(90deg,#1A1240,#3A1A50)"></div><div class="ev-hero-169" style="background-image:${urlCss(imgFila)}"></div>`;
+  else fondo = `<div class="ev-hero-img" style="background:linear-gradient(120deg,${color(e.canal || "?")},#2A1F70 55%,#0B0A24)"></div><span class="ev-hero-logo">${esc(e.canal || "Canal")}</span>`;
+  return `<div class="ev-hero">${fondo}<div class="ev-hero-velo"></div><div class="ev-hero-txt"><span class="ev-hero-cuando">${esc(cuandoEvento(e))}</span>
+    <b>${esc(e.titulo || "Nombre del evento")}</b><small>${esc(e.tipo || "Evento especial")} · ${esc(e.canal || "Canal")} · ${esc(horaAmPm(e.inicio))} a ${esc(horaAmPm(e.fin))}</small>
+    <span class="ev-hero-ok"><i>OK</i>${cuandoEvento(e) === "En vivo" ? "para ir al canal" : "para que te avise"} · ◀ ▶ más novedades</span></div></div>`;
+}
+
+async function vistaEventos() {
+  const d = await pedir("/admin/api/eventos");
+  const ahora = d.ahora || Date.now();
+  const proximos = d.eventos.filter((e) => e.fin > ahora), pasados = d.eventos.filter((e) => e.fin <= ahora).reverse();
+  const enNov = proximos.filter((e) => e.en_novedades);
+  const renglon = (e) => `<a class="card ev-renglon" href="#/eventos/${esc(e.id)}">
+      <span class="ev-mini" style="${e.imagen_fila ? `background-image:${urlCss(e.imagen_fila)}` : `background:linear-gradient(160deg,${color(e.canal)},#16143F)`}"></span>
+      <span style="flex:1;min-width:180px"><b>${esc(e.titulo)}</b><small>${esc(e.canal)} · ${esc(e.tipo)} · ${esc(horaAmPm(e.inicio))} a ${esc(horaAmPm(e.fin))}</small></span>
+      <span class="chips">${e.en_fila ? `<span class="pill azul">① Fila de Inicio</span>` : ""}${e.en_novedades ? `<span class="pill azul">② Novedades</span>` : ""}</span>
+      <span class="pill ${cuandoEvento(e, ahora) === "En vivo" ? "mal" : e.fin <= ahora ? "off" : "ok"}">${esc(cuandoEvento(e, ahora))}</span></a>`;
+  armazon("eventos", `<div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h1>Eventos</h1>
+      <div class="sub">Los partidos, peleas, carreras y conciertos que vienen en la guía salen solos en las teles, sin que hagas nada. Aquí agregas los tuyos: con tu propia imagen, en grande en Novedades o los que la guía no trae.</div></div>
+      <a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>
+    ${enNov.length > 2 ? `<div class="aviso amarillo"><span style="flex-shrink:0;display:flex">${ico("info", 18)}</span><span>Tienes ${enNov.length} eventos marcados para Novedades y caben 2 a la vez: salen los 2 que empiezan primero y los demás entran cuando esos terminan.</span></div>` : ""}
+    ${proximos.length ? `<div class="ev-lista">${proximos.map(renglon).join("")}</div>`
+      : `<div class="card" style="align-items:center;text-align:center;gap:10px;padding:34px"><b style="font-size:17px">No has agregado eventos</b><span class="sub" style="margin:0;max-width:520px">No hace falta para que salgan los de la guía. Agrega uno cuando quieras ponerle tu imagen, subirlo a Novedades o anunciar algo que la guía no trae.</span><a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>`}
+    ${pasados.length ? `<span class="tcampo" style="margin-top:6px">Ya pasaron · se borran solos a los 2 días</span><div class="ev-lista">${pasados.map(renglon).join("")}</div>` : ""}`);
+}
+
+async function vistaEvento(id) {
+  const d = await pedir("/admin/api/eventos");
+  const nuevo = id === "nuevo";
+  const prox = Math.ceil(Date.now() / 3600e3) * 3600e3;
+  const x = nuevo ? { titulo: "", canal: "", tipo: "Partido", inicio: prox, fin: prox + 2 * 3600e3, en_fila: true, en_novedades: false, imagen_fila: "", imagen_novedades: "" }
+    : d.eventos.find((e) => e.id === id);
+  if (!x) { toast("Ese evento ya no existe"); location.hash = "#/eventos"; return; }
+  const caja = (n, k, titulo, ayuda, campo, medida) => `<div class="ev-opcion"><label class="ev-check"><input type="checkbox" id="${k}" ${x[k] ? "checked" : ""}><span><b><i>${n}</i> ${titulo}</b><small>${ayuda}</small></span></label>
+      <div class="ev-subir" id="${campo}Caja"><span class="tcampo">Imagen para ${n}</span><div id="${campo}"></div><span class="ayuda">${medida}</span><span class="ayuda ev-medida" id="${campo}Medida"></span></div></div>`;
+  armazon("eventos", `
+    <a class="link" href="#/eventos" style="font-weight:600;color:var(--gris)">‹ Eventos</a>
+    <div><h1 id="titulo">${esc(x.titulo || "Agregar evento")}</h1><div class="sub">${nuevo ? "Sale en las teles en cuanto lo guardes" : `Agregado el ${esc(corta(x.creado || Date.now()))}`}</div></div>
+    <form id="f" class="dos" novalidate>
+      <div class="col">
+        <div class="card" style="gap:16px">
+          <label class="campo">Nombre del evento<input name="titulo" required maxlength="80" value="${esc(x.titulo)}" autocomplete="off" placeholder="Final Liga MX: América vs Tigres"></label>
+          <div class="fila2"><label class="campo">Empieza<input name="inicio" type="datetime-local" required value="${esc(aLocal(x.inicio))}"></label>
+            <label class="campo">Termina<input name="fin" type="datetime-local" required value="${esc(aLocal(x.fin))}"></label></div>
+          <div class="fila2" style="grid-template-columns:1.4fr 1fr;align-items:start"><label class="campo">Canal<input name="canal" required maxlength="80" list="evCanales" value="${esc(x.canal)}" autocomplete="off" placeholder="Canal 5"><span class="ayuda">Escríbelo como sale en tus listas: la tele lo busca por su nombre.</span></label>
+            <label class="campo">Tipo<select name="tipo">${d.tipos.map((t) => `<option ${t === x.tipo ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label></div>
+          <datalist id="evCanales">${d.canales.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+        </div>
+        <div class="card" style="gap:14px"><span class="t">¿Dónde sale y con qué imagen?</span>
+          ${caja("①", "en_fila", "En la fila «En vivo y más tarde»", "Las tarjetas de Inicio con la agenda completa, junto a los eventos que la app encuentra sola en la guía.", "campoFila", "<b>16:9 · 1920 × 1080</b> (mínimo 1280 × 720). Se ve completa, sin recortes. Si no subes una, se arma con el nombre del canal.")}
+          ${caja("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba de Inicio. Caben 2 eventos a la vez; van antes que los que encuentra la app.", "campoNov", "<b>Alargada · 3200 × 900</b> (mínimo 1600 × 450). Opcional: si no la subes, se usa la de ① completa, a la derecha, sin recortarla.")}
+        </div>
+      </div>
+      <div class="col">
+        <div class="card" id="prevFila"><span class="t">① Así sale en la fila</span><div class="ev-fondo" id="tarjeta"></div><span class="ayuda">Tarjeta 16:9, igual que tu imagen.</span></div>
+        <div class="card" id="prevNov"><span class="t">② Así sale en Novedades</span><div class="ev-fondo" id="hero"></div><span class="ayuda">En la tele mide 1056 × 300 (3.5 a 1).</span></div>
+        <div class="error" id="error" role="alert"></div>
+        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nuevo ? "Guardar evento" : "Guardar cambios"}</button>
+        ${nuevo ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar evento</button></div>`}
+      </div>
+    </form>`);
+  const f = $("#f");
+  const fila = campoImagen($("#campoFila"), { forma: "eventoFila", valor: x.imagen_fila, info: x.img_fila, alCambiar: () => pintar() });
+  const nov = campoImagen($("#campoNov"), { forma: "eventoNovedades", valor: x.imagen_novedades, info: x.img_novedades, alCambiar: () => pintar() });
+  /** Si la imagen no tiene la forma de su lugar, se avisa antes de guardar. */
+  const revisarMedida = (c, el, w, h, minW, minH) => {
+    const m = c.medida();
+    if (!m || !m.ancho) { el.textContent = ""; return; }
+    const r = m.ancho / m.alto, ideal = w / h;
+    el.textContent = Math.abs(r - ideal) / ideal > 0.06 ? `Tu imagen es de ${m.ancho} × ${m.alto}: no tiene la forma de este lugar y se va a recortar. Usa una de ${w} × ${h}.`
+      : m.ancho < minW || m.alto < minH ? `Tu imagen es de ${m.ancho} × ${m.alto}: es chica y en teles grandes se ve borrosa. Mejor una de ${w} × ${h}.` : "";
+  };
+  const actual = () => ({ titulo: f.titulo.value.trim(), canal: f.canal.value.trim(), tipo: f.tipo.value, inicio: deLocal(f.inicio.value), fin: deLocal(f.fin.value) });
+  const pintar = () => {
+    const e = actual();
+    if (!Number.isFinite(e.inicio)) e.inicio = x.inicio;
+    if (!Number.isFinite(e.fin)) e.fin = x.fin;
+    const enFila = $("#en_fila").checked, enNov = $("#en_novedades").checked;
+    $("#campoFilaCaja").hidden = !enFila; $("#campoNovCaja").hidden = !enNov;
+    $("#prevFila").hidden = !enFila; $("#prevNov").hidden = !enNov;
+    $("#tarjeta").innerHTML = tarjetaEvento(e, fila.ver());
+    $("#hero").innerHTML = `<div class="ev-escala">${heroEvento(e, nov.ver(), fila.ver())}</div>`;
+    revisarMedida(fila, $("#campoFilaMedida"), 1920, 1080, 1280, 720);
+    revisarMedida(nov, $("#campoNovMedida"), 3200, 900, 1600, 450);
+  };
+  f.addEventListener("input", (ev) => { if (ev.target.closest("#campoFila,#campoNov")) return; if (ev.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Agregar evento"; pintar(); });
+  f.addEventListener("change", pintar);
+  if (!nuevo) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(x.titulo)}?</h2><p class="sub" style="margin:0">Deja de salir en las teles y se borra con sus imágenes. Si la guía también lo trae, la app lo sigue mostrando solo, con el logo del canal.</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = () => pedir(`/admin/api/eventos/${id}`, "DELETE").then(() => { cerrar(); toast(`${x.titulo} se eliminó`); location.hash = "#/eventos"; }, (er) => toast(er.message));
+  });
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    $("#error").textContent = "";
+    const e = actual();
+    const datos = { ...e, en_fila: $("#en_fila").checked, en_novedades: $("#en_novedades").checked };
+    for (const [k, c] of [["imagen_fila", fila], ["imagen_novedades", nov]]) if (c.dato() !== undefined) datos[k] = c.dato();
+    const mal = !e.titulo ? ["Escribe el nombre del evento.", f.titulo] : !e.canal ? ["Escribe en qué canal pasa.", f.canal]
+      : !Number.isFinite(e.inicio) ? ["Pon a qué hora empieza.", f.inicio] : !Number.isFinite(e.fin) || e.fin <= e.inicio ? ["La hora en que termina tiene que ser después de la de inicio.", f.fin]
+      : !datos.en_fila && !datos.en_novedades ? ["Marca al menos un lugar: la fila de Inicio, Novedades o los dos.", $("#en_fila")] : null;
+    if (mal) { $("#error").textContent = mal[0]; mal[1].focus(); return; }
+    const btn = f.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      let eid = id;
+      if (nuevo) eid = (await pedir("/admin/api/eventos", "POST", datos)).id;
+      else await pedir(`/admin/api/eventos/${eid}`, "PATCH", datos);
+      await fila.subir(`/admin/api/eventos/${eid}/imagen/fila`);
+      await nov.subir(`/admin/api/eventos/${eid}/imagen/novedades`);
+      toast(nuevo ? "Evento guardado" : "Cambios guardados");
+      location.hash = "#/eventos";
+    } catch (er) { if (er.message !== "sesión") $("#error").textContent = er.message; btn.disabled = false; }
+  });
+  pintar();
+}
+
 // ---------------------------------------------------------------- rutas
 
 // ---------------------------------------------------------------- canales
@@ -1773,7 +1956,8 @@ const ORIGENES_VOD = [["propia", "Producción propia"], ["permiso", "Permiso del
 const minutos = (m) => !m ? "" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")} min` : ""}`;
 const pesoKB = (n) => n ? `${Math.max(1, Math.round(n / 1024))} KB` : "";
 /** Tamaño al que se achica cada imagen antes de subirla, y el de su cuadrito en el portal. */
-const FORMAS = { portada: { w: 400, h: 600, caja: [64, 96] }, fondo: { w: 1280, h: 720, caja: [160, 90] }, imagen: { w: 640, h: 360, caja: [160, 90] } };
+const FORMAS = { portada: { w: 400, h: 600, caja: [64, 96] }, fondo: { w: 1280, h: 720, caja: [160, 90] }, imagen: { w: 640, h: 360, caja: [160, 90] },
+  eventoFila: { w: 1920, h: 1080, caja: [160, 90] }, eventoNovedades: { w: 3200, h: 900, caja: [196, 55] } };
 
 function posterDe(t, w = 40, h = 60) {
   const ini = esc(String(t.titulo || "?").replace(/^(el|la|los|las|the)\s+/i, "").slice(0, 2).toUpperCase());
@@ -1916,6 +2100,8 @@ function campoImagen(cont, { forma, valor, info, alCambiar }) {
     /** Lo que se manda al guardar: el link (o vacío para quitarla); undefined si la imagen subida se queda o se sube aparte. */
     dato: () => st.modo === "link" ? st.link.trim() : undefined,
     subir: (ruta) => st.modo === "nuevo" ? subirImagen(ruta, st.archivo) : null,
+    /** Ancho y alto de la imagen subida o por subir (para avisar si no tiene la forma de su lugar). */
+    medida: () => st.modo === "nuevo" ? { ancho: st.archivo.ancho, alto: st.archivo.alto } : st.modo === "subido" && info?.ancho ? { ancho: info.ancho, alto: info.alto } : null,
   };
 }
 
@@ -3000,6 +3186,8 @@ async function ruta() {
     else if (s === "series" && (id === "nueva" || sub === "datos")) await vistaSerieDatos(id);
     else if (s === "series" && id) await vistaSerie(id);
     else if (s === "series") await vistaSeries();
+    else if (s === "eventos" && id) await vistaEvento(id);
+    else if (s === "eventos") await vistaEventos();
     else if (s === "vigencias") await vistaVigencias();
     else if (s === "avisos") await vistaAvisos();
     else await vistaUsuarios();

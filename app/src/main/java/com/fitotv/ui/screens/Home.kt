@@ -166,7 +166,9 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val eventosFila = vm.eventos.filter { it.enFila }
     val novedades: List<Novedad> = eventosNov.map { Novedad.DeEvento(it) } + vm.novedades(candidatas).take(8 - eventosNov.size).map { Novedad.Titulo(it) }
     fun usarEvento(e: com.fitotv.data.Evento) {
-        if (e.enVivo(System.currentTimeMillis())) {
+        if (e.sinCanal && e.enVivo(System.currentTimeMillis())) {
+            vm.toast = com.fitotv.ui.Toast("Ese canal no está en tu lista", e.canal.name)
+        } else if (e.enVivo(System.currentTimeMillis())) {
             vm.markReturn("home", "ev:" + e.clave)
             vm.play(e.canal, listOf(e.canal))
         } else vm.alternarAviso(e)

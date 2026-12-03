@@ -720,13 +720,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun revisarEventos() {
         val e = epg
         val canales = lib.live
-        val marca = Triple(System.identityHashCode(e), canales.size, System.currentTimeMillis() / 600_000L)
+        val bloque = System.currentTimeMillis() / 600_000L
+        val marca = Triple(System.identityHashCode(e), canales.size, bloque)
         if (marca == eventosDe) return
         eventosDe = marca
         viewModelScope.launch {
-            eventos = withContext(Dispatchers.Default) { com.fitotv.data.DetectorEventos.buscar(canales, e, System.currentTimeMillis()) }
+            // Los que agregó Fito en el portal: se piden cada 10 minutos (solo con cuenta del portal).
+            if (com.fitotv.BuildConfig.LANZAMIENTO && account.cached != null && eventosFitoDe != bloque) {
+                eventosFitoDe = bloque
+                runCatching { withContext(Dispatchers.IO) { account.eventos() } }.onSuccess { eventosFito = it }
+            }
+            val fito = eventosFito
+            val ahora = System.currentTimeMillis()
+            eventos = withContext(Dispatchers.Default) {
+                com.fitotv.data.DetectorEventos.combinar(
+                    com.fitotv.data.DetectorEventos.buscar(canales, e, ahora),
+                    com.fitotv.data.DetectorEventos.deFito(fito, canales, ahora),
+                    ahora,
+                )
+            }
         }
     }
+    private var eventosFito: List<com.fitotv.data.EventoPortal> = emptyList()
+    private var eventosFitoDe = -1L
 
     /**
      * Eventos para Novedades: máximo 2. Primero los que marcaste en el portal (casilla ②); si queda lugar,

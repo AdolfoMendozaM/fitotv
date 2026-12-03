@@ -216,6 +216,10 @@ class Account(context: Context) {
         return c
     }
 
+    /** Eventos que Fito agregó en el portal (los de la guía los busca la tele sola). */
+    suspend fun eventos(): List<EventoPortal> =
+        json.decodeFromString(EventosPortal.serializer(), call("GET", "/api/eventos")).eventos
+
     /** Películas y Series del portal (JSON), con la sesión de esta tele. */
     suspend fun catalogo(): String = call("GET", "/api/catalogo")
 
@@ -322,3 +326,20 @@ class Account(context: Context) {
         FuenteCuenta.olvidar()
     }
 }
+
+@Serializable
+data class EventoPortal(
+    val id: String,
+    val titulo: String,
+    val canal: String,
+    val tipo: String = "",
+    val inicio: Long,
+    val fin: Long,
+    @SerialName("en_fila") val enFila: Boolean = true,
+    @SerialName("en_novedades") val enNovedades: Boolean = false,
+    @SerialName("imagen_fila") val imagenFila: String = "",
+    @SerialName("imagen_novedades") val imagenNovedades: String = "",
+)
+
+@Serializable
+data class EventosPortal(val eventos: List<EventoPortal> = emptyList())

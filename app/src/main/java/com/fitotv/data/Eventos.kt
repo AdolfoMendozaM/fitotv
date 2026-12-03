@@ -15,9 +15,13 @@ data class Evento(
     val imagenFila: String = "",
     /** Imagen de la casilla ②, alargada (3200 × 900): Novedades. Si falta, se usa la de la fila completa. */
     val imagenNovedades: String = "",
+    /** Uno de Fito cuyo canal no está en las listas de esta tele: se muestra, pero OK no puede abrirlo. */
+    val sinCanal: Boolean = false,
+    /** El id que le dio el portal (para que su clave no cambie si cambia el canal). */
+    val idPortal: String = "",
 ) {
     fun enVivo(ahora: Long) = inicio <= ahora && ahora < fin
-    val clave: String get() = canal.id + "@" + inicio
+    val clave: String get() = if (idPortal.isNotEmpty()) "p:$idPortal" else canal.id + "@" + inicio
 }
 
 /**
@@ -59,6 +63,53 @@ object DetectorEventos {
         return vistos.values
             .sortedWith(compareBy<Evento>({ if (it.enVivo(ahora)) 0 else 1 }, { if (it.enVivo(ahora)) it.fin else it.inicio }))
             .take(max)
+    }
+
+    /** Los que Fito agregó en el portal, cada uno con el canal de esta tele que se llama como él dijo. */
+    fun deFito(portal: List<EventoPortal>, canales: List<Channel>, ahora: Long): List<Evento> =
+        portal.filter { it.fin > ahora && it.fin > it.inicio }.map { p ->
+            val ch = canalPorNombre(p.canal, canales)
+            Evento(
+                titulo = p.titulo,
+                canal = ch ?: Channel(id = "evento:" + p.id, num = 0, name = p.canal, url = ""),
+                inicio = p.inicio,
+                fin = p.fin,
+                manual = true,
+                destacado = p.enNovedades,
+                enFila = p.enFila,
+                imagenFila = p.imagenFila,
+                imagenNovedades = p.imagenNovedades,
+                sinCanal = ch == null,
+                idPortal = p.id,
+            )
+        }
+
+    /**
+     * Los de Fito primero; de los que la app encontró sola, se quitan los que Fito ya agregó (mismo canal o
+     * mismo nombre, a la misma hora) para que no salgan dos veces. En vivo primero y luego por hora.
+     */
+    fun combinar(auto: List<Evento>, fito: List<Evento>, ahora: Long, max: Int = 12): List<Evento> {
+        val quedan = auto.filter { a -> fito.none { f -> mismo(a, f) } }.take(max)
+        return (fito + quedan).sortedWith(compareBy<Evento>({ if (it.enVivo(ahora)) 0 else 1 }, { if (it.enVivo(ahora)) it.fin else it.inicio }))
+    }
+
+    private fun mismo(a: Evento, f: Evento): Boolean {
+        if (!(a.inicio < f.fin && f.inicio < a.fin)) return false
+        if (!f.sinCanal && a.canal.id == f.canal.id) return true
+        val ta = Conocidos.limpiar(a.titulo)
+        val tf = Conocidos.limpiar(f.titulo)
+        return ta.isNotEmpty() && tf.isNotEmpty() && (ta == tf || ta.contains(tf) || tf.contains(ta))
+    }
+
+    private val etiquetas = Regex("\\b(hd|fhd|uhd|4k|sd|hevc|h265|\\d{3,4}p|mx|mex|mexico|latino|lat)\\b")
+    private fun base(s: String) = etiquetas.replace(Conocidos.limpiar(s), " ").replace(Regex("\\s+"), " ").trim()
+
+    /** «Canal 5» encuentra «MX| CANAL 5 HD»; primero el nombre igual, luego el que lo contiene completo (el más corto). */
+    fun canalPorNombre(nombre: String, canales: List<Channel>): Channel? {
+        val q = base(nombre)
+        if (q.isEmpty()) return null
+        canales.firstOrNull { base(it.name) == q }?.let { return it }
+        return canales.filter { (" " + base(it.name) + " ").contains(" $q ") }.minByOrNull { it.name.length }
     }
 
     private fun mejor(a: Channel, b: Channel): Boolean {

@@ -692,7 +692,7 @@ function csv(nombre, filas) {
 // ---------------------------------------------------------------- imágenes públicas (las piden las teles)
 
 export async function vodImagen(env, url) {
-  const mm = url.pathname.match(/^\/img\/([\w-]{8,64})\/(portada|fondo|imagen)$/);
+  const mm = url.pathname.match(/^\/img\/([\w-]{8,64})\/(portada|fondo|imagen|fila|novedades)$/);
   if (!mm) return null;
   const r = await env.DB.prepare("SELECT tipo, datos FROM imagenes WHERE id = ?").bind(`${mm[1]}:${mm[2]}`).first();
   if (!r) return new Response("No encontrado", { status: 404 });

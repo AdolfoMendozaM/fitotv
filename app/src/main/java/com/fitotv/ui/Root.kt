@@ -115,7 +115,7 @@ fun Root(vm: AppViewModel) {
                 texto = "En ${e.canal.name}, de ${com.fitotv.ui.screens.hhmm(e.inicio)} a ${com.fitotv.ui.screens.hhmm(e.fin)}.",
                 si = "Ver ahora",
                 no = "Ahora no",
-                onSi = { vm.avisoEvento = null; vm.play(e.canal, listOf(e.canal)) },
+                onSi = { vm.avisoEvento = null; if (e.sinCanal) vm.toast = com.fitotv.ui.Toast("Ese canal no está en tu lista", e.canal.name) else vm.play(e.canal, listOf(e.canal)) },
                 onNo = { vm.avisoEvento = null },
             )
         }
