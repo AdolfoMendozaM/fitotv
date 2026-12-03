@@ -338,7 +338,7 @@ fun OpeningPoster(
         vm.wantDetails(ch)
         if (!ch.isEpisodio()) vm.quiereExtras(ch)
         // Si solo vas pasando, no se carga nada; si te detienes, arranca casi de inmediato.
-        delay(350)
+        delay(250)
         playing = true
         next.forEach { vm.wantDetails(it) }
     }
@@ -348,7 +348,10 @@ fun OpeningPoster(
     // Con el video ya viéndose, las letras se van: solo queda el tráiler o el fragmento.
     val letters by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 400 else 0), label = "letras")
     // El del proveedor; si no trae, el de YouTube que encontró el portal en TMDB (no usa la cuenta del proveedor).
-    val trailer = det?.trailer.orEmpty().ifEmpty { vm.extras[ch.id]?.trailer.orEmpty() }
+    // De preferencia en español: el del portal si es en español; si no, el del proveedor o el del portal.
+    val extra = vm.extras[ch.id]
+    val trailer = extra?.trailer?.takeIf { it.isNotEmpty() && extra.trailerEs }
+        ?: det?.trailer.orEmpty().ifEmpty { extra?.trailer.orEmpty() }
     val useTrailer = playing && trailer.isNotEmpty() && !trailerFailed
     // Con el tráiler ya viéndose, el cuadro se vuelve transparente para dejarlo ver.
     val see = useTrailer && shown
