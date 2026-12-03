@@ -105,6 +105,9 @@ private data class Espera(val listo: Boolean = false, val token: String? = null,
 private data class Datos(val datos: String? = null, val cambiado: Long = 0)
 
 @Serializable
+private data class Reparto(val reparto: String = "", val direccion: String = "")
+
+@Serializable
 private data class Falla(val error: String = "")
 
 @Serializable
@@ -319,6 +322,16 @@ class Account(context: Context) {
         call("DELETE", "/api/perfiles/$id")
     }
 
+    /** El reparto y la dirección de un título de TMDB (para la ficha, si el proveedor no los trae). */
+    suspend fun reparto(serie: Boolean, tmdb: Long): Pair<String, String> {
+        val body = buildJsonObject {
+            put("tipo", if (serie) "serie" else "peli")
+            put("id", tmdb)
+        }
+        val r = json.decodeFromString(Reparto.serializer(), call("POST", "/api/reparto", body.toString()))
+        return r.reparto to r.direccion
+    }
+
     /** Favoritos, recientes y lo que dejó a medias un perfil (JSON) y cuándo cambió. */
     suspend fun datos(perfil: String): Pair<String?, Long> {
         val d = json.decodeFromString(Datos.serializer(), call("GET", "/api/perfiles/$perfil/datos"))
@@ -377,6 +390,10 @@ data class ExtraTitulo(
     @SerialName("trailer_es") val trailerEs: Boolean = false,
     /** Otros tráilers del portal, en orden: si YouTube no deja ver uno fuera de su página, se pasa al siguiente. */
     val trailers: List<String> = emptyList(),
+    /** El número del título en TMDB (para pedir su reparto) y el reparto y la dirección, si ya se pidieron. */
+    val tmdb: Long = 0,
+    val reparto: String = "",
+    val direccion: String = "",
     /** El logo del título (PNG sin fondo) de TMDB. */
     val logo: String = "",
     /** El póster sin letras de TMDB (para poner el logo encima). */

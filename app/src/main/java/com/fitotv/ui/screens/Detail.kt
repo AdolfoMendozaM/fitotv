@@ -3,6 +3,7 @@ package com.fitotv.ui.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +59,9 @@ import com.fitotv.ui.components.LocalMotion
 import com.fitotv.ui.components.Spinner
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val leftShade = Brush.horizontalGradient(
     0f to Color(0xFF0B0A24),
@@ -222,11 +225,20 @@ fun DetailScreen(vm: AppViewModel, id: String) {
             } else {
                 T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
             }
-            DetailMeta(item, det, seasons.size, vm.extras[item.id]?.imdb.orEmpty())
+            DetailMeta(item, det, seasons.size, vm.extras[item.id]?.imdb.orEmpty(), vm.extras[item.id])
             val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }.ifEmpty { vm.extras[item.id]?.sinopsis.orEmpty() }
             if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFECE8FF), maxLines = 3, lineHeight = 25.sp)
-            val cast = det?.cast.orEmpty()
-            val director = det?.director.orEmpty()
+            // El del proveedor; si no trae, el de TMDB (se pide al portal una vez).
+            val extra = vm.extras[item.id]
+            var deTmdb by remember(item.id) { mutableStateOf(extra?.reparto.orEmpty() to extra?.direccion.orEmpty()) }
+            LaunchedEffect(item.id, det?.cast, extra?.tmdb) {
+                val tmdb = extra?.tmdb ?: 0L
+                if (det?.cast.isNullOrBlank() && deTmdb.first.isBlank() && tmdb > 0) {
+                    runCatching { withContext(Dispatchers.IO) { vm.account.reparto(item.isShow, tmdb) } }.getOrNull()?.let { deTmdb = it }
+                }
+            }
+            val cast = det?.cast.orEmpty().ifBlank { deTmdb.first }
+            val director = det?.director.orEmpty().ifBlank { deTmdb.second }
             if (cast.isNotBlank() || director.isNotBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (cast.isNotBlank()) T("Reparto: $cast", size = 14.5.sp, color = Fc.Muted)
@@ -289,17 +301,25 @@ fun DetailScreen(vm: AppViewModel, id: String) {
 
 /** ★ 7.4 | 2026 | 1 h 52 min | Comedia (solo lo que haya). */
 @Composable
-private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons: Int, rt: String = "") {
+private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons: Int, rt: String = "", extra: com.fitotv.data.ExtraTitulo? = null) {
     val parts = ArrayList<String>()
-    if (det != null && det.year.isNotEmpty()) parts.add(det.year)
+    // Año y géneros del proveedor; si no los trae, los de TMDB. La clasificación («13+»), de TMDB.
+    val anio = det?.year?.takeIf { it.isNotEmpty() } ?: extra?.estreno?.take(4)?.takeIf { it.length == 4 }
+    if (anio != null) parts.add(anio)
     val s = if (seasons > 0) seasons else det?.seasons ?: 0
     if (item.isShow && s > 0) parts.add(if (s == 1) "1 temporada" else "$s temporadas")
     if (!item.isShow && det != null) durationText(det.durationMin).takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-    det?.genre?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+    (det?.genre?.takeIf { it.isNotEmpty() } ?: extra?.generos?.takeIf { it.isNotEmpty() })?.let { parts.add(it) }
     // La de IMDb (del portal) si la hay; si no, la del proveedor.
     val rating = if (rt.isNotEmpty()) "" else det?.rating.orEmpty()
-    if (parts.isEmpty() && rating.isEmpty() && rt.isEmpty()) return
+    val clasif = extra?.clasif.orEmpty()
+    if (parts.isEmpty() && rating.isEmpty() && rt.isEmpty() && clasif.isEmpty()) return
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (clasif.isNotEmpty()) {
+            Box(Modifier.border(1.5.dp, Color(0x99F5F7FF), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
+                T(clasif, size = 15.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF))
+            }
+        }
         if (rating.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Ico(Icons.STAR, 15.dp, Fc.Ambar, fill = true)

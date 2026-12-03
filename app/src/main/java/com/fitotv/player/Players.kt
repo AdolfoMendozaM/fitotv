@@ -1421,9 +1421,11 @@ object TrailerHost {
  */
 @Composable
 fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int = 16, onShown: (Boolean) -> Unit, onFail: (String) -> Unit) {
-    var isPlaying by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var isFailed by remember { androidx.compose.runtime.mutableStateOf(false) }
-    val listener = remember {
+    // Si cambia el video (el anterior no se pudo ver), se usa el mismo reproductor en el mismo lugar: moverlo
+    // a otro cuadro con un video ya andando lo dejaba sonando pero en negro en algunas teles (Fire TV).
+    var isPlaying by remember(videoId) { androidx.compose.runtime.mutableStateOf(false) }
+    var isFailed by remember(videoId) { androidx.compose.runtime.mutableStateOf(false) }
+    val listener = remember(videoId) {
         object : TrailerHost.Listener {
             override fun playing() {
                 if (!isPlaying) Log.i("FitoTrailer", "se ve: $videoId")
