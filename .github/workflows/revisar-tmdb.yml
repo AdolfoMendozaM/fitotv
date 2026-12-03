@@ -4,6 +4,10 @@ name: Revisar TMDB y OMDb (solo lectura)
 # nombres de películas; nunca llaves.
 on:
   workflow_dispatch:
+    inputs:
+      titulos:
+        description: Palabras de títulos a revisar, separadas por coma (opcional)
+        default: ""
 
 jobs:
   revisar:
@@ -21,11 +25,22 @@ jobs:
           node-version: 22
       - name: Revisar
         working-directory: portal
+        env:
+          TITULOS: ${{ inputs.titulos }}
         run: |
           npm install --no-audit --no-fund --loglevel=error >/dev/null
           id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
           q() { npx wrangler d1 execute fitotv --remote --json --command "$1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s)[0].results;for(const x of r)console.log(Object.values(x).map(v=>String(v).slice(0,60)).join(" | "))})'; }
+          if [ -n "$TITULOS" ]; then
+            echo "== Títulos pedidos (clave | id | logo | póster limpio | estreno | último | detalles | foto)"
+            IFS=',' read -ra PAL <<< "$TITULOS"
+            for w in "${PAL[@]}"; do
+              w=$(echo "$w" | tr -cd '[:alnum:] ' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//')
+              [ -z "$w" ] && continue
+              q "SELECT clave, tmdb_id, CASE WHEN logo != '' THEN 'sí' ELSE 'no' END, CASE WHEN poster_limpio != '' THEN 'sí' ELSE 'no' END, estreno, ultimo, datetime(detalle/1000,'unixepoch','-6 hours'), substr(fondo, -24) FROM tmdb_fondos WHERE clave LIKE '%$w%' LIMIT 8"
+            done
+          fi
           echo "== Totales (total | con id de TMDB | con foto | con sinopsis | calificados | con RT | con IMDb)"
           q "SELECT COUNT(*), SUM(tmdb_id IS NOT NULL), SUM(fondo != ''), SUM(sinopsis != ''), SUM(calificado IS NOT NULL), SUM(rt != ''), SUM(imdb_nota != '') FROM tmdb_fondos"
           echo "== Logos y fotos sin letras (con detalles | con logo | con póster sin letras | con estreno | series con último episodio)"
@@ -43,7 +58,8 @@ jobs:
           echo "== Cuándo se buscaron o calificaron (hora de México | buscados | calificados), últimos 3 días"
           q "SELECT h, SUM(b), SUM(c) FROM (SELECT strftime('%m-%d %H:00', buscado/1000, 'unixepoch', '-6 hours') h, 1 b, 0 c FROM tmdb_fondos WHERE buscado > (strftime('%s','now')-259200)*1000 UNION ALL SELECT strftime('%m-%d %H:00', calificado/1000, 'unixepoch', '-6 hours'), 0, 1 FROM tmdb_fondos WHERE calificado > (strftime('%s','now')-259200)*1000) GROUP BY h ORDER BY h"
           echo "== Búsqueda de prueba con la versión de ahora (no encontrados y los últimos 8; sin guardar nada)"
-          npx wrangler d1 execute fitotv --remote --json --command "SELECT clave FROM (SELECT clave FROM tmdb_fondos WHERE tmdb_id IS NULL LIMIT 10) UNION ALL SELECT clave FROM (SELECT clave FROM tmdb_fondos WHERE tmdb_id IS NOT NULL ORDER BY buscado DESC LIMIT 8)" > /tmp/nf.json 2>/dev/null || echo "[]" > /tmp/nf.json
+          W=""; for w in $(echo "$TITULOS" | tr ',' '\n' | tr -cd '[:alnum:] \n' | tr '[:upper:]' '[:lower:]' | sed 's/^ *//;s/ *$//;s/ /%/g'); do W="$W OR clave LIKE '%$w%'"; done
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT clave FROM (SELECT clave FROM tmdb_fondos WHERE tmdb_id IS NULL LIMIT 6) UNION ALL SELECT clave FROM (SELECT clave FROM tmdb_fondos WHERE 0 $W LIMIT 12)" > /tmp/nf.json 2>/dev/null || echo "[]" > /tmp/nf.json
           node --input-type=module -e '
             import fs from "fs";
             const { fondosTmdb } = await import(process.cwd() + "/src/tmdb.js");
