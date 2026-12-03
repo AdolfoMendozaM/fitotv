@@ -385,4 +385,7 @@ data class ExtraTitulo(
     val temporada: Int = 0,
     val episodio: Int = 0,
     @SerialName("ep_fecha") val epFecha: String = "",
+    /** Clasificación («13+», «Todos») y géneros («Drama, Misterio») para la línea bajo el logo. */
+    val clasif: String = "",
+    val generos: String = "",
 )

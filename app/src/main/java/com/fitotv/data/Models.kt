@@ -142,6 +142,11 @@ data class Channel(
     val added: Long = 0,
     /** El número de la película o serie en TMDB, si el proveedor lo manda (así el portal no tiene que adivinar por el nombre). */
     val tmdb: String = "",
+    /**
+     * El año que trae el proveedor en su lista (no en el detalle): siempre el mismo para el mismo título,
+     * así el portal no encuentra una versión distinta según si ya se abrió o no («Mujeres asesinas» 2005 o 2022).
+     */
+    val anio: String = "",
 ) {
     /** Una serie completa: se abre para ver sus temporadas en lugar de reproducirse. */
     val isShow: Boolean get() = kind == ContentKind.SERIES && url.isEmpty() && seriesId.isNotEmpty()
