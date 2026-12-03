@@ -25,7 +25,7 @@ open class MainActivity : ComponentActivity() {
     private val appVm: AppViewModel by viewModels()
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN) { appVm.ultimaTecla = event.eventTime; appVm.ultimaTeclaCodigo = event.keyCode }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) { appVm.ultimaTecla = event.eventTime; appVm.ultimaTeclaCodigo = event.keyCode; appVm.ultimaTeclaPantalla = appVm.screen }
         return super.dispatchKeyEvent(event)
     }
 
