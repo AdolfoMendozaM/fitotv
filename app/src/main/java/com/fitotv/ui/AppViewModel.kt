@@ -804,9 +804,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val extras = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.ExtraTitulo>()
     private val extrasCola = LinkedHashMap<String, Channel>()
     private var extrasTrabajo: kotlinx.coroutines.Job? = null
+    private var guardarPortalTrabajo: kotlinx.coroutines.Job? = null
 
-    /** La foto horizontal para un cuadro ancho: la del proveedor, la de TMDB o (si no hay) la portada. */
-    fun fondoAncho(c: Channel): String = fondoDe(c) ?: c.logo
+    init {
+        // Lo que trajo el portal la vez pasada: Novedades y las portadas salen completas desde que abres.
+        viewModelScope.launch {
+            val c = withContext(Dispatchers.IO) { com.fitotv.data.PortalCache.load(getApplication()) } ?: return@launch
+            c.fondos.forEach { (k, v) -> if (!fondosTmdb.containsKey(k)) fondosTmdb[k] = v }
+            c.datos.forEach { (k, v) -> if (!extras.containsKey(k)) extras[k] = v }
+        }
+    }
+
+    private fun guardarPortal() {
+        guardarPortalTrabajo?.cancel()
+        guardarPortalTrabajo = viewModelScope.launch {
+            kotlinx.coroutines.delay(3_000)
+            val f = com.fitotv.data.Fondos(fondosTmdb.toMap(), extras.toMap())
+            withContext(Dispatchers.IO) { com.fitotv.data.PortalCache.save(getApplication(), f) }
+        }
+    }
+
+    /**
+     * Las fotos de TMDB al tamaño que se ve en la tele: la «original» pesa varias veces más y la tele
+     * tarda en bajarla y achicarla, lo que traba al moverte. [ancho]: 1280 para lo grande, 300 para lo chico.
+     */
+    fun tamTmdb(url: String, ancho: Int = 1280): String =
+        url.replace("image.tmdb.org/t/p/original/", "image.tmdb.org/t/p/w$ancho/")
+
+    /**
+     * La foto horizontal para un cuadro ancho: la del proveedor, la de TMDB o (si no hay) la portada.
+     * En las portadas va a 1280 de ancho; [grande] (la ficha a pantalla completa) la deja original.
+     */
+    fun fondoAncho(c: Channel, grande: Boolean = false): String = (fondoDe(c) ?: c.logo).let { if (grande) it else tamTmdb(it) }
 
     /** De qué trata: lo del proveedor o, si no trae, la sinopsis en español de TMDB. */
     fun sinopsisDe(c: Channel, det: com.fitotv.data.VodDetails? = vodDetails[c.id]): String =
@@ -865,6 +894,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 fondosTmdb.putAll(r.fondos)
                 extras.putAll(r.datos)
+                if (r.fondos.isNotEmpty() || r.datos.isNotEmpty()) guardarPortal()
             }
         }
     }
@@ -881,6 +911,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * para saber si traen imagen horizontal; las que no, no entran.
      */
     fun candidatasNovedades(): List<Channel> {
+        if (candidatasDe === lib) return candidatas
+        candidatas = calcularCandidatas()
+        candidatasDe = lib
+        return candidatas
+    }
+    private var candidatasDe: Any? = null
+    private var candidatas: List<Channel> = emptyList()
+
+    /** Lo recién agregado de películas o series (las 20 más nuevas), calculado una vez por catálogo. */
+    fun recienAgregadas(series: Boolean): List<Channel> {
+        if (recientesDe !== lib) {
+            recientesPelis = recienAgregadasDe(lib.movies.items)
+            recientesSeries = recienAgregadasDe(lib.shows.items)
+            recientesDe = lib
+        }
+        return if (series) recientesSeries else recientesPelis
+    }
+    private var recientesDe: Any? = null
+    private var recientesPelis: List<Channel> = emptyList()
+    private var recientesSeries: List<Channel> = emptyList()
+
+    private fun recienAgregadasDe(items: List<Channel>): List<Channel> {
+        val dated = items.filter { it.added > 0 }
+        if (dated.size >= 4) return dated.sortedByDescending { it.added }.take(20)
+        // (la fecha del proveedor viene en segundos)
+        val numbered = items.filter { com.fitotv.ui.Library.recency(it) > 0 }
+        return if (numbered.size >= 4) numbered.take(20) else emptyList()
+    }
+
+    private fun calcularCandidatas(): List<Channel> {
         fun nuevas(items: List<Channel>) = items.filter { it.added > 0 }.sortedByDescending { it.added }.take(14)
         val pelis = nuevas(lib.movies.items)
         val series = nuevas(lib.shows.items)

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -306,13 +308,17 @@ fun OpeningPoster(
     val rowPin = LocalRowPin.current
     val motion = LocalMotion.current
     var focused by remember { mutableStateOf(false) }
-    val open by animateFloatAsState(
+    // Lo que se anima al abrirse (el ancho, las transparencias) se lee al medir y al dibujar, no al
+    // armar la portada: así no se vuelve a armar completa en cada cuadro y moverse va más fluido.
+    val openState = animateFloatAsState(
         if (focused) 1f else 0f,
         tween(if (motion) 420 else 0, easing = FastOutSlowInEasing),
         label = "abrir",
     )
+    val abierta by remember { derivedStateOf { openState.value > 0f } }
+    val cerrada by remember { derivedStateOf { openState.value < 1f } }
     val openW = height * (16f / 9f)
-    val w = lerp(width, openW, open)
+    val ancho: () -> Dp = { lerp(width, openW, openState.value) }
     val det = vm.vodDetails[ch.id]
     var playing by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
@@ -337,13 +343,12 @@ fun OpeningPoster(
         }
         vm.wantDetails(ch)
         if (!ch.isEpisodio()) vm.quiereExtras(ch, urgente = true)
-        // Si solo vas pasando, no se carga nada; si te detienes, arranca casi de inmediato.
-        delay(250)
+        // Si solo vas pasando, no se carga nada (ni tráiler ni fragmento: es lo que más pesa en la tele);
+        // si te detienes, arranca enseguida.
+        delay(700)
         playing = true
         next.forEach { vm.wantDetails(it) }
     }
-    val wide = 1f - (1f - open) * (1f - open)
-    val textIn = ((open - 0.6f) / 0.4f).coerceIn(0f, 1f)
     val photoOut by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 600 else 0), label = "foto")
     // Con el video ya viéndose, las letras se van: solo queda el tráiler o el fragmento.
     val letters by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 400 else 0), label = "letras")
@@ -355,8 +360,8 @@ fun OpeningPoster(
     val useTrailer = playing && trailer.isNotEmpty() && !trailerFailed
     // Con el tráiler ya viéndose, el cuadro se vuelve transparente para dejarlo ver.
     val see = useTrailer && shown
-    Column(Modifier.width(w)) {
-      Box(Modifier.size(w, height)) {
+    Column(Modifier.anchoAnimado(ancho)) {
+      Box(Modifier.anchoAnimado(ancho).height(height)) {
         // El tráiler (YouTube, con sonido) va debajo del cuadro y sin recortes: el visor de
         // páginas de Android no se dibuja dentro de un cuadro con esquinas redondas, así que las
         // esquinas las redondea la misma página.
@@ -370,14 +375,14 @@ fun OpeningPoster(
                 focused = it
                 if (it) rowPin?.focus(pin)
             },
-            modifier = modifier.size(w, height),
+            modifier = modifier.anchoAnimado(ancho).height(height),
             radius = corner,
             shape = RoundedCornerShape(corner),
             bg = if (see) Color.Transparent else Fc.S2,
             focusedBg = if (see) Color.Transparent else Fc.S3,
         ) {
-            if (open > 0f) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = wide }) {
+            if (abierta) {
+                Box(Modifier.fillMaxSize().graphicsLayer { val o = openState.value; alpha = 1f - (1f - o) * (1f - o) }) {
                     val url = det?.previewUrl.orEmpty()
                     // Con una cuenta con límite de pantallas el fragmento no se abre solo (los tráilers sí: son de YouTube).
                     if (playing && !useTrailer && url.isNotEmpty() && !com.fitotv.player.Conexiones.limitada(url)) {
@@ -407,6 +412,7 @@ fun OpeningPoster(
                             .padding(start = if (inset) (height - 28.dp) * (2f / 3f) + 32.dp else 18.dp, end = 18.dp, bottom = 18.dp)
                             .width(if (inset) openW * 0.5f else openW * 0.68f)
                             .graphicsLayer {
+                                val textIn = ((openState.value - 0.6f) / 0.4f).coerceIn(0f, 1f)
                                 alpha = textIn * letters
                                 translationY = (1f - textIn) * 10.dp.toPx()
                             },
@@ -420,8 +426,8 @@ fun OpeningPoster(
                 }
             }
             // La portada vertical se desvanece mientras se abre.
-            if (open < 1f) {
-                PosterArt(ch, Modifier.size(width, height).graphicsLayer { alpha = 1f - open }, fontSize = 30f)
+            if (cerrada) {
+                PosterArt(ch, Modifier.size(width, height).graphicsLayer { alpha = 1f - openState.value }, fontSize = 30f)
             }
             if (progress > 0f) {
                 Box(
@@ -443,6 +449,13 @@ fun OpeningPoster(
             T(caption, size = 13.sp, color = if (focused) Fc.Muted2 else Fc.Dim)
         }
     }
+}
+
+/** Un ancho que cambia con una animación: se lee al medir, sin volver a armar lo que hay adentro. */
+private fun Modifier.anchoAnimado(ancho: () -> Dp): Modifier = layout { medible, limites ->
+    val w = ancho().roundToPx().coerceAtLeast(0)
+    val p = medible.measure(limites.copy(minWidth = w, maxWidth = w))
+    layout(p.width, p.height) { p.place(0, 0) }
 }
 
 /** El nombre de la serie de un episodio. */

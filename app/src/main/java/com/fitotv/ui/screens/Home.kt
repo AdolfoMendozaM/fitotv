@@ -135,25 +135,12 @@ fun startOfDay(t: Long): Long {
     return c.timeInMillis
 }
 
-/**
- * Lo recién añadido de verdad: con la fecha que da el proveedor; si no la da pero el video tiene
- * número en el servidor (los proveedores numeran en orden), por ese número. Si no hay ninguna de
- * las dos cosas, no se muestra la fila (no inventamos un orden).
- */
-private fun recentlyAdded(items: List<Channel>): List<Channel> {
-    val dated = items.filter { it.added > 0 }
-    if (dated.size >= 4) return dated.sortedByDescending { it.added }.take(20)
-    // (la fecha del proveedor viene en segundos)
-    val numbered = items.filter { Library.recency(it) > 0 }
-    return if (numbered.size >= 4) numbered.take(20) else emptyList()
-}
-
 @Composable
 private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val liveRecents = remember(d, vm.byId) { vm.recents(kindLive = true).take(4) }
     val vodRecents = remember(d, vm.byId) { vm.recents(kindLive = false) }
-    val newMovies = remember(vm.lib) { recentlyAdded(vm.lib.movies.items) }
-    val newShows = remember(vm.lib) { recentlyAdded(vm.lib.shows.items) }
+    val newMovies = remember(vm.lib) { vm.recienAgregadas(series = false) }
+    val newShows = remember(vm.lib) { vm.recienAgregadas(series = true) }
     val recentMap = remember(d) { vm.profileData(d).recents.associateBy { it.channelId } }
     val miLista = remember(d, vm.byId) { vm.miLista(vm.profileData(d)) }
     val ef = rememberEntryFocus(vm, "home", list.id)

@@ -171,16 +171,17 @@ fun FocusBox(
     val sounds = LocalSounds.current
     val interaction = remember { MutableInteractionSource() }
     val motion = LocalMotion.current
+    // El zoom se lee al dibujar: la animación no vuelve a armar la tarjeta en cada cuadro.
     val grow = if (zoom != 1f && motion) {
         androidx.compose.animation.core.animateFloatAsState(
             if (focused) zoom else 1f,
             androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing),
             label = "zoom",
-        ).value
-    } else 1f
+        )
+    } else null
     Box(
         modifier
-            .then(if (grow != 1f) Modifier.zoomScale(grow) else Modifier)
+            .then(if (grow != null) Modifier.graphicsLayer { val f = grow.value; scaleX = f; scaleY = f } else Modifier)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 if (it.isFocused && !focused) {

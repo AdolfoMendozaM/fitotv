@@ -162,7 +162,7 @@ fun NovedadesHero(
                     .background(Fc.S2)
             ) {
                 AsyncImage(
-                    model = (siguiente as? Novedad.Titulo)?.let { vm.fondoDe(it.ch) } ?: (siguiente as? Novedad.DeEvento)?.e?.let { it.imagenNovedades.ifBlank { it.imagenFila } },
+                    model = (siguiente as? Novedad.Titulo)?.let { vm.fondoDe(it.ch)?.let { u -> vm.tamTmdb(u, 300) } } ?: (siguiente as? Novedad.DeEvento)?.e?.let { it.imagenNovedades.ifBlank { it.imagenFila } },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
@@ -198,7 +198,7 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
         // El fondo: la misma foto en chiquito y estirada (se ve difuminada en cualquier tele) y oscurecida.
         if (fondo != null) {
             AsyncImage(
-                model = remember(fondo) { coil.request.ImageRequest.Builder(context).data(fondo).size(48, 27).build() },
+                model = remember(fondo) { coil.request.ImageRequest.Builder(context).data(vm.tamTmdb(fondo, 300)).size(48, 27).build() },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
@@ -208,7 +208,7 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
         }
         // La foto completa (sin recortar) a la derecha, desvanecida hacia el texto.
         AsyncImage(
-            model = fondo,
+            model = fondo?.let { vm.tamTmdb(it) },
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
