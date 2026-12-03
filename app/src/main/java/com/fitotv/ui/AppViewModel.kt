@@ -824,7 +824,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         extrasTrabajo = viewModelScope.launch {
             kotlinx.coroutines.delay(400)
             while (true) {
-                val lote = synchronized(extrasCola) { extrasCola.values.take(8).also { l -> l.forEach { extrasCola.remove(it.id) } } }
+                val lote = synchronized(extrasCola) { extrasCola.values.take(6).also { l -> l.forEach { extrasCola.remove(it.id) } } }
                 if (lote.isEmpty()) break
                 val r = runCatching {
                     withContext(Dispatchers.IO) {

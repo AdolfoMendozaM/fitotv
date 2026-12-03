@@ -6,7 +6,7 @@
 
 const DIA = 86_400_000;
 const POR_PEDIDO = 24;          // títulos por pedido de la tele
-const BUSQUEDAS = 10;           // títulos nuevos por pedido: hasta 3 pedidos cada uno (el plan gratis permite 50 por vez)
+const BUSQUEDAS = 6;            // títulos por pedido: hasta 6 consultas cada uno (el plan gratis permite 50 por vez)
 const BUSQUEDA_MEJORADA = 1796274000000;   // 3 dic 2026: los que no se encontraron antes se buscan otra vez
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
@@ -76,6 +76,22 @@ async function buscar(env, tipo, t, anio) {
   return { fondo: r.backdrop_path ? IMG + r.backdrop_path : "", id: r.id, sinopsis: sinopsis.slice(0, 1200) };
 }
 
+/**
+ * El tráiler de YouTube de un título de TMDB: primero en español, si no en inglés; los oficiales y los
+ * «Trailer» antes que los «Teaser». "" si no tiene; null si TMDB no contestó (se vuelve a intentar).
+ */
+async function trailerDe(env, tipo, id) {
+  const ruta = tipo === "serie" ? "tv" : "movie";
+  const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}/videos?include_video_language=es,en`, {
+    headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
+  });
+  if (!res.ok) return null;
+  const v = ((await res.json().catch(() => ({}))).results || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && (x.type === "Trailer" || x.type === "Teaser"));
+  const nota = (x) => (x.iso_639_1 === "es" ? 0 : 4) + (x.type === "Trailer" ? 0 : 2) + (x.official ? 0 : 1);
+  v.sort((a, b) => nota(a) - nota(b));
+  return v[0]?.key || "";
+}
+
 /** Rotten Tomatoes e IMDb (OMDb, por el id de IMDb que da TMDB). null si no se pudo preguntar. */
 async function calificar(env, tipo, id) {
   if (!env.OMDB_LLAVE || !id) return null;
@@ -120,23 +136,28 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado) ||
       (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA);
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
-    if (!buscar_ && !calificar_) continue;
+    const trailer_ = g?.tmdb_id && g.trailer == null;
+    if (!buscar_ && !calificar_ && !trailer_) continue;
     if (busquedas >= BUSQUEDAS) break;
     busquedas++;
     const [tipo, t, anio] = c.split(":");
-    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null }) };
+    const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null }) };
     if (buscar_) {
       const b = await buscar(env, tipo, t, anio).catch(() => null);
       if (!b) continue;                              // falla de TMDB: se vuelve a intentar la próxima vez
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
+    }
+    if (r.tmdb_id && r.trailer == null) {
+      const tr = await trailerDe(env, tipo, r.tmdb_id).catch(() => null);
+      if (tr != null) r.trailer = tr;
     }
     if (env.OMDB_LLAVE && r.tmdb_id && (!r.calificado || r.calificado <= now - 7 * DIA)) {
       const q = await calificar(env, tipo, r.tmdb_id).catch(() => null);
       if (q) Object.assign(r, { imdb_id: q.imdb, rt: q.rt, imdb_nota: q.nota, calificado: now });
     }
     guardados.set(c, r);
-    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null));
+    nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null));
   }
   if (nuevos.length) await env.DB.batch(nuevos);
   const out = { fondos: {}, datos: {} };
@@ -144,7 +165,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     const g = guardados.get(x.clave);
     if (!g) continue;
     if (g.fondo) out.fondos[x.id] = g.fondo;
-    if (g.sinopsis || g.rt || g.imdb_nota) out.datos[x.id] = { sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "" };
+    if (g.sinopsis || g.rt || g.imdb_nota || g.trailer) out.datos[x.id] = { sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "", trailer: g.trailer || "" };
   }
   return out;
 }

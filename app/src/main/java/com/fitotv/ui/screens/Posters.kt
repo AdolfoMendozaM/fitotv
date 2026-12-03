@@ -344,7 +344,8 @@ fun OpeningPoster(
     val photoOut by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 600 else 0), label = "foto")
     // Con el video ya viéndose, las letras se van: solo queda el tráiler o el fragmento.
     val letters by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 400 else 0), label = "letras")
-    val trailer = det?.trailer.orEmpty()
+    // El del proveedor; si no trae, el de YouTube que encontró el portal en TMDB (no usa la cuenta del proveedor).
+    val trailer = det?.trailer.orEmpty().ifEmpty { vm.extras[ch.id]?.trailer.orEmpty() }
     val useTrailer = playing && trailer.isNotEmpty() && !trailerFailed
     // Con el tráiler ya viéndose, el cuadro se vuelve transparente para dejarlo ver.
     val see = useTrailer && shown

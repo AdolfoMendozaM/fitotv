@@ -362,4 +362,4 @@ data class Fondos(val fondos: Map<String, String> = emptyMap(), val datos: Map<S
 
 /** Sinopsis en español (TMDB) y calificaciones: Rotten Tomatoes («92%») e IMDb («7.8»). */
 @Serializable
-data class ExtraTitulo(val sinopsis: String = "", val rt: String = "", val imdb: String = "")
+data class ExtraTitulo(val sinopsis: String = "", val rt: String = "", val imdb: String = "", val trailer: String = "")
