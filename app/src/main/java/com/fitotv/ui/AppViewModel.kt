@@ -884,9 +884,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO) {
                         account.fondos(lote.map { x ->
                             val det = vodDetails[x.id]
+                            // El año de la lista del proveedor (siempre el mismo), no el del detalle: con el del
+                            // detalle el portal encontraba otra versión cuando ya se había abierto la ficha.
                             com.fitotv.data.Account.TituloPedido(
                                 x.id, x.name, if (x.kind == ContentKind.SERIES) "serie" else "peli",
-                                det?.year.orEmpty(), x.tmdb.ifEmpty { det?.tmdb.orEmpty() },
+                                x.anio, x.tmdb.ifEmpty { det?.tmdb.orEmpty() },
                             )
                         })
                     }

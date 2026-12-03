@@ -139,6 +139,7 @@ object XtreamApi {
                 kind = ContentKind.MOVIE,
                 added = o.str("added").toLongOrNull() ?: 0,
                 tmdb = tmdbDe(o),
+                anio = anioDe(o.str("year"), o.str("releasedate"), o.str("release_date"), o.str("releaseDate")),
             )
         }
         if (!soloVivo) out += section(c, "get_series_categories", "get_series") { o, group ->
@@ -155,6 +156,7 @@ object XtreamApi {
                 // La fecha del último episodio subido: así las series con capítulos nuevos salen primero.
                 added = o.str("last_modified").toLongOrNull() ?: o.str("added").toLongOrNull() ?: 0,
                 tmdb = tmdbDe(o),
+                anio = anioDe(o.str("releaseDate"), o.str("release_date"), o.str("year")),
             )
         }
         // Los canales en vivo llevan número consecutivo si el proveedor no lo manda.
@@ -282,6 +284,10 @@ object XtreamApi {
     }
 
     /** Foto horizontal, sinopsis, año, duración, género y calificación de una película. */
+    /** El primer año válido (1900–2099) de lo que mande el proveedor («2022-05-13», «2022»); "" si no trae. */
+    private fun anioDe(vararg v: String): String =
+        v.map { it.trim().take(4) }.firstOrNull { it.length == 4 && it.all(Char::isDigit) && (it.startsWith("19") || it.startsWith("20")) }.orEmpty()
+
     /** El número de TMDB que mandan algunos proveedores («tmdb» o «tmdb_id»); vacío si no viene o no es un número. */
     private fun tmdbDe(o: JsonObject): String =
         o.str("tmdb").ifEmpty { o.str("tmdb_id") }.trim().takeIf { it.length in 1..9 && it.all(Char::isDigit) && it.trimStart('0').isNotEmpty() }.orEmpty()

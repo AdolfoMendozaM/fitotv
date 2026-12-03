@@ -1,6 +1,7 @@
 package com.fitotv.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -140,20 +141,41 @@ fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f,
             AsyncImage(model = com.fitotv.data.Tmdb.tam(arte.poster, 500), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(sombraLogo))
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 e?.cinta?.let { EtiquetaBlanca(it, tam = 11f) }
-                LogoOTitulo(ch, arte.logo, Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.22f), tamTexto = fontSize * 0.62f)
+                LogoOTitulo(ch, arte.logo, Modifier.fillMaxWidth(0.9f).fillMaxHeight(0.2f), tamTexto = fontSize * 0.62f)
+                DatosBajoLogo(arte, fontSize)
             }
         } else if (ch.logo.isNotBlank()) {
+            // La portada del proveedor ya trae su título dibujado: la etiqueta va arriba para no taparlo.
             AsyncImage(model = ch.logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), tam = 11f) }
+            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopStart).padding(8.dp), tam = 11f) }
         } else {
-            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), tam = 11f) }
+            e?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopStart).padding(8.dp), tam = 11f) }
         }
         e?.let { EtiquetaSobre(it) }
+    }
+}
+
+/** Bajo el logo, como en Disney+: la clasificación en un recuadro, el año y los géneros («13+  2025 · Drama, Misterio»). */
+@Composable
+private fun DatosBajoLogo(arte: com.fitotv.data.ExtraTitulo, fontSize: Float) {
+    val anio = arte.estreno.take(4).takeIf { it.length == 4 }
+    val texto = listOfNotNull(anio, arte.generos.takeIf { it.isNotBlank() }).joinToString(" · ")
+    if (arte.clasif.isBlank() && texto.isBlank()) return
+    val tam = (fontSize * 0.36f).coerceIn(9.5f, 12f)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (arte.clasif.isNotBlank()) {
+            Box(
+                Modifier
+                    .border(1.dp, Color(0x99F5F7FF), RoundedCornerShape(3.dp))
+                    .padding(horizontal = 4.dp),
+            ) { T(arte.clasif, size = tam.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF)) }
+        }
+        if (texto.isNotBlank()) T(texto, size = tam.sp, color = Color(0xFFDCD8FA))
     }
 }
 
