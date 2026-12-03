@@ -136,8 +136,9 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
   const claves = [...new Set(pedidos.map((x) => x.clave))];
   const guardados = new Map((await env.DB.prepare("SELECT * FROM tmdb_fondos WHERE clave IN (SELECT value FROM json_each(?))")
     .bind(JSON.stringify(claves)).all()).results.map((r) => [r.clave, r]));
-  const nuevos = [];
-  let busquedas = 0;
+  // Lo que hay que buscar o completar (hasta BUSQUEDAS por pedido), y todo a la vez: así la tele recibe
+  // los datos en un segundo en lugar de uno tras otro.
+  const trabajo = [];
   for (const c of claves) {
     const g = guardados.get(c);
     // Se busca si no está, si no se encontró hace 30 días, o si se encontró antes de que se guardara la
@@ -147,23 +148,30 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     const trailer_ = g?.tmdb_id && g.trailer == null;
     if (!buscar_ && !calificar_ && !trailer_) continue;
-    if (busquedas >= BUSQUEDAS) break;
-    busquedas++;
+    if (trabajo.length >= BUSQUEDAS) break;
+    trabajo.push({ c, g, buscar_ });
+  }
+  const busquedas = trabajo.length;
+  const listos = await Promise.all(trabajo.map(async ({ c, g, buscar_ }) => {
     const [tipo, t, anio] = c.split(":");
     const r = { ...(g || { clave: c, fondo: "", tmdb_id: null, sinopsis: "", imdb_id: "", rt: "", imdb_nota: "", calificado: null, trailer: null, trailer_es: null }) };
     if (buscar_) {
       const b = await buscar(env, tipo, t, anio).catch(() => null);
-      if (!b) continue;                              // falla de TMDB: se vuelve a intentar la próxima vez
+      if (!b) return null;                           // falla de TMDB: se vuelve a intentar la próxima vez
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
-    if (r.tmdb_id && r.trailer == null) {
-      const tr = await trailerDe(env, tipo, r.tmdb_id).catch(() => null);
-      if (tr != null) { r.trailer = tr.key; r.trailer_es = tr.es ? 1 : 0; }
-    }
-    if (env.OMDB_LLAVE && r.tmdb_id && (!r.calificado || r.calificado <= now - 7 * DIA)) {
-      const q = await calificar(env, tipo, r.tmdb_id).catch(() => null);
-      if (q) Object.assign(r, { imdb_id: q.imdb, rt: q.rt, imdb_nota: q.nota, calificado: now });
-    }
+    const [tr, q] = await Promise.all([
+      r.tmdb_id && r.trailer == null ? trailerDe(env, tipo, r.tmdb_id).catch(() => null) : null,
+      env.OMDB_LLAVE && r.tmdb_id && (!r.calificado || r.calificado <= now - 7 * DIA) ? calificar(env, tipo, r.tmdb_id).catch(() => null) : null,
+    ]);
+    if (tr != null) { r.trailer = tr.key; r.trailer_es = tr.es ? 1 : 0; }
+    if (q) Object.assign(r, { imdb_id: q.imdb, rt: q.rt, imdb_nota: q.nota, calificado: now });
+    return [c, r];
+  }));
+  const nuevos = [];
+  for (const x of listos) {
+    if (!x) continue;
+    const [c, r] = x;
     guardados.set(c, r);
     nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null));
