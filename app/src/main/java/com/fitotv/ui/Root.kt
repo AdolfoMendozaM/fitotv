@@ -63,6 +63,10 @@ fun Root(vm: AppViewModel) {
                     initialState is Screen.Player && targetState !is Screen.Player ->
                         androidx.compose.animation.fadeIn(tween(260 * ms))
                             .togetherWith(androidx.compose.animation.fadeOut(tween(220 * ms)) + androidx.compose.animation.scaleOut(tween(300 * ms), targetScale = 0.92f))
+                    // Entre secciones del menú: la nueva entra deslizándose (lo hace el menú) y la de antes se va
+                    // de inmediato. Un fundido dibuja las dos pantallas completas a la vez y traba la tele.
+                    esPrincipal(initialState) && esPrincipal(targetState) ->
+                        androidx.compose.animation.EnterTransition.None.togetherWith(androidx.compose.animation.ExitTransition.None)
                     else -> androidx.compose.animation.fadeIn(tween(220 * ms)).togetherWith(androidx.compose.animation.fadeOut(tween(160 * ms)))
                 }
             },

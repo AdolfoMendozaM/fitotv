@@ -109,7 +109,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     // La pantalla nueva entra suave desde un lado (solo si vienes de otra sección).
     val slideIn = remember { androidx.compose.animation.core.Animatable(if (motion && vm.railTab != tab) 1f else 0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (slideIn.value > 0f) slideIn.animateTo(0f, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        if (slideIn.value > 0f) slideIn.animateTo(0f, androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     // El menú se abrió solo (al volver de elegir una lista, por ejemplo): el foco baja al contenido
     // en cuanto haya algo que enfocar, salvo que ya estés usando el menú.
@@ -138,10 +138,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
             Modifier
                 .fillMaxSize()
                 .padding(start = RAIL_CERRADO)
-                .graphicsLayer {
-                    translationX = slideIn.value * 28.dp.toPx()
-                    alpha = 1f - slideIn.value
-                }
+                .graphicsLayer { translationX = slideIn.value * 22.dp.toPx() }
                 .focusRequester(contenido)
                 .focusProperties {
                     exit = { dir ->
@@ -177,7 +174,9 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                     if (it.hasFocus && !abierto) {
                         // ¿Lo abriste tú (◀ o Atrás hace un momento)? Si no, el foco cayó aquí al cambiar de pantalla.
                         val hace = android.os.SystemClock.uptimeMillis() - vm.ultimaTecla
-                        val pedido = hace < 900 && vm.ultimaTeclaCodigo in TECLAS_MENU
+                        // Atrás que te regresó a esta pantalla (de Películas a Inicio, por ejemplo) no cuenta: se
+                        // apretó en la pantalla de antes.
+                        val pedido = hace < 900 && vm.ultimaTeclaCodigo in TECLAS_MENU && vm.ultimaTeclaPantalla === vm.screen
                         if (!pedido) sinPedir++
                         mostrar = pedido
                     }

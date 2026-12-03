@@ -24,6 +24,7 @@ import com.fitotv.update.Updater
 import com.fitotv.pairing.PairedList
 import com.fitotv.sound.Sfx
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -109,6 +110,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // No es estado de Compose: cambiar de tecla no redibuja nada.
     @Volatile var ultimaTecla = 0L
     @Volatile var ultimaTeclaCodigo = 0
+    /** En qué pantalla se apretó la última tecla (Atrás para regresar no es Atrás para abrir el menú). */
+    @Volatile var ultimaTeclaPantalla: Any? = null
 
     /** La pantalla de carga acaba de subir el logo: los perfiles aparecen con su entrada. */
     var logoArriba by mutableStateOf(false)
@@ -806,13 +809,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var extrasTrabajo: kotlinx.coroutines.Job? = null
     private var guardarPortalTrabajo: kotlinx.coroutines.Job? = null
 
-    init {
-        // Lo que trajo el portal la vez pasada: Novedades y las portadas salen completas desde que abres.
-        viewModelScope.launch {
-            val c = withContext(Dispatchers.IO) { com.fitotv.data.PortalCache.load(getApplication()) } ?: return@launch
-            c.fondos.forEach { (k, v) -> if (!fondosTmdb.containsKey(k)) fondosTmdb[k] = v }
-            c.datos.forEach { (k, v) -> if (!extras.containsKey(k)) extras[k] = v }
-        }
+    /** Lo que trajo el portal la vez pasada: Novedades y las portadas salen completas desde que abres. */
+    private val portalGuardado = viewModelScope.async {
+        val c = withContext(Dispatchers.IO) { com.fitotv.data.PortalCache.load(getApplication()) } ?: return@async
+        c.fondos.forEach { (k, v) -> if (!fondosTmdb.containsKey(k)) fondosTmdb[k] = v }
+        c.datos.forEach { (k, v) -> if (!extras.containsKey(k)) extras[k] = v }
     }
 
     private fun guardarPortal() {
@@ -1165,6 +1166,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A dónde ir después de la pantalla de carga. */
     suspend fun nextAfterSplash(): Screen {
+        // Que Inicio ya tenga las fotos de Novedades cuando aparezca (se leen de la tele, es rápido).
+        kotlinx.coroutines.withTimeoutOrNull(1_500) { portalGuardado.await() }
         if (lanzamiento) {
             if (!account.loggedIn) return Screen.Login
             val guardada = account.cached
