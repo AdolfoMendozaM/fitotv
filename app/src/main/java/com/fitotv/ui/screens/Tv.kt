@@ -152,30 +152,21 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     ) {
         Gap(h = 32.dp)
         TvHero(vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it })
-        Gap(h = 30.dp)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            GroupButton(groupTitle, channels.size, group == AppViewModel.FAVORITES, groupFr) { panel = true }
-            T("OK para cambiar de grupo", size = 14.sp, color = Fc.Dim)
-        }
+        Gap(h = 24.dp)
+        // Los grupos como pastillas («Grupos» abre el panel con todos) y abajo la rejilla con la hora.
+        FilaGrupos(
+            vm, group, groupFr,
+            nota = if (com.fitotv.data.FuenteCuenta.esFuente(list)) "Los más vistos primero · sin guía al final" else null,
+            onTodos = { panel = true },
+        )
         Gap(h = 14.dp)
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp, start = 4.dp, end = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            itemsIndexed(channels, key = { _, c -> c.id }) { i, ch ->
-                val (cur, next) = vm.epgFor(ch)
-                LiveRow(
-                    ch, cur, next, now,
-                    favorite = ch.id in favorites,
-                    focusRequester = ef.of("r:" + ch.id, i == 0),
-                    onFocus = { hero = ch },
-                    onClick = { play(ch) },
-                )
-            }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            RejillaCanales(
+                vm, channels, now, listState, groupFr,
+                focoDe = { ch, primero -> ef.of("r:" + ch.id, primero) },
+                onFoco = { hero = it },
+                onVer = { play(it) },
+            )
         }
     }
     GroupsPanel(vm, list, visible = panel, onClose = {
