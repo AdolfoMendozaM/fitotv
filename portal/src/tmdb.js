@@ -7,6 +7,7 @@
 const DIA = 86_400_000;
 const POR_PEDIDO = 24;          // títulos por pedido de la tele
 const BUSQUEDAS = 10;           // títulos nuevos por pedido: hasta 3 pedidos cada uno (el plan gratis permite 50 por vez)
+const BUSQUEDA_MEJORADA = 1796274000000;   // 3 dic 2026: los que no se encontraron antes se buscan otra vez
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
 /** «ES| Avatar: El camino del agua (2022) 4K» → { t: "avatar el camino del agua", anio: "2022" }. */
@@ -19,9 +20,30 @@ export function limpiarTitulo(s) {
 }
 const plano = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " y ").replace(/[^a-z0-9ñ]+/g, " ").trim();
 
-/** El título de TMDB tiene que ser el mismo (o contener al otro): mejor sin foto que con la de otra película. */
-function coincide(buscado, r) {
-  return [r.title, r.original_title, r.name, r.original_name].filter(Boolean).map(plano).some((n) => n === buscado || (buscado.length > 3 && (n.includes(buscado) || buscado.includes(n))));
+/**
+ * El título de TMDB tiene que ser el mismo (o contener al otro), o casi igual (una letra de más o de menos,
+ * como «Contrareloj» y «Contrarreloj») si además es del mismo año: mejor sin foto que con la de otra película.
+ */
+function coincide(buscado, r, anio = "") {
+  const nombres = [r.title, r.original_title, r.name, r.original_name].filter(Boolean).map(plano);
+  if (nombres.some((n) => n === buscado || (buscado.length > 3 && (n.includes(buscado) || buscado.includes(n))))) return true;
+  const anioDe = String(r.release_date || r.first_air_date || "").slice(0, 4);
+  const minimo = anio && anioDe === anio ? 0.8 : 0.9;
+  return buscado.length >= 6 && nombres.some((n) => parecido(n, buscado) >= minimo);
+}
+
+/** Qué tan parecidos son dos textos (1 = iguales), por cuántas letras hay que cambiar. */
+function parecido(a, b) {
+  if (a === b) return 1;
+  const m = a.length, n = b.length;
+  if (!m || !n || Math.abs(m - n) > Math.max(m, n) * 0.3) return 0;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return 1 - prev[n] / Math.max(m, n);
 }
 
 async function buscar(env, tipo, t, anio) {
@@ -33,7 +55,15 @@ async function buscar(env, tipo, t, anio) {
   });
   if (!res.ok) return null;                       // falla de TMDB: no se guarda, se vuelve a intentar
   const j = await res.json().catch(() => ({}));
-  const r = (j.results || []).find((x) => coincide(t, x));
+  let r = (j.results || []).find((x) => coincide(t, x, anio));
+  // Con el año a veces no sale (el proveedor pone el de su estreno aquí): otra vez sin el año.
+  if (!r && anio) {
+    q.delete(tipo === "serie" ? "first_air_date_year" : "year");
+    const otra = await fetch(`https://api.themoviedb.org/3/search/${ruta}?${q}`, {
+      headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
+    }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+    r = (otra.results || []).find((x) => coincide(t, x, anio));
+  }
   if (!r) return { fondo: "", id: null, sinopsis: "" };
   let sinopsis = String(r.overview || "");
   // Muchas no tienen la descripción en español de México: entonces la de España.
@@ -87,7 +117,8 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     const g = guardados.get(c);
     // Se busca si no está, si no se encontró hace 30 días, o si se encontró antes de que se guardara la
     // sinopsis (esos nunca se calificaron): así las de antes también reciben su descripción.
-    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado);
+    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado) ||
+      (!g.tmdb_id && g.buscado < BUSQUEDA_MEJORADA);
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !calificar_) continue;
     if (busquedas >= BUSQUEDAS) break;
