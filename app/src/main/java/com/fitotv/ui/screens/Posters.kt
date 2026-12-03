@@ -322,7 +322,10 @@ fun OpeningPoster(
     LaunchedEffect(Unit) {
         // YouTube cargado desde antes, y los datos de las primeras portadas pedidos de una vez.
         delay(1_200)
-        if (early) { vm.wantDetails(ch); if (!ch.isEpisodio()) vm.quiereExtras(ch) }
+        if (early) vm.wantDetails(ch)
+        // Foto horizontal, descripción, calificación y tráiler del portal: se piden para todas las portadas
+        // que aparecen (no solo al pasarles encima), así ya están cuando llegas a ellas.
+        if (!ch.isEpisodio()) vm.quiereExtras(ch)
         delay(1_500)
         com.fitotv.player.TrailerHost.warm(context)
     }

@@ -123,6 +123,15 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
             kotlinx.coroutines.delay(100)
         }
     }
+    // Al regresar del menú (▶), el foco vuelve a lo que tenías elegido sin que la pantalla se recorra.
+    val quietoHasta = remember { longArrayOf(0L) }
+    val base = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+    val quieto = remember(base) {
+        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+                if (android.os.SystemClock.uptimeMillis() < quietoHasta[0]) 0f else base.calculateScrollDistance(offset, size, containerSize)
+        }
+    }
     val ancho = RAIL_CERRADO + (RAIL_ABIERTO - RAIL_CERRADO) * apertura.value
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -142,7 +151,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                 .focusRestorer()
                 .focusGroup()
         ) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalMenu provides current) { content() }
+            androidx.compose.runtime.CompositionLocalProvider(LocalMenu provides current, androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides quieto) { content() }
         }
         // Al abrirse, la pantalla de atrás se oscurece desde la izquierda.
         if (apertura.value > 0f) {
@@ -173,6 +182,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                         mostrar = pedido
                     }
                     if (!it.hasFocus) mostrar = false
+                    if (!it.hasFocus && abierto) quietoHasta[0] = android.os.SystemClock.uptimeMillis() + 700
                     abierto = it.hasFocus
                 }
                 .onPreviewKeyEvent {
