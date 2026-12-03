@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Datos del portal (foto horizontal, descripción, IMDb, tráiler): la app de lanzamiento con la fuente
+# de la cuenta, en el emulador, debe pedir a /api/fondos los títulos que va mostrando.
+# Las 16 pruebas aprobadas en el documento, contra:
+#   - el portal local (wrangler dev) con la fuente asignada a Ana y el interruptor general prendido;
+#   - un servidor Xtream de prueba (nuestro, videos hechos aquí) que cuenta conexiones, permite 3 y
+#     solo acepta la contraseña vigente (para la prueba 14);
+#   - otro servidor de prueba sin límite para la lista M3U (prueba 15);
+#   - «otras teles» simuladas: sesiones del portal y clientes que abren videos en el servidor.
+# Nada de esto usa una fuente real. El resumen va a recorrido/fuente4.txt.
+set -u
+OUT=recorrido
+mkdir -p "$OUT"
+PKG=com.fitotv.familia.dev
+F="$OUT/datos.txt"
+: > "$F"
+note() { echo "$*" | tee -a "$F"; }
+shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+key() { adb shell input keyevent "$@"; sleep 0.9; }
+texts() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' | tr '\n' '|'; echo; }
+screen_has() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "$1"; }
+wait_text() {
+  for i in $(seq 1 "${2:-60}"); do
+    if screen_has "$1"; then note "En pantalla: '$1' (${i} s)"; return 0; fi
+    sleep 1
+  done
+  note "NO apareció: '$1'"; return 1
+}
+type_in() { key KEYCODE_DPAD_CENTER; sleep 1; adb shell input text "$1"; sleep 0.6; key KEYCODE_BACK; sleep 0.6; }
+# menu 0 es tu perfil (arriba), 1 Inicio, 2 TV, 3 Recientes, 4 Películas, 5 Series.
+menu() { for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done; for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done; for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER; sleep 3; }
+ok() { note "OK: $*"; echo "OK" >> "$OUT/fuente4-cuenta.txt"; }
+falta() { note "FALTA: $*"; echo "FALTA" >> "$OUT/fuente4-cuenta.txt"; }
+: > "$OUT/fuente4-cuenta.txt"
+ahora() { date +%s.%N; }
+
+# ---------------------------------------------------------------- videos de prueba (propios) y servidores
+MEDIA=/tmp/fuente4
+mkdir -p "$MEDIA/hls"
+v="-f lavfi -i testsrc2=size=640x360:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -c:a aac -b:a 96k"
+ffmpeg -hide_banner -loglevel error -y $v -t 600 -f mpegts "$MEDIA/aac.ts"
+ffmpeg -hide_banner -loglevel error -y -i "$MEDIA/aac.ts" -c copy -f segment -segment_time 6 -segment_format mpegts "$MEDIA/hls/seg%03d.ts"
+ffmpeg -hide_banner -loglevel error -y $v -t 300 "$MEDIA/pista.mkv"
+for i in 0 1 2 3 4 5 6 7; do
+  ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 "$MEDIA/fondo$i.jpg"
+  ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=400x600" -frames:v 1 "$MEDIA/portada$i.jpg"
+done
+CLAVE1="clave-prueba-uno"
+CLAVE2="clave-prueba-dos"
+REG="$OUT/fuente4-registro.jsonl"
+: > "$REG"
+# La fuente: cuenta conexiones, permite 3 y solo acepta la contraseña vigente.
+FALSO_MODO=realista FALSO_MEDIA="$MEDIA" FALSO_PANTALLAS=3 FALSO_CONTAR=1 FALSO_FORMATOS=ts FALSO_TS_DURACION=600 FALSO_REGISTRO="$REG" FALSO_CLAVE="$CLAVE1" \
+  nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
+# La lista M3U de la cuenta: otro servidor, sin límite.
+REG_M3U="$OUT/fuente4-registro-m3u.jsonl"
+: > "$REG_M3U"
+FALSO_MODO=realista FALSO_MEDIA="$MEDIA" FALSO_CONTAR=1 FALSO_PANTALLAS=99 FALSO_FORMATOS=ts FALSO_TS_DURACION=600 FALSO_REGISTRO="$REG_M3U" \
+  nohup python3 .github/scripts/xtream_falso.py 8770 >/dev/null 2>&1 &
+X=http://127.0.0.1:8769
+(
+  cd portal
+  npm install --no-audit --no-fund --loglevel=error >/dev/null 2>&1
+  printf 'ADMIN_CLAVE="prueba-emulador"\nFUENTES_LLAVE="llave-solo-para-el-emulador"\n' > .dev.vars
+  npx wrangler d1 migrations apply fitotv --local >/dev/null 2>&1
+  nohup npx wrangler dev --port 8787 --ip 0.0.0.0 --local > /tmp/wrangler.log 2>&1 &
+)
+B=http://127.0.0.1:8787
+for i in $(seq 1 60); do curl -fs -o /dev/null "$B/" && break; sleep 2; done
+note "Portal local: $(curl -s -o /dev/null -w '%{http_code}' "$B/")"
+LISTA="http://10.0.2.2:8770/get.php?username=prueba&password=1234&type=m3u_plus&output=ts"
+SEM=$(cd portal && node semilla.mjs "$B" "$LISTA")
+note "Semilla: $(echo "$SEM" | sed 's/"cookie":"[^"]*"//')"
+PREP=$(node .github/scripts/portal_fuente.mjs "$B" preparar "http://10.0.2.2:8769" "$CLAVE1")
+note "Fuente asignada a Ana en el portal: $PREP"
+UID_=$(echo "$PREP" | python3 -c 'import sys,json;print(json.load(sys.stdin)["usuario"])')
+OTRA=$(node .github/scripts/otra_tele.mjs "$B" entrar)
+otra() { local c="$1"; shift; node .github/scripts/otra_tele.mjs "$B" "$c" "$OTRA" "$@"; }
+resumen() { otra resumen "$1"; }
+ficha() { node .github/scripts/portal_fuente.mjs "$B" ficha "$UID_"; }
+activas() { curl -s --max-time 3 "$X/_estado" | python3 -c 'import sys,json;print(json.load(sys.stdin)["activas"])' 2>/dev/null || echo "?"; }
+eventos_desde() { python3 - "$REG" "$1" "$2" <<'P'
+import json, sys
+n = 0
+for l in open(sys.argv[1]):
+    d = json.loads(l)
+    n += d["t"] >= float(sys.argv[2]) and d["evento"] == sys.argv[3]
+print(n)
+P
+}
+max_desde() { python3 - "$REG" "$1" <<'P'
+import json, sys
+m = 0
+for l in open(sys.argv[1]):
+    d = json.loads(l)
+    if d["t"] >= float(sys.argv[2]) and d["evento"] in ("abre", "cierra"):
+        m = max(m, d["activas"] + (1 if d["evento"] == "cierra" else 0))
+print(m)
+P
+}
+segundos() { echo "$1" | grep -o "$2:[A-Z]*:[0-9]*s" | head -1 | grep -o '[0-9]*s$' | tr -d 's'; }
+# Una «otra tele» que reproduce: pide lugar al portal y abre el video en el servidor (como haría su app).
+declare -A SIM_PID SIM_TOK SIM_LAT
+sim_ver() {
+  local nombre="$1" canal="$2"
+  local tok="${SIM_TOK[$nombre]:-}"
+  [ -z "$tok" ] && tok=$(node .github/scripts/otra_tele.mjs "$B" entrar-como "$nombre")
+  SIM_TOK[$nombre]=$tok
+  local r; r=$(node .github/scripts/otra_tele.mjs "$B" iniciar "$tok" "Canal $canal")
+  note "  $nombre pide lugar: ${r%% *}"
+  SIM_CODE="${r%% *}"
+  if [ "${r%% *}" = "200" ]; then
+    curl -s -o /dev/null --max-time 900 "$X/live/ana.prueba/$CLAVE1/$canal.ts" &
+    SIM_PID[$nombre]=$!
+    node .github/scripts/otra_tele.mjs "$B" latir "$tok" "Canal $canal" 600 >/dev/null 2>&1 &
+    SIM_LAT[$nombre]=$!
+  fi
+}
+sim_parar() {
+  local nombre="$1"
+  [ -n "${SIM_PID[$nombre]:-}" ] && kill "${SIM_PID[$nombre]}" 2>/dev/null
+  [ -n "${SIM_LAT[$nombre]:-}" ] && kill "${SIM_LAT[$nombre]}" 2>/dev/null
+  [ -n "${SIM_TOK[$nombre]:-}" ] && node .github/scripts/otra_tele.mjs "$B" terminar "${SIM_TOK[$nombre]}" >/dev/null
+  SIM_PID[$nombre]=""
+}
+
+adb wait-for-device
+adb logcat -G 8M >/dev/null 2>&1
+adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
+adb shell pm clear "$PKG" >/dev/null
+adb logcat -c
+launch() { adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" >/dev/null; }
+launch
+
+note ""
+note "=== Prueba 1: entrar con FitoTV (sin pedir datos de la fuente) ==="
+wait_text "Inicia sesión" 40; sleep 4
+type_in "ana.robles"
+key KEYCODE_DPAD_DOWN
+type_in "mora-tigre-421"
+key KEYCODE_DPAD_DOWN
+key KEYCODE_DPAD_CENTER
+wait_text "Pon una contraseña tuya" 30; sleep 1
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1
+key KEYCODE_DPAD_CENTER
+if wait_text "Tus canales ya están aquí" 20; then for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; sleep 1; done; fi
+wait_text "Hola, Ana" 30
+sleep 20; shot F4-01-inicio
+I1=$(texts); note "Inicio: $I1"
+if echo "$I1" | grep -q "Servidor de prueba FitoTV" && echo "$I1" | grep -q "Película número"; then ok "prueba 1: entró solo con su usuario y contraseña de FitoTV y ya ve la fuente"; else falta "prueba 1: no llegó al inicio con la fuente"; fi
+note "Conexiones con el inicio abierto: $(activas)"
+
+
+fondos() { grep -c "/api/fondos" /tmp/wrangler.log 2>/dev/null || echo 0; }
+note ""
+note "=== Datos del portal ==="
+note "Pedidos a /api/fondos con el inicio abierto: $(fondos)"
+menu 4; sleep 8; shot D-01-peliculas
+note "Películas: $(texts | cut -c1-300)"
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_RIGHT; sleep 1.5; done
+sleep 5; shot D-02-peliculas-recorridas
+note "Pedidos a /api/fondos después de Películas: $(fondos)"
+menu 5; sleep 8
+for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; sleep 1.5; done
+sleep 5; shot D-03-series
+note "Pedidos a /api/fondos después de Series: $(fondos)"
+N=$(fondos)
+if [ "$N" -gt 0 ]; then ok "la tele pidió datos al portal ($N pedidos)"; else falta "la tele no pidió datos al portal"; fi
+note "Lo que vio el portal (rutas, sin datos):"
+grep -oE "(GET|POST) /api/[a-z/]+[^ ]* [0-9]{3}" /tmp/wrangler.log | sed -E 's#/api/perfiles/[^/ ]+#/api/perfiles/…#; s#/api/catalogo/serie/[^ ]+#/api/catalogo/serie/…#' | sort | uniq -c | sort -rn | head -20 | tee -a "$F"
+note "La tele (errores):"
+adb logcat -d | grep -E "AndroidRuntime|FATAL|FitoTV.*(fondos|Fondos|extras)" | tail -20 | tee -a "$F"
