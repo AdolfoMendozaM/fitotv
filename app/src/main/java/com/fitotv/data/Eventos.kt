@@ -11,7 +11,10 @@ data class Evento(
     val destacado: Boolean = false,
     /** Casilla ① del portal: en la fila «En vivo y más tarde». Los automáticos siempre van. */
     val enFila: Boolean = true,
-    val imagen: String = "",
+    /** Imagen de la casilla ①, 16:9 (1920 × 1080): la tarjeta de la fila. */
+    val imagenFila: String = "",
+    /** Imagen de la casilla ②, alargada (3200 × 900): Novedades. Si falta, se usa la de la fila completa. */
+    val imagenNovedades: String = "",
 ) {
     fun enVivo(ahora: Long) = inicio <= ahora && ahora < fin
     val clave: String get() = canal.id + "@" + inicio

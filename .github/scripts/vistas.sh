@@ -4,6 +4,14 @@ set -u
 OUT=recorrido; mkdir -p "$OUT"
 PKG=com.fitotv.app.dev
 APK=app/build/outputs/apk/github/debug/app-github-debug.apk
+# Fotos horizontales y portadas de prueba (para ver Novedades con su imagen)
+export FALSO_MEDIA=/tmp/vistas-media FALSO_EVENTOS=1; mkdir -p "$FALSO_MEDIA"
+colores=("0x2ee6d6:0x2a1f70" "0xff4fa3:0x16143f" "0xffb347:0x3a0f2e" "0x7c5cff:0x0b0a24")
+for i in 0 1 2 3; do
+  a=${colores[$i]%%:*}; b=${colores[$i]##*:}
+  ffmpeg -y -loglevel error -f lavfi -i "gradients=s=1280x720:c0=$a:c1=$b:x0=900:y0=100:x1=200:y1=700" -frames:v 1 "$FALSO_MEDIA/fondo$i.jpg" || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 "$FALSO_MEDIA/fondo$i.jpg"
+  ffmpeg -y -loglevel error -f lavfi -i "gradients=s=400x600:c0=$a:c1=$b" -frames:v 1 "$FALSO_MEDIA/portada$i.jpg" || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=400x600" -frames:v 1 "$FALSO_MEDIA/portada$i.jpg"
+done
 nohup python3 .github/scripts/xtream_falso.py 8766 300 200 40 >/dev/null 2>&1 &
 sleep 2
 adb install -r "$APK" >/dev/null && echo "instalada"
@@ -38,6 +46,9 @@ key KEYCODE_DPAD_CENTER
 sleep 10; shot V02-inicio
 sleep 9; shot V03-inicio-paso-sola
 key KEYCODE_DPAD_RIGHT; sleep 1.5; shot V04-novedades-siguiente
+key KEYCODE_DPAD_DOWN; sleep 1.2; shot V04b-eventos-fila
+key KEYCODE_DPAD_RIGHT; sleep 0.8; shot V04c-eventos-segundo
+key KEYCODE_DPAD_UP; sleep 0.8
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
 sleep 1; shot V05-menu-abierto
 key KEYCODE_DPAD_DOWN; sleep 0.6; shot V06-menu-caja
@@ -48,8 +59,8 @@ for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
 sleep 5; shot V08-tv
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
-sleep 6; shot V09-canal-controles
-key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 0.6; shot V10-canal-boton
+sleep 3.5; shot V09-canal-controles
+key KEYCODE_DPAD_RIGHT; sleep 0.6; shot V10-canal-boton
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 3
 # Película con los controles nuevos
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done

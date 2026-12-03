@@ -209,10 +209,21 @@ class H(BaseHTTPRequestHandler):
             now = time.gmtime()
             day = time.strftime("%Y%m%d", now)
             parts = ['<?xml version="1.0" encoding="UTF-8"?><tv>']
+            # Con FALSO_EVENTOS=1 algunos programas son eventos (partido, concierto, pelea) para ver la fila de eventos.
+            eventos = {}
+            if os.environ.get("FALSO_EVENTOS") == "1":
+                for c, dh, t in [(5, 0, "Final Liga MX: Águilas vs Tigres"), (8, 2, "Concierto de Navidad"), (12, 5, "Box: pelea por el campeonato")]:
+                    if now.tm_hour + dh < 24:
+                        eventos[(c, now.tm_hour + dh)] = t
             for c in range(1, 200):
                 for h in range(24):
+                    titulo = eventos.get((c, h), f"Programa {h} del canal {c}")
                     parts.append(f'<programme start="{day}{h:02d}0000 +0000" stop="{day}{h:02d}5900 +0000" channel="canal{c}">'
-                                 f'<title>Programa {h} del canal {c}</title><desc>Descripción</desc></programme>')
+                                 f'<title>{titulo}</title><desc>Descripción</desc></programme>')
+            if os.environ.get("FALSO_EVENTOS") == "1":
+                manana = time.strftime("%Y%m%d", time.gmtime(time.time() + 86400))
+                parts.append(f'<programme start="{manana}180000 +0000" stop="{manana}200000 +0000" channel="canal3">'
+                             f'<title>Fórmula 1: Gran Premio de prueba</title><desc>Carrera</desc></programme>')
             parts.append("</tv>")
             self.wfile.write("".join(parts).encode())
         elif u.path.startswith("/img/"):

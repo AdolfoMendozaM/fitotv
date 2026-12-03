@@ -728,9 +728,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Eventos para Novedades: máximo 2, los destacados primero y luego los que empiezan en menos de 24 horas. */
+    /**
+     * Eventos para Novedades: máximo 2. Primero los que marcaste en el portal (casilla ②); si queda lugar,
+     * los que la app encontró sola y empiezan en menos de 24 horas. Uno tuyo sin la casilla ② no sube.
+     */
     fun eventosParaNovedades(ahora: Long): List<com.fitotv.data.Evento> =
-        eventos.filter { it.destacado || it.enVivo(ahora) || it.inicio - ahora <= 86_400_000L }
+        eventos.filter { it.destacado || (!it.manual && (it.enVivo(ahora) || it.inicio - ahora <= 86_400_000L)) }
             .sortedWith(compareBy<com.fitotv.data.Evento>({ if (it.destacado) 0 else 1 }, { if (it.enVivo(ahora)) 0 else 1 }, { it.inicio }))
             .take(2)
 

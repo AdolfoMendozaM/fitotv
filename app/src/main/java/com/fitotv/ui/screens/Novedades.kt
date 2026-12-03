@@ -1,5 +1,10 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -136,7 +141,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
                     .background(Fc.S2)
             ) {
                 AsyncImage(
-                    model = (siguiente as? Novedad.Titulo)?.let { vm.vodDetails[it.ch.id]?.backdrop } ?: (siguiente as? Novedad.DeEvento)?.e?.imagen,
+                    model = (siguiente as? Novedad.Titulo)?.let { vm.vodDetails[it.ch.id]?.backdrop } ?: (siguiente as? Novedad.DeEvento)?.e?.let { it.imagenNovedades.ifBlank { it.imagenFila } },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().background(Fc.S2),
@@ -175,6 +180,8 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
                 val d = r.result.drawable
                 if (d.intrinsicHeight > d.intrinsicWidth) vm.novedadesVerticales.add(ch.id)
             },
+            // Si la imagen no carga, tampoco: Novedades solo lleva títulos con su foto horizontal.
+            onError = { vm.novedadesVerticales.add(ch.id) },
         )
         Box(
             Modifier
@@ -222,8 +229,25 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
 private fun DiapositivaEvento(e: com.fitotv.data.Evento, ahora: Long) {
     val vivo = e.enVivo(ahora)
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Fc.tileFor(e.titulo), Color(0xFF2A1F70), Fc.Noche)))) {
-        if (e.imagen.isNotBlank()) {
-            AsyncImage(model = e.imagen, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (e.imagenNovedades.isNotBlank()) {
+            // Su imagen alargada (3200 × 900): llena todo el espacio.
+            AsyncImage(model = e.imagenNovedades, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else if (e.imagenFila.isNotBlank()) {
+            // Sin imagen alargada: la 16:9 completa a la derecha, sin recortarla, difuminada hacia el texto.
+            AsyncImage(
+                model = e.imagenFila,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .aspectRatio(16f / 9f)
+                    .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.38f to Color.Black), blendMode = BlendMode.DstIn)
+                    },
+            )
         } else {
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 70.dp)) {
                 com.fitotv.ui.components.ChannelLogo(e.canal.name, e.canal.logo, width = 300.dp, height = 170.dp, corner = 24.dp, fontSize = 44f)
@@ -257,10 +281,11 @@ private fun DiapositivaEvento(e: com.fitotv.data.Evento, ahora: Long) {
 fun TarjetaEvento(e: com.fitotv.data.Evento, ahora: Long, avisando: Boolean, focusRequester: FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
     val vivo = e.enVivo(ahora)
     Column(modifier.width(300.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        // Tarjeta 16:9, igual que la imagen de la casilla ①: entra completa.
         FocusBox(
             onClick = onClick,
             focusRequester = focusRequester,
-            modifier = Modifier.size(300.dp, 150.dp),
+            modifier = Modifier.size(300.dp, 169.dp),
             shape = RoundedCornerShape(16.dp),
             radius = 16.dp,
             bg = Fc.S2,
@@ -268,7 +293,7 @@ fun TarjetaEvento(e: com.fitotv.data.Evento, ahora: Long, avisando: Boolean, foc
             zoom = 1.04f,
         ) {
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Fc.tileFor(e.titulo), Color(0xFF14123A))))) {
-                if (e.imagen.isNotBlank()) AsyncImage(model = e.imagen, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (e.imagenFila.isNotBlank()) AsyncImage(model = e.imagenFila, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else Box(Modifier.align(Alignment.Center)) { com.fitotv.ui.components.ChannelLogo(e.canal.name, e.canal.logo, width = 120.dp, height = 68.dp, corner = 14.dp, fontSize = 18f) }
                 Row(
                     Modifier.padding(12.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (vivo) Color(0xFFFF3D5A) else Color(0xD90B0A24)).padding(horizontal = 10.dp),
