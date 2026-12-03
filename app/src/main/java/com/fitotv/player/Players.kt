@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -937,7 +938,8 @@ private fun StillPreview(channel: Channel?, modifier: Modifier, quietLoading: Bo
     Box(modifier.background(Fc.S3), contentAlignment = Alignment.Center) {
         if (channel == null) return@Box
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
+            // El logo en blanco, como en la guía.
+            com.fitotv.ui.components.LogoBlancoCanal(channel.name, channel.logo, Modifier.size(190.dp, 96.dp), fontSize = 22f)
             if (!quietLoading) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1047,7 +1049,7 @@ private fun LivePlaying(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
+                    com.fitotv.ui.components.LogoBlancoCanal(channel.name, channel.logo, Modifier.size(190.dp, 96.dp), fontSize = 22f)
                     if (!quietLoading) {
                         Spacer(Modifier.height(12.dp))
                         T(if (state == 2) "Sin señal por ahora" else "Conectando…", size = 14.sp, color = Fc.Muted)

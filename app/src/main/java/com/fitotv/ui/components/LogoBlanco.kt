@@ -44,37 +44,97 @@ fun LogoBlancoCanal(name: String, logo: String, modifier: Modifier = Modifier, f
     }
 }
 
-/** Quita el fondo parejo (si lo hay) y pinta el logo de blanco, conservando sus orillas suaves. */
+/**
+ * El logo en blanco:
+ *  - si trae un fondo parejo (las cuatro esquinas del mismo color), se le quita;
+ *  - si lo que queda es texto o trazos, se pinta todo de blanco;
+ *  - si es una insignia (un círculo, un globo, un cuadro con algo adentro), la insignia queda blanca y
+ *    lo de adentro se recorta como hueco, como los logos de una sola tinta;
+ *  - si no se puede (insignia lisa o de muchos colores), se deja el logo como viene.
+ */
 private object Blanco : Transformation {
-    override val cacheKey = "logo-blanco-1"
+    override val cacheKey = "logo-blanco-2"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val w = input.width
         val h = input.height
-        if (w <= 2 || h <= 2) return input
+        if (w <= 4 || h <= 4) return input
         val px = IntArray(w * h)
         input.getPixels(px, 0, w, 0, 0, w, h)
+        val alfa = FloatArray(px.size) { (px[it] ushr 24) / 255f }
         // ¿Trae fondo? Las cuatro esquinas opacas y del mismo color.
         val esquinas = intArrayOf(px[0], px[w - 1], px[(h - 1) * w], px[h * w - 1])
         val opacas = esquinas.filter { (it ushr 24) > 230 }
-        val fondo = if (opacas.size >= 3 && opacas.all { distancia(it, opacas[0]) < 40f }) opacas[0] else null
-        var visibles = 0L
-        for (i in px.indices) {
-            val p = px[i]
-            var a = (p ushr 24) / 255f
-            if (fondo != null) {
-                val d = distancia(p, fondo)
-                a *= ((d - 28f) / 60f).coerceIn(0f, 1f)
-            }
-            val alfa = (a * 255f).toInt().coerceIn(0, 255)
-            if (alfa > 40) visibles++
-            px[i] = (alfa shl 24) or 0xFFFFFF
+        if (opacas.size >= 3 && opacas.all { distancia(it, opacas[0]) < 40f }) {
+            val fondo = opacas[0]
+            for (i in px.indices) alfa[i] *= ((distancia(px[i], fondo) - 28f) / 60f).coerceIn(0f, 1f)
         }
-        // Casi nada quedó visible (logo del mismo color que su fondo): mejor el original.
-        if (visibles < w.toLong() * h / 50) return input
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        out.setPixels(px, 0, w, 0, 0, w, h)
-        return out
+        // Qué tanto llena lo visible su recuadro: texto y trazos llenan poco; una insignia, mucho.
+        var visibles = 0
+        var x0 = w; var x1 = -1; var y0 = h; var y1 = -1
+        for (y in 0 until h) for (x in 0 until w) {
+            if (alfa[y * w + x] > 0.5f) {
+                visibles++
+                if (x < x0) x0 = x
+                if (x > x1) x1 = x
+                if (y < y0) y0 = y
+                if (y > y1) y1 = y
+            }
+        }
+        if (visibles < w * h / 50) return input
+        val cobertura = visibles.toFloat() / ((x1 - x0 + 1) * (y1 - y0 + 1))
+        if (cobertura <= 0.55f) return pintar(w, h, alfa)
+
+        // Insignia: sus colores son los de su orilla (lo de adentro casi nunca la toca).
+        val cuenta = IntArray(512)
+        val sumaR = LongArray(512); val sumaG = LongArray(512); val sumaB = LongArray(512)
+        var orilla = 0
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            if (alfa[i] <= 0.5f) continue
+            var borde = false
+            loop@ for (dy in -2..2 step 2) for (dx in -2..2 step 2) {
+                val yy = y + dy; val xx = x + dx
+                if (yy < 0 || yy >= h || xx < 0 || xx >= w || alfa[yy * w + xx] <= 0.5f) { borde = true; break@loop }
+            }
+            if (!borde) continue
+            val p = px[i]
+            val r = (p shr 16) and 0xFF; val g = (p shr 8) and 0xFF; val b = p and 0xFF
+            val k = (r / 32) * 64 + (g / 32) * 8 + (b / 32)
+            cuenta[k]++; sumaR[k] += r.toLong(); sumaG[k] += g.toLong(); sumaB[k] += b.toLong()
+            orilla++
+        }
+        if (orilla == 0) return input
+        val orden = (0 until 512).sortedByDescending { cuenta[it] }
+        val centros = ArrayList<Int>(2)
+        var acum = 0
+        for (k in orden.take(2)) {
+            if (cuenta[k] == 0) break
+            centros += (0xFF shl 24) or ((sumaR[k] / cuenta[k]).toInt() shl 16) or ((sumaG[k] / cuenta[k]).toInt() shl 8) or (sumaB[k] / cuenta[k]).toInt()
+            acum += cuenta[k]
+            if (acum >= orilla * 0.8f) break
+        }
+        // Insignia de muchos colores (un degradado): mejor como viene.
+        if (acum < orilla * 0.8f) return input
+        val nueva = FloatArray(px.size)
+        var huecos = 0
+        for (i in px.indices) {
+            if (alfa[i] <= 0f) continue
+            var d = Float.MAX_VALUE
+            for (c in centros) d = minOf(d, distancia(px[i], c))
+            nueva[i] = alfa[i] * (1f - (d - 45f) / 50f).coerceIn(0f, 1f)
+            if (alfa[i] > 0.5f && nueva[i] < 0.5f) huecos++
+        }
+        // Insignia lisa (nada adentro): como viene.
+        if (huecos < visibles * 0.03f) return input
+        return pintar(w, h, nueva)
+    }
+
+    private fun pintar(w: Int, h: Int, alfa: FloatArray): Bitmap {
+        val out = IntArray(alfa.size) { (((alfa[it] * 255f).toInt().coerceIn(0, 255)) shl 24) or 0xFFFFFF }
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(out, 0, w, 0, 0, w, h)
+        return bmp
     }
 
     private fun distancia(a: Int, b: Int): Float {
