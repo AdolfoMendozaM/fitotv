@@ -1312,7 +1312,7 @@ object TrailerHost {
         // Por si YouTube no avisa que ya empezó: se revisa que el tiempo avance.
         setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>0.3){N=true;Fito.playing();}},400);
         function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
-        function load(id){if(!R)return;N=false;P.unMute();P.setVolume(100);P.loadVideoById({videoId:id});}
+        function load(id){if(!R)return;N=false;P.unMute();P.setVolume(100);P.loadVideoById({videoId:id,startSeconds:3});}
         function stopV(){N=true;if(R){P.stopVideo();}}
         </script></body></html>
     """.trimIndent()
@@ -1452,11 +1452,11 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
         delay(9_000)
         if (!isPlaying && !isFailed) listener.failed("tardó")
     }
-    // YouTube pone sus botones encima los primeros 3 segundos: el tráiler se deja ver cuando ya
+    // YouTube pone sus botones encima al arrancar: el tráiler (que empieza a los 3 s, después de los logos) se deja ver cuando ya
     // se quitaron (mientras, sigue la foto), para que solo se vea el video.
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
-        delay(3_800)
+        delay(2_400)
         if (!isFailed) onShown(true)
     }
     AndroidView(
