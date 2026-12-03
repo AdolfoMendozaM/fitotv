@@ -832,7 +832,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             Triple(x.id, x.name, if (x.kind == ContentKind.SERIES) "serie" else "peli") to vodDetails[x.id]?.year.orEmpty()
                         })
                     }
-                }.getOrNull() ?: continue
+                }.getOrNull()
+                if (r == null) {
+                    // No se pudo (sin internet un momento): esos títulos se vuelven a pedir cuando aparezcan.
+                    lote.forEach { fondosPedidos.remove(it.id) }
+                    break
+                }
                 fondosTmdb.putAll(r.fondos)
                 extras.putAll(r.datos)
             }
