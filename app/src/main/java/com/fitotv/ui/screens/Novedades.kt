@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,6 +125,8 @@ fun NovedadesHero(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    // El contorno del cuadro siempre marcado, también sin el foco (si no, se funde con el fondo).
+                    .border(2.dp, Color(0x80C9C3FF), RoundedCornerShape(22.dp))
                     .then(if (regreso != null) Modifier.focusRequester(regreso) else Modifier)
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
