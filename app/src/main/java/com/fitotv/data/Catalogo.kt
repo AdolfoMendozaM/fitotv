@@ -81,7 +81,7 @@ data class CatSerieInfo(val id: String, val temporadas: List<CatTemporada> = emp
  * y nunca sale en TV ni en la Guía. Los ids no cambian aunque se edite el título, el video o la imagen,
  * así que «Sigue viendo» y lo que cada quien lleva visto se conservan.
  */
-/** Lo que se pinta en la portada: la cinta («Recién agregado» o «Nuevo episodio») y el sello de calidad. */
+/** Lo que se pinta en la portada: la etiqueta («Estreno», «Nuevo episodio»…) y el sello de calidad. */
 data class EtiquetaPortada(val cinta: String?, val episodio: Boolean, val calidad: String?)
 
 object CatalogoFito {
@@ -113,12 +113,15 @@ object CatalogoFito {
     data class Etiqueta(val etiqueta: String?, val hasta: Long?, val calidad: String?) {
         fun ahora(segundos: Long): EtiquetaPortada? {
             val cinta = when (etiqueta) {
-                "nuevo" -> "Recién agregado"
+                "nuevo" -> "Recién agregada"
+                "estreno" -> "Estreno"
+                "serie" -> "Nueva serie"
+                "temporada" -> "Nueva temporada"
                 "episodio" -> "Nuevo episodio"
                 else -> null
             }?.takeIf { hasta == null || hasta > segundos } // se quita sola a las 2 semanas
             val q = calidad?.trim()?.takeIf { it.isNotEmpty() }
-            return if (cinta == null && q == null) null else EtiquetaPortada(cinta, etiqueta == "episodio", q)
+            return if (cinta == null && q == null) null else EtiquetaPortada(cinta, etiqueta == "episodio" || etiqueta == "temporada", q)
         }
     }
 

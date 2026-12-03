@@ -800,8 +800,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val fondosPedidos = HashMap<String, Long>()
 
     /** La foto horizontal de un título: la del proveedor y, si no sirve, la de TMDB. */
-    fun fondoDe(c: Channel): String? =
-        listOfNotNull(vodDetails[c.id]?.backdrop, fondosTmdb[c.id]).firstOrNull { it.isNotBlank() && it !in imagenesMalas }
+    fun fondoDe(c: Channel): String? {
+        // Con logo del título, primero la foto de TMDB (sin letras): así el logo no queda encima de otro título.
+        val conLogo = extras[c.id]?.logo?.isNotBlank() == true
+        val fotos = if (conLogo) listOfNotNull(fondosTmdb[c.id], vodDetails[c.id]?.backdrop) else listOfNotNull(vodDetails[c.id]?.backdrop, fondosTmdb[c.id])
+        return fotos.firstOrNull { it.isNotBlank() && it !in imagenesMalas }
+    }
 
     /** Sinopsis en español y calificaciones (Rotten Tomatoes, IMDb) que trajo el portal, por título. */
     val extras = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.ExtraTitulo>()
@@ -829,8 +833,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Las fotos de TMDB al tamaño que se ve en la tele: la «original» pesa varias veces más y la tele
      * tarda en bajarla y achicarla, lo que traba al moverte. [ancho]: 1280 para lo grande, 300 para lo chico.
      */
-    fun tamTmdb(url: String, ancho: Int = 1280): String =
-        url.replace("image.tmdb.org/t/p/original/", "image.tmdb.org/t/p/w$ancho/")
+    fun tamTmdb(url: String, ancho: Int = 1280): String = com.fitotv.data.Tmdb.tam(url, ancho)
 
     /**
      * La foto horizontal para un cuadro ancho: la del proveedor, la de TMDB o (si no hay) la portada.
@@ -1754,16 +1757,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Películas y series de la Fuente Autorizada (o de cualquier cuenta de usuario y contraseña):
-     * la etiqueta sale sola con la fecha en que el proveedor las agregó y dura 2 semanas, igual que
-     * las del portal. Las series cuentan desde su último episodio. La calidad, de su nombre o grupo.
+     * Películas y series de la Fuente Autorizada (o de cualquier cuenta de usuario y contraseña): la
+     * etiqueta sale sola con la fecha en que el proveedor la subió (las series, su último episodio) y,
+     * si el portal la encontró en TMDB, con su fecha de estreno y su último episodio:
+     * - película subida hace 14 días o menos: «Estreno» si se estrenó hace menos de 6 meses; si no, «Recién agregada».
+     * - serie con algo subido hace 14 días o menos: «Nueva serie» si empezó hace menos de 6 meses (primera
+     *   temporada); «Recién agregada» si su último episodio salió hace más de 2 meses (la subieron completa).
+     * - serie con un episodio subido hace 7 días o menos: «Nueva temporada» si es el primero de una
+     *   temporada nueva; si no, «Nuevo episodio».
+     * La calidad, de su nombre o grupo.
      */
     private fun etiquetaDelProveedor(ch: Channel): com.fitotv.data.EtiquetaPortada? {
         if (!ch.id.startsWith("xm") && !ch.id.startsWith("xs")) return null
         val ahora = System.currentTimeMillis() / 1000
         val serie = ch.kind == ContentKind.SERIES
-        val reciente = ch.added > 0 && ch.added in (ahora - 14 * 86_400L)..(ahora + 86_400L)
-        val cinta = if (!reciente) null else if (serie) "Nuevo episodio" else "Recién agregado"
+        val hace = if (ch.added > 0 && ch.added <= ahora + 86_400L) (ahora - ch.added) / 86_400L else null
+        val e = extras[ch.id]
+        val estreno = com.fitotv.data.Tmdb.diasDesde(e?.estreno, ahora)
+        val cinta = when {
+            hace == null || hace > 14 -> null
+            !serie -> if (estreno != null && estreno in -30..183) "Estreno" else "Recién agregada"
+            else -> {
+                val ep = com.fitotv.data.Tmdb.diasDesde(e?.epFecha, ahora)
+                when {
+                    estreno != null && estreno in -30..183 && (e?.temporada ?: 0) <= 1 -> "Nueva serie"
+                    ep != null && ep > 60 -> "Recién agregada"
+                    hace > 7 -> null
+                    e != null && e.episodio == 1 && e.temporada > 1 && ep != null && ep <= 30 -> "Nueva temporada"
+                    else -> "Nuevo episodio"
+                }
+            }
+        }
         val calidad = calidadDe(ch.name + " " + ch.group)
         if (cinta == null && calidad == null) return null
         return com.fitotv.data.EtiquetaPortada(cinta, serie && cinta != null, calidad)

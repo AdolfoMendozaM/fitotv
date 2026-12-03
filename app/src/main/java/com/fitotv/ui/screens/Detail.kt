@@ -216,7 +216,12 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 Ico(Icons.BACK, 16.dp, Fc.Muted, stroke = 2.2f)
                 T(listOf(if (item.isShow) "Series" else "Películas", item.group).filter { it.isNotBlank() }.joinToString(" · "), size = 14.sp, color = Fc.Muted)
             }
-            T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
+            val logo = vm.extras[item.id]?.logo
+            if (!logo.isNullOrBlank()) {
+                com.fitotv.ui.screens.LogoOTitulo(item, logo, Modifier.height(124.dp).fillMaxWidth(0.8f), 52f, Alignment.CenterStart)
+            } else {
+                T(item.name, size = 52.sp, display = true, maxLines = 2, lineHeight = 54.sp, letterSpacing = (-0.8).sp)
+            }
             DetailMeta(item, det, seasons.size, vm.extras[item.id]?.imdb.orEmpty())
             val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }.ifEmpty { vm.extras[item.id]?.sinopsis.orEmpty() }
             if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFECE8FF), maxLines = 3, lineHeight = 25.sp)

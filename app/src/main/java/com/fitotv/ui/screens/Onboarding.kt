@@ -300,7 +300,7 @@ private data class Step(val title: String, val text: String)
 private val stepsCuenta = listOf(
     Step("Tus canales ya están aquí", "Fito ya te dejó tus listas. Si tienes dos, cambias entre ellas con los botones de arriba en Inicio."),
     Step("Un perfil para cada quien", "Cada quien con su avatar, sus favoritos y lo que va viendo. Los peques pueden tener un perfil solo con canales infantiles."),
-    Step("Películas y series", "Lo que Fito sube sale en Películas y Series, con «Recién agregado» en lo nuevo. Lo que quieras ver después, guárdalo en «Mi lista»."),
+    Step("Películas y series", "Lo que Fito sube sale en Películas y Series, con «Estreno», «Nuevo episodio» y más en lo nuevo. Lo que quieras ver después, guárdalo en «Mi lista»."),
     Step("Cambia de canal como siempre", "Muévete por grupos con el control, ve qué pasan ahora y qué sigue, y con ◀ regresa a los canales que viste antes."),
 )
 
@@ -438,11 +438,11 @@ private fun TutorialListasCuenta(vm: AppViewModel) {
     }
 }
 
-/** Tres portadas como en Películas: una con «Recién agregado», otra con «Nuevo episodio» y una con su sello HD. */
+/** Tres portadas como en Películas: una con «Estreno», otra con «Nuevo episodio» y una con su sello HD. */
 @Composable
 private fun TutorialPelis() {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-        listOf(Triple("Faro del Norte", "Recién agregado", "4K"), Triple("Barrio Norte", "Nuevo episodio", null), Triple("Ruta 57", null, "HD")).forEachIndexed { i, (n, cinta, q) ->
+        listOf(Triple("Faro del Norte", "Estreno", "4K"), Triple("Barrio Norte", "Nuevo episodio", null), Triple("Ruta 57", null, "HD")).forEachIndexed { i, (n, cinta, q) ->
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
                     Modifier
@@ -455,11 +455,7 @@ private fun TutorialPelis() {
                         Modifier.align(Alignment.TopEnd).padding(8.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC70B0A24)).padding(horizontal = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
-                    if (cinta != null) Box(
-                        Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp))
-                            .background(if (cinta == "Nuevo episodio") Fc.Azul else Fc.Menta),
-                        contentAlignment = Alignment.Center,
-                    ) { T(cinta, size = 12.5.sp, weight = FontWeight.ExtraBold, color = if (cinta == "Nuevo episodio") Fc.Text else Fc.Noche) }
+                    if (cinta != null) com.fitotv.ui.screens.EtiquetaBlanca(cinta, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
                 }
                 T(n, size = 15.sp, weight = FontWeight.SemiBold)
             }
