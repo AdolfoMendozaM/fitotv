@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -47,8 +46,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -203,15 +200,30 @@ fun Switch(on: Boolean) {
     }
 }
 
+/**
+ * Cargando: los tres plays del logo se encienden uno tras otro, como una ola de luz («Relevo»).
+ * [color] ya no se usa (van los colores del logo); se deja para no cambiar a quien lo llama.
+ */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun Spinner(size: Dp = 18.dp, color: Color = Fc.Menta) {
-    val t = rememberInfiniteTransition(label = "girando")
-    val angle by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "angulo")
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width * 0.16f
-        drawArc(color, startAngle = angle, sweepAngle = 270f, useCenter = false, style = Stroke(width = w, cap = StrokeCap.Round))
+    val t = rememberInfiniteTransition(label = "relevo")
+    val fase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "fase")
+    val plays = List(3) { i ->
+        // Cada play se enciende 0.22 s después del anterior: sube en el primer 28 % de su vuelta y baja al 56 %.
+        val p = ((fase - i * 0.17f) % 1f + 1f) % 1f
+        val v = when {
+            p < 0.28f -> suave(p / 0.28f)
+            p < 0.56f -> 1f - suave((p - 0.28f) / 0.28f)
+            else -> 0f
+        }
+        PlayLogo(escala = 0.9f + 0.17f * v, alfa = 0.32f + 0.68f * v)
     }
+    LogoMarca(size, plays = plays)
 }
+
+/** Entrada y salida suaves (0 → 1). */
+private fun suave(x: Float): Float = x * x * (3f - 2f * x)
 
 /** Botones tipo pestaña (Enlace / Usuario y contraseña…). Se cambian con OK, no con solo pasar encima. */
 @Composable

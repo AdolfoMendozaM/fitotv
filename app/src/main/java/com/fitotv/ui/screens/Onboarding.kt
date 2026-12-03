@@ -575,6 +575,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                             else {
                                 vm.startSession(p.id)
                                 vm.entradaInicio = true
+                                vm.avatarVuela = true
                                 vm.replaceAll(Screen.Home)
                             }
                         },
