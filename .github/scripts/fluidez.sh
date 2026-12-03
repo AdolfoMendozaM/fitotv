@@ -68,11 +68,11 @@ sleep 3
 
 hilo_ini() { # junta los tiempos por cuadro mientras corre una prueba (dumpsys solo guarda los últimos 120)
   rm -f /tmp/fs.txt
-  ( while true; do adb shell dumpsys gfxinfo "$PKG" framestats >> /tmp/fs.txt 2>/dev/null; sleep 1; done ) &
+  ( while true; do timeout 8 adb shell dumpsys gfxinfo "$PKG" framestats >> /tmp/fs.txt 2>/dev/null; sleep 1; done ) &
   HILO=$!
 }
 hilo_fin() { # tiempo del hilo principal (armar y medir la pantalla), sin contar el dibujo
-  kill $HILO 2>/dev/null; wait $HILO 2>/dev/null
+  pkill -P $HILO 2>/dev/null; kill $HILO 2>/dev/null; wait $HILO 2>/dev/null
   python3 - "$1" <<'PY' | tee -a "$M"
 import sys
 filas = {}
@@ -87,13 +87,13 @@ for l in open("/tmp/fs.txt", errors="ignore"):
         d = dict(zip(cab, v))
         try:
             if int(d["Flags"]) != 0: continue
-            ini = int(d["IntendedVsync"]); fin = int(d["SyncQueued"])
-            filas[ini] = (fin - ini) / 1e6
+            ini = int(d["HandleInputStart"]); fin = int(d["SyncQueued"])
+            filas[int(d["IntendedVsync"])] = (fin - ini) / 1e6
         except Exception:
             pass
 t = sorted(filas.values())
 def p(q): return t[min(len(t) - 1, int(q * len(t)))] if t else 0
-print(f"  hilo principal ({sys.argv[1]}): {len(t)} cuadros · mediana {p(.5):.1f} ms · 90% {p(.9):.1f} ms · 99% {p(.99):.1f} ms · más de 50 ms: {sum(1 for x in t if x > 50)} · más de 100 ms: {sum(1 for x in t if x > 100)}")
+print(f"  trabajo del hilo principal por cuadro ({sys.argv[1]}): {len(t)} cuadros · mediana {p(.5):.1f} ms · 90% {p(.9):.1f} ms · 99% {p(.99):.1f} ms · más de 50 ms: {sum(1 for x in t if x > 50)} · más de 100 ms: {sum(1 for x in t if x > 100)}")
 PY
 }
 cuadros() { # resumen de cuadros desde el último reinicio
@@ -156,6 +156,11 @@ adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
 hilo_ini
 for v in 1 2; do rail 4; sleep 2; rail 5; sleep 2; rail 2; sleep 2; rail 1; sleep 2; done
 echo "Cambiar de sección (dos vueltas por el menú):" | tee -a "$M"; hilo_fin secciones; cuadros
+echo "--- ¿Se trabó o se cerró al cambiar de sección? ---" | tee -a "$M"
+alive && echo "la app sigue abierta" | tee -a "$M" || echo "LA APP NO ESTÁ ABIERTA" | tee -a "$M"
+adb logcat -d -b crash 2>/dev/null | head -60 | tee -a "$M"
+adb logcat -d | grep -E "ANR in|FATAL EXCEPTION|Input dispatching timed out" -A 12 | head -60 | tee -a "$M"
+shot F10-secciones
 alive && echo "la app sigue abierta" | tee -a "$M"
 adb logcat -d > "$OUT/logcat-fluidez.txt"
 grep -E "FATAL EXCEPTION" -A 20 "$OUT/logcat-fluidez.txt" | head -40 | tee -a "$M"
