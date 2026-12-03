@@ -41,3 +41,35 @@ for i, f in enumerate(filas, 1):
         c1, b1 = pedir(f"{base}/player_api.php?username=fitotvnoexiste&password=fitotvnoexiste", ua)
         c2, _ = pedir(f"{base}/live/fitotvnoexiste/fitotvnoexiste/1.ts", ua)
         print(f"  {nombre:24} · api: {c1} {resumen(b1) if c1 == 200 else ''} · canal: {c2}")
+
+# ----- Lo que dice la base (sin direcciones, usuarios ni contraseñas) -----
+import datetime
+def filas_de(path):
+    try:
+        d = json.load(open(path))
+        return d[0]["results"] if isinstance(d, list) else d.get("results", [])
+    except Exception as e:
+        print("no se pudo leer", path, type(e).__name__); return []
+def cuando(ms):
+    if not ms: return "-"
+    return datetime.datetime.fromtimestamp(int(ms) / 1000, datetime.timezone(datetime.timedelta(hours=-6))).strftime("%d/%m %H:%M")
+if len(sys.argv) > 5:
+    fs, cs, rs, us = (filas_de(p) for p in sys.argv[2:6])
+    num = {}
+    hosts = {}
+    from urllib.parse import urlsplit
+    for i, f in enumerate(fs, 1):
+        num[f["id"]] = i
+        u = urlsplit(f.get("servidor") or "")
+        h = u.hostname or ""
+        print(f"::add-mask::{h}")
+        hosts.setdefault(h, i)
+        tipo = "IP" if h.replace(".", "").isdigit() else "nombre"
+        print(f"Fuente {i} (base): activa={f['activa']} estado={f['estado']} revisada={cuando(f['revisada'])} autorizacion={f['autorizacion'] or 'falta'} max={f['max_conexiones']} creada={cuando(f['creada'])} · {u.scheme} · servidor con {tipo} · puerto {'propio' if u.port else 'normal'} · mismo servidor que fuente {hosts[h]}")
+    usadas = {}
+    for x in us: usadas[x["cuenta_externa_id"]] = usadas.get(x["cuenta_externa_id"], 0) + 1
+    for j, c in enumerate(cs, 1):
+        print(f"Cuenta {j}: de la fuente {num.get(c['fuente_id'], '?')} · usuarios FitoTV con ella: {usadas.get(c['id'], 0)} · estado={c['estado']} · revisada={cuando(c['revisada'])} · cambiada={cuando(c['cambiada'])} · creada={cuando(c['creada'])} · vence={cuando(c['vence'])} · max={c['max_conexiones']}")
+    ids = {c["id"]: j for j, c in enumerate(cs, 1)}
+    for r in rs:
+        print(f"Reproducción: cuenta {ids.get(r['cuenta_externa_id'], '?')} · {r['contenido'][:40]} · inicio {cuando(r['inicio'])} · último latido {cuando(r['latido'])}")

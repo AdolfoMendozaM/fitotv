@@ -25,4 +25,8 @@ jobs:
           id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
           npx wrangler d1 execute fitotv --remote --json --command "SELECT servidor FROM fuentes WHERE activa = 1" > /tmp/f.json 2>/dev/null
-          python3 -I ../.github/scripts/revisar_fuente.py /tmp/f.json
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT id, servidor, estado, revisada, activa, autorizacion, max_conexiones, creada FROM fuentes" > /tmp/fs.json 2>/dev/null
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT id, fuente_id, estado, revisada, cambiada, creada, vence, max_conexiones FROM cuentas_externas" > /tmp/cs.json 2>/dev/null
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT cuenta_externa_id, contenido, inicio, latido FROM reproducciones ORDER BY inicio DESC LIMIT 12" > /tmp/rs.json 2>/dev/null
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT cuenta_externa_id FROM usuarios WHERE cuenta_externa_id IS NOT NULL" > /tmp/us.json 2>/dev/null
+          python3 -I ../.github/scripts/revisar_fuente.py /tmp/f.json /tmp/fs.json /tmp/cs.json /tmp/rs.json /tmp/us.json
