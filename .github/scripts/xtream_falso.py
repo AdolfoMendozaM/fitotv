@@ -172,7 +172,7 @@ class H(BaseHTTPRequestHandler):
                                   '"plot":"Un chef pierde la receta de su vida en plena Guelaguetza y tiene una noche para recuperarla.",'
                                   '"releasedate":"2026-02-14","duration":"00:06:00","duration_secs":360,"genre":"Comedia, Drama","rating":"7.4",'
                                   '"youtube_trailer":"%s"},'
-                                  '"movie_data":{"stream_id":%d}}' % (base, n, base, n, "dQw4w9WgXcQ" if vid % 2 == 0 else "", vid)).encode())
+                                  '"movie_data":{"stream_id":%d}}' % (base, n, base, n, "dQw4w9WgXcQ" if vid % 2 == 0 and not os.environ.get("FALSO_SIN_TRAILER") else "", vid)).encode())
             elif a == "get_series_info":
                 sid = int(q.get("series_id", "1"))
                 self.start()

@@ -6,7 +6,7 @@ PKG=com.fitotv.app.dev
 APK=app/build/outputs/apk/github/debug/app-github-debug.apk
 # Fotos horizontales y portadas de prueba (para ver Novedades con su imagen)
 # Van junto a los videos de prueba (misma carpeta que usa el servidor falso).
-export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1 FALSO_LOGOS=1; mkdir -p "$FALSO_MEDIA"
+export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1 FALSO_LOGOS=1 FALSO_SIN_TRAILER=1; mkdir -p "$FALSO_MEDIA"
 # Logos de prueba: negro sin fondo, de color con fondo blanco y blanco sin fondo (para ver los logos en blanco).
 python3 - "$FALSO_MEDIA" <<'PY'
 import struct, zlib, sys, os
