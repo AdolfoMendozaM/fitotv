@@ -1304,16 +1304,17 @@ object TrailerHost {
             playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,origin:'$ORIGIN'},
             events:{
               onReady:function(){R=true;Fito.ready();},
-              onStateChange:function(e){if(e.data==1&&!N){N=true;Fito.playing();}if(e.data==0)Fito.ended();},
+              onStateChange:function(e){if(e.data==0)Fito.ended();},
               onError:function(e){Fito.failed(String(e.data));}
             }});
         }
-        var N=false;
-        // Por si YouTube no avisa que ya empezó: se revisa que el tiempo avance.
-        setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>0.3){N=true;Fito.playing();}},400);
+        var N=false,S=3;
+        // Ya empezó el tráiler cuando su tiempo pasa de donde se pidió (S). Mientras, va sin sonido: si YouTube
+        // pone antes un anuncio, no se oye ni se ve, y si no arranca a tiempo la portada se queda con su foto.
+        setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>S+0.3){N=true;P.unMute();P.setVolume(100);Fito.playing();}},400);
         function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
-        function load(id){if(!R)return;N=false;P.unMute();P.setVolume(100);P.loadVideoById({videoId:id,startSeconds:3});}
-        function stopV(){N=true;if(R){P.stopVideo();}}
+        function load(id){if(!R)return;N=false;P.mute();P.loadVideoById({videoId:id,startSeconds:S});}
+        function stopV(){N=true;if(R){P.mute();P.stopVideo();}}
         </script></body></html>
     """.trimIndent()
 
@@ -1419,7 +1420,7 @@ object TrailerHost {
  * puede ver fuera de YouTube o no arranca en 8 segundos (entonces se usa un fragmento de la película).
  */
 @Composable
-fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int = 16, onShown: (Boolean) -> Unit, onFail: () -> Unit) {
+fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int = 16, onShown: (Boolean) -> Unit, onFail: (String) -> Unit) {
     var isPlaying by remember { androidx.compose.runtime.mutableStateOf(false) }
     var isFailed by remember { androidx.compose.runtime.mutableStateOf(false) }
     val listener = remember {
@@ -1436,7 +1437,7 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
                 if (!isFailed) {
                     isFailed = true
                     onShown(false)
-                    onFail()
+                    onFail(code)
                 }
             }
         }
