@@ -160,6 +160,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     // Novedades: lo más nuevo, solo con imagen horizontal (se piden los detalles para saberlo).
     val candidatas = remember(vm.lib) { vm.candidatasNovedades() }
     LaunchedEffect(candidatas) { candidatas.forEach { vm.wantDetails(it) } }
+    // Las que no traen foto horizontal (o la traen vertical): se le pide al portal la de TMDB.
+    LaunchedEffect(candidatas, vm.vodDetails.size, vm.imagenesMalas.size) {
+        kotlinx.coroutines.delay(600)
+        vm.pedirFondos(candidatas)
+    }
     // Eventos de la guía: máximo 2 en Novedades; todos en «En vivo y más tarde».
     LaunchedEffect(vm.epg, vm.lib, now / 600_000L) { vm.revisarEventos() }
     val eventosNov = vm.eventosParaNovedades(now)

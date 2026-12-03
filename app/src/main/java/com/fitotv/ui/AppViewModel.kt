@@ -783,7 +783,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Títulos cuya imagen «horizontal» resultó vertical: no entran a Novedades. */
-    val novedadesVerticales = androidx.compose.runtime.mutableStateListOf<String>()
+    /** Fotos que no sirven para Novedades (salieron verticales o no cargan): se usa otra o el título no entra. */
+    val imagenesMalas = androidx.compose.runtime.mutableStateListOf<String>()
+    /** Fotos horizontales de TMDB (por el portal) para los títulos cuyo proveedor no trae la suya. */
+    val fondosTmdb = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    private val fondosPedidos = HashSet<String>()
+
+    /** La foto horizontal de un título: la del proveedor y, si no sirve, la de TMDB. */
+    fun fondoDe(c: Channel): String? =
+        listOfNotNull(vodDetails[c.id]?.backdrop, fondosTmdb[c.id]).firstOrNull { it.isNotBlank() && it !in imagenesMalas }
+
+    /** Pide al portal la foto de TMDB de las candidatas que ya se revisaron y no tienen una que sirva. */
+    fun pedirFondos(candidatas: List<Channel>) {
+        if (!com.fitotv.BuildConfig.LANZAMIENTO || account.cached == null) return
+        val faltan = candidatas.filter { c -> vodDetails.containsKey(c.id) && fondoDe(c) == null && c.id !in fondosPedidos }.take(24)
+        fondosPedidos.addAll(faltan.map { it.id })
+        if (faltan.isEmpty()) return
+        viewModelScope.launch {
+            val r = runCatching {
+                withContext(Dispatchers.IO) {
+                    account.fondos(faltan.map { c ->
+                        Triple(c.id, c.name, if (c.kind == ContentKind.SERIES) "serie" else "peli") to vodDetails[c.id]?.year.orEmpty()
+                    })
+                }
+            }.getOrNull() ?: return@launch
+            fondosTmdb.putAll(r)
+        }
+    }
 
     /** Recién elegiste perfil: Inicio entra en cascada. */
     var entradaInicio by mutableStateOf(false)
@@ -807,7 +833,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Las 8 de Novedades: solo las que ya tienen su imagen horizontal. */
     fun novedades(candidatas: List<Channel>): List<Channel> =
-        candidatas.filter { c -> c.id !in novedadesVerticales && vodDetails[c.id]?.backdrop?.isNotBlank() == true }.take(8)
+        candidatas.filter { c -> fondoDe(c) != null }.take(8)
 
     /** Lo que dice el proveedor de cada película o serie (se pide al pasarle encima). */
     val vodDetails = androidx.compose.runtime.mutableStateMapOf<String, com.fitotv.data.VodDetails>()

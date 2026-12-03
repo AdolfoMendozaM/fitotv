@@ -735,6 +735,13 @@ fun SettingsScreen(vm: AppViewModel) {
                     "FitoTV es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
                     size = 16.sp, color = Fc.Muted, maxLines = 3, lineHeight = 23.sp, modifier = Modifier.width(820.dp),
                 )
+                if (vm.lanzamiento) {
+                    // Atribución que pide TMDB por usar sus fotos en Novedades.
+                    T(
+                        "Algunas fotos de Novedades vienen de TMDB (themoviedb.org). Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.",
+                        size = 14.sp, color = Fc.Muted, maxLines = 3, lineHeight = 20.sp, modifier = Modifier.width(820.dp),
+                    )
+                }
             }
             if (vm.lanzamiento) {
                 val usuario = vm.cuenta?.usuario?.usuario

@@ -220,6 +220,16 @@ class Account(context: Context) {
     suspend fun eventos(): List<EventoPortal> =
         json.decodeFromString(EventosPortal.serializer(), call("GET", "/api/eventos")).eventos
 
+    /** Fotos horizontales de TMDB (las busca el portal con su llave): ((id, nombre, tipo), año) → id a foto. */
+    suspend fun fondos(titulos: List<Pair<Triple<String, String, String>, String>>): Map<String, String> {
+        val cuerpo = buildJsonObject {
+            put("titulos", kotlinx.serialization.json.buildJsonArray {
+                for ((t, anio) in titulos) add(buildJsonObject { put("id", t.first); put("nombre", t.second); put("tipo", t.third); put("anio", anio) })
+            })
+        }
+        return json.decodeFromString(Fondos.serializer(), call("POST", "/api/fondos", cuerpo.toString())).fondos
+    }
+
     /** Películas y Series del portal (JSON), con la sesión de esta tele. */
     suspend fun catalogo(): String = call("GET", "/api/catalogo")
 
@@ -343,3 +353,6 @@ data class EventoPortal(
 
 @Serializable
 data class EventosPortal(val eventos: List<EventoPortal> = emptyList())
+
+@Serializable
+data class Fondos(val fondos: Map<String, String> = emptyMap())

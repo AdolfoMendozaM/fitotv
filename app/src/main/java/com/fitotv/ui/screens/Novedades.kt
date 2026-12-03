@@ -141,7 +141,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
                     .background(Fc.S2)
             ) {
                 AsyncImage(
-                    model = (siguiente as? Novedad.Titulo)?.let { vm.vodDetails[it.ch.id]?.backdrop } ?: (siguiente as? Novedad.DeEvento)?.e?.let { it.imagenNovedades.ifBlank { it.imagenFila } },
+                    model = (siguiente as? Novedad.Titulo)?.let { vm.fondoDe(it.ch) } ?: (siguiente as? Novedad.DeEvento)?.e?.let { it.imagenNovedades.ifBlank { it.imagenFila } },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().background(Fc.S2),
@@ -169,19 +169,21 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
 @Composable
 private fun Diapositiva(vm: AppViewModel, ch: Channel) {
     val det = vm.vodDetails[ch.id]
+    // La del proveedor; si no trae (o salió vertical o no carga), la de TMDB.
+    val fondo = vm.fondoDe(ch)
     Box(Modifier.fillMaxSize()) {
         AsyncImage(
-            model = det?.backdrop,
+            model = fondo,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
             onSuccess = { r ->
-                // Si la «horizontal» resultó vertical, no va en Novedades.
+                // Si la «horizontal» resultó vertical, esa foto no sirve para Novedades.
                 val d = r.result.drawable
-                if (d.intrinsicHeight > d.intrinsicWidth) vm.novedadesVerticales.add(ch.id)
+                if (d.intrinsicHeight > d.intrinsicWidth && fondo != null) vm.imagenesMalas.add(fondo)
             },
             // Si la imagen no carga, tampoco: Novedades solo lleva títulos con su foto horizontal.
-            onError = { vm.novedadesVerticales.add(ch.id) },
+            onError = { if (fondo != null) vm.imagenesMalas.add(fondo) },
         )
         Box(
             Modifier
