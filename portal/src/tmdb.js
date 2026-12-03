@@ -176,5 +176,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     if (g.fondo) out.fondos[x.id] = g.fondo;
     if (g.sinopsis || g.rt || g.imdb_nota || g.trailer) out.datos[x.id] = { sinopsis: g.sinopsis || "", rt: g.rt || "", imdb: g.imdb_nota || "", trailer: g.trailer || "", trailer_es: !!g.trailer_es };
   }
+  // Solo conteos, para el diagnóstico en vivo: pedidos, buscados ahora, con datos, con foto.
+  console.log(`fondos pedidos=${pedidos.length} buscados=${busquedas} datos=${Object.keys(out.datos).length} fotos=${Object.keys(out.fondos).length}`);
   return out;
 }

@@ -1,0 +1,65 @@
+name: Revisar el portal en vivo (solo lectura)
+
+# Diagnóstico: escucha el portal unos minutos y muestra cómo terminan las peticiones de las teles
+# (ruta y código). De /api/fondos muestra cuántos títulos pidió la tele, cuántos regresaron con datos y
+# los errores. Nunca muestra encabezados, sesiones, direcciones de listas ni llaves.
+on:
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: Cuántos minutos escuchar
+        default: "5"
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Escuchar
+        working-directory: portal
+        env:
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          npm install --no-audit --no-fund --loglevel=error >/dev/null
+          m=$(echo "$MINUTOS" | tr -cd 0-9); m=${m:-5}; [ "$m" -gt 15 ] && m=15
+          timeout $((m * 60)) npx wrangler tail fitotv-portal --format json > /tmp/tail.json 2>/dev/null || true
+          node - <<'JS'
+          const fs = require("fs");
+          const txt = fs.readFileSync("/tmp/tail.json", "utf8");
+          // wrangler escribe un objeto JSON por evento (a veces en varias líneas).
+          const ev = []; let prof = 0, ini = -1, enTexto = false, esc = false;
+          for (let i = 0; i < txt.length; i++) {
+            const c = txt[i];
+            if (enTexto) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') enTexto = false; continue; }
+            if (c === '"') enTexto = true;
+            else if (c === "{") { if (prof++ === 0) ini = i; }
+            else if (c === "}") { if (--prof === 0) { try { ev.push(JSON.parse(txt.slice(ini, i + 1))); } catch {} } }
+          }
+          const limpio = (s) => String(s ?? "").replace(/https?:\/\/\S+/g, "[dirección]").replace(/apikey=\S+/gi, "apikey=[oculta]").slice(0, 200);
+          const cuenta = new Map();
+          console.log(`== Eventos escuchados: ${ev.length}`);
+          console.log("== /api/fondos (hora | código | resultado | CPU ms | mensajes: pedidos, buscados, con datos, con foto)");
+          for (const e of ev) {
+            const rq = e.event?.request; if (!rq?.url) continue;
+            let ruta = ""; try { ruta = new URL(rq.url).pathname; } catch {}
+            if (ruta.startsWith("/img/")) ruta = "/img/…";
+            if (ruta.startsWith("/api/catalogo/serie/")) ruta = "/api/catalogo/serie/…";
+            const st = e.event?.response?.status ?? "-";
+            const k = `${rq.method} ${ruta} → ${st} ${e.outcome}`;
+            cuenta.set(k, (cuenta.get(k) || 0) + 1);
+            if (ruta !== "/api/fondos") continue;
+            const hora = new Date(e.eventTimestamp).toLocaleTimeString("es-MX", { timeZone: "America/Mexico_City" });
+            const msgs = [...(e.exceptions || []).map((x) => `excepción: ${limpio(x.name)} ${limpio(x.message)}`),
+              ...(e.logs || []).map((l) => `${l.level}: ${limpio((l.message || []).map((m) => typeof m === "string" ? m : JSON.stringify(m)).join(" "))}`)];
+            console.log(`${hora} | ${st} | ${e.outcome} | ${e.cpuTime ?? "?"} | ${msgs.join(" · ") || "-"}`);
+          }
+          console.log("== Todas las peticiones (método ruta → código resultado: cuántas)");
+          for (const [k, n] of [...cuenta].sort((a, b) => b[1] - a[1])) console.log(`${k}: ${n}`);
+          JS
