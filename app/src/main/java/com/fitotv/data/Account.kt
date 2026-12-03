@@ -224,10 +224,16 @@ class Account(context: Context) {
      * Lo que el portal busca en TMDB y OMDb con sus llaves (la foto horizontal, la sinopsis en español y
      * Rotten Tomatoes): ((id, nombre, tipo), año) → por id.
      */
-    suspend fun fondos(titulos: List<Pair<Triple<String, String, String>, String>>): Fondos {
+    /** Un título que se le pide al portal: [tipo] "peli" o "serie"; [tmdb] su número en TMDB si el proveedor lo manda. */
+    data class TituloPedido(val id: String, val nombre: String, val tipo: String, val anio: String, val tmdb: String)
+
+    suspend fun fondos(titulos: List<TituloPedido>): Fondos {
         val cuerpo = buildJsonObject {
             put("titulos", kotlinx.serialization.json.buildJsonArray {
-                for ((t, anio) in titulos) add(buildJsonObject { put("id", t.first); put("nombre", t.second); put("tipo", t.third); put("anio", anio) })
+                for (t in titulos) add(buildJsonObject {
+                    put("id", t.id); put("nombre", t.nombre); put("tipo", t.tipo); put("anio", t.anio)
+                    if (t.tmdb.isNotEmpty()) put("tmdb", t.tmdb)
+                })
             })
         }
         return json.decodeFromString(Fondos.serializer(), call("POST", "/api/fondos", cuerpo.toString()))
