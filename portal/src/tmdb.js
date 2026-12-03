@@ -34,7 +34,16 @@ async function buscar(env, tipo, t, anio) {
   if (!res.ok) return null;                       // falla de TMDB: no se guarda, se vuelve a intentar
   const j = await res.json().catch(() => ({}));
   const r = (j.results || []).find((x) => coincide(t, x));
-  return r ? { fondo: r.backdrop_path ? IMG + r.backdrop_path : "", id: r.id, sinopsis: String(r.overview || "").slice(0, 1200) } : { fondo: "", id: null, sinopsis: "" };
+  if (!r) return { fondo: "", id: null, sinopsis: "" };
+  let sinopsis = String(r.overview || "");
+  // Muchas no tienen la descripción en español de México: entonces la de España.
+  if (!sinopsis) {
+    const es = await fetch(`https://api.themoviedb.org/3/${ruta}/${r.id}?language=es-ES`, {
+      headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
+    }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+    sinopsis = String(es.overview || "");
+  }
+  return { fondo: r.backdrop_path ? IMG + r.backdrop_path : "", id: r.id, sinopsis: sinopsis.slice(0, 1200) };
 }
 
 /** Rotten Tomatoes e IMDb (OMDb, por el id de IMDb que da TMDB). null si no se pudo preguntar. */
@@ -76,7 +85,9 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
   let busquedas = 0;
   for (const c of claves) {
     const g = guardados.get(c);
-    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA);
+    // Se busca si no está, si no se encontró hace 30 días, o si se encontró antes de que se guardara la
+    // sinopsis (esos nunca se calificaron): así las de antes también reciben su descripción.
+    const buscar_ = !g || (!g.tmdb_id && g.buscado <= now - 30 * DIA) || (g.tmdb_id && !g.sinopsis && !g.calificado);
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !calificar_) continue;
     if (busquedas >= BUSQUEDAS) break;
