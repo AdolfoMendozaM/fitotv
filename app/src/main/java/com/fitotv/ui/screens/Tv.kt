@@ -75,6 +75,7 @@ import com.fitotv.ui.rememberEntryFocus
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** La hora de la tele, que se vuelve a pedir cada medio minuto (barras de avance, "quedan…"). */
 @Composable
