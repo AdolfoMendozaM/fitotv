@@ -159,6 +159,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     /** Cuándo se soltó el canal anterior al cambiar (el proveedor tarda un poco en notarlo). */
     var releasedAt by remember { mutableLongStateOf(0L) }
     var limitRetried by remember { mutableStateOf(false) }
+    var limitExtra by remember { mutableIntStateOf(0) }
     /** La fuente no dejó entrar: ya se revisó si Fito cambió los datos de acceso (una vez por video). */
     var credsRetried by remember { mutableStateOf(false) }
     /** La Fuente contestó 404: ya se revisaron sus datos, su lista y las otras teles (una vez por canal). */
@@ -402,6 +403,26 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         retryAt = System.currentTimeMillis() + 2_500L
                         return
                     }
+                    // Si el portal dice que en la cuenta sí hay lugar, es el proveedor que todavía cuenta una
+                    // conexión que ya se soltó (de esta tele o de otra que cambió de canal): un par de intentos
+                    // callados más antes de avisar.
+                    if (limitExtra < 2) {
+                        limitExtra += 1
+                        buffering = true
+                        scope.launch {
+                            val otras = vm.otrasTelesViendo()
+                            val max = com.fitotv.player.Conexiones.maximo
+                            if (current?.id != ch.id) return@launch
+                            if (max > 0 && otras.size < max) {
+                                android.util.Log.i("FitoConexiones", "el proveedor no dejó abrir (HTTP $code) pero el portal dice que hay lugar (${otras.size}/$max): otro intento en 3 s")
+                                retryAt = System.currentTimeMillis() + 3_000L
+                            } else {
+                                limitExtra = 2
+                                onPlayerError(e)
+                            }
+                        }
+                        return
+                    }
                     android.util.Log.i("FitoConexiones", "el proveedor no dejó abrir (HTTP $code): aviso de pantallas")
                     // No se está viendo: el lugar que apartó esta tele en el portal se suelta.
                     vm.terminarReproduccion()
@@ -439,7 +460,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                             }
                             val otras = vm.otrasTelesViendo()
                             if (current?.id != ch.id) return@launch
-                            if (otras.isNotEmpty()) {
+                            // Solo si las otras teles ya ocupan todas las pantallas de la cuenta (con 3, dos
+                            // viendo no es motivo de aviso).
+                            val max = com.fitotv.player.Conexiones.maximo
+                            if (max > 0 && otras.size >= max) {
                                 android.util.Log.i("FitoConexiones", "la fuente contestó 404 con ${otras.size} teles viendo: aviso de pantallas")
                                 vm.terminarReproduccion()
                                 mostrarLimite(otras)
@@ -524,6 +548,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         error = null
         limite = false
         limitRetried = false
+        limitExtra = 0
         credsRetried = false
         fuente404 = false
         retried = false

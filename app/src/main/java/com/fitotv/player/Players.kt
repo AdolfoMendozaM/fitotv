@@ -163,13 +163,12 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
                 .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES)
                 .setConstantBitrateSeekingEnabled(true),
         ).setLoadErrorHandlingPolicy(LimitPolicy { playingUrl })
-        // La vista previa arranca con medio segundo de video: es chica y lo que importa es que se vea ya.
+        // Arranca pronto (medio segundo la vista previa, un segundo en grande), pero si la señal se traba,
+        // junta 4 segundos antes de seguir: así no se queda parando y arrancando a cada rato. La vista
+        // previa guarda lo mismo que en grande, porque al pasar a pantalla completa sigue con este mismo
+        // reproductor (antes se quedaba con el colchón chiquito de la vista previa y se cortaba).
         val load = DefaultLoadControl.Builder()
-            .apply {
-                if (preview) setBufferDurationsMs(2_000, 15_000, 500, 1_000)
-                // Arranca con medio segundo de video (antes 1 s) para que el canal se vea más rápido (1.0.50).
-                else setBufferDurationsMs(12_000, 50_000, 500, 2_000)
-            }
+            .setBufferDurationsMs(12_000, 50_000, if (preview) 500 else 1_000, 4_000)
             .build()
         // Sube a mejor calidad tras 5 s estables (por defecto son 10) y usa 75 % del ancho medido.
         val adaptive = AdaptiveTrackSelection.Factory(
