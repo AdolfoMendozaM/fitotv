@@ -10,6 +10,7 @@ const POR_PEDIDO = 24;          // títulos por pedido de la tele
 const BUSQUEDAS = 6;            // títulos por pedido: hasta 5 consultas cada uno, más 12 de búsquedas de más (el plan gratis permite 50 por vez)
 const BUSQUEDA_MEJORADA = 1796311800000;   // 3 dic 2026, 9:30: los que no se encontraron antes se buscan otra vez
 const SERIES_SIN_ANIO = 1796331600000;     // 3 dic 2026, 15:00: las series sin año se buscan otra vez (la versión más reciente)
+const TRAILERS_TEMPORADAS = 1796335970102; // 3 dic 2026, 16:12: los que no tenían tráiler se revisan otra vez (temporadas, clips)
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
 /** «ES| Avatar: El camino del agua (2022) 4K» → { t: "avatar el camino del agua", anio: "2022" }. */
@@ -179,7 +180,9 @@ async function datosDe(env, ruta, r) {
  */
 const LATAM = new Set(["MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR", "US"]);
 function ordenTrailers(lista) {
-  const v = (lista || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && (x.type === "Trailer" || x.type === "Teaser"));
+  // Tráilers y avances; si no hay, un clip o la entrada de la serie (mejor eso que nada).
+  const TIPO = { Trailer: 0, Teaser: 1, "Opening Credits": 3, Clip: 3, Featurette: 4 };
+  const v = (lista || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && x.type in TIPO);
   const idioma = (x) => {
     if (x.iso_639_1 !== "es") return 8;
     const n = String(x.name || "");
@@ -187,7 +190,7 @@ function ordenTrailers(lista) {
     if (/castellano|espa[nñ]a/i.test(n) || x.iso_3166_1 === "ES") return 4;
     return 2;
   };
-  const nota = (x) => idioma(x) + (x.type === "Trailer" ? 0 : 1) + (x.official ? 0 : 0.5);
+  const nota = (x) => idioma(x) + TIPO[x.type] * (TIPO[x.type] > 1 ? 4 : 1) + (x.official ? 0 : 0.5);
   return v.sort((a, b) => nota(a) - nota(b));
 }
 function elegirTrailer(lista) {
@@ -217,7 +220,7 @@ async function detalles(env, tipo, id) {
   const ruta = tipo === "serie" ? "tv" : "movie";
   const q = new URLSearchParams({
     language: "es-MX", append_to_response: `images,videos,external_ids,${ruta === "tv" ? "content_ratings" : "release_dates"}`,
-    include_image_language: "es,en,null", include_video_language: "es,en",
+    include_image_language: "es,en,null", include_video_language: "es,en,null",
   });
   const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}?${q}`, {
     headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
@@ -233,6 +236,17 @@ async function detalles(env, tipo, id) {
   const logos = (img.logos || []).filter((x) => /\.png$/i.test(x.file_path || ""));
   const logo = mejor(logos.filter((x) => x.iso_639_1 === "es")) || mejor(logos.filter((x) => x.iso_639_1 === "en")) || mejor(logos.filter((x) => x.iso_639_1 == null));
   const ult = j.last_episode_to_air;
+  // Series sin tráiler propio: muchas lo tienen en su última temporada (o en la primera).
+  let videos = j.videos?.results || [];
+  if (ruta === "tv" && !ordenTrailers(videos).length) {
+    for (const n of [...new Set([ult?.season_number || j.number_of_seasons, 1].filter((x) => x > 0))]) {
+      const t = await fetch(`https://api.themoviedb.org/3/tv/${id}/season/${n}/videos?include_video_language=es,en,null&language=es-MX`, {
+        headers: { authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
+      }).then((x) => (x.ok ? x.json() : {})).catch(() => ({}));
+      videos = videos.concat(t.results || []);
+      if (ordenTrailers(videos).length) break;
+    }
+  }
   const imdb = String(j.external_ids?.imdb_id || j.imdb_id || "");
   // Clasificación de México y, si no tiene, la de Estados Unidos.
   const cert = (pais) => ruta === "tv"
@@ -247,8 +261,8 @@ async function detalles(env, tipo, id) {
     estreno: String((ruta === "tv" ? j.first_air_date : j.release_date) || "").slice(0, 10),
     ultimo: ult && ult.season_number != null ? `${ult.season_number}|${ult.episode_number || 0}|${String(ult.air_date || "").slice(0, 10)}` : "",
     sinopsis: String(j.overview || "").slice(0, 1200),
-    trailer: elegirTrailer(j.videos?.results),
-    trailers: listaTrailers(j.videos?.results),
+    trailer: elegirTrailer(videos),
+    trailers: listaTrailers(videos),
     imdb: /^tt\d{5,10}$/.test(imdb) ? imdb : "",
   };
 }
@@ -299,7 +313,8 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       (serie && c.endsWith(":") && g.tmdb_id && (g.buscado || 0) < SERIES_SIN_ANIO);
     // Logo, fotos sin letras y fechas: una vez; las series, una vez al día (para saber del último episodio).
     // Los recién estrenados a veces reciben su logo o su foto sin letras en TMDB días después: se revisan cada 3 días.
-    const faltaArte = g?.tmdb_id && g.detalle && (!g.logo || (!g.poster_limpio && !g.fondo)) && g.detalle <= now - 3 * DIA;
+    const faltaArte = g?.tmdb_id && g.detalle && (!g.logo || (!g.poster_limpio && !g.fondo) || !g.trailer) &&
+      (g.detalle <= now - 3 * DIA || (!g.trailer && g.detalle < TRAILERS_TEMPORADAS));
     const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.trailers == null || g.clasif == null || (serie && g.detalle <= now - DIA) || faltaArte);
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !detalle_ && !calificar_) continue;
@@ -324,13 +339,13 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     }
     const serie = tipo === "serie";
     if (r.tmdb_id && (!r.detalle || r.trailer == null || r.trailers == null || r.clasif == null || (serie && r.detalle <= now - DIA) ||
-      ((!r.logo || (!r.poster_limpio && !r.fondo)) && r.detalle <= now - 3 * DIA))) {
+      ((!r.logo || (!r.poster_limpio && !r.fondo) || !r.trailer) && (r.detalle <= now - 3 * DIA || (!r.trailer && r.detalle < TRAILERS_TEMPORADAS))))) {
       const d = await detalles(env, tipo, r.tmdb_id).catch(() => null);
       if (d) {
         Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, clasif: d.clasif, generos: d.generos, detalle: now });
         if (d.fondo) r.fondo = d.fondo;              // la foto horizontal sin letras (para el logo encima)
         if (!r.sinopsis && d.sinopsis) r.sinopsis = d.sinopsis;
-        if (r.trailer == null) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
+        if (!r.trailer) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
         r.trailers = d.trailers.join(",");      // los demás, por si uno no se deja ver fuera de YouTube
         if (d.imdb) r.imdb_id = d.imdb;
       }
