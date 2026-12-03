@@ -242,7 +242,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                         scaleY = scaleX
                     }
             ) {
-                NovedadesHero(vm, novedades, heroFr, now, onOpen = { ch -> openVod(ch, "n:" + ch.id) }, onEvento = { usarEvento(it) })
+                NovedadesHero(
+                    vm, novedades, heroFr, now, onOpen = { ch -> openVod(ch, "n:" + ch.id) }, onEvento = { usarEvento(it) },
+                    regreso = ef.back.takeIf { ef.backKey?.startsWith("n:") == true },
+                    regresoClave = ef.backKey?.takeIf { it.startsWith("n:") }?.removePrefix("n:"),
+                )
             }
         }
         if (eventosFila.isNotEmpty()) item(key = "eventos") {
@@ -269,7 +273,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 Box(Modifier.cascada(0.3f)) {
                     PosterLine("Viste hace poco", rf, gap = 16.dp) {
                         itemsIndexed(tiras, key = { _, p -> "t" + p.first.id }) { i, (ch, r) ->
-                            TiraReciente(vm, ch, r, now, ef.of("t:" + ch.id, i == 0), rowItem(rf, i)) {
+                            TiraReciente(vm, ch, r, now, ef.of("t:" + ch.id, i == 0), rowItem(rf, i), pin = i) {
                                 vm.markReturn("home", "t:" + ch.id)
                                 vm.play(ch, zap)
                             }
@@ -397,11 +401,14 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
  */
 /** Una tira de «Viste hace poco»: el logo, lo que pasa ahora en ese canal, cuándo lo viste y el avance. */
 @Composable
-private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long, fr: FocusRequester?, modifier: Modifier, onClick: () -> Unit) {
+private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long, fr: FocusRequester?, modifier: Modifier, pin: Int, onClick: () -> Unit) {
     LaunchedEffect(ch.id) { vm.wantEpg(ch) }
     val (cur, _) = vm.epgFor(ch)
+    // La fila se recorre con el foco (la tira elegida queda al inicio, como las portadas).
+    val rowPin = LocalRowPin.current
     FocusBox(
         onClick = onClick,
+        onFocusChange = { if (it) rowPin?.focus(pin) },
         focusRequester = fr,
         modifier = modifier.width(340.dp).height(84.dp),
         shape = RoundedCornerShape(16.dp),

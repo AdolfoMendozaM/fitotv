@@ -1,5 +1,6 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -88,10 +89,20 @@ fun cuandoEvento(e: com.fitotv.data.Evento, ahora: Long): String {
  * con ◀ ▶ se recorre (◀ en la primera regresa al menú) y con OK se abre.
  */
 @Composable
-fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, ahora: Long, onOpen: (Channel) -> Unit, onEvento: (com.fitotv.data.Evento) -> Unit) {
+fun NovedadesHero(
+    vm: AppViewModel,
+    items: List<Novedad>,
+    fr: FocusRequester?,
+    ahora: Long,
+    onOpen: (Channel) -> Unit,
+    onEvento: (com.fitotv.data.Evento) -> Unit,
+    /** Al regresar de una película o serie que abriste desde aquí: el foco vuelve a Novedades, en esa misma. */
+    regreso: FocusRequester? = null,
+    regresoClave: String? = null,
+) {
     val menu = com.fitotv.ui.components.LocalMenu.current
     if (items.isEmpty()) return
-    var idx by remember { mutableIntStateOf(0) }
+    var idx by remember { mutableIntStateOf(items.indexOfFirst { it.clave == regresoClave }.coerceAtLeast(0)) }
     var toque by remember { mutableIntStateOf(0) }
     val motion = LocalMotion.current
     val sounds = LocalSounds.current
@@ -113,6 +124,7 @@ fun NovedadesHero(vm: AppViewModel, items: List<Novedad>, fr: FocusRequester?, a
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .then(if (regreso != null) Modifier.focusRequester(regreso) else Modifier)
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key) {
