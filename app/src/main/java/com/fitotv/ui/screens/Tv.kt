@@ -134,6 +134,11 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     var hero by remember(list.id, group) { mutableStateOf<Channel?>(null) }
     /** El canal cuya vista previa encendiste con OK (Fuente Autorizada). */
     var previaDe by remember(list.id, group) { mutableStateOf<String?>(null) }
+    // Mientras la vista previa está encendida ocupa una pantalla de la cuenta; al apagarla (o salir) se suelta.
+    androidx.compose.runtime.DisposableEffect(previaDe) {
+        val habia = previaDe
+        onDispose { if (habia != null) vm.terminarReproduccion() }
+    }
     val shown = hero ?: channels.firstOrNull()
     var panel by remember { mutableStateOf(false) }
     var grupoAlAbrir by remember { mutableStateOf<String?>(null) }
@@ -182,7 +187,7 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
                     // el segundo lo abre en grande con esa misma conexión.
                     if (com.fitotv.player.Conexiones.limitada(ch.url) && previaDe != ch.id) {
                         hero = ch
-                        previaDe = ch.id
+                        cierre.launch { if (vm.ocuparParaPrevia(ch)) previaDe = ch.id }
                     } else play(ch)
                 },
             )

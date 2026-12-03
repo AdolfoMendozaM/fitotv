@@ -157,7 +157,7 @@ class H(BaseHTTPRequestHandler):
                 self.start(); self.wfile.write(cats(SER_CATS).encode())
             elif a == "get_live_streams":
                 self.start()
-                self.chunks(self.live_items())
+                self.chunks(self.live_items(base))
             elif a == "get_vod_streams":
                 self.start()
                 self.chunks(self.vod_items(base))
@@ -235,7 +235,7 @@ class H(BaseHTTPRequestHandler):
                 return
             data = open(f, "rb").read()
             self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Type", "image/png" if f.endswith(".png") else "image/jpeg")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -428,7 +428,7 @@ class H(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
-    def live_items(self):
+    def live_items(self, base=""):
         if REAL:
             yield "["
             i = 0
@@ -444,7 +444,8 @@ class H(BaseHTTPRequestHandler):
         for i in range(1, LIVE + 1):
             cat = (i % len(LIVE_CATS)) + 1
             sep = "," if i > 1 else ""
-            yield (f'{sep}{{"num":{i},"name":"Canal {i} HD","stream_type":"live","stream_id":{i},"stream_icon":"",'
+            logo = f"{base}/img/logo{i % 3}.png" if os.environ.get("FALSO_LOGOS") and i % 4 else ""
+            yield (f'{sep}{{"num":{i},"name":"Canal {i} HD","stream_type":"live","stream_id":{i},"stream_icon":"{logo}",'
                    f'"epg_channel_id":"canal{i}","added":"1700000000","category_id":"{cat}","tv_archive":0}}')
         yield "]"
 

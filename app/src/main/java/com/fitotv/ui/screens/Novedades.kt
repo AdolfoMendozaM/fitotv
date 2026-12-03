@@ -59,10 +59,10 @@ import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
 
 /**
- * Alto de Novedades: 2.6 a 1 sobre los 1056 de ancho (prueba de la opción 3 del lienzo: más foto y
- * recorte pegado arriba, donde suelen estar las caras). La de 3.5 a 1 medía 300.
+ * Alto de Novedades: 3.5 a 1 sobre los 1056 de ancho. Las fotos (16:9) no se recortan: van completas a
+ * la derecha y la misma foto, difuminada, llena el fondo (opción 1 del lienzo).
  */
-val ALTO_NOVEDADES = 406.dp
+val ALTO_NOVEDADES = 300.dp
 
 /** Lo que va en el carrusel: una película o serie nueva, o un evento. */
 sealed interface Novedad {
@@ -181,13 +181,33 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
     val det = vm.vodDetails[ch.id]
     // La del proveedor; si no trae (o salió vertical o no carga), la de TMDB.
     val fondo = vm.fondoDe(ch)
-    Box(Modifier.fillMaxSize()) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Box(Modifier.fillMaxSize().background(Fc.S2)) {
+        // El fondo: la misma foto en chiquito y estirada (se ve difuminada en cualquier tele) y oscurecida.
+        if (fondo != null) {
+            AsyncImage(
+                model = remember(fondo) { coil.request.ImageRequest.Builder(context).data(fondo).size(48, 27).build() },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Color(0x8C0B0A24)))
+        }
+        // La foto completa (sin recortar) a la derecha, desvanecida hacia el texto.
         AsyncImage(
             model = fondo,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .aspectRatio(16f / 9f)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.3f to Color.Black), blendMode = BlendMode.DstIn)
+                },
             onSuccess = { r ->
                 // Si la «horizontal» resultó vertical, esa foto no sirve para Novedades.
                 val d = r.result.drawable

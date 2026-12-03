@@ -1043,6 +1043,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Los episodios de la temporada de [ep] (para que un episodio abierto desde «Sigue viendo», la búsqueda
+     * o Inicio tenga los mismos controles que desde la serie: Episodios y Siguiente episodio).
+     */
+    suspend fun episodiosDe(ep: Channel): List<Channel>? {
+        if (ep.kind != ContentKind.SERIES || ep.isShow || ep.seriesId.isEmpty()) return null
+        val show = lib.shows.items.firstOrNull { it.isShow && it.seriesId == ep.seriesId } ?: return null
+        val info = seriesInfo(show).getOrNull() ?: return null
+        return info.seasons.firstOrNull { s -> s.episodes.any { it.id == ep.id } }?.episodes
+    }
+
     // ----- Cuenta (versión de lanzamiento) -----
 
     val lanzamiento: Boolean = com.fitotv.BuildConfig.LANZAMIENTO
@@ -1873,6 +1884,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 com.fitotv.data.Reproduccion.Si
             }
         }
+    }
+
+    /**
+     * La vista previa con OK (Fuente) también ocupa una pantalla de la cuenta: se aparta en el portal antes
+     * de conectarla. Si la cuenta ya está llena, se avisa y no se enciende.
+     */
+    suspend fun ocuparParaPrevia(ch: Channel): Boolean {
+        val r = pedirReproduccion(ch)
+        if (r is com.fitotv.data.Reproduccion.Lleno) {
+            toast = Toast(
+                "Tu cuenta ya está ocupada",
+                r.viendo.firstOrNull()?.nombre?.takeIf { it.isNotBlank() }?.let { "Se está viendo en $it." } ?: r.mensaje,
+                warn = true,
+            )
+            return false
+        }
+        latidos(ch)
+        return true
     }
 
     /** Mientras se ve algo de la fuente: un latido cada 30 s (si la tele se apaga de golpe, el lugar se libera en 90 s). */

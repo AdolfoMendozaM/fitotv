@@ -5,6 +5,12 @@ import android.graphics.Color
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -925,26 +931,23 @@ fun LivePreview(
     LivePlaying(channel, modifier, muted, quietLoading, small, startDelayMs)
 }
 
-/** La vista previa sin conectar: la última imagen que viste del canal o, si no hay, su logo. */
+/** La vista previa sin conectar: el logo del canal y cómo verlo (no la última imagen, que confunde). */
 @Composable
 private fun StillPreview(channel: Channel?, modifier: Modifier, quietLoading: Boolean, pista: String = "Presiona OK para verlo") {
-    val context = LocalContext.current
     Box(modifier.background(Fc.S3), contentAlignment = Alignment.Center) {
         if (channel == null) return@Box
-        val still = remember(channel.id) { Frames.file(context, channel.id).takeIf { it.exists() } }
-        if (still != null) {
-            coil.compose.AsyncImage(
-                model = Frames.request(context, still),
-                contentDescription = null,
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
-                if (!quietLoading) {
-                    Spacer(Modifier.height(12.dp))
-                    T(pista, size = 14.sp, color = Fc.Muted)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
+            if (!quietLoading) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Fc.Text)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) { T("OK", size = 11.sp, weight = FontWeight.Bold, color = Fc.Noche) }
+                    T(pista.removePrefix("OK ").removePrefix("Presiona OK "), size = 14.sp, color = Fc.Muted2)
                 }
             }
         }
@@ -1036,28 +1039,18 @@ private fun LivePlaying(
     Box(modifier) {
         VideoSurface(player, Modifier.fillMaxSize(), zoom = true, onView = { view = it })
         if (channel != null && state != 1) {
-            val still = remember(channel.id) { Frames.file(context, channel.id).takeIf { it.exists() } }
+            // Mientras conecta: el logo del canal (no la última imagen que viste: confunde con lo que pasa ahora).
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Fc.S3),
                 contentAlignment = Alignment.Center,
             ) {
-                if (still != null) {
-                    // Mientras conecta se ve la última imagen que viste de este canal.
-                    coil.compose.AsyncImage(
-                        model = Frames.request(context, still),
-                        contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
-                        if (!quietLoading) {
-                            Spacer(Modifier.height(12.dp))
-                            T(if (state == 2) "Sin señal por ahora" else "Conectando…", size = 14.sp, color = Fc.Muted)
-                        }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    ChannelLogo(channel.name, channel.logo, width = 128.dp, height = 76.dp, corner = 18.dp, fontSize = 22f)
+                    if (!quietLoading) {
+                        Spacer(Modifier.height(12.dp))
+                        T(if (state == 2) "Sin señal por ahora" else "Conectando…", size = 14.sp, color = Fc.Muted)
                     }
                 }
             }

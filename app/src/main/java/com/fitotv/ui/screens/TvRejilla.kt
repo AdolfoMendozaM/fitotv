@@ -226,10 +226,11 @@ private fun FilaCanal(
     }
     Row(modifier.height(ALTO_FILA)) {
         Box(
-            Modifier.width(COL_CANAL).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Fc.S1).padding(horizontal = 8.dp),
+            Modifier.width(COL_CANAL).fillMaxHeight().clip(RoundedCornerShape(12.dp)).background(Fc.S1).padding(horizontal = 12.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            T(ch.name, size = 15.sp, weight = FontWeight.Bold, maxLines = 2, lineHeight = 17.sp, align = TextAlign.Center)
+            // El logo del canal en blanco; si no trae logo, su nombre.
+            com.fitotv.ui.components.LogoBlancoCanal(ch.name, ch.logo, Modifier.fillMaxSize())
         }
         Box(Modifier.padding(start = gap).width(linea).fillMaxHeight()) {
             val subir = Modifier.focusProperties { if (arriba != null) up = arriba }

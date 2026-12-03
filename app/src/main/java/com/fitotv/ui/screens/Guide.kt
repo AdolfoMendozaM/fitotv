@@ -1,5 +1,6 @@
 package com.fitotv.ui.screens
 
+import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,6 +81,12 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
     var focusedProg by remember { mutableStateOf<Programme?>(null) }
     /** El canal cuya vista previa encendiste con OK (Fuente Autorizada). */
     var previaDe by remember { mutableStateOf<String?>(null) }
+    val previaScope = androidx.compose.runtime.rememberCoroutineScope()
+    // Mientras la vista previa está encendida ocupa una pantalla de la cuenta; al apagarla (o salir) se suelta.
+    androidx.compose.runtime.DisposableEffect(previaDe) {
+        val habia = previaDe
+        onDispose { if (habia != null) vm.terminarReproduccion() }
+    }
     val ef = rememberEntryFocus(vm, "guide")
     // ▲ ▼ caen en lo que pasa ahora en cada canal; ◀ ▶ recorren lo que viene.
     val estadoGuia = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -215,7 +222,7 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
                                 // Fuente Autorizada: el primer OK lo pone en el cuadro; el segundo, en grande.
                                 if (com.fitotv.player.Conexiones.limitada(ch.url) && previaDe != ch.id) {
                                     focusedCh = ch
-                                    previaDe = ch.id
+                                    previaScope.launch { if (vm.ocuparParaPrevia(ch)) previaDe = ch.id }
                                 } else {
                                     vm.markReturn("guide", ch.id)
                                     vm.play(ch, channels)

@@ -6,7 +6,21 @@ PKG=com.fitotv.app.dev
 APK=app/build/outputs/apk/github/debug/app-github-debug.apk
 # Fotos horizontales y portadas de prueba (para ver Novedades con su imagen)
 # Van junto a los videos de prueba (misma carpeta que usa el servidor falso).
-export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1; mkdir -p "$FALSO_MEDIA"
+export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1 FALSO_LOGOS=1; mkdir -p "$FALSO_MEDIA"
+# Logos de prueba: negro sin fondo, de color con fondo blanco y blanco sin fondo (para ver los logos en blanco).
+python3 - "$FALSO_MEDIA" <<'PY'
+import struct, zlib, sys, os
+def png(path, w, h, px):
+    raw = b"".join(b"\x00" + bytes(c for x in range(w) for c in px(x, y)) for y in range(h))
+    def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+def forma(x, y):  # un círculo y una barra, como un logo sencillo
+    return ((x - 60) ** 2 + (y - 50) ** 2 < 900) or (100 <= x <= 230 and 35 <= y <= 65)
+d = sys.argv[1]
+png(os.path.join(d, "logo0.png"), 260, 100, lambda x, y: (20, 20, 30, 255) if forma(x, y) else (0, 0, 0, 0))
+png(os.path.join(d, "logo1.png"), 260, 100, lambda x, y: (220, 40, 60, 255) if forma(x, y) else (255, 255, 255, 255))
+png(os.path.join(d, "logo2.png"), 260, 100, lambda x, y: (255, 255, 255, 255) if forma(x, y) else (0, 0, 0, 0))
+PY
 colores=("0x2ee6d6:0x2a1f70" "0xff4fa3:0x16143f" "0xffb347:0x3a0f2e" "0x7c5cff:0x0b0a24")
 for i in 0 1 2 3; do
   a=${colores[$i]%%:*}; b=${colores[$i]##*:}

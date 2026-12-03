@@ -214,9 +214,9 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
 .ev-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 14px;border-radius:10px;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:15px;white-space:nowrap;max-width:80%;overflow:hidden;text-overflow:ellipsis}
 .ev-cuando,.ev-canal{position:absolute;top:10px;height:22px;border-radius:11px;background:rgba(11,10,36,.85);color:#fff;font-size:10.5px;font-weight:800;padding:0 9px;display:flex;align-items:center;white-space:nowrap}
 .ev-cuando{left:10px}.ev-cuando.vivo{background:#FF3D5A}.ev-canal{right:10px;border-radius:7px;max-width:42%;overflow:hidden}
-.ev-escala{position:relative;width:100%;aspect-ratio:1056/406;container-type:inline-size}
+.ev-escala{position:relative;width:100%;aspect-ratio:1056/300;container-type:inline-size}
 .ev-hero{position:absolute;inset:0;border-radius:2cqw;overflow:hidden}
-.ev-hero-img{position:absolute;inset:0;background:center top/cover no-repeat}
+.ev-hero-img{position:absolute;inset:0;background:center/cover no-repeat}
 .ev-hero-169{position:absolute;right:0;top:0;height:100%;aspect-ratio:16/9;background:center/cover no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 38%);mask-image:linear-gradient(90deg,transparent 0,#000 38%)}
 .ev-hero-logo{position:absolute;right:7cqw;top:50%;transform:translateY(-50%);padding:2cqw 3cqw;border-radius:2cqw;background:#ECE8FF;color:#0B0A24;font-weight:800;font-size:3.6cqw;white-space:nowrap}
 .ev-hero-velo{position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,10,36,.94) 0%,rgba(11,10,36,.6) 38%,rgba(11,10,36,0) 62%)}
@@ -245,16 +245,16 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
 .tv-riel{position:absolute;left:0;top:0;bottom:0;width:6.25cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2cqw}
 .tv-riel i{width:1.6cqw;height:1.6cqw;border-radius:.5cqw;border:.16cqw solid #9A94D6}
 .tv-pest{position:absolute;left:50%;top:2.2cqw;transform:translateX(-50%);height:2.8cqw;border-radius:1.4cqw;background:#ECE8FF;color:#0B0A24;font-size:1.15cqw;font-weight:800;padding:0 1.4cqw;display:flex;align-items:center;white-space:nowrap}
-.tv-hero{position:absolute;left:8.75cqw;top:6.4cqw;width:82.5cqw;height:31.7cqw;border-radius:1.7cqw;overflow:hidden}
+.tv-hero{position:absolute;left:8.75cqw;top:6.4cqw;width:82.5cqw;height:23.44cqw;border-radius:1.7cqw;overflow:hidden}
 .tv-hero.ev-escala{aspect-ratio:auto;box-shadow:0 0 0 .3cqw #F5F7FF}
 .tv-peli{background:linear-gradient(100deg,#16143F 0%,#2A1F70 60%,#4C35B5 100%)}
 .tv-peli-txt{position:absolute;left:3cqw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1cqw}
 .tv-peli-txt span{align-self:flex-start;background:#ECE8FF;color:#0B0A24;font-size:1cqw;font-weight:800;padding:.3cqw .7cqw;border-radius:.6cqw}
 .tv-peli-txt b{font-family:var(--display);font-size:3.2cqw;color:#ECE8FF;opacity:.75}
-.tv-puntos{position:absolute;left:8.75cqw;width:82.5cqw;top:39.3cqw;display:flex;justify-content:center;gap:.6cqw}
+.tv-puntos{position:absolute;left:8.75cqw;width:82.5cqw;top:31cqw;display:flex;justify-content:center;gap:.6cqw}
 .tv-puntos i{width:.62cqw;height:.62cqw;border-radius:.31cqw;background:rgba(255,255,255,.3)}.tv-puntos i.on{width:1.7cqw;background:#F5F7FF}
-.tv-titulo{position:absolute;left:8.75cqw;top:41.6cqw;font-family:var(--display);font-size:1.72cqw;font-weight:800}
-.tv-fila{position:absolute;left:8.75cqw;top:44.6cqw;display:flex;gap:1.56cqw}
+.tv-titulo{position:absolute;left:8.75cqw;top:33.4cqw;font-family:var(--display);font-size:1.72cqw;font-weight:800}
+.tv-fila{position:absolute;left:8.75cqw;top:36.4cqw;display:flex;gap:1.56cqw}
 .tv-tarj{width:23.44cqw;display:flex;flex-direction:column;gap:.6cqw}
 .tv-tarj b{font-size:1.2cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tv-tarj small{font-size:1cqw;color:#AEB0E6;margin-top:-.3cqw}
@@ -1258,7 +1258,7 @@ function tarjetaEvento(e, img) {
     <b>${esc(e.titulo || "Nombre del evento")}</b><small>${esc(e.canal || "Canal")} · ${esc(e.tipo || "Evento especial")}</small></div>`;
 }
 
-/** El evento en grande en Novedades (1056 × 406), con su imagen alargada o, si no hay, la de la fila completa. */
+/** El evento en grande en Novedades (1056 × 300), con su imagen alargada o, si no hay, la de la fila completa. */
 function heroEvento(e, imgNov, imgFila) {
   let fondo;
   if (imgNov) fondo = `<div class="ev-hero-img" style="background-image:${urlCss(imgNov)}"></div>`;
@@ -1312,7 +1312,7 @@ function teleInicio(e, enFila, enNov, imgFila, imgNov, otros) {
     ? `<div class="tv-hero ev-escala">${heroEvento(e, imgNov, imgFila)}</div><span class="tv-marca" style="left:68cqw;top:7.6cqw">② Novedades</span>`
     : `<div class="tv-hero tv-peli"><div class="tv-peli-txt"><span>Recién agregada</span><b>Una película o serie nueva</b></div></div>`;
   const abajo = fila.length
-    ? `<span class="tv-titulo">En vivo y más tarde</span>${enFila ? `<span class="tv-marca" style="left:27cqw;top:40.8cqw">① Fila</span>` : ""}
+    ? `<span class="tv-titulo">En vivo y más tarde</span>${enFila ? `<span class="tv-marca" style="left:27cqw;top:32.6cqw">① Fila</span>` : ""}
        <div class="tv-fila">${fila.map((x) => tarj(x, x.mio ? imgFila : x.imagen_fila, x.mio)).join("")}</div>`
     : `<span class="tv-titulo">Viste hace poco</span><div class="tv-fila"><div class="tv-vacio"></div><div class="tv-vacio"></div><div class="tv-vacio"></div></div>`;
   return `<div class="tv-inicio"><div class="tv-riel">${"<i></i>".repeat(7)}</div><span class="tv-pest">Fuente Autorizada</span>${arriba}
@@ -1347,7 +1347,7 @@ async function vistaEvento(id) {
       <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 2</span><h2>¿Dónde sale y con qué imagen?</h2><small>Marca uno o los dos; cada lugar lleva su propia imagen</small></div>
         <div class="ev-dos">
           ${lugar("①", "en_fila", "En la fila «En vivo y más tarde»", "La agenda de eventos en Inicio: en vivo primero y luego por hora.", "campoFila", "16:9 · 1920 × 1080", "tarjeta", "Mínimo 1280 × 720. Si no subes una, la tarjeta lleva el nombre del canal.")}
-          ${lugar("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba, junto a las pelis y series nuevas. Caben 2 eventos a la vez.", "campoNov", "Alargada · 3200 × 1230", "hero", "Mínimo 1600 × 615. Lo de arriba de la foto es lo que más se ve: deja ahí lo importante. Si no subes esta, se usa la de ① completa, pegada a la derecha.")}
+          ${lugar("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba, junto a las pelis y series nuevas. Caben 2 eventos a la vez.", "campoNov", "Alargada · 3200 × 900", "hero", "Mínimo 1600 × 450. Si no subes esta, se usa la de ① completa, pegada a la derecha, sin recortarla.")}
         </div>
       </section>
       <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 3</span><h2>Así se ve en Inicio</h2><small id="resumen"></small></div>
@@ -1381,7 +1381,7 @@ async function vistaEvento(id) {
     $("#tele").innerHTML = teleInicio(e, enFila, enNov, fila.ver(), nov.ver(), otros);
     $("#resumen").textContent = enFila && enNov ? "Sale en los dos lugares" : enFila ? "Sale solo en la fila" : enNov ? "Sale solo en grande en Novedades" : "Marca al menos un lugar para que salga";
     revisarMedida(fila, $("#campoFilaMedida"), 1920, 1080, 1280, 720);
-    revisarMedida(nov, $("#campoNovMedida"), 3200, 1230, 1600, 615);
+    revisarMedida(nov, $("#campoNovMedida"), 3200, 900, 1600, 450);
   };
   f.addEventListener("input", (ev) => { if (ev.target.closest("#campoFila,#campoNov")) return; if (ev.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Nuevo evento"; pintar(); });
   f.addEventListener("change", pintar);
@@ -2070,7 +2070,7 @@ const minutos = (m) => !m ? "" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h$
 const pesoKB = (n) => n ? `${Math.max(1, Math.round(n / 1024))} KB` : "";
 /** Tamaño al que se achica cada imagen antes de subirla, y el de su cuadrito en el portal. */
 const FORMAS = { portada: { w: 400, h: 600, caja: [64, 96] }, fondo: { w: 1280, h: 720, caja: [160, 90] }, imagen: { w: 640, h: 360, caja: [160, 90] },
-  eventoFila: { w: 1920, h: 1080, caja: [160, 90] }, eventoNovedades: { w: 3200, h: 1230, caja: [196, 75] } };
+  eventoFila: { w: 1920, h: 1080, caja: [160, 90] }, eventoNovedades: { w: 3200, h: 900, caja: [196, 55] } };
 
 function posterDe(t, w = 40, h = 60) {
   const ini = esc(String(t.titulo || "?").replace(/^(el|la|los|las|the)\s+/i, "").slice(0, 2).toUpperCase());

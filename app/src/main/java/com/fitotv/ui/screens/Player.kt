@@ -84,7 +84,15 @@ import kotlinx.coroutines.launch
 fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val context = LocalContext.current
     val d by vm.data.collectAsState()
-    val zap = remember(s) { s.zap.mapNotNull { vm.channel(it) } }
+    var zap by remember(s) { mutableStateOf(s.zap.mapNotNull { vm.channel(it) }) }
+    // Un episodio que llegó solo (desde «Sigue viendo», la búsqueda o Inicio): se trae su temporada para
+    // tener Episodios y Siguiente episodio, igual que si entraras desde la serie.
+    LaunchedEffect(s) {
+        val ep = vm.channel(s.channelId) ?: return@LaunchedEffect
+        if (ep.kind == ContentKind.SERIES && zap.size <= 1) {
+            vm.episodiosDe(ep)?.takeIf { l -> l.size > 1 && l.any { it.id == ep.id } }?.let { zap = it }
+        }
+    }
     var current by remember(s) { mutableStateOf(vm.channel(s.channelId)) }
     // Si venía de la pantalla de la película (ya se veía de fondo), es el mismo reproductor: sigue donde iba.
     // Igual si venía de la vista previa de un canal (Guía, TV, Inicio): sigue sin repetir ni cortarse.
@@ -529,6 +537,18 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         opened = true
         if (useHanded && ch.id == s.channelId) {
             useHanded = false
+            // Ya venía conectado (vista previa o la película de fondo): igual se aparta su lugar en el portal.
+            if (vm.esDeLaFuente(ch)) {
+                val r = vm.pedirReproduccion(ch)
+                if (current?.id != ch.id) return@LaunchedEffect
+                if (r is com.fitotv.data.Reproduccion.Lleno) {
+                    player.stop()
+                    if (ch.kind == ContentKind.LIVE) vm.recordRecent(ch)
+                    mostrarLimite(r.viendo)
+                    return@LaunchedEffect
+                }
+                vm.latidos(ch)
+            }
             android.util.Log.i("FitoDetalle", "sigue en ${player.exo.currentPosition / 1000} s (sin empezar de nuevo)")
             buffering = player.exo.playbackState == Player.STATE_BUFFERING
             playing = player.exo.isPlaying
