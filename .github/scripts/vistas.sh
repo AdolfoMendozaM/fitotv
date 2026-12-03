@@ -81,7 +81,7 @@ sleep 3.5; shot V09-canal-controles
 key KEYCODE_DPAD_RIGHT; sleep 0.6; shot V10-canal-boton
 # La Guía desde el canal (botón Guía) y recorrerla: no se debe cerrar la app.
 adb logcat -c
-key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_CENTER; sleep 3; shot V10b-guia
+sleep 7; key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_CENTER; sleep 3; shot V10b-guia
 for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_DOWN; done
 for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
 for i in 1 2 3 4; do key KEYCODE_DPAD_UP; done
