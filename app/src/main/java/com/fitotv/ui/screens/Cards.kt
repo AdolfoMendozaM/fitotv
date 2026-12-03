@@ -140,7 +140,8 @@ fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f,
     // están las caras): la portada del proveedor ya trae el título dibujado y la etiqueta lo taparía.
     val datos = LocalArteTmdb.current(ch)
     val fondo = if (datos != null && datos.poster.isBlank() && datos.logo.isNotBlank()) LocalFondoTmdb.current(ch)?.takeIf { it.isNotBlank() } else null
-    val arte = datos?.takeIf { it.poster.isNotBlank() || fondo != null }
+    // Sin logo PNG no: algunos pósters «sin letras» de TMDB sí traen el título y quedaría encima otro en texto.
+    val arte = datos?.takeIf { it.logo.isNotBlank() && (it.poster.isNotBlank() || fondo != null) }
     val e = if (etiqueta) LocalEtiquetas.current(ch) else null
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(modifier.background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
