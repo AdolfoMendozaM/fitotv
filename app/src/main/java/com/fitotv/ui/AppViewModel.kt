@@ -350,7 +350,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * La fuente de la cuenta pesa mucho más que una lista M3U: los canales se vuelven a bajar cada 6 horas
+     * La fuente de la cuenta pesa mucho más que una lista M3U: los canales se vuelven a bajar cada hora (el proveedor a veces les cambia el número)
      * y las películas y series cada 24. Nunca mientras se ve algo (se deja para la siguiente revisión).
      */
     private fun refreshFuenteIfStale(list: Playlist) {
@@ -1982,7 +1982,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         const val LIST_STALE_MS = 2 * 3600_000L
 
         /** Fuente de la cuenta: canales cada 6 horas; películas y series cada 24. */
-        const val FUENTE_VIVO_MS = 6 * 3600_000L
+        const val FUENTE_VIVO_MS = 1 * 3600_000L
         const val FUENTE_VOD_MS = 24 * 3600_000L
 
         /** Cada cuánto le dice la tele al portal que sigue viendo algo de la fuente. */

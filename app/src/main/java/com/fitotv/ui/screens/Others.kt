@@ -711,7 +711,7 @@ fun SettingsScreen(vm: AppViewModel) {
             }
             if (list != null && com.fitotv.data.FuenteCuenta.esFuente(list)) {
                 // La fuente de la cuenta se actualiza sola menos seguido (pesa más): aquí, cuando tú quieras.
-                SettingRow("Actualizar catálogo", "Canales, películas y series de ${list.name}. Solos: canales cada 6 horas, lo demás una vez al día", onClick = { vm.refreshActive(quietWhenSame = false) }) {
+                SettingRow("Actualizar catálogo", "Canales, películas y series de ${list.name}. Solos: canales cada hora, lo demás una vez al día", onClick = { vm.refreshActive(quietWhenSame = false) }) {
                     Ico(Icons.REFRESH, 24.dp, Fc.Muted2)
                 }
             } else if (list != null) {
