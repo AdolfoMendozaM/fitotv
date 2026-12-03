@@ -66,6 +66,36 @@ for n in 1 2 3 4 5; do
 done
 sleep 3
 
+hilo_ini() { # junta los tiempos por cuadro mientras corre una prueba (dumpsys solo guarda los últimos 120)
+  rm -f /tmp/fs.txt
+  ( while true; do adb shell dumpsys gfxinfo "$PKG" framestats >> /tmp/fs.txt 2>/dev/null; sleep 1; done ) &
+  HILO=$!
+}
+hilo_fin() { # tiempo del hilo principal (armar y medir la pantalla), sin contar el dibujo
+  kill $HILO 2>/dev/null; wait $HILO 2>/dev/null
+  python3 - "$1" <<'PY' | tee -a "$M"
+import sys
+filas = {}
+cab = None
+for l in open("/tmp/fs.txt", errors="ignore"):
+    l = l.strip()
+    if l.startswith("Flags,"):
+        cab = l.split(","); continue
+    if cab and l and l[0].isdigit() and "," in l:
+        v = l.split(",")
+        if len(v) < len(cab): continue
+        d = dict(zip(cab, v))
+        try:
+            if int(d["Flags"]) != 0: continue
+            ini = int(d["IntendedVsync"]); fin = int(d["SyncQueued"])
+            filas[ini] = (fin - ini) / 1e6
+        except Exception:
+            pass
+t = sorted(filas.values())
+def p(q): return t[min(len(t) - 1, int(q * len(t)))] if t else 0
+print(f"  hilo principal ({sys.argv[1]}): {len(t)} cuadros · mediana {p(.5):.1f} ms · 90% {p(.9):.1f} ms · 99% {p(.99):.1f} ms · más de 50 ms: {sum(1 for x in t if x > 50)} · más de 100 ms: {sum(1 for x in t if x > 100)}")
+PY
+}
 cuadros() { # resumen de cuadros desde el último reinicio
   adb shell dumpsys gfxinfo "$PKG" | grep -E "Graphics info for pid|Stats since" | sed "s/^/  /" | tee -a "$M"
   adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread|Number Slow bitmap uploads|Number Slow issue draw commands" | sed "s/^/  /" | tee -a "$M"
@@ -79,27 +109,30 @@ rail() { # va al menú lateral y baja N lugares desde arriba
 
 # ---------- 2) Moverse por Inicio
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+hilo_ini
 rafaga KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1
 rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
 rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_LEFT; done); sleep 1
 rafaga KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_UP KEYCODE_DPAD_UP KEYCODE_DPAD_UP; sleep 2
-echo "Inicio:" | tee -a "$M"; cuadros; shot F02-inicio-movido
+echo "Inicio:" | tee -a "$M"; hilo_fin inicio; cuadros; shot F02-inicio-movido
 
 # ---------- 3) TV
 rail 2; sleep 5; shot F03-tv
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+hilo_ini
 rafaga $(for i in $(seq 1 25); do echo KEYCODE_DPAD_DOWN; done); sleep 1
 rafaga $(for i in $(seq 1 25); do echo KEYCODE_DPAD_UP; done); sleep 1
 rafaga KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT KEYCODE_DPAD_LEFT KEYCODE_DPAD_LEFT; sleep 2
-echo "TV:" | tee -a "$M"; cuadros; shot F04-tv-movido
+echo "TV:" | tee -a "$M"; hilo_fin tv; cuadros; shot F04-tv-movido
 
 # ---------- 4) Películas
 rail 4; sleep 5; shot F05-peliculas
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+hilo_ini
 rafaga $(for i in $(seq 1 10); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
 rafaga $(for i in $(seq 1 15); do echo KEYCODE_DPAD_DOWN; done); sleep 1
 rafaga $(for i in $(seq 1 15); do echo KEYCODE_DPAD_UP; done); sleep 2
-echo "Películas:" | tee -a "$M"; cuadros; shot F06-peliculas-movido
+echo "Películas:" | tee -a "$M"; hilo_fin peliculas; cuadros; shot F06-peliculas-movido
 
 # ---------- 5) Series
 rail 5; sleep 5; shot F07-series
@@ -111,12 +144,18 @@ echo "Series:" | tee -a "$M"; cuadros; shot F08-series-movido
 # ---------- 6) Inicio paso a paso, como se usa: una portada a la vez, abrir una ficha y regresar, menú
 rail 1; sleep 6
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+hilo_ini
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN
 for i in $(seq 1 8); do key KEYCODE_DPAD_RIGHT; done
 for v in 1 2; do key KEYCODE_DPAD_CENTER; sleep 2.5; key KEYCODE_BACK; sleep 2.5; key KEYCODE_DPAD_RIGHT; done
 for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_LEFT; done
 sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1.5
-echo "Inicio paso a paso (portadas, ficha y regreso, menú):" | tee -a "$M"; cuadros; shot F09-inicio-paso
+echo "Inicio paso a paso (portadas, ficha y regreso, menú):" | tee -a "$M"; hilo_fin paso; cuadros; shot F09-inicio-paso
+# ---------- 7) Cambiar de sección con el menú: Inicio, Películas, Series, TV, Inicio (dos vueltas)
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+hilo_ini
+for v in 1 2; do rail 4; sleep 2; rail 5; sleep 2; rail 2; sleep 2; rail 1; sleep 2; done
+echo "Cambiar de sección (dos vueltas por el menú):" | tee -a "$M"; hilo_fin secciones; cuadros
 alive && echo "la app sigue abierta" | tee -a "$M"
 adb logcat -d > "$OUT/logcat-fluidez.txt"
 grep -E "FATAL EXCEPTION" -A 20 "$OUT/logcat-fluidez.txt" | head -40 | tee -a "$M"
