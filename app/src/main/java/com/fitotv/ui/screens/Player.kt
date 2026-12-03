@@ -1,5 +1,6 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.foundation.layout.offset
 import android.view.KeyEvent as AndroidKey
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -1080,7 +1081,35 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 }
             }
     ) {
-        VideoSurface(player, Modifier.fillMaxSize(), onView = { playerView = it })
+        // Al final de un episodio (con el siguiente): el video se hace chico a la izquierda, con los
+        // créditos corriendo, y a la derecha la tarjeta del siguiente. «Ver créditos» lo regresa a grande.
+        val alFinal = cuentaSig >= 0 && siguienteEp != null
+        val pf by androidx.compose.animation.core.animateFloatAsState(
+            if (alFinal) 1f else 0f,
+            tween(com.fitotv.ui.components.motionMs(450), easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            label = "final",
+        )
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (pf > 0f) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = pf }
+                        .background(Fc.Noche)
+                        .background(Brush.radialGradient(listOf(Color(0x593A2A9A), Color.Transparent), center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f), radius = 1400f))
+                )
+            }
+            val ancho = maxWidth + (528.dp - maxWidth) * pf
+            val alto = maxHeight + (297.dp - maxHeight) * pf
+            Box(
+                Modifier
+                    .offset(x = 42.dp * pf, y = 88.dp * pf)
+                    .size(ancho, alto)
+                    .clip(RoundedCornerShape(16.dp * pf))
+            ) {
+                VideoSurface(player, Modifier.fillMaxSize(), onView = { playerView = it })
+            }
+        }
 
         if (buffering && error == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(56.dp) }
@@ -1128,7 +1157,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             }
         }
         if (episodiosAbierto) PanelEpisodios(vm, episodiosLista, current?.id, selEp)
-        if (cuentaSig >= 0) siguienteEp?.let { SiguienteEpisodio(it, cuentaSig, cuentaSig / 10f, selSig) }
+        if (cuentaSig >= 0) siguienteEp?.let { sig ->
+            FinalEpisodio(current, sig, vm.infoEpisodios[sig.id], cuentaSig, cuentaSig / 10f, selSig, aparece = pf)
+        }
 
         PreviousPanel(
             visible = prevPanel,

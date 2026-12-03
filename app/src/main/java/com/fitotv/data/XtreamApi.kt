@@ -39,6 +39,8 @@ object XtreamApi {
     }
 
     data class Season(val number: Int, val name: String, val episodes: List<Channel>)
+    /** De qué trata un episodio y cuánto dura (para el aviso del siguiente episodio). */
+    data class EpisodioInfo(val trama: String = "", val minutos: Int = 0)
     data class SeriesInfo(
         val plot: String,
         val cover: String,
@@ -46,6 +48,8 @@ object XtreamApi {
         val seasons: List<Season>,
         /** Foto horizontal, género y calificación (para la portada abierta). */
         val details: VodDetails = VodDetails(),
+        /** Por id de episodio. */
+        val episodios: Map<String, EpisodioInfo> = emptyMap(),
     )
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -208,12 +212,20 @@ object XtreamApi {
             names[num] = o.str("name")
         }
         val bySeason = sortedMapOf<Int, MutableList<Channel>>()
+        val infoEps = HashMap<String, EpisodioInfo>()
         fun addEpisode(seasonKey: Int?, e: JsonObject) {
             val id = e.str("id").ifEmpty { return }
             val season = e.str("season").toIntOrNull() ?: seasonKey ?: 1
             val num = e.str("episode_num").toIntOrNull() ?: 0
             val ext = e.str("container_extension").ifEmpty { "mp4" }
             val ei = e["info"] as? JsonObject
+            if (ei != null) {
+                val trama = ei.str("plot").trim()
+                val segs = ei.str("duration_secs").toIntOrNull()
+                    ?: ei.str("duration").split(":").mapNotNull { it.trim().toIntOrNull() }.takeIf { it.size == 3 }?.let { it[0] * 3600 + it[1] * 60 + it[2] }
+                    ?: 0
+                if (trama.isNotEmpty() || segs > 0) infoEps["xe$id"] = EpisodioInfo(trama, (segs + 30) / 60)
+            }
             bySeason.getOrPut(season) { ArrayList() }.add(
                 Channel(
                     id = "xe$id",
@@ -251,6 +263,7 @@ object XtreamApi {
             cover = cover,
             year = year,
             seasons = seasons,
+            episodios = infoEps,
             details = VodDetails(
                 backdrop = info?.let { backdropOf(it) }.orEmpty(),
                 plot = plot.trim(),

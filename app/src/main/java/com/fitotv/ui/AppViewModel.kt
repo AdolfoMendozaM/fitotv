@@ -1012,6 +1012,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (com.fitotv.data.CatalogoFito.esSerie(show)) return try {
             val info = catalogoSerie(show)
             info.seasons.forEach { s -> s.episodes.forEach { e -> if (lib.byId[e.id] == null) extra[e.id] = e } }
+            infoEpisodios.putAll(info.episodios)
             Result.success(info)
         } catch (e: Exception) {
             Result.failure(e)
@@ -1037,6 +1038,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 )
             }
             info.seasons.forEach { s -> s.episodes.forEach { e -> if (lib.byId[e.id] == null) extra[e.id] = e } }
+            infoEpisodios.putAll(info.episodios)
             Result.success(info)
         } catch (e: Exception) {
             Result.failure(e)
@@ -1047,6 +1049,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Los episodios de la temporada de [ep] (para que un episodio abierto desde «Sigue viendo», la búsqueda
      * o Inicio tenga los mismos controles que desde la serie: Episodios y Siguiente episodio).
      */
+    /** De qué trata cada episodio y cuánto dura (lo que dijo el proveedor al pedir su serie). */
+    val infoEpisodios = java.util.concurrent.ConcurrentHashMap<String, com.fitotv.data.XtreamApi.EpisodioInfo>()
+
     suspend fun episodiosDe(ep: Channel): List<Channel>? {
         if (ep.kind != ContentKind.SERIES || ep.isShow || ep.seriesId.isEmpty()) return null
         val show = lib.shows.items.firstOrNull { it.isShow && it.seriesId == ep.seriesId } ?: return null
