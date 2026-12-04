@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -82,23 +83,37 @@ private val contorno = Brush.linearGradient(
 /** Ancho que ocupa el número [n] junto a su portada de [alto] (lo demás queda debajo de la portada). */
 fun anchoNumero(n: Int, alto: Dp): Dp = alto * (dibujoDe(n).tinta / DigitosTop.ALTO) * (1f - TAPA)
 
-/** El número del Top: contorno gris que se apaga hacia abajo, relleno del color del fondo. */
+/**
+ * El número del Top: contorno gris que se apaga hacia abajo, relleno del color del fondo. Se pinta una sola vez en
+ * una imagen y después solo se copia: al recorrer Inicio, la tele ya no vuelve a trazar las letras con su degradado
+ * en cada cuadro (en teles lentas eso trababa el subir y bajar).
+ */
 @Composable
 fun NumeroTop(n: Int, alto: Dp, modifier: Modifier = Modifier) {
     val dibujo = remember(n) { dibujoDe(n) }
-    Canvas(modifier.size(anchoNumero(n, alto), alto)) {
-        val s = size.height / DigitosTop.ALTO
-        val grueso = 2.4.dp.toPx() / s
-        withTransform({
-            translate(0f, size.height)
-            scale(s, -s, pivot = Offset.Zero)
-        }) {
-            for ((x, p) in dibujo.trazos) translate(x, 0f) {
-                drawPath(p, Fc.Noche)
-                drawPath(p, contorno, style = Stroke(width = grueso, join = StrokeJoin.Round))
+    androidx.compose.foundation.layout.Spacer(
+        modifier.size(anchoNumero(n, alto), alto).drawWithCache {
+            val w = size.width.toInt().coerceAtLeast(1)
+            val h = size.height.toInt().coerceAtLeast(1)
+            val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
+            androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+                this, layoutDirection, androidx.compose.ui.graphics.Canvas(img), androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat()),
+            ) {
+                val s = size.height / DigitosTop.ALTO
+                val grueso = 2.4.dp.toPx() / s
+                withTransform({
+                    translate(0f, size.height)
+                    scale(s, -s, pivot = Offset.Zero)
+                }) {
+                    for ((x, p) in dibujo.trazos) translate(x, 0f) {
+                        drawPath(p, Fc.Noche)
+                        drawPath(p, contorno, style = Stroke(width = grueso, join = StrokeJoin.Round))
+                    }
+                }
             }
+            onDrawBehind { drawImage(img) }
         }
-    }
+    )
 }
 
 /**

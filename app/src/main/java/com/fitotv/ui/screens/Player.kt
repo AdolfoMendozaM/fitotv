@@ -283,9 +283,15 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
      * otra pantalla de la cuenta). La info muestra el consultado; OK cambia a él y Atrás (o esperar) regresa.
      */
     var consulta by remember { mutableStateOf<Channel?>(null) }
+    // Hacia dónde se movió la última vez con ▲ ▼ / CH: la tarjeta gira siempre para ese lado (antes dependía del
+    // número del canal, y como la lista va en su orden y no por número, a veces giraba al revés).
+    var haciaAbajo by remember { mutableStateOf(true) }
     fun consultar(delta: Int) {
+        haciaAbajo = delta > 0
         val ch = current ?: return
-        val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
+        // El mismo orden que dicen las flechitas de abajo (y que la guía de TV): antes la consulta usaba la lista
+        // con la que se abrió el canal y las flechitas el orden del grupo, y saltaba a uno distinto del anunciado.
+        val pool = ordenDeLista(ch).ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (pool.size < 2) return
         val base = consulta ?: ch
         val idx = pool.indexOfFirst { it.id == base.id }.takeIf { it >= 0 }
@@ -317,6 +323,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     }
 
     fun zapBy(delta: Int) {
+        haciaAbajo = delta > 0
         val ch = current ?: return
         val pool = ordenDeLista(ch).ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (pool.size < 2) return
@@ -1256,7 +1263,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 if (isVod) OsdVod(vm, ch, position, duration, playing, botonesVod, fila, sel, salto, ahora)
                 else {
                     val visto = consulta ?: ch
-                    OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta,
+                    OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta, haciaAbajo = haciaAbajo,
                         arriba = vecinoDe(visto, -1), abajo = vecinoDe(visto, 1))
                 }
             }

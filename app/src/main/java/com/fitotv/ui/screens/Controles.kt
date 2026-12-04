@@ -155,6 +155,8 @@ fun OsdVivo(
     ahora: Long,
     /** Con ▲ ▼: el canal que se consulta (la señal sigue en [ch] hasta OK). */
     consulta: Channel? = null,
+    /** Hacia dónde fue la última ▲ ▼: la tarjeta gira para ese lado (no según el número del canal). */
+    haciaAbajo: Boolean = true,
     /** Los canales a los que llevan ▲ y ▼ desde el que se ve en la tarjeta. */
     arriba: Channel? = null,
     abajo: Channel? = null,
@@ -190,7 +192,7 @@ fun OsdVivo(
             androidx.compose.animation.AnimatedContent(
                 targetState = visto,
                 transitionSpec = {
-                    val baja = targetState.num >= initialState.num
+                    val baja = haciaAbajo
                     (androidx.compose.animation.slideInVertically(tween(300)) { if (baja) it else -it } + androidx.compose.animation.fadeIn(tween(240)))
                         .togetherWith(androidx.compose.animation.slideOutVertically(tween(300)) { if (baja) -it else it } + androidx.compose.animation.fadeOut(tween(200)))
                 },
