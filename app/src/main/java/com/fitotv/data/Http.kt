@@ -27,6 +27,15 @@ object Http {
         }
         .build()
 
+    /**
+     * Para el video: si el proveedor deja de mandar 6 s sin cortar la conexión, se corta y el
+     * reproductor vuelve a pedir solo (antes esperaba hasta 60 s con la pantalla «cargando»).
+     */
+    val video: OkHttpClient = client.newBuilder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .build()
+
     /** Abre una dirección y entrega el contenido, descomprimiendo si viene en .gz. */
     fun <T> open(url: String, block: (InputStream) -> T): T {
         val request = Request.Builder().url(url).build()

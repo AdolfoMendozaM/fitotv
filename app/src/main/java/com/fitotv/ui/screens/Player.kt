@@ -296,6 +296,15 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         vm.sounds.play(Sfx.TICK)
     }
 
+    /** El canal al que lleva ▲ (-1) o ▼ (+1) desde [desde], en el mismo orden que la consulta. */
+    fun vecinoDe(desde: Channel?, delta: Int): Channel? {
+        val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
+        if (desde == null || pool.size < 2) return null
+        val idx = pool.indexOfFirst { it.id == desde.id }.takeIf { it >= 0 }
+            ?: pool.indexOfFirst { it.name == desde.name }.takeIf { it >= 0 } ?: return null
+        return pool[(idx + delta + pool.size) % pool.size]
+    }
+
     fun zapBy(delta: Int) {
         val ch = current ?: return
         val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
@@ -1228,12 +1237,38 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         val ahora = rememberNow()
         AnimatedVisibility(
             visible = !panel && !prevPanel && corrigiendo == null && !limite && !episodiosAbierto && cuentaSig < 0 && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null,
-            enter = fadeIn(tween(200)) + androidx.compose.animation.slideInVertically(tween(260)) { it / 24 },
-            exit = fadeOut(tween(220)),
+            // La tarjeta sube un poco al aparecer y baja al irse.
+            enter = fadeIn(tween(220)) + androidx.compose.animation.slideInVertically(tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 12 },
+            exit = fadeOut(tween(220)) + androidx.compose.animation.slideOutVertically(tween(260)) { it / 16 },
         ) {
             if (ch != null) {
                 if (isVod) OsdVod(vm, ch, position, duration, playing, botonesVod, fila, sel, salto, ahora)
-                else OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta)
+                else {
+                    val visto = consulta ?: ch
+                    OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta,
+                        arriba = vecinoDe(visto, -1), abajo = vecinoDe(visto, 1))
+                }
+            }
+        }
+        // Al cambiar de canal, su número aparece grande un momento al centro.
+        var numeroNuevo by remember { mutableStateOf<Channel?>(null) }
+        var anteriorId by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(current?.id) {
+            val c = current
+            val antes = anteriorId
+            anteriorId = c?.id
+            if (c == null || c.kind != ContentKind.LIVE || antes == null || antes == c.id || c.num <= 0) return@LaunchedEffect
+            numeroNuevo = c
+            delay(900)
+            if (numeroNuevo?.id == c.id) numeroNuevo = null
+        }
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+            AnimatedVisibility(
+                visible = numeroNuevo != null && !prevPanel && corrigiendo == null,
+                enter = fadeIn(tween(180)) + androidx.compose.animation.scaleIn(tween(260), initialScale = 0.8f),
+                exit = fadeOut(tween(260)) + androidx.compose.animation.scaleOut(tween(300), targetScale = 1.15f),
+            ) {
+                T((numeroNuevo?.num ?: 0).toString(), size = 88.sp, display = true, color = Color(0xEBFFFFFF))
             }
         }
         if (episodiosAbierto) PanelEpisodios(vm, episodiosLista, current?.id, selEp)
@@ -1817,11 +1852,11 @@ private fun PanelLateral(
                         LazyColumn(state = estado, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
                             items(guia.size, key = { guia[it].id }) { i ->
                                 val ch = guia[i]
-                                val (cur, _) = vm.epgFor(ch)
+                                val (cur, sig) = vm.epgFor(ch)
                                 val tuyo = ch.id == actual?.id
                                 FilaLateral(
-                                    vm, ch, cur, now,
-                                    derecha = if (tuyo) null else cur?.let { minutesLeft(it) },
+                                    vm, ch, cur, sig, now,
+                                    derecha = null,
                                     enPantalla = tuyo,
                                     fr = if (i == idx) frGuia else null,
                                 ) { onPick(ch) }
@@ -1831,9 +1866,9 @@ private fun PanelLateral(
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
                             items(recientes.size, key = { recientes[it].first.id }) { i ->
                                 val (ch, r) = recientes[i]
-                                val (cur, _) = vm.epgFor(ch)
+                                val (cur, sig) = vm.epgFor(ch)
                                 FilaLateral(
-                                    vm, ch, cur, now,
+                                    vm, ch, cur, sig, now,
                                     derecha = visitedShort(r.at, now),
                                     anterior = i == 0,
                                     fr = if (i == 0) frRecientes else null,
@@ -1878,6 +1913,7 @@ private fun FilaLateral(
     vm: AppViewModel,
     ch: Channel,
     cur: com.fitotv.data.Programme?,
+    sig: com.fitotv.data.Programme?,
     now: Long,
     derecha: String?,
     enPantalla: Boolean = false,
@@ -1890,7 +1926,7 @@ private fun FilaLateral(
         focusRequester = fr,
         modifier = Modifier
             .fillMaxWidth()
-            .height(68.dp),
+            .height(if (sig != null) 84.dp else 68.dp),
         shape = RoundedCornerShape(14.dp),
         radius = 14.dp,
         bg = Color.Transparent,
@@ -1920,10 +1956,13 @@ private fun FilaLateral(
                     }
                 }
                 if (cur != null) {
+                    // Ahora, cuánto le queda y lo que sigue (con su hora).
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        ProgressBar(progressOf(cur, now), 40.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
-                        T("Ahora: ${cur.title}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1)
+                        ProgressBar(progressOf(cur, now), 36.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        T("Ahora: ${cur.title}", size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Text, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                        T("· ${minutesLeft(cur, now)}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, maxLines = 1)
                     }
+                    if (sig != null) T("Después, ${hhmm(sig.start)}: ${sig.title}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, maxLines = 1)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))

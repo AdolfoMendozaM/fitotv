@@ -64,6 +64,7 @@ import com.fitotv.ui.components.EmptyState
 import com.fitotv.ui.components.FocusBox
 import com.fitotv.ui.components.Gap
 import com.fitotv.ui.components.Ico
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.fitotv.ui.components.Icons
 import com.fitotv.ui.components.MainScaffold
 import com.fitotv.ui.components.PrimaryButton
@@ -682,6 +683,14 @@ private fun FixGuideButton(fr: FocusRequester, onClick: () -> Unit) {
     }
 }
 
+/** «Igual», «+20 min», «−1 h 15 min». */
+internal fun corrimiento(min: Int): String {
+    if (min == 0) return "Igual"
+    val a = kotlin.math.abs(min)
+    val txt = listOfNotNull((a / 60).takeIf { it > 0 }?.let { "$it h" }, (a % 60).takeIf { it > 0 }?.let { "$it min" }).joinToString(" ")
+    return (if (min > 0) "+" else "−") + txt
+}
+
 /** "Señal de México"; si la guía no dice el país, el nombre del canal en esa guía. */
 private fun altLabels(alts: List<com.fitotv.data.GuideAlt>): List<String> {
     val base = alts.map { a -> com.fitotv.data.EpgNames.countryName(a.country)?.let { "Señal de $it" } ?: a.name }
@@ -789,24 +798,34 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                 }
             }
             Gap(h = 20.dp)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 T("Correr la hora", size = 17.sp, weight = FontWeight.SemiBold)
-                Gap(w = 4.dp)
-                for ((label, min) in listOf("−1 h" to -60, "Igual" to 0, "+1 h" to 60)) {
-                    val sel = fix.shiftMin == min
-                    FocusBox(
-                        onClick = { vm.setGuideFix(c, fix.copy(shiftMin = min)) },
-                        modifier = Modifier.height(44.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        radius = 22.dp,
-                        bg = if (sel) Color.White else Fc.S2,
-                        focusedBg = if (sel) Color.White else Fc.S3,
-                    ) {
-                        Box(Modifier.height(44.dp).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                            T(label, size = 16.sp, weight = FontWeight.Bold, color = if (sel) Fc.Noche else Fc.Text)
-                        }
+                // ◀ ▶ de 5 en 5 minutos (hasta 3 h para cada lado); OK la regresa a «Igual».
+                FocusBox(
+                    onClick = { if (fix.shiftMin != 0) vm.setGuideFix(c, fix.copy(shiftMin = 0)) },
+                    modifier = Modifier
+                        .height(46.dp)
+                        .onPreviewKeyEvent { e ->
+                            val k = e.nativeKeyEvent.keyCode
+                            if (k != android.view.KeyEvent.KEYCODE_DPAD_LEFT && k != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
+                            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+                                val nuevo = (fix.shiftMin + if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) 5 else -5).coerceIn(-180, 180)
+                                if (nuevo != fix.shiftMin) vm.setGuideFix(c, fix.copy(shiftMin = nuevo))
+                            }
+                            true
+                        },
+                    shape = RoundedCornerShape(23.dp),
+                    radius = 23.dp,
+                    bg = Fc.S2,
+                    focusedBg = Fc.S3,
+                ) { f ->
+                    Row(Modifier.height(46.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) { Ico("M14.5 6l-6 6 6 6", 16.dp, Color.White, stroke = 2.4f) }
+                        Box(Modifier.width(110.dp), contentAlignment = Alignment.Center) { T(corrimiento(fix.shiftMin), size = 16.sp, weight = FontWeight.ExtraBold) }
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) { Ico("M9.5 6l6 6-6 6", 16.dp, Color.White, stroke = 2.4f) }
                     }
                 }
+                T("◀ ▶ de 5 en 5 min", size = 13.sp, color = Fc.Dim)
             }
         }
         T(

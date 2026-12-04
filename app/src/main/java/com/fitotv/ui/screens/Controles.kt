@@ -38,6 +38,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.sp
 import com.fitotv.data.Channel
 import com.fitotv.data.ContentKind
@@ -133,9 +138,12 @@ private fun Barra(fraccion: Float, modifier: Modifier = Modifier, elegida: Boole
 // ---------------------------------------------------------------------------
 
 /**
- * Controles de un canal: arriba «EN VIVO», la lista y la hora; abajo el canal, lo que pasa con su
- * avance, los botones (◀ ▶ para elegir, OK para usar) y lo que sigue.
+ * Controles de un canal (E2): arriba «EN VIVO», la lista y la hora; abajo una tarjeta de dos pisos.
+ * Arriba lo que ves (logo, número, programa, su avance y lo que sigue); abajo a dónde llevan ▲ ▼ y los
+ * botones (◀ ▶ mueven la pastilla blanca, OK usa). Al consultar con ▲ ▼ el programa gira como rueda, el
+ * borde se pinta de menta y los botones cambian por «OK · Cambiar a …».
  */
+@OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
 fun OsdVivo(
     vm: AppViewModel,
@@ -147,9 +155,11 @@ fun OsdVivo(
     ahora: Long,
     /** Con ▲ ▼: el canal que se consulta (la señal sigue en [ch] hasta OK). */
     consulta: Channel? = null,
+    /** Los canales a los que llevan ▲ y ▼ desde el que se ve en la tarjeta. */
+    arriba: Channel? = null,
+    abajo: Channel? = null,
 ) {
     val visto = consulta ?: ch
-    val (now, next) = vm.epgFor(visto)
     Box(Modifier.fillMaxSize()) {
         Sombras()
         Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 56.dp, top = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -165,50 +175,146 @@ fun OsdVivo(
             Box(Modifier.weight(1f))
             T(hhmm(ahora), size = 18.sp, weight = FontWeight.Bold)
         }
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 56.dp, end = 56.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                // ▲ ▼: con ellos se consultan los canales de arriba y de abajo (OK cambia).
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FlechaCanal(arriba = true)
-                    FlechaCanal(arriba = false)
-                }
-                ChannelLogo(visto.name, visto.logo, width = 84.dp, height = 50.dp, corner = 12.dp, fontSize = 15f)
-                if (visto.num > 0) T(visto.num.toString(), size = 30.sp, display = true, color = Fc.Num)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    T(now?.title ?: visto.name, size = 34.sp, display = true, letterSpacing = (-0.5).sp)
-                    T(if (now != null) visto.name else "En vivo", size = 15.sp, color = Fc.Muted2)
-                }
-                if (consulta != null) {
-                    Box(Modifier.weight(1f))
-                    T("CONSULTANDO", size = 13.sp, weight = FontWeight.Bold, color = Fc.Menta, letterSpacing = 1.2.sp)
-                }
-            }
-            if (now != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    T(hhmm(now.start), size = 14.sp, color = Fc.Muted2)
-                    Barra(progressOf(now, ahora), Modifier.weight(1f))
-                    T(hhmm(now.stop), size = 14.sp, color = Fc.Muted2)
-                    T("· " + minutesLeft(now, ahora), size = 14.sp, color = Fc.Muted)
-                }
-            }
-            Row(Modifier.padding(top = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (consulta != null) {
-                    // Consultando: en lugar de los botones, cómo cambiar o regresar.
-                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Claro).padding(horizontal = 9.dp, vertical = 3.dp)) {
-                        T("OK", size = 13.sp, weight = FontWeight.Bold, color = Fc.Noche)
-                    }
-                    T("cambiar a este canal", size = 16.sp, weight = FontWeight.SemiBold)
-                    T("· Atrás regresa a ${ch.name}", size = 15.sp, color = Fc.Muted)
-                } else botones.forEachIndexed { i, b ->
-                    if (b == BotonOsd.FAVORITO) BotonPill(b, i == sel, if (favorito) "En favoritos" else "Favorito", iconoLleno = favorito, colorIcono = if (favorito) Color(0xFFFF4FA3) else null)
-                    else BotonPill(b, i == sel)
-                }
+        val bordeColor by androidx.compose.animation.animateColorAsState(if (consulta != null) Fc.Menta else Color(0x40B9A8FF), tween(260), label = "borde")
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 96.dp, end = 96.dp, bottom = 34.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0xF20E0C28))
+                .border(2.dp, bordeColor, RoundedCornerShape(28.dp))
+                .padding(start = 26.dp, end = 26.dp, top = 18.dp),
+        ) {
+            // Piso de arriba: gira como rueda al consultar otro canal.
+            androidx.compose.animation.AnimatedContent(
+                targetState = visto,
+                transitionSpec = {
+                    val baja = targetState.num >= initialState.num
+                    (androidx.compose.animation.slideInVertically(tween(300)) { if (baja) it else -it } + androidx.compose.animation.fadeIn(tween(240)))
+                        .togetherWith(androidx.compose.animation.slideOutVertically(tween(300)) { if (baja) -it else it } + androidx.compose.animation.fadeOut(tween(200)))
+                },
+                contentKey = { it.id },
+                label = "rueda",
+            ) { c -> PisoArriba(vm, c, ahora, consultando = consulta != null && c.id == consulta.id) }
+            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(Color(0x2EB9A8FF)))
+            Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                if (arriba != null) Vecino(true, arriba, arriba.id == ch.id && consulta != null)
+                if (abajo != null) Vecino(false, abajo, abajo.id == ch.id && consulta != null)
                 Box(Modifier.weight(1f))
-                if (next != null) {
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        T("DESPUÉS, ${hhmm(next.start).uppercase()}", size = 12.sp, weight = FontWeight.Bold, color = Fc.Muted, letterSpacing = 1.sp)
-                        T(next.title, size = 16.sp, weight = FontWeight.Bold)
+                if (consulta != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(
+                            Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Claro).padding(start = 8.dp, end = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Fc.Noche).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
+                                T("OK", size = 12.sp, weight = FontWeight.ExtraBold, color = Claro)
+                            }
+                            T("Cambiar a ${consulta.name}", size = 15.sp, weight = FontWeight.ExtraBold, color = Fc.Noche, maxLines = 1)
+                        }
+                        T("Atrás: seguir en ${ch.name}", size = 13.sp, color = Fc.Muted, maxLines = 1)
                     }
+                } else BotonesE2(botones, sel, favorito)
+            }
+        }
+    }
+}
+
+/** Logo, número, programa (con «Consultando») y su horario con lo que sigue. */
+@Composable
+private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: Boolean) {
+    val (now, next) = vm.epgFor(c)
+    Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        ChannelLogo(c.name, c.logo, width = 92.dp, height = 60.dp, corner = 12.dp, fontSize = 15f)
+        if (c.num > 0) T(c.num.toString(), size = 30.sp, display = true, color = Fc.Num)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                T(now?.title ?: c.name, size = 26.sp, display = true, letterSpacing = (-0.3).sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = consultando,
+                    enter = androidx.compose.animation.scaleIn(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.6f) + androidx.compose.animation.fadeIn(tween(200)),
+                    exit = androidx.compose.animation.fadeOut(tween(150)),
+                ) {
+                    Box(Modifier.height(24.dp).clip(RoundedCornerShape(12.dp)).background(Fc.MentaSoft).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                        T("Consultando", size = 12.5.sp, weight = FontWeight.ExtraBold, color = Fc.Menta)
+                    }
+                }
+            }
+            T(if (now != null) "${c.name} · ${minutesLeft(now, ahora).replaceFirstChar { it.uppercase() }}" else "${c.name} · En vivo", size = 14.sp, color = Fc.Muted2, maxLines = 1)
+        }
+        if (now != null) {
+            // La barra se llena al aparecer.
+            val avance = remember(c.id) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(c.id, now.start) { avance.animateTo(progressOf(now, ahora), tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+            Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    T(hhmm(now.start), size = 13.sp, weight = FontWeight.Bold, color = Fc.Muted2)
+                    Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x24FFFFFF))) {
+                        Box(Modifier.fillMaxWidth(avance.value.coerceIn(0f, 1f)).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Menta))
+                    }
+                    T(hhmm(now.stop), size = 13.sp, weight = FontWeight.Bold, color = Fc.Muted2)
+                }
+                if (next != null) T("Después · ${hhmm(next.start)} ${next.title}", size = 13.5.sp, color = Fc.Muted, maxLines = 1)
+            }
+        } else if (next != null) {
+            T("Después · ${hhmm(next.start)} ${next.title}", size = 13.5.sp, color = Fc.Muted, maxLines = 1, modifier = Modifier.width(280.dp))
+        }
+    }
+}
+
+/** «▲ 38 Ola 7»: a dónde lleva la flecha (y si es el que está en pantalla). */
+@Composable
+private fun Vecino(arriba: Boolean, c: Channel, enPantalla: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlechaCanal(arriba)
+        if (c.num > 0) T(c.num.toString(), size = 14.sp, weight = FontWeight.ExtraBold)
+        T(c.name, size = 14.sp, color = Fc.Muted2, maxLines = 1, modifier = Modifier.widthIn(max = 180.dp))
+        if (enPantalla) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Rojo))
+            T("en pantalla", size = 13.sp, color = Fc.Muted)
+        }
+    }
+}
+
+/** Los botones de la tarjeta: la pastilla blanca se desliza al que tiene el foco. */
+@Composable
+private fun BotonesE2(botones: List<BotonOsd>, sel: Int, favorito: Boolean) {
+    val densidad = androidx.compose.ui.platform.LocalDensity.current
+    val pos = remember(botones) { androidx.compose.runtime.mutableStateMapOf<Int, Pair<Int, Int>>() }
+    val elegido = pos[sel.coerceIn(0, (botones.size - 1).coerceAtLeast(0))]
+    val x by androidx.compose.animation.core.animateIntAsState(elegido?.first ?: 0, tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "pastillaX")
+    val w by androidx.compose.animation.core.animateIntAsState(elegido?.second ?: 0, tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "pastillaW")
+    Box(contentAlignment = Alignment.CenterStart) {
+        if (elegido != null) {
+            Box(
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset(x, 0) }
+                    .width(with(densidad) { w.toDp() })
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Claro)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            botones.forEachIndexed { i, b ->
+                val on = i == sel
+                val color by androidx.compose.animation.animateColorAsState(if (on) Fc.Noche else Claro, tween(200), label = "texto")
+                val texto = if (b == BotonOsd.FAVORITO && favorito) "En favoritos" else b.etiqueta
+                Row(
+                    Modifier
+                        .onGloballyPositioned { pos[i] = it.positionInParent().x.toInt() to it.size.width }
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (on && elegido != null) Color.Transparent else Vidrio)
+                        .padding(start = 14.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val rosa = b == BotonOsd.FAVORITO && favorito
+                    Ico(b.icono, 17.dp, if (rosa) Color(0xFFFF4FA3) else color, fill = rosa)
+                    T(texto, size = 14.sp, weight = FontWeight.Bold, color = color)
                 }
             }
         }
@@ -218,7 +324,7 @@ fun OsdVivo(
 /** ▲ o ▼ en un círculo: dice que con esas flechas se consultan otros canales. */
 @Composable
 private fun FlechaCanal(arriba: Boolean) {
-    Box(Modifier.size(26.dp).clip(CircleShape).background(Vidrio), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(28.dp).clip(CircleShape).background(Vidrio), contentAlignment = Alignment.Center) {
         Ico(if (arriba) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", 16.dp, Claro, stroke = 2.6f)
     }
 }

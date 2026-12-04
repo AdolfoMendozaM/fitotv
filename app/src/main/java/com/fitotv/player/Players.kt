@@ -101,7 +101,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         }
     }
 
-    private val dataSource = OkHttpDataSource.Factory(Http.client).setUserAgent(Http.USER_AGENT)
+    private val dataSource = OkHttpDataSource.Factory(Http.video).setUserAgent(Http.USER_AGENT)
 
     val exo: ExoPlayer
     private val selector: DefaultTrackSelector
@@ -138,6 +138,8 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     // Si el canal no se pudo leer como venía (.ts que en realidad es HLS o al revés), un intento con el otro.
     private var formatoProbado = false
     private var mimeForzado: String? = null
+    // Si el proveedor contesta vacío por una dirección (…/123.m3u8), un intento por la otra del mismo canal (…/123.ts).
+    private var otraDireccion = false
 
     /** La dirección de lo que se está abriendo (como se guardó: en la fuente de la cuenta, sin contraseña). */
     @Volatile
@@ -316,6 +318,20 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
      */
     fun recoverFormato(e: PlaybackException): Boolean {
         val ch = actual ?: return false
+        val leer = e.errorCode in listOf(
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
+        )
+        // Primero la otra dirección del mismo canal (en Xtream, .ts ↔ .m3u8): hay proveedores que por una
+        // contestan «OK» vacío y por la otra sí mandan el video (AXN, 1.0.68). Misma cuenta, mismo canal.
+        if (leer && !otraDireccion && otraExtension(com.fitotv.data.FuenteCuenta.mostrar(ch.url)) != null) {
+            otraDireccion = true
+            mimeForzado = null
+            Log.w(DatosVideo.TAG, "canal=$playing: no se pudo leer (${e.errorCodeName}); otra vez por su otra dirección")
+            ponerMedia(ch, inicioActual)
+            exo.prepare()
+            return true
+        }
         if (formatoProbado) return false
         val mime = when (e.errorCode) {
             PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
@@ -458,6 +474,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         inicioActual = startMs.coerceAtLeast(0)
         formatoProbado = false
         mimeForzado = null
+        otraDireccion = false
         servidor = runCatching { android.net.Uri.parse(channel.url).host.orEmpty() }.getOrDefault("")
         val modo = if (servidor.isEmpty()) 0 else recuerdo.getInt("modo2:$servidor", 0)
         when (modo) {
@@ -502,7 +519,8 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
 
     private fun item(ch: Channel): MediaItem {
         // La fuente de la cuenta guarda sus direcciones sin la contraseña: se pone aquí, al abrir.
-        val url = com.fitotv.data.FuenteCuenta.mostrar(ch.url)
+        val original = com.fitotv.data.FuenteCuenta.mostrar(ch.url)
+        val url = if (otraDireccion) otraExtension(original) ?: original else original
         val b = MediaItem.Builder().setUri(url)
         val path = url.substringBefore('?').lowercase()
         when {
@@ -516,6 +534,18 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         }
         return b.build()
     }
+}
+
+/**
+ * La otra dirección de un canal de Xtream: «…/live/usuario/clave/123.m3u8» ↔ «…/123.ts». Solo para
+ * direcciones de canal en vivo que terminan en un número con .ts o .m3u8; si no, null.
+ */
+internal fun otraExtension(url: String): String? {
+    val base = url.substringBefore('?')
+    val resto = url.substring(base.length)
+    val m = Regex("""(/live/.+/\d+)\.(ts|m3u8)$""", RegexOption.IGNORE_CASE).find(base) ?: return null
+    val otra = if (m.groupValues[2].equals("ts", ignoreCase = true)) "m3u8" else "ts"
+    return base.substring(0, m.range.first) + m.groupValues[1] + "." + otra + resto
 }
 
 @OptIn(UnstableApi::class)
