@@ -333,6 +333,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             loadActive()
             refreshIfStale()
+            // Lo que corrigieron las demás teles de la familia en «Corregir guía».
+            kotlinx.coroutines.delay(8_000)
+            bajarGuias()
         }
         startEpgTimer()
     }
@@ -684,17 +687,102 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.update { d ->
             d.copy(playlists = d.playlists.map { p ->
                 if (p.id != list.id) p
-                else p.copy(guideFixes = if (fix == com.fitotv.data.GuideFix()) p.guideFixes - key else p.guideFixes + (key to fix))
+                else p.copy(guideFixes = if (fix.automatica) p.guideFixes - key else p.guideFixes + (key to fix.copy(at = System.currentTimeMillis(), by = "")))
             })
         }
         guideEdited = true
+        guiasEditadas[key] = ch
         publishEpg()
+    }
+
+    // ----- Corregir guía para todas las teles (por el portal) -----
+
+    /** Los canales que se corrigieron en esta tele desde que se abrió «Corregir guía» (se suben al cerrar). */
+    private val guiasEditadas = LinkedHashMap<String, Channel>()
+
+    /** Hasta dónde ya se bajaron las correcciones de la familia (hora del portal). */
+    private var guiasDesde = 0L
+
+    /**
+     * La señal como viaja por el portal: las guías públicas tal cual y la del proveedor como
+     * «proveedor|id» (sin su dirección, que lleva usuario y contraseña). null: esa no se comparte.
+     */
+    private fun altCompartible(p: Playlist, alt: String): String? {
+        if (alt.isEmpty()) return ""
+        val prov = epgRepo.guideUrl(p)
+        if (prov.isNotEmpty() && alt.startsWith("$prov|")) return "proveedor|" + alt.removePrefix("$prov|")
+        val url = alt.substringBeforeLast('|')
+        val publica = listOf("https://raw.githubusercontent.com/", "https://cdn.jsdelivr.net/gh/", "https://epgshare01.online/").any { url.startsWith(it) }
+        return if (publica && !Regex("[?&](user(name)?|pass(word)?|token|key|auth)=", RegexOption.IGNORE_CASE).containsMatchIn(url)) alt else null
+    }
+
+    /** De cómo viaja por el portal a como la usa esta lista. */
+    private fun altLocal(p: Playlist, alt: String): String? {
+        if (!alt.startsWith("proveedor|")) return alt
+        val prov = epgRepo.guideUrl(p)
+        return if (prov.isEmpty()) null else prov + alt.removePrefix("proveedor")
+    }
+
+    /** Cómo se llama una señal en «Corregir guía» («Señal de México»). */
+    private fun nombreSenal(a: com.fitotv.data.GuideAlt?): String =
+        a?.let { com.fitotv.data.EpgNames.countryName(it.country)?.let { c -> "Señal de $c" } ?: it.name } ?: "Automática"
+
+    /** Sube lo que se corrigió en esta tele (al cerrar «Corregir guía»). */
+    private fun subirGuias() {
+        if (!lanzamiento || !account.loggedIn || guiasEditadas.isEmpty()) return
+        val list = activeList() ?: return
+        val canales = guiasEditadas.toMap()
+        guiasEditadas.clear()
+        viewModelScope.launch {
+            for ((key, ch) in canales) {
+                val fix = list.let { activeList()?.guideFixes?.get(key) } ?: com.fitotv.data.GuideFix()
+                val alt = altCompartible(list, fix.alt) ?: continue
+                val nombre = if (fix.alt.isEmpty()) "Automática" else nombreSenal(guideAlts[key]?.firstOrNull { it.key == fix.alt })
+                runCatching { account.subirGuia(key, alt, nombre, fix.shiftMin, ch.name, ch.num) }
+                    .onFailure { android.util.Log.w("FitoGuia", "no se pudo subir la corrección: ${it.message}") }
+            }
+        }
+    }
+
+    /**
+     * Baja lo que corrigieron las demás teles de la familia y lo pone en las listas de esta tele (si es
+     * más nuevo que lo que se eligió aquí). Si cambió algo, se vuelve a armar la guía.
+     */
+    fun bajarGuias() {
+        if (!lanzamiento || !account.loggedIn) return
+        viewModelScope.launch {
+            val r = runCatching { account.guias(guiasDesde) }.getOrNull() ?: return@launch
+            if (r.ahora > 0) guiasDesde = r.ahora - 60_000L
+            if (r.guias.isEmpty()) return@launch
+            var cambio = false
+            store.update { d ->
+                d.copy(playlists = d.playlists.map { p ->
+                    var fixes = p.guideFixes
+                    for (g in r.guias) {
+                        val antes = fixes[g.clave]
+                        if (antes != null && antes.at >= g.cambiada) continue
+                        val alt = altLocal(p, g.alt) ?: continue
+                        val nuevo = com.fitotv.data.GuideFix(alt, g.correr, g.cambiada, g.quien.ifEmpty { "Alguien" })
+                        if (antes != null && antes.alt == nuevo.alt && antes.shiftMin == nuevo.shiftMin) continue
+                        fixes = if (nuevo.automatica) fixes - g.clave else fixes + (g.clave to nuevo)
+                        if (p.id == activeList()?.id) cambio = true
+                    }
+                    if (fixes === p.guideFixes) p else p.copy(guideFixes = fixes)
+                })
+            }
+            if (cambio) {
+                android.util.Log.i("FitoGuia", "llegaron ${r.guias.size} correcciones de la familia")
+                publishEpg()
+                activeList()?.let { list -> updateEpg(list, lib.live) }
+            }
+        }
     }
 
     /** Al cerrar "Corregir guía": si cambiaste algo, la guía se vuelve a bajar con tu elección. */
     fun guideFixClosed() {
         if (!guideEdited) return
         guideEdited = false
+        subirGuias()
         val list = activeList() ?: return
         viewModelScope.launch {
             kotlinx.coroutines.delay(3_000)
@@ -713,6 +801,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // La lista también: con la tele prendida días, sus direcciones se van venciendo.
                 refreshIfStale()
                 activeList()?.let { refreshEpgIfOld(it) }
+                bajarGuias()
             }
         }
     }

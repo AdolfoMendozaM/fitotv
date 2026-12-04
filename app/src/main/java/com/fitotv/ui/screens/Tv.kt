@@ -771,13 +771,18 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(6.dp),
             ) {
+                // Si la eligió otra tele de la familia, sale como «Recomendada» con quién y cuánto corrió la hora.
+                val deOtro = fix.by.isNotEmpty()
+                val quien = fix.by.substringBefore(" · ")
+                val nota = if (deOtro) "la eligió $quien" + (if (fix.shiftMin != 0) ", ${corrimiento(fix.shiftMin)}" else "") else null
                 item(key = "auto") {
                     val usedIdx = alts.indexOfFirst { it.used }
                     val sub = if (usedIdx >= 0) "Ahora usa: ${labels[usedIdx]}" else "FitoTV elige la que mejor coincide"
                     FixOption(
                         title = "Automático",
-                        tag = if (fix.alt.isEmpty()) "Elegido" else null,
-                        line = sub,
+                        tag = if (fix.alt.isEmpty()) (if (deOtro) "Recomendada" else "Elegido") else null,
+                        recomendada = deOtro && fix.alt.isEmpty(),
+                        line = if (deOtro && fix.alt.isEmpty()) "$sub · $nota" else sub,
                         progress = null,
                         selected = fix.alt.isEmpty(),
                         fr = if (selectedIdx == 0) first else null,
@@ -787,10 +792,13 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                     val progs = if (shift == 0L) a.progs else a.progs.map { it.copy(start = it.start + shift, stop = it.stop + shift) }
                     val (cur, _) = com.fitotv.data.EpgRepository.nowNext(progs, now)
                     val inUse = if (fix.alt.isEmpty()) a.used else fix.alt == a.key
+                    val esRecomendada = deOtro && fix.alt == a.key
+                    val ahoraTxt = if (cur != null) "Ahora: ${cur.title} · ${hhmm(cur.start)} a ${hhmm(cur.stop)}" else "Ahora: sin información"
                     FixOption(
                         title = labels[i],
-                        tag = if (inUse) "La que usas" else null,
-                        line = if (cur != null) "Ahora: ${cur.title} · ${hhmm(cur.start)} a ${hhmm(cur.stop)}" else "Ahora: sin información",
+                        tag = if (esRecomendada) "Recomendada" else if (inUse) "La que usas" else null,
+                        recomendada = esRecomendada,
+                        line = if (esRecomendada) "$ahoraTxt · $nota" else ahoraTxt,
                         progress = cur?.let { progressOf(it, now) },
                         selected = fix.alt == a.key,
                         fr = if (selectedIdx == i + 1) first else null,
@@ -829,7 +837,7 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
             }
         }
         T(
-            "Se recuerda para este canal · Atrás para cerrar",
+            "Se guarda para todas las teles de la familia · Atrás para cerrar",
             size = 13.sp,
             color = Fc.Dim,
             modifier = Modifier
@@ -844,6 +852,7 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
 private fun FixOption(
     title: String,
     tag: String?,
+    recomendada: Boolean = false,
     line: String,
     progress: Float?,
     selected: Boolean,
@@ -873,9 +882,9 @@ private fun FixOption(
                     Box(
                         Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (f) Color(0x33FFFFFF) else Fc.MentaSoft)
+                            .background(if (f) Color(0x33FFFFFF) else if (recomendada) Color(0x2EFFD27A) else Fc.MentaSoft)
                             .padding(horizontal = 9.dp, vertical = 3.dp)
-                    ) { T(tag, size = 12.sp, weight = FontWeight.Bold, color = if (f) Color.White else Fc.Menta) }
+                    ) { T(tag, size = 12.sp, weight = FontWeight.Bold, color = if (f) Color.White else if (recomendada) Color(0xFFFFD27A) else Fc.Menta) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

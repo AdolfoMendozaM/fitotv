@@ -262,6 +262,24 @@ class Account(context: Context) {
         }.toString())
     }
 
+    /** Una guía corregida por alguien de la familia (desde el portal). */
+    @kotlinx.serialization.Serializable
+    data class GuiaCorregida(val clave: String, val alt: String = "", val guia: String = "", val correr: Int = 0, val quien: String = "", val cambiada: Long = 0)
+
+    @kotlinx.serialization.Serializable
+    data class GuiasCorregidas(val guias: List<GuiaCorregida> = emptyList(), val ahora: Long = 0)
+
+    /** Lo que corrigieron las teles de la familia desde [desde] (hora del portal). */
+    suspend fun guias(desde: Long): GuiasCorregidas =
+        json.decodeFromString(GuiasCorregidas.serializer(), call("GET", "/api/guias?desde=$desde"))
+
+    /** Sube lo que se corrigió en esta tele, para que se vea así en todas (y le avise a Fito). */
+    suspend fun subirGuia(clave: String, alt: String, guia: String, correr: Int, canal: String, num: Int) {
+        call("POST", "/api/guias", buildJsonObject {
+            put("clave", clave); put("alt", alt); put("guia", guia); put("correr", correr); put("canal", canal); put("num", num)
+        }.toString())
+    }
+
     /**
      * Reproducciones de la fuente de la cuenta: [accion] iniciar, latido (cada 30 s) o terminar.
      * Si ya hay tantas como el máximo, el portal contesta 409 con el aviso y dónde se está viendo.

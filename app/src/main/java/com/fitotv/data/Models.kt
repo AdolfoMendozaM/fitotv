@@ -80,11 +80,15 @@ data class Playlist(
 )
 
 /**
- * Lo que elegiste en "Corregir guía" para un canal: [alt] es la señal (vacío: automático) y
- * [shiftMin] cuántos minutos se corre la hora (-60, 0 o 60).
+ * Lo que se eligió en "Corregir guía" para un canal: [alt] es la señal (vacío: automático) y
+ * [shiftMin] cuántos minutos se corre la hora (de 5 en 5). [at] cuándo se eligió y [by] quién, si
+ * vino de otra tele de la familia por el portal (vacío: en esta tele).
  */
 @Serializable
-data class GuideFix(val alt: String = "", val shiftMin: Int = 0)
+data class GuideFix(val alt: String = "", val shiftMin: Int = 0, val at: Long = 0, val by: String = "") {
+    /** Automática y a la misma hora: como si no se hubiera corregido. */
+    val automatica: Boolean get() = alt.isEmpty() && shiftMin == 0
+}
 
 /**
  * Lo que dice el proveedor de una película o serie para la portada abierta: foto horizontal,
