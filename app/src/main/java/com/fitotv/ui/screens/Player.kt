@@ -279,6 +279,17 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     }
 
     /**
+     * Los canales en el orden en que se ven en TV (el grupo donde estás, ya acomodado), no en el que tenían
+     * al abrir el canal ni por número. Si el canal no está en ese grupo (lo abriste desde Recientes o con su
+     * número), los de la lista con la que se abrió.
+     */
+    fun ordenDeLista(desde: Channel?): List<Channel> {
+        if (desde == null || desde.kind != ContentKind.LIVE) return zap
+        val grupo = vm.channelsOf(vm.selectedGroup)
+        return if (grupo.any { it.id == desde.id || it.name == desde.name }) grupo else zap.ifEmpty { grupo }
+    }
+
+    /**
      * ▲ ▼ en un canal: consulta el canal de arriba o de abajo SIN cambiar la señal (no se abre nada, no ocupa
      * otra pantalla de la cuenta). La info muestra el consultado; OK cambia a él y Atrás (o esperar) regresa.
      */
@@ -300,17 +311,6 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         consulta = otro.takeIf { it.id != ch.id }
         consulta?.let { vm.wantEpg(it) }
         vm.sounds.play(Sfx.TICK)
-    }
-
-    /**
-     * Los canales en el orden en que se ven en TV (el grupo donde estás, ya acomodado), no en el que tenían
-     * al abrir el canal ni por número. Si el canal no está en ese grupo (lo abriste desde Recientes o con su
-     * número), los de la lista con la que se abrió.
-     */
-    fun ordenDeLista(desde: Channel?): List<Channel> {
-        if (desde == null || desde.kind != ContentKind.LIVE) return zap
-        val grupo = vm.channelsOf(vm.selectedGroup)
-        return if (grupo.any { it.id == desde.id || it.name == desde.name }) grupo else zap.ifEmpty { grupo }
     }
 
     /** El canal al que lleva ▲ (-1) o ▼ (+1) desde [desde], en el mismo orden que la consulta. */
