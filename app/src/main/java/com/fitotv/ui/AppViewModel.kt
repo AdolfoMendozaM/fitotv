@@ -397,6 +397,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
         ordenFuente.clear()
         ordenConGuia = false
+        // El nombre limpio y la demanda de cada canal se calculan aquí, fuera de la pantalla: entrar a TV
+        // solo acomoda (antes se calculaba todo al entrar y se trababa).
+        val vivos = lib.live
+        withContext(Dispatchers.Default) { vivos.forEach { claveOrden(it) } }
         // Proveedores enormes de Xtream: la guía completa (XMLTV) pesa cientos de megas y llenaría la
         // memoria; se pide canal por canal lo que está en pantalla.
         val list = activeList()
@@ -625,8 +629,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publishEpg() {
         epg = withFixes(rawEpg)
-        // La primera vez que llega la guía, el orden de la Fuente se rehace con ella.
-        if (!ordenConGuia && epg.isNotEmpty()) ordenFuente.clear()
+        // La primera vez que llega la guía completa, el orden de la Fuente se rehace con ella (con la guía
+        // de un solo canal no: el orden no se mueve mientras recorres).
+        if (!ordenConGuia && guiaCompleta()) {
+            ordenFuente.clear()
+            ordenVersion++
+        }
     }
 
     /** Aplica la señal que elegiste y el corrimiento de hora de cada canal que corregiste. */
@@ -1081,28 +1089,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return favs.mapNotNull { lib.byId[it] }.filter { it.kind == ContentKind.LIVE }
         }
         val base = if (group == null) lib.live else lib.liveByGroup[group] ?: emptyList()
-        // La Fuente Autorizada se acomoda: conocidos con guía, los demás con guía, conocidos sin guía y al final los demás.
+        // La Fuente Autorizada se acomoda: con guía primero (los de más demanda hasta arriba) y sin guía al final.
         if (!com.fitotv.data.FuenteCuenta.esFuente(activeList())) return base
         val clave = group ?: ""
         ordenFuente[clave]?.let { return it }
-        return ordenarGrupo(base).also { ordenFuente[clave] = it; ordenConGuia = ordenConGuia || epg.isNotEmpty() }
+        return ordenarGrupo(base).also { ordenFuente[clave] = it; ordenConGuia = ordenConGuia || guiaCompleta() }
     }
 
     /** Orden ya calculado de cada grupo (no se mueve mientras recorres; se rehace al cambiar la lista o la guía). */
     private val ordenFuente = HashMap<String, List<Channel>>()
     private var ordenConGuia = false
 
+    /**
+     * Cómo se acomoda cada grupo de la Fuente: primero los que traen guía y al final los que no. En cada
+     * parte, hasta arriba los de más demanda en México (en su orden), luego los demás conocidos y luego el
+     * resto, por nombre y número («Canal 2» antes que «Canal 11»). Solo cambia el orden en que se ven: cada
+     * canal se sigue abriendo igual (por su dirección) y conserva el número del proveedor.
+     */
     private fun ordenarGrupo(base: List<Channel>): List<Channel> {
-        fun conGuia(c: Channel) = c.tvgId.isNotBlank() || com.fitotv.data.EpgRepository.programmesOf(epg, c)?.isNotEmpty() == true
+        // «Con guía» es que la guía trae programas para el canal. Mientras no ha llegado la guía completa
+        // (la primera vez), se toma el que diga a qué guía pertenece; al llegar, el grupo se vuelve a acomodar.
+        val completa = guiaCompleta()
+        fun conGuia(c: Channel) = com.fitotv.data.EpgRepository.programmesOf(epg, c)?.isNotEmpty() == true || (!completa && c.tvgId.isNotBlank())
         // Cada nombre se limpia una sola vez (no en cada comparación): con miles de canales eso trababa la entrada a TV.
-        class Orden(val c: Channel, val rango: Int, val nombre: String)
+        class Orden(val c: Channel, val guia: Int, val demanda: Int, val conocido: Int, val nombre: String)
         return base.map { c ->
-            val limpio = com.fitotv.data.Conocidos.limpiar(c.name)
-            val g = conGuia(c)
-            val k = com.fitotv.data.Conocidos.esLimpio(limpio)
-            Orden(c, when { g && k -> 0; g -> 1; k -> 2; else -> 3 }, limpio)
-        }.sortedWith(compareBy<Orden>({ it.rango }, { it.nombre })).map { it.c }
+            val k = claveOrden(c)
+            Orden(c, if (conGuia(c)) 0 else 1, k.demanda, k.conocido, k.nombre)
+        }.sortedWith(
+            compareBy<Orden>({ it.guia }, { it.demanda }, { it.conocido })
+                .thenComparator { a, b -> com.fitotv.data.Conocidos.natural.compare(a.nombre, b.nombre) }
+                .thenBy { it.c.num }
+        ).map { it.c }
     }
+
+    private class ClaveOrden(val nombre: String, val demanda: Int, val conocido: Int)
+    private val clavesOrden = java.util.concurrent.ConcurrentHashMap<String, ClaveOrden>()
+
+    /** El nombre limpio, la demanda y si es conocido, calculados una vez por nombre de canal. */
+    private fun claveOrden(c: Channel): ClaveOrden = clavesOrden.getOrPut(c.name) {
+        val limpio = com.fitotv.data.Conocidos.limpiar(c.name)
+        ClaveOrden(limpio, com.fitotv.data.Conocidos.demandaLimpio(limpio), if (com.fitotv.data.Conocidos.esLimpio(limpio)) 0 else 1)
+    }
+
+    /** Ya llegó la guía completa (la que se baja para toda la lista, no solo la de los canales que abriste). */
+    private fun guiaCompleta(): Boolean = rawEpg.keys.any { it !in shortKeys }
+
+    /** Sube cuando el orden de los grupos se rehace con la guía completa (la pantalla de TV lo vuelve a pedir). */
+    var ordenVersion by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
 
     /** Películas o series (una entrada por serie) con sus categorías. */
     fun catalog(kind: ContentKind): Catalog = if (kind == ContentKind.MOVIE) lib.movies else lib.shows

@@ -432,7 +432,12 @@ private fun PosterRow(title: String, sub: String?, rf: RowFocus, content: androi
             if (sub != null) T(sub, size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 2.dp))
         }
         Gap(h = 10.dp)
-        val st = androidx.compose.foundation.lazy.rememberLazyListState()
+        // Las portadas que se ven de la fila se arman antes de que la fila entre a la pantalla (al bajar o
+        // subir), con la tele quieta, en lugar de todas de golpe cuando aparece.
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        val st = androidx.compose.foundation.lazy.rememberLazyListState(
+            prefetchStrategy = remember { androidx.compose.foundation.lazy.LazyListPrefetchStrategy(nestedPrefetchItemCount = 6) },
+        )
         PinnedRow(st) {
             LazyRow(
                 state = st,
@@ -450,7 +455,7 @@ private fun SeeAllCard(count: Int, pin: Int, onClick: () -> Unit) {
     val rowPin = LocalRowPin.current
     FocusBox(
         onClick = onClick,
-        onFocusChange = { if (it) rowPin?.focus(pin) },
+        onFocusChange = { if (it) rowPin?.focus(pin) else rowPin?.solto(pin) },
         modifier = Modifier.size(140.dp, 210.dp),
         bg = Color.Transparent,
         focusedBg = Fc.S2,

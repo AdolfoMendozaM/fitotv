@@ -67,6 +67,7 @@ import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
@@ -159,15 +160,26 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         candidatas.filter { vm.fondoDe(it) == null }.take(6).forEach { vm.wantDetails(it) }
     }
     // Las que no traen foto horizontal (o la traen vertical): se le pide al portal la de TMDB.
-    LaunchedEffect(candidatas, vm.vodDetails.size, vm.imagenesMalas.size) {
-        kotlinx.coroutines.delay(600)
-        vm.pedirFondos(candidatas)
+    // Se vigila sin leerlo al armar Inicio: cada dato que llega de una portada ya no vuelve a armar
+    // la pantalla completa (con todas sus filas), que era lo que trababa al pasar de una portada a otra.
+    LaunchedEffect(candidatas) {
+        androidx.compose.runtime.snapshotFlow { vm.vodDetails.size to vm.imagenesMalas.size }.collectLatest {
+            kotlinx.coroutines.delay(600)
+            vm.pedirFondos(candidatas)
+        }
     }
     // Eventos de la guía: máximo 2 en Novedades; todos en «En vivo y más tarde».
-    LaunchedEffect(vm.epg, vm.lib, now / 600_000L) { vm.revisarEventos() }
+    // La guía se vigila sin leerla al armar Inicio: cada pedazo de guía que llega ya no rearma la pantalla.
+    LaunchedEffect(now / 600_000L) {
+        androidx.compose.runtime.snapshotFlow { System.identityHashCode(vm.epg) * 31 + System.identityHashCode(vm.lib) }.collectLatest { vm.revisarEventos() }
+    }
     val eventosNov = vm.eventosParaNovedades(now)
     val eventosFila = vm.eventos.filter { it.enFila }
-    val novedades: List<Novedad> = eventosNov.map { Novedad.DeEvento(it) } + vm.novedades(candidatas).take(8 - eventosNov.size).map { Novedad.Titulo(it) }
+    // Solo cambia (y vuelve a armar Inicio) cuando de verdad entra o sale un título de Novedades.
+    val titulosNov by remember(candidatas) { androidx.compose.runtime.derivedStateOf { vm.novedades(candidatas) } }
+    val novedades: List<Novedad> = remember(eventosNov, titulosNov) {
+        eventosNov.map { Novedad.DeEvento(it) } + titulosNov.take(8 - eventosNov.size).map { Novedad.Titulo(it) }
+    }
     fun usarEvento(e: com.fitotv.data.Evento) {
         if (e.sinCanal && e.enVivo(System.currentTimeMillis())) {
             vm.toast = com.fitotv.ui.Toast("Ese canal no está en tu lista", e.canal.name)
@@ -617,7 +629,12 @@ private fun PosterLine(title: String, rf: RowFocus, gap: androidx.compose.ui.uni
             T(title, size = 24.sp, display = true)
             if (note != null) T(note, size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted, modifier = Modifier.padding(bottom = 3.dp))
         }
-        val st = androidx.compose.foundation.lazy.rememberLazyListState()
+        // Las portadas que se ven de la fila se arman antes de que la fila entre a la pantalla (al bajar o
+        // subir), con la tele quieta, en lugar de todas de golpe cuando aparece.
+        @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+        val st = androidx.compose.foundation.lazy.rememberLazyListState(
+            prefetchStrategy = remember { androidx.compose.foundation.lazy.LazyListPrefetchStrategy(nestedPrefetchItemCount = 6) },
+        )
         PinnedRow(st) {
             LazyRow(
                 state = st,

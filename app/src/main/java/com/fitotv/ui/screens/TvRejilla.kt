@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -66,7 +68,9 @@ private val ALTO_FILA = 70.dp
  */
 @Composable
 fun FilaGrupos(vm: AppViewModel, actual: String?, gruposFr: FocusRequester, nota: String?, onTodos: () -> Unit) {
-    val favs = remember(vm.data.value) { vm.channelsOf(AppViewModel.FAVORITES).size }
+    // Se vigilan los datos: al picar la estrella, «Favoritos» aparece al momento.
+    val datos by vm.data.collectAsState()
+    val favs = remember(datos) { vm.channelsOf(AppViewModel.FAVORITES).size }
     val nombres = (if (favs > 0) listOf(AppViewModel.FAVORITES) else emptyList()) + vm.groups.map { it.name }
     val sel = actual ?: nombres.firstOrNull()
     val estado = rememberLazyListState()
@@ -125,7 +129,7 @@ private fun Pastilla(texto: String, on: Boolean, icono: String? = null, fr: Focu
  * ahora con «X MIN RESTANTES» y lo ya transcurrido aclarado hasta la línea roja de «ahora».
  * Arriba de la primera fila, ▲ va a «Grupos».
  */
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun RejillaCanales(
     vm: AppViewModel,
@@ -172,6 +176,11 @@ fun RejillaCanales(
                 }
             }
             Box(Modifier.height(8.dp))
+            // Al llegar el foco a una fila que no se ve completa, la lista se mueve por filas completas (la de
+            // arriba siempre entera): la tele, por su cuenta, la acomodaba a un tercio y dejaba filas cortadas.
+            val espacio = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+            val porFilas = remember(espacio) { porFilasCompletas(espacio) }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides porFilas) {
             LazyColumn(
                 state = estado,
                 modifier = Modifier
@@ -189,9 +198,14 @@ fun RejillaCanales(
             ) {
                 itemsIndexed(canales, key = { _, c -> c.id }) { i, ch ->
                     LaunchedEffect(ch.id) { vm.wantEpg(ch) }
-                    val progs = remember(vm.epg, ch.id, inicio) {
-                        com.fitotv.data.EpgRepository.programmesOf(vm.epg, ch).orEmpty().filter { it.stop > inicio && it.start < fin }
+                    // Cada fila vigila solo su guía: cuando llega la de otro canal, esta fila no se vuelve a armar
+                    // (antes cada pedazo de guía rearmaba toda la rejilla y se trababa al entrar a TV).
+                    val progsEstado = remember(ch.id, inicio) {
+                        androidx.compose.runtime.derivedStateOf {
+                            com.fitotv.data.EpgRepository.programmesOf(vm.epg, ch).orEmpty().filter { it.stop > inicio && it.start < fin }
+                        }
                     }
+                    val progs = progsEstado.value
                     FilaCanal(
                         ch, progs, linea, gap, inicio, fin, now, ::x,
                         primerFoco = focoDe(ch, i == 0),
@@ -202,6 +216,24 @@ fun RejillaCanales(
                         onVer = { onVer(ch) },
                     )
                 }
+            }
+            }
+        }
+    }
+}
+
+/** Mueve la rejilla lo justo para que la fila con el foco se vea completa, sin dejar cortada la de arriba. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun porFilasCompletas(espacio: Float) = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val fin = offset + size
+        return when {
+            offset >= -0.5f && fin <= containerSize + 0.5f -> 0f
+            offset < 0f -> offset
+            else -> {
+                val paso = size + espacio
+                val caben = kotlin.math.floor((containerSize + espacio) / paso).coerceAtLeast(1f)
+                offset - (caben - 1f) * paso
             }
         }
     }
@@ -235,8 +267,11 @@ private fun FilaCanal(
     var tenia by remember { mutableStateOf(false) }
     // Al quitar el bloque enfocado, Compose avisa «perdió el foco»: se cuenta como suyo un momento más.
     var perdio by remember { mutableStateOf(0L) }
-    val conFoco = progs.indexOfFirst { it.start <= now && it.stop > now }.takeIf { it >= 0 } ?: 0
-    LaunchedEffect(progs.size, conFoco) {
+    // Lo que trae la guía y, donde la guía no dice nada (antes de su primer programa, entre programas o
+    // después del último), un bloque «Sin guía a esta hora»: así la fila no queda con huecos vacíos.
+    val bloques = remember(progs, inicio, fin) { conHuecos(progs, inicio, fin) }
+    val conFoco = bloques.indexOfFirst { it.start <= now && it.stop > now }.takeIf { it >= 0 } ?: 0
+    LaunchedEffect(bloques.size, conFoco) {
         if (tenia || System.currentTimeMillis() - perdio < 1_500) runCatching { propio.requestFocus() }
     }
     Row(modifier.height(ALTO_FILA)) {
@@ -254,29 +289,52 @@ private fun FilaCanal(
                     titulo = "Sin guía por ahora · En vivo", arriba = null, izq = 0.dp, ancho = linea, pasado = false,
                     transcurrido = 0f, fr = primerFoco, extra = subir.focusRequester(propio), onFoco = onFoco, onVer = onVer,
                     alFoco = { tenia = it; if (!it) perdio = System.currentTimeMillis() },
+                    total = linea,
                 )
             } else {
-                // El foco de entrada va a lo que pasa ahora; si en la ventana no hay nada en vivo, al primero.
-                progs.forEachIndexed { k, p ->
-                    val l = x(p.start.coerceAtLeast(inicio))
-                    val r = x(p.stop.coerceAtMost(fin))
+                // El foco de entrada va a lo que pasa ahora (programa o hueco); si no, al primero.
+                bloques.forEachIndexed { k, b ->
+                    val l = x(b.start.coerceAtLeast(inicio))
+                    val r = x(b.stop.coerceAtMost(fin))
                     val w = (r - l - 6.dp).coerceAtLeast(24.dp)
-                    val vivo = p.start <= now && p.stop > now
+                    val vivo = b.start <= now && b.stop > now
                     // Lo ya transcurrido del programa que va en la rejilla (para aclararlo hasta la línea roja).
                     val trans = if (vivo) ((x(now) - l) / (r - l)).coerceIn(0f, 1f) else 0f
                     Bloque(
-                        titulo = p.title,
-                        arriba = if (vivo) "${((p.stop - now) / 60_000L).coerceAtLeast(1)} MIN RESTANTES" else null,
-                        izq = l, ancho = w, pasado = p.stop <= now, transcurrido = trans,
+                        titulo = b.titulo,
+                        arriba = if (vivo && b.programa) "${((b.stop - now) / 60_000L).coerceAtLeast(1)} MIN RESTANTES" else null,
+                        izq = l, ancho = w, pasado = b.stop <= now, transcurrido = trans,
                         fr = if (k == conFoco) primerFoco else null,
                         extra = if (k == conFoco) subir.focusRequester(propio) else subir, onFoco = onFoco, onVer = onVer,
                         alFoco = { tenia = it; if (!it) perdio = System.currentTimeMillis() },
+                        hueco = !b.programa,
+                        total = linea,
                     )
                 }
             }
-            Box(Modifier.offset(x = x(now) - 1.dp).width(2.dp).fillMaxHeight().background(ROJO))
+            Box(Modifier.zIndex(2f).offset(x = x(now) - 1.dp).width(2.dp).fillMaxHeight().background(ROJO))
         }
     }
+}
+
+/** Un bloque de la rejilla: un programa de la guía o un hueco donde la guía no dice nada. */
+private class BloqueGuia(val start: Long, val stop: Long, val titulo: String, val programa: Boolean)
+
+/** Los programas de la ventana con sus huecos (de más de 4 minutos) rellenos. */
+private fun conHuecos(progs: List<Programme>, inicio: Long, fin: Long): List<BloqueGuia> {
+    if (progs.isEmpty()) return emptyList()
+    val minimo = 4 * 60_000L
+    val out = ArrayList<BloqueGuia>(progs.size + 4)
+    var desde = inicio
+    for (p in progs.sortedBy { it.start }) {
+        if (p.stop <= desde) continue
+        if (p.start - desde > minimo) out.add(BloqueGuia(desde, p.start, "Sin guía a esta hora", false))
+        out.add(BloqueGuia(maxOf(p.start, desde), p.stop, p.title, true))
+        desde = p.stop
+        if (desde >= fin) break
+    }
+    if (fin - desde > minimo) out.add(BloqueGuia(desde, fin, "Sin guía a esta hora", false))
+    return out
 }
 
 @Composable
@@ -292,28 +350,53 @@ private fun Bloque(
     onFoco: () -> Unit,
     onVer: () -> Unit,
     alFoco: (Boolean) -> Unit = {},
+    /** Un hueco donde la guía no dice nada (letras más tenues). */
+    hueco: Boolean = false,
+    /** Ancho de toda la fila: el bloque enfocado no se sale de ella. */
+    total: Dp = ancho,
 ) {
+    // Un programa que dura poco en la ventana (le quedan 4 minutos) era un cuadrito con «4 M… C…»: al
+    // enfocarlo se abre encima de los de junto hasta que se lee completo, y al soltarlo regresa.
+    var enfocado by remember { mutableStateOf(false) }
+    val anchoVisto = if (enfocado && ancho < ANCHO_LEIBLE) minOf(ANCHO_LEIBLE, total) else ancho
+    val izqVisto = if (izq + anchoVisto > total) (total - anchoVisto).coerceAtLeast(0.dp) else izq
+    // Sin enfocar, en un bloque angosto solo cabe el nombre (y en uno muy angosto, nada).
+    val angosto = anchoVisto < 130.dp
+    val muyAngosto = anchoVisto < 64.dp
     FocusBox(
         onClick = onVer,
         onFocus = onFoco,
-        onFocusChange = alFoco,
+        onFocusChange = { enfocado = it; alFoco(it) },
         focusRequester = fr,
-        modifier = Modifier.offset(x = izq).width(ancho).fillMaxHeight().then(extra),
+        modifier = Modifier.zIndex(if (enfocado) 1f else 0f).offset(x = izqVisto).width(anchoVisto).fillMaxHeight().then(extra),
         radius = 12.dp,
         shape = RoundedCornerShape(12.dp),
-        bg = if (pasado) Fc.Noche else Fc.S2,
+        bg = if (pasado) Fc.Noche else if (hueco) Fc.S1 else Fc.S2,
         focusedBg = Fc.Azul,
         zoom = 1.0f,
     ) { f ->
         Box(Modifier.fillMaxSize()) {
             if (transcurrido > 0f && !f) Box(Modifier.fillMaxHeight().fillMaxWidth(transcurrido).background(Color(0x1FFFFFFF)))
-            Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                if (arriba != null) T(arriba, size = 11.sp, weight = FontWeight.Bold, letterSpacing = 1.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1)
-                T(titulo, size = 15.sp, weight = FontWeight.SemiBold, color = if (pasado && !f) Color(0xFFA49FDC) else Color.White, maxLines = 1)
+            if (!muyAngosto) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+                    if (arriba != null && !angosto) T(arriba, size = 11.sp, weight = FontWeight.Bold, letterSpacing = 1.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1)
+                    T(
+                        titulo, size = 15.sp, weight = FontWeight.SemiBold, maxLines = 1,
+                        color = when {
+                            f -> Color.White
+                            hueco -> Fc.Muted
+                            pasado -> Color(0xFFA49FDC)
+                            else -> Color.White
+                        },
+                    )
+                }
             }
         }
     }
 }
+
+/** Lo mínimo para que un bloque enfocado se lea («18 MIN RESTANTES» y un nombre corto). */
+private val ANCHO_LEIBLE = 230.dp
 
 /**
  * ▲ ▼ en una rejilla de canales: lleva el foco a lo que pasa ahora en la fila de arriba o de abajo
@@ -334,11 +417,15 @@ fun rememberMoverEntreFilas(estado: LazyListState, total: Int, ahora: (Int) -> F
                     scope.launch {
                         val info = estado.layoutInfo
                         val fila = info.visibleItemsInfo.firstOrNull { it.index == j }
-                        val completa = fila != null && fila.offset >= info.viewportStartOffset && fila.offset + fila.size <= info.viewportEndOffset
-                        if (!completa) {
-                            val paso = (info.visibleItemsInfo.firstOrNull()?.size ?: 0) + info.mainAxisItemSpacing
-                            if (fila == null && info.visibleItemsInfo.none { it.index == j }) estado.scrollToItem((j - 1).coerceAtLeast(0))
-                            else estado.animateScrollBy((if (d > 0) paso else -paso).toFloat())
+                        val completa = fila != null && fila.offset >= 0 && fila.offset + fila.size <= info.viewportEndOffset
+                        // La lista se mueve por filas completas y siempre con una fila pegada arriba: así la de
+                        // hasta arriba nunca queda cortada debajo de las horas.
+                        val paso = (info.visibleItemsInfo.firstOrNull()?.size ?: 1) + info.mainAxisItemSpacing
+                        val caben = ((info.viewportEndOffset + info.mainAxisItemSpacing) / paso.coerceAtLeast(1)).coerceAtLeast(1)
+                        val actual = estado.firstVisibleItemIndex + if (estado.firstVisibleItemScrollOffset > paso / 2) 1 else 0
+                        val primera = actual.coerceIn((j - caben + 1).coerceAtLeast(0), j)
+                        if (!(completa && estado.firstVisibleItemScrollOffset == 0 && primera == estado.firstVisibleItemIndex)) {
+                            if (fila == null) estado.scrollToItem(primera) else estado.animateScrollToItem(primera)
                         }
                         androidx.compose.runtime.withFrameNanos { }
                         runCatching { ahoraActual(j).requestFocus() }

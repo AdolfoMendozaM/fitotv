@@ -133,7 +133,7 @@ fun TvScreen(vm: AppViewModel) {
 @Composable
 private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val group = vm.selectedGroup
-    val channels = remember(vm.channels, group, d) { vm.channelsOf(group) }
+    val channels = remember(vm.channels, group, d, vm.ordenVersion) { vm.channelsOf(group) }
     val favorites = remember(d) { vm.profileData(d).favorites.toHashSet() }
     val groupTitle = if (group == AppViewModel.FAVORITES) "Favoritos" else group ?: "Canales"
     var hero by remember(list.id, group) { mutableStateOf<Channel?>(null) }
@@ -169,7 +169,12 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
         // Las pestañas de tus listas, fijas arriba y al centro (como en Inicio); la hora a la derecha.
         BarraListas(vm, list, now)
         Gap(h = 14.dp)
-        TvHero(vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it }, previaEncendida = previaDe != null && previaDe == shown?.id)
+        TvHero(
+            vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it },
+            previaEncendida = previaDe != null && previaDe == shown?.id,
+            // De los datos que se vigilan: la estrella cambia en cuanto la picas (antes hasta volver a abrir el canal).
+            favorito = shown != null && shown.id in favorites,
+        )
         Gap(h = 22.dp)
         // Los grupos como pastillas («Grupos» abre el panel con todos) y abajo la rejilla con la hora.
         FilaGrupos(
@@ -239,6 +244,7 @@ private fun TvHero(
     fixFr: FocusRequester,
     onFix: (Channel) -> Unit,
     previaEncendida: Boolean = false,
+    favorito: Boolean = false,
 ) {
     Row(
         Modifier
@@ -285,9 +291,14 @@ private fun TvHero(
                                 T("Después, ${next.title} a las ${hhmm(next.start)}", size = 14.sp, color = Fc.Muted)
                             }
                         } else {
+                            // Sin programa a esta hora pero con guía más tarde: no se dice que no trae guía.
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(Fc.Menta))
-                                T("Este canal no trae guía", size = 15.sp, color = Fc.Muted)
+                                T(if (next != null) "Sin programa en la guía a esta hora" else "Este canal no trae guía", size = 15.sp, color = Fc.Muted)
+                            }
+                            if (next != null) {
+                                Gap(h = 4.dp)
+                                T("Después, ${next.title} a las ${hhmm(next.start)}", size = 14.sp, color = Fc.Muted)
                             }
                         }
                     }
@@ -295,8 +306,7 @@ private fun TvHero(
                 Box(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     PrimaryButton("Ver ahora", onClick = { onPlay(ch) }, icon = Icons.PLAY, height = 46.dp)
-                    val fav = vm.isFavorite(ch.id)
-                    RoundIconButton(Icons.STAR, onClick = { vm.toggleFavorite(ch.id) }, size = 46.dp, fill = fav, tint = if (fav) Fc.Menta else Fc.Text)
+                    RoundIconButton(Icons.STAR, onClick = { vm.toggleFavorite(ch.id) }, size = 46.dp, fill = favorito, tint = if (favorito) Fc.Menta else Fc.Text)
                     if (vm.canFixGuide(ch)) FixGuideButton(fixFr) { onFix(ch) }
                 }
             }
