@@ -116,8 +116,17 @@ rafaga $(for i in $(seq 1 12); do echo KEYCODE_DPAD_LEFT; done); sleep 1
 rafaga KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_UP KEYCODE_DPAD_UP KEYCODE_DPAD_UP; sleep 2
 echo "Inicio:" | tee -a "$M"; hilo_fin inicio; cuadros; shot F02-inicio-movido
 
-# ---------- 3) TV
-rail 2; sleep 5; shot F03-tv
+# ---------- 3) TV (cuánto tarda en entrar y qué tan pesado es el primer cuadro)
+adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
+adb logcat -c 2>/dev/null
+hilo_ini
+t0=$(date +%s%N); rail 2
+for i in $(seq 1 30); do if hay_texto "Corregir guía" || hay_texto "Grupos"; then break; fi; done
+echo "entrar a TV: la pantalla lista a los $(( ($(date +%s%N) - t0) / 1000000 )) ms (±600 ms por la revisión de pantalla; incluye ~3 s de teclas del menú)" | tee -a "$M"
+sleep 2
+echo "Entrar a TV:" | tee -a "$M"; hilo_fin entrar-tv; cuadros
+adb logcat -d | grep -E "Choreographer.*Skipped" | tail -4 | tee -a "$M"
+shot F03-tv
 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
 hilo_ini
 rafaga $(for i in $(seq 1 25); do echo KEYCODE_DPAD_DOWN; done); sleep 1
