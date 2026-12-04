@@ -297,12 +297,15 @@ export async function mandarBienvenida(env, PL, to, datos) {
 /** Si le mandamos «responde para recibir tu contraseña» y contestó: se la manda (gratis) y ya no se guarda. */
 async function contrasenaAlContestar(env, u, tel) {
   if (!u) return;
-  const a = await env.DB.prepare("SELECT id, datos FROM avisos WHERE usuario_id = ? AND tipo = 'bienvenida' AND estado IN ('enviado', 'leido') ORDER BY programado DESC LIMIT 1").bind(u.id).first();
+  // La más reciente: la de su bienvenida o la de cuando le restableciste la contraseña.
+  const a = await env.DB.prepare("SELECT id, datos FROM avisos WHERE usuario_id = ? AND tipo IN ('bienvenida', 'clave') AND estado IN ('enviado', 'leido', 'nota') ORDER BY programado DESC LIMIT 1").bind(u.id).first();
   if (!a) return;
   const d = JSON.parse(a.datos || "{}");
-  if (!d.clave || !d.porRespuesta) return;
+  if (!d.clave || d.clave === "••••••" || !d.porRespuesta || d.claveEnviada) return;
   await mandarTexto(env, tel, `Tu contraseña de FitoTV es *${d.clave}*. Entra con tu usuario ${u.usuario}; la primera vez, tu tele te pide poner una tuya.`);
-  delete d.clave;
+  d.clave = "••••••";
+  d.claveEnviada = Date.now();
+  d.claveEnviadaPor = "fitotv";
   await env.DB.prepare("UPDATE avisos SET datos = ? WHERE id = ?").bind(JSON.stringify(d), a.id).run();
 }
 

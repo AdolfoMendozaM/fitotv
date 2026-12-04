@@ -819,13 +819,12 @@ async function vistaUsuario(id) {
           <span class="ayuda">Si la olvida, restablécela: le mandas por WhatsApp una contraseña temporal y, al entrar, su tele le pide poner una suya. Sus teles se cierran.</span></div>
         <div class="card"><span class="t">Avisos por WhatsApp</span>
           ${!u.telefono ? `<span class="ayuda">No tiene WhatsApp guardado.</span>` : !u.avisos ? `<span class="ayuda">No aceptó recibir avisos.</span>` : ""}
+          ${renglonContrasena(d.contrasena)}
           ${d.proximos.map((a) => `<div class="renglon"><span><b>Recordatorio</b><small>${corta(a.programado)}, ${a.dias === 1 ? "1 día" : "7 días"} antes de vencer</small></span><span class="pill off">Programado</span></div>`).join("")}
           ${d.avisos.map((a) => `<div class="renglon"><span style="min-width:0"><b>${esc(a.titulo)}</b><small>${cuando(a.enviado || a.programado)}${a.error ? " · " + esc(a.error) : ""}</small></span>
             ${a.estado === "pendiente" || a.estado === "error" ? `<span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
               <a class="link" href="${esc(a.manual)}" target="_blank" rel="noopener" data-manual="${a.id}">Mandar por WhatsApp</a>
               <button class="link" data-hecho="${a.id}" style="color:var(--gris)">Ya lo mandé</button></span>`
-            : a.esperaRespuesta ? `<span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="ayuda">Su contraseña le llega cuando te conteste</span>
-              <a class="link" href="${esc(a.manual)}" target="_blank" rel="noopener">Mandársela ya</a></span>`
             : `<span class="pill ${a.estado === "leido" ? "ok" : a.estado === "enviado" ? "azul" : "off"}">${{ leido: "Leído", enviado: "Enviado", apagado: "Apagado" }[a.estado] || esc(a.estado)}</span>`}</div>`).join("")}
           ${!d.avisos.length && !d.proximos.length && u.telefono && u.avisos ? `<span class="ayuda">Todavía no hay avisos.</span>` : ""}</div>
       </div>
@@ -844,6 +843,7 @@ async function vistaUsuario(id) {
   };
   for (const b of document.querySelectorAll("[data-cerrar]")) b.onclick = () => tras(pedir(`/admin/api/teles/${b.dataset.cerrar}`, "DELETE"), "Sesión cerrada en esa tele");
   for (const b of document.querySelectorAll("[data-hecho]")) b.onclick = () => tras(pedir(`/admin/api/avisos/${b.dataset.hecho}/hecho`, "POST"), "Marcado como enviado");
+  for (const b of document.querySelectorAll("[data-clave-enviada]")) b.onclick = () => tras(pedir(`/admin/api/avisos/${b.dataset.claveEnviada}/clave-enviada`, "POST"), "Listo: ya tiene su contraseña");
   const teles = (n) => tras(pedir(`/admin/api/usuarios/${id}`, "PATCH", { teles: n }), "Listo");
   $("#menos").onclick = () => u.teles > 1 && teles(u.teles - 1);
   $("#mas").onclick = () => u.teles < 6 && teles(u.teles + 1);
@@ -1266,6 +1266,20 @@ async function vistaVigencias() {
   for (const b of document.querySelectorAll("[data-activar]")) b.onclick = async () => {
     try { await pedir(`/admin/api/usuarios/${b.dataset.activar}/estado`, "POST", { estado: "activo" }); toast("Activo otra vez"); vistaVigencias(); } catch (e) { toast(e.message); }
   };
+}
+
+// ---------------------------------------------------------------- su contraseña (página del usuario)
+
+/** El renglón «Contraseña»: si le falta, quién se la mandó o si ya entró y puso la suya. */
+function renglonContrasena(c) {
+  if (!c) return "";
+  const r = (detalle, lado) => `<div class="renglon"><span style="min-width:0"><b>Contraseña</b><small>${detalle}</small></span>${lado}</div>`;
+  if (c.estado === "lista") return r("Ya entró y puso la suya", `<span class="pill ok">Lista</span>`);
+  if (c.estado === "enviada") return r(`${c.por === "fitotv" ? "Se la mandó FitoTV" : "Se la mandaste tú"} ${esc(cuando(c.cuando))}`, `<span class="pill ok">Enviada</span>`);
+  if (c.estado === "con_bienvenida") return r("Va dentro de la bienvenida, cuando se mande", `<span class="pill off">Pendiente</span>`);
+  return r(c.porRespuesta ? "Le llega sola en cuanto le escriba a FitoTV" : "Todavía no se la mandas",
+    `<span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${c.manual ? `<a class="link" href="${esc(c.manual)}" target="_blank" rel="noopener">Mandársela ya</a>` : ""}
+      <button class="link" data-clave-enviada="${esc(c.id)}" style="color:var(--gris)">Ya se la mandé</button></span>`);
 }
 
 // ---------------------------------------------------------------- mensajes

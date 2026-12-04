@@ -198,8 +198,22 @@ async function avisar(env, u, tipo, datos, clave, cuando = Date.now()) {
 }
 
 /** Ya mandada la bienvenida, no se guarda la contraseña en el aviso. */
+/** La contraseña todavía está guardada (no la ha cambiado ni se olvidó tras mandarla). */
+const claveVigente = (d) => !!d.clave && d.clave !== "••••••";
+
+/** Ya le llegó su contraseña: FitoTV («fitotv») o tú desde tu WhatsApp («tu»). Ya no se guarda. */
+async function marcarClaveEnviada(env, avisoId, por, now = Date.now()) {
+  const a = await env.DB.prepare("SELECT datos FROM avisos WHERE id = ? AND tipo IN ('bienvenida', 'clave')").bind(avisoId).first();
+  if (!a) return;
+  const d = JSON.parse(a.datos);
+  if (claveVigente(d)) d.clave = "••••••";
+  d.claveEnviada = now;
+  d.claveEnviadaPor = por;
+  await env.DB.prepare("UPDATE avisos SET datos = ? WHERE id = ?").bind(JSON.stringify(d), avisoId).run();
+}
+
 async function olvidarClave(env, avisoId) {
-  const a = await env.DB.prepare("SELECT datos FROM avisos WHERE id = ? AND tipo = 'bienvenida'").bind(avisoId).first();
+  const a = await env.DB.prepare("SELECT datos FROM avisos WHERE id = ? AND tipo IN ('bienvenida', 'clave')").bind(avisoId).first();
   if (!a) return;
   const d = JSON.parse(a.datos);
   if (!d.clave) return;
@@ -228,7 +242,7 @@ async function mandarPendientes(env) {
         if (!r) continue;
         if (!r.olvidar) await env.DB.prepare("UPDATE avisos SET datos = ? WHERE id = ?").bind(JSON.stringify({ ...datos, porRespuesta: true }), a.id).run();
         await env.DB.prepare("UPDATE avisos SET estado = 'enviado', enviado = ?, wa_id = ?, error = NULL WHERE id = ?").bind(Date.now(), r.id, a.id).run();
-        if (r.olvidar) await olvidarClave(env, a.id);
+        if (r.olvidar) await marcarClaveEnviada(env, a.id, "fitotv");
       } catch (e) {
         await env.DB.prepare("UPDATE avisos SET estado = 'error', error = ? WHERE id = ?").bind(String(e.message).slice(0, 300), a.id).run();
       }
@@ -510,7 +524,7 @@ async function api(req, env, url, ip) {
     if (!u.cambiar_clave && !igual(await hashClave(String(b.actual || ""), u.clave_sal), u.clave_hash)) return err("La contraseña de ahora no coincide.", 401);
     const sal = randomToken();
     await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 0 WHERE id = ?").bind(await hashClave(nueva, sal), sal, u.id).run();
-    for (const a of (await env.DB.prepare("SELECT id FROM avisos WHERE usuario_id = ? AND tipo = 'bienvenida'").bind(u.id).all()).results) await olvidarClave(env, a.id);
+    for (const a of (await env.DB.prepare("SELECT id FROM avisos WHERE usuario_id = ? AND tipo IN ('bienvenida', 'clave')").bind(u.id).all()).results) await olvidarClave(env, a.id);
     return json({ ok: true });
   }
 
@@ -706,18 +720,31 @@ async function admin(req, env, url, ip) {
     const teles = (await env.DB.prepare("SELECT id, nombre, modelo, creada, vista, viendo FROM teles WHERE usuario_id = ? ORDER BY vista DESC").bind(u.id).all()).results
       .map((t) => ({ ...t, viendo: t.viendo && t.vista > now - 3 * 60_000 ? t.viendo : "" }));
     const perfiles = (await env.DB.prepare("SELECT id, nombre, avatar, infantil FROM perfiles WHERE usuario_id = ? AND borrado = 0 ORDER BY creado").bind(u.id).all()).results;
-    const avisos = (await env.DB.prepare("SELECT id, tipo, datos, programado, estado, enviado, error FROM avisos WHERE usuario_id = ? ORDER BY programado DESC LIMIT 30").bind(u.id).all()).results
+    const todos = (await env.DB.prepare("SELECT id, tipo, datos, programado, estado, enviado, error FROM avisos WHERE usuario_id = ? ORDER BY programado DESC LIMIT 30").bind(u.id).all()).results;
+    const avisos = todos.filter((a) => a.tipo !== "clave")
       .map((a) => {
         const d = JSON.parse(a.datos);
         const texto = AVISOS[a.tipo]?.texto(d) || "";
-        return { ...a, datos: undefined, titulo: AVISOS[a.tipo]?.titulo || a.tipo, texto, manual: `https://wa.me/${telefono(u.telefono)}?text=${encodeURIComponent(texto)}`, esperaRespuesta: !!(d.porRespuesta && d.clave) };
+        return { ...a, datos: undefined, titulo: AVISOS[a.tipo]?.titulo || a.tipo, texto, manual: `https://wa.me/${telefono(u.telefono)}?text=${encodeURIComponent(texto)}` };
       });
+    // Su contraseña: si ya le llegó, quién se la mandó, o si ya entró y puso la suya.
+    let contrasena = null;
+    const reg = todos.find((a) => a.tipo === "bienvenida" || a.tipo === "clave");
+    if (!u.cambiar_clave) contrasena = { estado: "lista" };
+    else if (reg) {
+      const d = JSON.parse(reg.datos);
+      if (d.claveEnviada) contrasena = { estado: "enviada", por: d.claveEnviadaPor || "tu", cuando: d.claveEnviada };
+      else if (claveVigente(d) && (reg.tipo === "clave" || ["enviado", "leido"].includes(reg.estado))) {
+        const msj = `Hola ${u.nombre.split(" ")[0]}, tu contraseña de FitoTV es ${d.clave}. Entra con tu usuario ${u.usuario}; la primera vez, tu tele te pide poner una tuya.`;
+        contrasena = { estado: "pendiente", id: reg.id, manual: u.telefono ? `https://wa.me/${telefono(u.telefono)}?text=${encodeURIComponent(msj)}` : "", porRespuesta: !!d.porRespuesta && !!u.telefono && !!u.avisos && waListo(env) };
+      } else if (claveVigente(d)) contrasena = { estado: "con_bienvenida" };
+    }
     const listas = u.todas_listas ? null : (await env.DB.prepare("SELECT lista_id FROM usuario_listas WHERE usuario_id = ?").bind(u.id).all()).results.map((r) => r.lista_id);
     // Los recordatorios que vienen.
     const a = acceso(u);
     const proximos = [];
     if (a.ok && !a.prueba && a.hasta) for (const dias of [7, 1]) if (a.hasta - dias * DIA > now) proximos.push({ tipo: "recordatorio", titulo: "Recordatorio", programado: a.hasta - dias * DIA, estado: "programado", dias });
-    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, whatsapp: waListo(env), contenido: await resumenContenido(env, u, now) });
+    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, contrasena, whatsapp: waListo(env), contenido: await resumenContenido(env, u, now) });
   }
 
   if (mm && m === "DELETE") {
@@ -808,6 +835,9 @@ async function admin(req, env, url, ip) {
       const sal = randomToken();
       await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 1 WHERE id = ?").bind(await hashClave(clave, sal), sal, u.id).run();
       await env.DB.prepare("DELETE FROM teles WHERE usuario_id = ?").bind(u.id).run();
+      // Se guarda como «contraseña por mandar»: le llega sola si escribe a FitoTV, o se la mandas tú (no sale como aviso).
+      await env.DB.prepare("INSERT INTO avisos (id, usuario_id, tipo, clave, datos, programado, estado) VALUES (?, ?, 'clave', ?, ?, ?, 'nota')")
+        .bind(crypto.randomUUID(), u.id, `clave-${u.id}-${now}`, JSON.stringify({ nombre: u.nombre.split(" ")[0], usuario: u.usuario, clave, porRespuesta: true }), now).run();
       return json({ clave, mensaje: `Hola ${u.nombre.split(" ")[0]}, tu nueva contraseña de FitoTV es ${clave}. Tu usuario sigue siendo ${u.usuario}.`, telefono: telefono(u.telefono) });
     }
   }
@@ -882,9 +912,14 @@ async function admin(req, env, url, ip) {
   }
   mm = p.match(/^\/admin\/api\/avisos\/([\w-]+)\/hecho$/);
   if (mm && m === "POST") {
-    // Lo mandaste tú desde tu WhatsApp.
+    // Lo mandaste tú desde tu WhatsApp (la bienvenida a mano lleva su contraseña).
     await env.DB.prepare("UPDATE avisos SET estado = 'enviado', enviado = ?, error = NULL WHERE id = ?").bind(now, mm[1]).run();
-    await olvidarClave(env, mm[1]);
+    await marcarClaveEnviada(env, mm[1], "tu", now);
+    return json({ ok: true });
+  }
+  mm = p.match(/^\/admin\/api\/avisos\/([\w-]+)\/clave-enviada$/);
+  if (mm && m === "POST") {
+    await marcarClaveEnviada(env, mm[1], "tu", now);
     return json({ ok: true });
   }
 

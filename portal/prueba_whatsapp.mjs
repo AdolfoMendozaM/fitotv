@@ -130,6 +130,7 @@ if (process.argv.includes("--meta")) {
   ok(c && c.to === "525512345678" && c.template.language.code === "es" && c.template.components[0].parameters[0].text === claveAna && c.template.components[1].parameters[0].text === claveAna && m.indexOf(c) > m.indexOf(b), "y enseguida su código, con el botón de copiarlo");
   r = await req(`/admin/api/usuarios/${ana}`);
   ok(r.data.avisos[0].estado === "enviado" && !r.data.avisos[0].texto.includes(claveAna), "queda como enviada y ya no se guarda la contraseña");
+  ok(r.data.contrasena.estado === "enviada" && r.data.contrasena.por === "fitotv", "Contraseña: se la mandó FitoTV");
 
   // Una contraseña que no cabe en el código (con guiones): «responde para recibirla»
   r = await req("/admin/api/usuarios", "POST", { nombre: "Luis Pérez", telefono: "55 2222 3333", acceso: "3m", clave: "luna-mango-482", listas: "todas" });
@@ -138,7 +139,7 @@ if (process.argv.includes("--meta")) {
   m = await mandados();
   ok(m.some((x) => x.template?.name === "fitotv_bienvenida_simple" && x.to === "525522223333") && !m.some((x) => x.template?.name === "fitotv_codigo" && x.to === "525522223333"), "con otra contraseña: va la de «responde para recibirla»");
   r = await req(`/admin/api/usuarios/${luis}`);
-  ok(r.data.avisos[0].estado === "enviado" && r.data.avisos[0].texto.includes("luna-mango-482") && r.data.avisos[0].esperaRespuesta, "su contraseña se guarda hasta que conteste (con botón para mandársela ya)");
+  ok(r.data.avisos[0].estado === "enviado" && r.data.avisos[0].texto.includes("luna-mango-482") && r.data.contrasena.estado === "pendiente" && r.data.contrasena.porRespuesta && r.data.contrasena.manual.includes("luna-mango-482"), "su contraseña: pendiente, le llega al contestar (y botón para mandársela ya)");
 
   // Mensajes que llegan
   ok((await meta(msg("5215512345678", "Oye, ¿cómo lo pongo en la tele del cuarto?"), { firma: false })) === 401, "sin la firma de Meta: no se toma");
@@ -210,7 +211,7 @@ if (process.argv.includes("--meta")) {
   m = await mandados();
   ok(m.some((x) => x.type === "text" && x.to === "525522223333" && x.text.body.startsWith("Tu contraseña de FitoTV es *luna-mango-482*")), "Luis contestó: le llega su contraseña");
   r = await req(`/admin/api/usuarios/${luis}`);
-  ok(!r.data.avisos[0].texto.includes("luna-mango-482"), "y ya no se guarda");
+  ok(!r.data.avisos[0].texto.includes("luna-mango-482") && r.data.contrasena.estado === "enviada" && r.data.contrasena.por === "fitotv", "y ya no se guarda; Contraseña: se la mandó FitoTV");
   await meta(msg("5215522223333", "otra vez"));
   ok((await mandados()).filter((x) => x.type === "text" && x.to === "525522223333").length === 1, "una sola vez");
 
@@ -244,6 +245,35 @@ if (process.argv.includes("--meta")) {
   await tareas(); await espera(1500);
   m = await mandados();
   ok(m.some((x) => x.template?.name === "fitotv_bienvenida_simple" && x.to === "525566667777"), "con contraseña de 6 números: le llega la de respaldo");
+
+  // Contraseña: «Ya se la mandé», ya entró y puso la suya, y restablecerla
+  r = await req("/admin/api/inicio");
+  const marta = r.data.usuarios.find((u) => u.nombre === "Marta Gil").id;
+  const nora = r.data.usuarios.find((u) => u.nombre === "Nora Ruiz").id;
+  r = await req(`/admin/api/usuarios/${marta}`);
+  ok(r.data.contrasena.estado === "pendiente", "Marta: su contraseña pendiente");
+  await req(`/admin/api/avisos/${r.data.contrasena.id}/clave-enviada`, "POST");
+  r = await req(`/admin/api/usuarios/${marta}`);
+  ok(r.data.contrasena.estado === "enviada" && r.data.contrasena.por === "tu", "«Ya se la mandé»: se la mandaste tú");
+  await meta(msg("5215544445555", "hola"));
+  ok(!(await mandados()).some((x) => x.type === "text" && x.to === "525544445555" && x.text.body.startsWith("Tu contraseña")), "ya se la mandaste: FitoTV no se la vuelve a mandar");
+  r = await req(`/admin/api/usuarios/${nora}`);
+  const claveNora = decodeURIComponent(r.data.contrasena.manual).match(/es (\d{6})/)[1];
+  let t = await req("/api/entrar", "POST", { usuario: "nora.ruiz", clave: claveNora, tele: { nombre: "Sala" } });
+  await req("/api/clave", "POST", { nueva: "mi-clave-de-nora" }, { authorization: `Bearer ${t.data.token}` });
+  r = await req(`/admin/api/usuarios/${nora}`);
+  ok(r.data.contrasena.estado === "lista", "Nora entró y puso la suya: Lista");
+  await meta(msg("5215566667777", "ya entré"));
+  ok(!(await mandados()).some((x) => x.type === "text" && x.to === "525566667777" && x.text.body.startsWith("Tu contraseña")), "ya puso la suya: nada de mandar la vieja");
+  const antesLuis = (await mandados()).filter((x) => x.to === "525522223333").length;
+  r = await req(`/admin/api/usuarios/${luis}/clave`, "POST");
+  const nuevaLuis = r.data.clave;
+  r = await req(`/admin/api/usuarios/${luis}`);
+  ok(r.data.contrasena.estado === "pendiente" && r.data.contrasena.porRespuesta && !r.data.avisos.some((a) => a.tipo === "clave"), "restablecida: pendiente otra vez (sin aviso nuevo en la lista)");
+  await tareas(); await espera(1000);
+  ok((await mandados()).filter((x) => x.to === "525522223333").length === antesLuis, "restablecer no le manda nada solo (espera a que escriba)");
+  await meta(msg("5215522223333", "se me olvidó mi contraseña"));
+  ok((await mandados()).some((x) => x.type === "text" && x.to === "525522223333" && x.text.body.startsWith(`Tu contraseña de FitoTV es *${nuevaLuis}*`)), "Luis escribe: le llega la nueva");
 
   // Tu resumen de los que vencen
   sql(`UPDATE usuarios SET vence = ${Date.now() + 7 * 864e5 - 3600_000} WHERE id = '${ana}'`);
