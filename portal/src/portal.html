@@ -427,11 +427,20 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .tema button{flex:1;height:30px;border-radius:15px;border:0;background:transparent;color:var(--gris);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .tema button.on{background:var(--tinta);color:var(--fondo)}
 .compu{display:flex;flex-direction:column;gap:4px;margin:0 6px 6px}
-.compu button{height:34px;border-radius:17px;border:1px solid var(--linea);background:var(--fondo);color:var(--gris3);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 12px;text-align:left}
+.compu button{position:relative;height:34px;border-radius:17px;border:1px solid var(--linea);background:var(--fondo);color:var(--gris3);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 12px;text-align:left}
 .compu button svg{flex-shrink:0}
 .compu button b{margin-left:auto;font-weight:800;color:var(--gris2)}
-.compu button.on b{color:var(--ok)}
-.compu button.bloq b{color:var(--mal)}
+/* Notificaciones: un interruptor (prendidas / apagadas); si el navegador las bloqueó, lo dice en rojo. */
+.compu .interruptor{margin-left:auto;width:34px;height:20px;border-radius:10px;background:var(--apagado);position:relative;flex-shrink:0;transition:background .2s}
+.compu .interruptor::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:8px;background:#fff;box-shadow:0 1px 3px rgba(10,23,71,.3);transition:transform .2s}
+.compu button.on .interruptor{background:var(--ok)}
+.compu button.on .interruptor::after{transform:translateX(14px)}
+.compu button.bloq .interruptor{display:none}
+.compu #notis b{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.compu #notis.bloq b{position:static;width:auto;height:auto;clip:auto;color:var(--mal)}
+@media (prefers-reduced-motion:reduce){.compu .interruptor,.compu .interruptor::after{transition:none}}
+html[data-tema="oscuro"] .compu .interruptor{background:#3B3585}
+html[data-tema="oscuro"] .compu button.on .interruptor{background:var(--ok)}
 .compu button:hover{border-color:var(--borde);color:var(--tinta)}
 @media (max-width:900px){.compu{flex-direction:row;margin:0}.compu button b{display:none}}
 /* Campanita: las notificaciones recientes, por si se te pasó alguna */
@@ -608,7 +617,7 @@ function armazon(activa, contenido) {
     <aside>
       <div class="marca">${LOGO}<div><b>FitoTV</b><span>Administración</span></div><button type="button" class="campana" id="campana" aria-label="Notificaciones recientes">${ico("campana", 18)}<span class="cuenta" hidden></span></button></div>
       <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
-      <div class="compu" role="group" aria-label="En esta compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar en esta compu</button><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<b>…</b></button></div>
+      <div class="compu" role="group" aria-label="En esta compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar en esta compu</button><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<i class="interruptor" aria-hidden="true"></i><b>…</b></button></div>
       <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div>
       <div class="yo"><i>F</i>Fito<button id="salir" type="button">Salir</button></div>
     </aside>
