@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -81,16 +82,20 @@ private const val P_TV = 2
 private const val P_CANAL = 3
 private const val P_PELI = 4
 private const val P_AJUSTES = 5
+private const val P_INICIO_ABAJO = 6
+private const val P_LATERAL = 7
 
 private val pasos = listOf(
-    Paso("El menú", "Con ◀ desde la orilla se abre: Inicio, TV, Recientes, Películas, Series y Buscar. Tu avatar, hasta arriba, cambia de perfil. ▶ te regresa a donde estabas.", P_INICIO, listOf(12, 20, 64, 524, 20), listOf(108, 250, 500)),
-    Paso("Tus listas", "Arriba cambias entre las listas que te dejó Fito. Se quedan fijas aunque bajes.", P_INICIO, listOf(452, 12, 464, 56, 28), listOf(500, 96, 500)),
-    Paso("Novedades", "◀ ▶ pasa de una a otra; en la primera, ◀ abre el menú. En un evento que no empieza, OK te avisa cuando empiece (otro OK lo quita).", P_INICIO, listOf(92, 76, 1120, 204, 28), listOf(600, 316, 580)),
-    Paso("Las portadas", "Detente sobre una: se abre a lo ancho y a los 2 segundos empieza su avance. OK abre su ficha.", P_INICIO, listOf(92, 452, 776, 232, 20), listOf(660, 140, 540)),
+    Paso("El menú", "Con ◀ desde la orilla se abre: Inicio, TV, Recientes, Películas, Series y Buscar. Tu avatar, hasta arriba, cambia de perfil. ▶ te regresa a donde estabas.", P_INICIO, listOf(10, 18, 68, 500, 20), listOf(110, 250, 500)),
+    Paso("Tus listas", "Arriba cambias entre las listas que te dejó Fito. Se quedan fijas aunque bajes.", P_INICIO, listOf(450, 12, 384, 58, 29), listOf(500, 96, 500)),
+    Paso("Novedades", "◀ ▶ pasa de una a otra; en la primera, ◀ abre el menú. En un evento que no empieza, OK te avisa cuando empiece (otro OK lo quita).", P_INICIO, listOf(92, 74, 1144, 232, 28), listOf(600, 330, 580)),
+    Paso("Top 10", "Lo más visto por tu familia esta semana y, para completar, lo que es tendencia. Está en Inicio, Películas y Series; en Películas y Series, arriba te dice por qué está en el Top.", P_INICIO, listOf(92, 434, 1144, 272, 22), listOf(620, 92, 560)),
+    Paso("Las portadas", "Detente sobre una: se abre a lo ancho y a los 2 segundos empieza su avance. OK abre su ficha.", P_INICIO_ABAJO, listOf(92, 330, 440, 300, 20), listOf(640, 120, 540)),
     Paso("La ficha", "Reproducir (o Continuar), Desde el inicio y Mi lista: lo que guardes sale en Inicio para verlo después.", P_FICHA, listOf(92, 424, 660, 72, 28), listOf(660, 500, 560)),
-    Paso("Grupos y Favoritos", "Desde la guía, ▲ sube a Grupos y Favoritos. Con la ★ de arriba guardas el canal en Favoritos.", P_TV, listOf(92, 272, 480, 60, 16), listOf(600, 400, 560)),
-    Paso("La guía", "▲ ▼ cambia de canal y ◀ ▶ de programa. En la Fuente: el primer OK lo ve en el cuadro de arriba y el segundo en grande. «Corregir guía» si no coincide.", P_TV, listOf(92, 336, 1120, 252, 20), listOf(108, 52, 600)),
-    Paso("Viendo un canal", "▲ ▼ consulta el canal de arriba o de abajo sin cambiar: OK cambia y Atrás regresa. CH+ / CH− y los números cambian directo. ◀ abre la guía de lado (con Recientes), ▶ idioma.", P_CANAL, listOf(36, 528, 1208, 164, 28), listOf(620, 48, 600)),
+    Paso("Grupos y Favoritos", "Desde la guía, ▲ sube a Grupos y Favoritos. Con la ★ de arriba guardas el canal en Favoritos.", P_TV, listOf(92, 270, 760, 58, 16), listOf(600, 420, 560)),
+    Paso("La guía", "Cada canal con lo que pasa ahora, cuánto le queda y lo que sigue. ▲ ▼ recorre los canales. En la Fuente, el primer OK lo ve en el cuadro de arriba y el segundo en grande. «Corregir guía» si no coincide.", P_TV, listOf(92, 330, 1144, 382, 20), listOf(640, 40, 560)),
+    Paso("Viendo un canal", "▲ ▼ te enseña el canal de arriba o de abajo sin cambiar (en el orden de tu lista): OK cambia y Atrás regresa. OK abre la tarjeta con Guía, Idioma y subtítulos, Favorito y Corregir guía. CH+ / CH− y los números cambian directo.", P_CANAL, listOf(84, 404, 1112, 300, 30), listOf(620, 48, 600)),
+    Paso("La guía de lado", "Viendo un canal, ◀ la abre: lo que pasa en los demás canales y lo que sigue. ▶ pasa a Recientes; OK cambia de canal y Atrás la cierra.", P_LATERAL, listOf(0, 0, 520, 720, 0), listOf(620, 220, 560)),
     Paso("Viendo una película", "OK muestra los controles y otro OK pausa. ▲ sube a la barra: ◀ ▶ mueven 10 s (déjalo presionado para seguir). ▼ baja a Episodios e Idioma. Al acabar, sale el siguiente.", P_PELI, listOf(36, 488, 1208, 208, 28), listOf(620, 48, 600)),
     Paso("Ajustes", "Si tu tele va lenta, apaga Animaciones. Aquí vuelves a ver este recorrido y los atajos del control.", P_AJUSTES, listOf(92, 300, 744, 68, 20), listOf(660, 400, 540)),
 )
@@ -128,9 +133,11 @@ fun RecorridoScreen(vm: AppViewModel) {
             Box(Modifier.fillMaxSize()) {
                 when (p.pantalla) {
                     P_INICIO -> DibujoInicio()
+                    P_INICIO_ABAJO -> DibujoInicioAbajo()
                     P_FICHA -> DibujoFicha()
                     P_TV -> DibujoTv()
                     P_CANAL -> DibujoCanal()
+                    P_LATERAL -> DibujoLateral()
                     P_PELI -> DibujoPelicula()
                     else -> DibujoAjustes()
                 }
@@ -228,19 +235,108 @@ private fun BoxScope.Listas() {
 
 private val colores = listOf(Color(0xFF5B3FD6), Color(0xFF1F8F86), Color(0xFFC23C82), Color(0xFF2E6A8F), Color(0xFF8A3FA0), Color(0xFF4C35B5))
 
+/** Una tira de «Viste hace poco»: el nombre del canal (en lugar del logo) y lo que pasa. */
+@Composable
+private fun TiraDibujo(canal: String, ahora: String, color: Color, x: Int, y: Int) {
+    Row(
+        Modifier.offset(x.dp, y.dp).size(300.dp, 76.dp).clip(RoundedCornerShape(16.dp)).background(Fc.S2).border(1.dp, Fc.Line2, RoundedCornerShape(16.dp)).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(color), contentAlignment = Alignment.Center) {
+            T(canal.take(2).uppercase(), size = 16.sp, weight = FontWeight.ExtraBold, color = Color.White)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            T(canal, size = 15.sp, weight = FontWeight.Bold)
+            T(ahora, size = 13.sp, color = Fc.Muted2, maxLines = 1)
+            Box(Modifier.size(120.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Fc.Track)) { Box(Modifier.fillMaxWidth(0.6f).fillMaxHeight().background(Fc.Menta)) }
+        }
+    }
+}
+
+/** Una portada inventada con su título abajo (en la app va el logo del título y sus datos). */
+@Composable
+private fun PortadaDibujo(titulo: String, color: Color, w: Int, h: Int, etiqueta: String? = null) {
+    Box(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(color, Color(0xFF0B0A24))))) {
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 8.dp, end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (etiqueta != null) Box(Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xF0F5F7FF)).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                T(etiqueta, size = 10.sp, weight = FontWeight.ExtraBold, color = Fc.Noche)
+            }
+            T(titulo, size = (w / 9).sp, display = true, maxLines = 2, align = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = (w / 8.5).sp)
+        }
+    }
+}
+
+private val TOP_DIBUJO = listOf(
+    Triple("Vuelo nocturno", Color(0xFF5B4BD6), "Recién agregada"),
+    Triple("Marea alta", Color(0xFF2E8FB8), null),
+    Triple("La última función", Color(0xFFB83A6B), null),
+    Triple("Tres veranos", Color(0xFFD98A2B), null),
+    Triple("Casa del lago", Color(0xFF4E9A5B), null),
+)
+
 @Composable
 private fun DibujoInicio() {
     Box(Modifier.fillMaxSize()) {
         Riel()
         Listas()
-        Box(Modifier.offset(104.dp, 88.dp).size(1096.dp, 180.dp).clip(RoundedCornerShape(24.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF3B2A86), Color(0xFF8A3FA0)))))
-        Column(Modifier.offset(104.dp, 300.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            T("Viste hace poco", size = 22.sp, display = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { repeat(4) { Box(Modifier.size(240.dp, 88.dp).clip(RoundedCornerShape(16.dp)).background(colores[it])) } }
+        // Novedades
+        Box(Modifier.offset(104.dp, 86.dp).size(1120.dp, 208.dp).clip(RoundedCornerShape(24.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF0B0A24), Color(0xFF3B2A86), Color(0xFFC2547A), Color(0xFFF2A65A))))) {
+            Column(Modifier.offset(32.dp, 34.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Fc.Text).padding(horizontal = 12.dp, vertical = 4.dp)) { T("Novedades · Recién agregada", size = 13.sp, weight = FontWeight.ExtraBold, color = Fc.Noche) }
+                T("Marea alta", size = 42.sp, display = true)
+                T("Película · 2026 · Drama · 1 h 52 min", size = 15.sp, color = Fc.Muted2)
+            }
         }
-        Column(Modifier.offset(104.dp, 462.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            T("Películas recién añadidas", size = 22.sp, display = true)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) { repeat(6) { Box(Modifier.size(112.dp, 168.dp).clip(RoundedCornerShape(14.dp)).background(colores[(it + 2) % 6])) } }
+        Row(Modifier.offset(600.dp, 300.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(6) { Box(Modifier.size(if (it == 0) 22.dp else 7.dp, 7.dp).clip(RoundedCornerShape(4.dp)).background(if (it == 0) Fc.Text else Fc.Line3)) }
+        }
+        T("Viste hace poco", size = 22.sp, display = true, modifier = Modifier.offset(104.dp, 316.dp))
+        TiraDibujo("Canal Faro", "Ahora: Mesa de análisis", colores[0], 104, 352)
+        TiraDibujo("Ola 7", "Ahora: Gol a gol", colores[1], 418, 352)
+        TiraDibujo("Cine Norte", "Ahora: La última función", colores[2], 732, 352)
+        // Top 10 en FitoTV
+        Row(Modifier.offset(104.dp, 446.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            T("Top 10 películas en FitoTV", size = 22.sp, display = true)
+            T("Lo más visto por tu familia y tendencias", size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 2.dp))
+        }
+        Row(Modifier.offset(104.dp, 490.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom) {
+            TOP_DIBUJO.forEachIndexed { i, (t, c, e) ->
+                Row(verticalAlignment = Alignment.Bottom) {
+                    NumeroTop(i + 1, 196.dp)
+                    PortadaDibujo(t, c, 130, 196, e)
+                }
+            }
+        }
+    }
+}
+
+/** Inicio más abajo: el Top 10 arriba y «Películas recién añadidas» con la portada abierta. */
+@Composable
+private fun DibujoInicioAbajo() {
+    Box(Modifier.fillMaxSize()) {
+        Riel()
+        Listas()
+        T("Top 10 películas en FitoTV", size = 22.sp, display = true, modifier = Modifier.offset(104.dp, 92.dp))
+        Row(Modifier.offset(104.dp, 128.dp).height(150.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
+            TOP_DIBUJO.forEachIndexed { i, (t, c, _) ->
+                Row(verticalAlignment = Alignment.Bottom) { NumeroTop(i + 1, 150.dp); PortadaDibujo(t, c, 100, 150) }
+            }
+        }
+        T("Películas recién añadidas", size = 22.sp, display = true, modifier = Modifier.offset(104.dp, 300.dp))
+        Row(Modifier.offset(104.dp, 342.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            // La portada enfocada, abierta a lo ancho con su foto, logo, datos y de qué trata.
+            Box(Modifier.size(416.dp, 276.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF2E8FB8), Color(0xFF0F3B5C)))).border(3.dp, Fc.Text, RoundedCornerShape(16.dp))) {
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE6060516), 0.8f to Color(0x00060516))))
+                Column(Modifier.align(Alignment.BottomStart).padding(18.dp).width(300.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xF0F5F7FF)).padding(horizontal = 8.dp, vertical = 3.dp)) { T("Recién agregada", size = 12.sp, weight = FontWeight.ExtraBold, color = Fc.Noche) }
+                    T("Marea alta", size = 26.sp, display = true)
+                    T("2026  |  1 h 52 min  |  Drama", size = 13.sp, color = Color(0xFFECE8FF))
+                    T("Una familia regresa al puerto donde todo empezó.", size = 12.5.sp, color = Fc.Muted2, maxLines = 2)
+                }
+            }
+            listOf(colores[3], colores[4], colores[5], colores[1]).forEachIndexed { i, c ->
+                PortadaDibujo(listOf("Noches de puerto", "El faro del norte", "Tres veranos", "Casa del lago")[i], c, 150, 225)
+            }
         }
     }
 }
@@ -273,36 +369,76 @@ private fun Boton(t: String, ic: String, on: Boolean) {
     }
 }
 
+/** Una tarjeta de la guía de TV («Ahora y después»). */
+@Composable
+private fun TarjetaGuia(canal: String, num: String, ahora: String, horas: String, despues: String, avance: Float, foco: Boolean, desc: String? = null) {
+    Row(Modifier.height(if (foco) 104.dp else 62.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.width(118.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp)).background(Fc.S1), contentAlignment = Alignment.Center) {
+            T(canal.uppercase(), size = 13.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        }
+        Box(
+            Modifier.width(1000.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp))
+                .background(if (foco) Brush.horizontalGradient(listOf(Color(0xFF6A4BF0), Color(0xFF4C35B5), Color(0xFF2A1F70))) else Brush.horizontalGradient(listOf(Color(0xFF1F1B58), Color(0xFF17143F))))
+                .border(if (foco) 3.dp else 1.dp, if (foco) Fc.Text else Fc.Line2, RoundedCornerShape(14.dp))
+        ) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (!foco) T(num, size = 17.sp, display = true, color = Fc.Num, modifier = Modifier.width(44.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    T(ahora, size = if (foco) 21.sp else 17.sp, weight = FontWeight.ExtraBold, display = foco)
+                    T(horas, size = 13.sp, weight = FontWeight.SemiBold, color = if (foco) Color(0xFFECE8FF) else Fc.Muted2)
+                    if (desc != null) T(desc, size = 13.sp, color = Color(0xFFE4DEFF), maxLines = 1)
+                }
+                Row(Modifier.width(270.dp).fillMaxHeight().padding(vertical = 10.dp)) {
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(if (foco) Color(0x38FFFFFF) else Fc.Line2))
+                    Column(Modifier.padding(start = 18.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+                        T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (foco) Color(0xFFECE8FF) else Fc.Dim)
+                        T(despues, size = 14.5.sp, weight = FontWeight.Bold, color = if (foco) Color.White else Fc.Muted2)
+                    }
+                }
+            }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (foco) 5.dp else 3.dp).background(Color(0x2E7C5CFF))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(avance).background(if (foco) Color.White else Fc.Menta))
+            }
+        }
+    }
+}
+
 @Composable
 private fun DibujoTv() {
     Box(Modifier.fillMaxSize()) {
         Riel()
         Listas()
-        Column(Modifier.offset(104.dp, 84.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("128 · Cine Norte", size = 16.sp, weight = FontWeight.Bold, color = Fc.Num)
-            T("La última función", size = 34.sp, display = true)
-            T("Ahora, 23:00 a 23:35", size = 16.sp, color = Fc.Muted2)
+        Column(Modifier.offset(104.dp, 84.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                T("128", size = 26.sp, display = true, color = Fc.Num)
+                T("CINE NORTE", size = 14.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            }
+            T("La última función", size = 32.sp, display = true)
+            T("Ahora, 23:00 a 23:35 · quedan 4 min", size = 14.sp, color = Fc.Muted2)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Boton("Ver ahora", Icons.PLAY, false)
+                Boton("Corregir guía", Icons.GUIDE_FIX, false)
+            }
         }
-        Box(Modifier.offset(912.dp, 84.dp).size(320.dp, 172.dp).clip(RoundedCornerShape(18.dp)).background(Fc.S3))
-        Row(Modifier.offset(104.dp, 282.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.offset(912.dp, 84.dp).size(320.dp, 172.dp).clip(RoundedCornerShape(18.dp)).background(Fc.S3), contentAlignment = Alignment.Center) {
+            T("CINE NORTE", size = 18.sp, weight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+        }
+        Row(Modifier.offset(104.dp, 278.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Fijo("Grupos", Icons.GRID)
             Fijo("Favoritos", Icons.STAR)
             Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 26.dp).background(Fc.Line3))
-            listOf("TV abierta", "Deportes", "Cinema", "Infantil").forEach { g ->
+            listOf("TV abierta", "Deportes", "Cinema", "Infantil", "Música").forEach { g ->
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     T(g, size = 16.sp, weight = if (g == "Cinema") FontWeight.Bold else FontWeight.SemiBold, color = if (g == "Cinema") Fc.Text else Fc.Muted)
                     if (g == "Cinema") Box(Modifier.padding(top = 3.dp).size(56.dp, 3.dp).clip(RoundedCornerShape(2.dp)).background(Fc.Menta))
                 }
             }
         }
-        Column(Modifier.offset(104.dp, 346.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(listOf(330, 650), listOf(180, 800), listOf(480, 500), listOf(260, 720)).forEach { (a, b) ->
-                Row(Modifier.height(52.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(104.dp, 52.dp).clip(RoundedCornerShape(12.dp)).background(Fc.S1))
-                    Box(Modifier.size(a.dp, 52.dp).clip(RoundedCornerShape(12.dp)).background(Fc.S2))
-                    Box(Modifier.size(b.dp, 52.dp).clip(RoundedCornerShape(12.dp)).background(Fc.S2))
-                }
-            }
+        Column(Modifier.offset(104.dp, 340.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            TarjetaGuia("Faro", "12", "Mesa de análisis", "23:00 a 00:00 · quedan 29 min", "Deporte total", 0.52f, false)
+            TarjetaGuia("Cine Norte", "128", "La última función", "23:00 a 23:35 · quedan 4 min", "Noches de puerto", 0.88f, true, "Un proyeccionista se niega a cerrar el último cine del pueblo.")
+            TarjetaGuia("Ola 7", "7", "Gol a gol", "23:15 a 23:50 · quedan 19 min", "Resumen de la jornada", 0.46f, false)
+            TarjetaGuia("Ritmo", "233", "Ritmo en vivo", "23:28 a 00:20 · quedan 49 min", "Clásicos", 0.06f, false)
         }
     }
 }
@@ -321,15 +457,75 @@ private fun Fijo(t: String, ic: String) {
 @Composable
 private fun DibujoCanal() {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1F8F86), Color(0xFF2E6A8F), Fc.Noche)))) {
+        // ▲: el canal de arriba asomándose (se consulta sin cambiar).
         Row(
-            Modifier.offset(48.dp, 540.dp).size(1184.dp, 140.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xD60B0A24)).padding(horizontal = 32.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp),
+            Modifier.offset(96.dp, 412.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB30B0A24)).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Flecha(true); Flecha(false) }
-            T("7", size = 44.sp, display = true, color = Fc.Num)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                T("Gol a gol", size = 26.sp, display = true)
-                T("Ola 7 · quedan 18 min", size = 16.sp, color = Fc.Muted2)
+            Flecha(true)
+            T("6 · Canal Faro · Mesa de análisis", size = 14.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
+        }
+        // La tarjeta de dos pisos: arriba qué ves, abajo qué puedes hacer.
+        Column(
+            Modifier.offset(96.dp, 462.dp).size(1088.dp, 228.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0A24)).border(1.dp, Fc.Line2, RoundedCornerShape(28.dp)).padding(horizontal = 28.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Box(Modifier.size(92.dp, 60.dp).clip(RoundedCornerShape(14.dp)).background(Fc.S3), contentAlignment = Alignment.Center) { T("OLA 7", size = 15.sp, weight = FontWeight.ExtraBold) }
+                T("7", size = 30.sp, display = true, color = Fc.Num)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    T("Gol a gol", size = 26.sp, display = true)
+                    T("Deportes · en vivo", size = 14.sp, color = Fc.Muted2)
+                }
+                Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row { T("23:15", size = 13.sp, color = Fc.Muted2); Box(Modifier.weight(1f)); T("quedan 19 min", size = 13.sp, weight = FontWeight.Bold, color = Fc.Menta) }
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Track)) { Box(Modifier.fillMaxWidth(0.46f).fillMaxHeight().background(Fc.Menta)) }
+                    T("Después · 23:50 Resumen de la jornada", size = 13.sp, color = Fc.Muted)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Boton("Guía", Icons.GUIDE, true)
+                Boton("Idioma y subtítulos", Icons.GLOBE, false)
+                Boton("Favorito", Icons.STAR, false)
+                Boton("Corregir guía", Icons.GUIDE_FIX, false)
+            }
+        }
+    }
+}
+
+/** Viendo un canal con ◀: la guía de lado con lo de los demás canales y lo que sigue. */
+@Composable
+private fun DibujoLateral() {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1F8F86), Color(0xFF2E6A8F), Fc.Noche)))) {
+        Column(
+            Modifier.fillMaxHeight().width(500.dp).background(Color(0xF20B0A24)).padding(start = 32.dp, end = 24.dp, top = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Fc.Text).padding(horizontal = 16.dp, vertical = 7.dp)) { T("Guía", size = 15.sp, weight = FontWeight.Bold, color = Fc.Noche) }
+                Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Fc.S2).padding(horizontal = 16.dp, vertical = 7.dp)) { T("Recientes", size = 15.sp, weight = FontWeight.Bold, color = Fc.Muted2) }
+            }
+            Box(Modifier.height(6.dp))
+            listOf(
+                listOf("6", "Canal Faro", "Mesa de análisis", "quedan 29 min", "00:00 · Deporte total"),
+                listOf("7", "Ola 7", "Gol a gol", "En pantalla", "23:50 · Resumen de la jornada"),
+                listOf("8", "Cine Norte", "La última función", "quedan 4 min", "00:34 · Noches de puerto"),
+                listOf("9", "Ritmo", "Ritmo en vivo", "quedan 49 min", "00:20 · Clásicos"),
+                listOf("10", "Andes TV", "Rutas del sur", "quedan 47 min", "00:18 · Pueblos con historia"),
+            ).forEachIndexed { i, (n, c, a, q, d) ->
+                val foco = i == 2
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (foco) Fc.Azul else Fc.S1).padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T("$n  $c", size = 15.sp, weight = FontWeight.Bold)
+                        Box(Modifier.weight(1f))
+                        T(q, size = 12.sp, weight = FontWeight.Bold, color = if (foco) Color.White else if (q == "En pantalla") Fc.Menta else Fc.Muted)
+                    }
+                    T("Ahora: $a", size = 13.sp, color = if (foco) Color(0xFFECE8FF) else Fc.Muted2)
+                    T("Después, $d", size = 12.sp, color = if (foco) Color(0xFFECE8FF) else Fc.Dim)
+                }
             }
         }
     }

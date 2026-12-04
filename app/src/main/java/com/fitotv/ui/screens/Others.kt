@@ -763,7 +763,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     Ico(Icons.REFRESH, 24.dp, Fc.Muted2)
                 }
             }
-            SettingRow("Recorrido de la app", "Dónde está cada cosa y lo que no se ve a simple vista, en 10 pasos", onClick = { vm.go(Screen.Recorrido) }) {
+            SettingRow("Recorrido de la app", "Dónde está cada cosa y lo que no se ve a simple vista, en 12 pasos", onClick = { vm.go(Screen.Recorrido) }) {
                 Ico(Icons.INFO, 24.dp, Fc.Muted2)
             }
             SettingRow("Atajos del control", "Todo lo que hace cada botón, en TV, en los canales y en películas", onClick = { vm.go(Screen.Atajos) }) {

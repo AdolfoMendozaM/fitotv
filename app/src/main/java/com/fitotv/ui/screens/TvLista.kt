@@ -1,7 +1,19 @@
 package com.fitotv.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -31,6 +43,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -56,6 +74,9 @@ import com.fitotv.ui.theme.T
 private val TARJETA = Brush.horizontalGradient(listOf(Color(0xFF1F1B58), Color(0xFF17143F)))
 private val TARJETA_FOCO = Brush.horizontalGradient(0f to Color(0xFF6A4BF0), 0.58f to Color(0xFF4C35B5), 1f to Color(0xFF2A1F70))
 private val ROJO_VIVO = Color(0xFFFF3D5A)
+private val SUAVE = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+/** Cuántas filas entran en cascada al abrir la guía (las demás ya están cuando llegas a ellas). */
+private const val EN_CASCADA = 10
 
 /** «quedan 4 min», «quedan 1 h 05 min». */
 private fun queda(stop: Long, now: Long): String {
@@ -81,12 +102,18 @@ fun ListaGuia(
     var ultimo by remember(canales) { mutableStateOf<String?>(null) }
     val propios = remember { HashMap<String, FocusRequester>() }
     fun propio(c: Channel) = propios.getOrPut(c.id) { FocusRequester() }
+    val motion = LocalMotion.current
+    // Al abrir la guía (o cambiar de grupo) los primeros canales entran uno tras otro y su barrita se llena.
+    val cascada = remember(canales) { mutableStateOf(motion) }
+    LaunchedEffect(canales) { kotlinx.coroutines.delay(1800); cascada.value = false }
+    // El puntito rojo de «Ahora» late (solo se vuelve a dibujar, no se arma de nuevo).
+    val latido = if (motion) rememberInfiniteTransition(label = "latido").animateFloat(1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "l") else null
     Column(Modifier.fillMaxSize()) {
         // Arriba: qué es cada columna, para que se lea como guía de un vistazo.
         Row(Modifier.height(24.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(118.dp), contentAlignment = Alignment.Center) { Rotulo("CANAL") }
             Row(Modifier.padding(start = 32.dp).weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(ROJO_VIVO))
+                Box(Modifier.size(7.dp).graphicsLayer { latido?.let { alpha = it.value; scaleX = 0.7f + 0.3f * it.value; scaleY = scaleX } }.clip(CircleShape).background(ROJO_VIVO))
                 Rotulo("AHORA · ${hhmm(now)}")
             }
             Box(Modifier.width(290.dp)) { Rotulo("LO QUE SIGUE") }
@@ -113,8 +140,12 @@ fun ListaGuia(
                 val ahoraDespues by remember(ch.id, now) {
                     androidx.compose.runtime.derivedStateOf { com.fitotv.data.EpgRepository.nowNext(com.fitotv.data.EpgRepository.programmesOf(vm.epg, ch), now) }
                 }
+                val entra = remember(ch.id) { Animatable(if (cascada.value && i < EN_CASCADA) 0f else 1f) }
+                LaunchedEffect(ch.id) {
+                    if (entra.value < 1f) { kotlinx.coroutines.delay(70L * i); entra.animateTo(1f, tween(900, easing = SUAVE)) }
+                }
                 FilaLista(
-                    ch, ahoraDespues.first, ahoraDespues.second, now,
+                    ch, ahoraDespues.first, ahoraDespues.second, now, entra,
                     enPantalla = ch.id == enPantalla,
                     fr = focoDe(ch, i == 0),
                     propio = propio(ch),
@@ -136,6 +167,8 @@ private fun FilaLista(
     ahora: Programme?,
     despues: Programme?,
     now: Long,
+    /** De 0 a 1 mientras entra la fila al abrir la guía (se lee al dibujar). */
+    entra: Animatable<Float, *>,
     enPantalla: Boolean,
     fr: FocusRequester?,
     propio: FocusRequester,
@@ -146,8 +179,22 @@ private fun FilaLista(
     var foco by remember { mutableStateOf(false) }
     val motion = LocalMotion.current
     val conDesc = foco && !ahora?.desc.isNullOrBlank()
-    val alto by animateDpAsState(if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp, tween(if (motion) 220 else 0), label = "alto")
-    Row(Modifier.height(alto).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val alto by animateDpAsState(if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp, tween(if (motion) 340 else 0, easing = SUAVE), label = "alto")
+    // El morado del enfocado entra y sale suave (se lee al dibujar).
+    val luz = animateFloatAsState(if (foco) 1f else 0f, tween(if (motion) 300 else 0, easing = SUAVE), label = "luz")
+    Row(
+        Modifier
+            .height(alto)
+            .fillMaxWidth()
+            .graphicsLayer {
+                val t = entra.value
+                if (t < 1f) {
+                    alpha = (t * 2.2f).coerceAtMost(1f)
+                    translationX = (1f - (t * 1.6f).coerceAtMost(1f)) * 28.dp.toPx()
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         // El logo del canal en blanco; enfocado, con su número abajo.
         Column(
             Modifier
@@ -181,7 +228,11 @@ private fun FilaLista(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(if (f) TARJETA_FOCO else TARJETA)
+                    .drawBehind {
+                        drawRect(TARJETA)
+                        val l = luz.value
+                        if (l > 0f) drawRect(TARJETA_FOCO, alpha = l)
+                    }
                     .then(if (!f) Modifier.border(1.dp, Fc.Line2, RoundedCornerShape(14.dp)) else Modifier)
             ) {
                 Row(
@@ -194,24 +245,27 @@ private fun FilaLista(
                         if (ahora == null) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(
-                                    Modifier.height(22.dp).clip(RoundedCornerShape(11.dp)).background(ROJO_VIVO.copy(alpha = 0.18f)).padding(horizontal = 9.dp),
+                                    Modifier.height(22.dp).clip(RoundedCornerShape(11.dp)).background(if (f) Color(0x33FFFFFF) else ROJO_VIVO.copy(alpha = 0.18f)).padding(horizontal = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Box(Modifier.size(6.dp).clip(CircleShape).background(ROJO_VIVO))
-                                    T("EN VIVO", size = 11.sp, weight = FontWeight.ExtraBold, color = Color(0xFFFF8FA0))
+                                    val late = if (f && motion) rememberInfiniteTransition(label = "vivo").animateFloat(1f, 0.35f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "v") else null
+                                    Box(Modifier.size(6.dp).graphicsLayer { late?.let { alpha = it.value; scaleX = 0.7f + 0.3f * it.value; scaleY = scaleX } }.clip(CircleShape).background(ROJO_VIVO))
+                                    T("EN VIVO", size = 11.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Color(0xFFFF8FA0))
                                 }
                                 T("Este canal no trae guía · ábrelo para ver qué pasa", size = 15.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Muted2, maxLines = 1)
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 T(ahora.title, size = if (f) 21.sp else 17.sp, weight = FontWeight.ExtraBold, display = f, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                                if (enPantalla) EnPantalla(f)
+                                AnimatedVisibility(enPantalla, enter = if (motion) fadeIn(tween(260)) + scaleIn(tween(320, easing = SUAVE), initialScale = 0.6f) else fadeIn(tween(0)), exit = fadeOut(tween(if (motion) 160 else 0))) { EnPantalla(f) }
                             }
                             T(
                                 "${hhmm(ahora.start)} a ${hhmm(ahora.stop)} · ${queda(ahora.stop, now)}",
                                 size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1,
                             )
-                            if (conDesc && f) T(ahora.desc, size = 13.5.sp, color = Color(0xFFE4DEFF), maxLines = 2, lineHeight = 18.sp)
+                            AnimatedVisibility(conDesc && f, enter = fadeIn(tween(if (motion) 260 else 0, delayMillis = if (motion) 120 else 0)), exit = fadeOut(tween(0))) {
+                                T(ahora.desc, size = 13.5.sp, color = Color(0xFFE4DEFF), maxLines = 2, lineHeight = 18.sp)
+                            }
                         }
                     }
                     if (ahora != null) {
@@ -235,12 +289,33 @@ private fun FilaLista(
                         }
                     }
                 }
-                // La barrita de avance de lo de ahora, abajo de la tarjeta.
+                // La barrita de avance de lo de ahora, abajo de la tarjeta: se llena al abrir la guía y, en el
+                // enfocado, un brillo la recorre. Todo se lee al dibujar (la fila no se vuelve a armar).
                 if (ahora != null && ahora.stop > ahora.start) {
                     val av = ((now - ahora.start).toFloat() / (ahora.stop - ahora.start)).coerceIn(0f, 1f)
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (f) 5.dp else 3.dp).background(if (f) Color(0x2EFFFFFF) else Color(0x2E7C5CFF))) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(av).background(if (f) Color.White else Fc.Menta))
-                    }
+                    val brillo = if (f && motion) rememberInfiniteTransition(label = "brillo").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "b") else null
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(if (f) 5.dp else 3.dp)
+                            .drawBehind {
+                                drawRect(if (f) Color(0x2EFFFFFF) else Color(0x2E7C5CFF))
+                                val w = size.width * av * entra.value
+                                if (w <= 0f) return@drawBehind
+                                drawRoundRect(if (f) Color.White else Fc.Menta, size = Size(w, size.height), cornerRadius = CornerRadius(size.height / 2))
+                                brillo?.let {
+                                    val banda = 90.dp.toPx()
+                                    val x = -banda + (w + 2 * banda) * it.value
+                                    clipRect(right = w) {
+                                        drawRect(
+                                            Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFB9A8FF), Color.Transparent), startX = x - banda, endX = x + banda),
+                                            topLeft = Offset(x - banda, 0f), size = Size(2 * banda, size.height),
+                                        )
+                                    }
+                                }
+                            }
+                    )
                 }
             }
         }

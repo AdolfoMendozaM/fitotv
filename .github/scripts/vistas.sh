@@ -142,9 +142,8 @@ key KEYCODE_DPAD_CENTER; sleep 3; shot V22c-ajustes
 # El recorrido de la app y los atajos del control (desde Ajustes)
 for i in 1 2 3 4 5; do key KEYCODE_DPAD_DOWN; done
 sleep 0.6; shot V19a-ajustes-recorrido
-key KEYCODE_DPAD_CENTER; sleep 1.5; shot V19b-recorrido-1
-key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_CENTER; sleep 1; shot V19c-recorrido-3
-for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; done; sleep 1; shot V19d-recorrido-7
+key KEYCODE_DPAD_CENTER; sleep 1.5; shot V19-recorrido-01
+for n in 02 03 04 05 06 07 08 09 10 11 12; do key KEYCODE_DPAD_CENTER; sleep 0.6; shot V19-recorrido-$n; done
 key KEYCODE_BACK; sleep 1.5
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; sleep 1.5; shot V19e-atajos
 key KEYCODE_BACK; sleep 1
