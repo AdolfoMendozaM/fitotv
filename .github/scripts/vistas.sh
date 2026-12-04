@@ -127,6 +127,17 @@ sleep 2; shot V18-inicio-tras-perfil
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
 for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_DOWN; done
 key KEYCODE_DPAD_CENTER; sleep 3; shot V19-ajustes
+# Arranque de nuevo: la carga y los perfiles
+adb shell am force-stop "$PKG"; sleep 1
+adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+sleep 0.45; shot V20-carga-plays
+sleep 0.5; shot V21-carga-nombre
+sleep 2; shot V22-tras-carga
+# (Se hace aquí, ya con la app recién abierta: antes de esto el recorrido a veces termina fuera de la app.)
+sleep 6; key KEYCODE_DPAD_CENTER; sleep 6; shot V22b-inicio
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
+for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_DOWN; done
+key KEYCODE_DPAD_CENTER; sleep 3; shot V22c-ajustes
 # El recorrido de la app y los atajos del control (desde Ajustes)
 for i in 1 2 3 4 5; do key KEYCODE_DPAD_DOWN; done
 sleep 0.6; shot V19a-ajustes-recorrido
@@ -145,12 +156,6 @@ key KEYCODE_DPAD_DOWN; sleep 0.8; shot V23a-canal-consulta
 key KEYCODE_DPAD_DOWN; sleep 0.8; shot V23b-canal-consulta-2
 key KEYCODE_BACK; sleep 0.8; shot V23c-canal-regresa
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 2
-# Arranque de nuevo: la carga y los perfiles
-adb shell am force-stop "$PKG"; sleep 1
-adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
-sleep 0.45; shot V20-carga-plays
-sleep 0.5; shot V21-carga-nombre
-sleep 2; shot V22-tras-carga
 adb logcat -d > "$OUT/logcat-vistas.txt"
 grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat-vistas.txt" | head -60
 pkill -f xtream_falso.py || true
