@@ -1907,7 +1907,10 @@ private fun PestanaLateral(texto: String, activa: Boolean) {
     ) { T(texto, size = 14.sp, weight = FontWeight.ExtraBold, color = if (activa) Fc.Noche else Color.White) }
 }
 
-/** Un canal en la guía de lado: logo, número, nombre y lo que pasa ahora. */
+/**
+ * Un canal en la guía de lado: logo, número y nombre (a la derecha «En pantalla» o cuándo lo viste);
+ * abajo lo que pasa ahora con cuánto le queda, y lo que sigue con su hora.
+ */
 @Composable
 private fun FilaLateral(
     vm: AppViewModel,
@@ -1932,6 +1935,7 @@ private fun FilaLateral(
         bg = Color.Transparent,
         focusedBg = Fc.Azul,
     ) { f ->
+        val suave = if (f) Color(0xFFECE8FF) else Fc.Muted
         Row(
             Modifier
                 .fillMaxSize()
@@ -1954,15 +1958,22 @@ private fun FilaLateral(
                             contentAlignment = Alignment.Center,
                         ) { T("Anterior", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Azul else Fc.Menta) }
                     }
+                    Box(Modifier.weight(0.001f))
+                    if (enPantalla) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3D5A)))
+                            T("En pantalla", size = 12.5.sp, weight = FontWeight.Bold, color = Color.White)
+                        }
+                    } else if (derecha != null) T(derecha, size = 12.5.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
                 }
                 if (cur != null) {
                     // Ahora, cuánto le queda y lo que sigue (con su hora).
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         ProgressBar(progressOf(cur, now), 36.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
                         T("Ahora: ${cur.title}", size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Text, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                        T("· ${minutesLeft(cur, now)}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, maxLines = 1)
+                        T("· ${minutesLeft(cur, now)}", size = 13.sp, color = suave, maxLines = 1)
                     }
-                    if (sig != null) T("Después, ${hhmm(sig.start)}: ${sig.title}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, maxLines = 1)
+                    if (sig != null) T("Después, ${hhmm(sig.start)}: ${sig.title}", size = 13.sp, color = suave, maxLines = 1)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
@@ -1970,12 +1981,6 @@ private fun FilaLateral(
                     }
                 }
             }
-            if (enPantalla) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3D5A)))
-                    T("En pantalla", size = 12.5.sp, weight = FontWeight.Bold, color = Color.White)
-                }
-            } else if (derecha != null) T(derecha, size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
         }
     }
 }
