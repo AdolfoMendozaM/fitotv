@@ -9,6 +9,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,15 +64,13 @@ private val COL_CANAL = 112.dp
 private val ALTO_FILA = 70.dp
 
 /**
- * Los grupos como pastillas: primero «Grupos» (abre el panel con todos), luego Favoritos y cada grupo.
- * OK en una pastilla cambia de grupo; el que ves va en blanco.
+ * Los grupos (opción B del lienzo): «Grupos» (abre el panel con todos) y «Favoritos» fijos a la izquierda,
+ * con su contorno; luego una rayita y los grupos como pestañas, con una rayita turquesa en el que ves.
+ * Así no se confunden con los bloques de la guía. OK en una pestaña cambia de grupo.
  */
 @Composable
 fun FilaGrupos(vm: AppViewModel, actual: String?, gruposFr: FocusRequester, nota: String?, onTodos: () -> Unit) {
-    // Se vigilan los datos: al picar la estrella, «Favoritos» aparece al momento.
-    val datos by vm.data.collectAsState()
-    val favs = remember(datos) { vm.channelsOf(AppViewModel.FAVORITES).size }
-    val nombres = (if (favs > 0) listOf(AppViewModel.FAVORITES) else emptyList()) + vm.groups.map { it.name }
+    val nombres = vm.groups.map { it.name }
     val sel = actual ?: nombres.firstOrNull()
     val estado = rememberLazyListState()
     LaunchedEffect(sel) {
@@ -79,47 +78,72 @@ fun FilaGrupos(vm: AppViewModel, actual: String?, gruposFr: FocusRequester, nota
         if (i > 2) estado.animateScrollToItem((i - 2).coerceAtLeast(0))
     }
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        // «Grupos» va fijo (fuera de la fila que se desliza): así el foco siempre puede regresar a él
-        // al cerrar el panel, aunque la fila se haya movido al grupo elegido.
-        Box(Modifier.padding(start = 4.dp, end = 10.dp)) {
-            Pastilla("Grupos", on = false, icono = Icons.CHEVRON_DOWN, fr = gruposFr, onClick = onTodos)
+        // «Grupos» y «Favoritos» van fijos (fuera de la fila que se desliza): así el foco siempre puede
+        // regresar a «Grupos» al cerrar el panel, aunque la fila se haya movido al grupo elegido.
+        Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BotonFijo("Grupos", Icons.GRID, on = false, fr = gruposFr, onClick = onTodos)
+            BotonFijo("Favoritos", Icons.STAR, on = sel == AppViewModel.FAVORITES) { vm.selectGroup(AppViewModel.FAVORITES) }
         }
+        Box(Modifier.padding(horizontal = 14.dp).width(1.dp).height(26.dp).background(Fc.Line3))
         LazyRow(
             state = estado,
             modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding = PaddingValues(horizontal = 4.dp),
         ) {
             itemsIndexed(nombres, key = { _, n -> n }) { _, n ->
-                val fav = n == AppViewModel.FAVORITES
-                Pastilla(if (fav) "Favoritos" else n, on = n == sel, icono = if (fav) Icons.STAR else null) { vm.selectGroup(n) }
+                Pestana(n, on = n == sel) { vm.selectGroup(n) }
             }
         }
         if (nota != null) T(nota, size = 13.sp, color = Fc.Dim, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
+/** «Grupos» o «Favoritos»: con contorno; el que ves va en blanco. */
 @Composable
-private fun Pastilla(texto: String, on: Boolean, icono: String? = null, fr: FocusRequester? = null, onClick: () -> Unit) {
+private fun BotonFijo(texto: String, icono: String, on: Boolean, fr: FocusRequester? = null, onClick: () -> Unit) {
     FocusBox(
         onClick = onClick,
         focusRequester = fr,
-        modifier = Modifier.height(40.dp),
-        shape = RoundedCornerShape(20.dp),
-        radius = 20.dp,
-        bg = if (on) Fc.Text else Fc.S2,
+        modifier = Modifier.height(40.dp).border(1.5.dp, if (on) Color.Transparent else Fc.Line3, RoundedCornerShape(12.dp)),
+        shape = RoundedCornerShape(12.dp),
+        radius = 12.dp,
+        bg = if (on) Fc.Text else Color.Transparent,
         focusedBg = if (on) Fc.Text else Fc.Azul,
-        zoom = 1.06f,
+        zoom = 1.04f,
     ) { f ->
         Row(
-            Modifier.height(40.dp).padding(horizontal = 16.dp),
+            Modifier.height(40.dp).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val color = if (on) Fc.Noche else Color.White
             if (icono == Icons.STAR) Ico(icono, 15.dp, if (on) Fc.Noche else Fc.Menta, fill = true)
-            T(texto, size = 15.sp, weight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = color, maxLines = 1)
-            if (icono == Icons.CHEVRON_DOWN) Ico(icono, 15.dp, if (f) Color.White else Fc.Muted, stroke = 2.2f)
+            else Ico(icono, 15.dp, color, stroke = 2f)
+            T(texto, size = 15.sp, weight = FontWeight.Bold, color = color, maxLines = 1)
+        }
+    }
+}
+
+/** Un grupo como pestaña: el que ves va en blanco con su rayita turquesa; con el foco, el fondo morado. */
+@Composable
+private fun Pestana(texto: String, on: Boolean, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        modifier = Modifier.height(40.dp),
+        shape = RoundedCornerShape(10.dp),
+        radius = 10.dp,
+        bg = Color.Transparent,
+        focusedBg = Fc.Azul,
+        ring = false,
+        zoom = 1.04f,
+    ) { f ->
+        Box(Modifier.height(40.dp).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
+            T(
+                texto, size = 16.sp, weight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1,
+                color = if (on || f) Color.White else Fc.Muted,
+            )
+            if (on) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Fc.Menta))
         }
     }
 }
