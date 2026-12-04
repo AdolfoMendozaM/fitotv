@@ -173,7 +173,8 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .perfil-tabs img{width:36px;height:36px;border-radius:18px}
 .seguir{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea)}
 .mini-img{flex:none;position:relative;width:104px;height:60px;border-radius:10px;overflow:hidden;background:var(--s3)}
-.mini-img img{width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.mini-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.mini-img .sin,.poster-img .sin{position:absolute;inset:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;font-family:var(--display);font-weight:800;font-size:13px;line-height:1.1;color:var(--texto);background:linear-gradient(150deg,#2E2580,#16143F 70%);overflow:hidden}
 .prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(11,10,36,.6)}
 .prog i{display:block;height:4px;background:var(--rosa)}
 .seguir-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -184,14 +185,16 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 10px}
 .poster{display:flex;flex-direction:column;gap:2px;min-width:0}
 .poster-img{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--s3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
-.poster-img img{width:100%;height:100%;object-fit:cover}
-.poster-img .sin{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;font-family:var(--display);font-weight:800;font-size:16px;line-height:1.05}
+.poster-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.poster-img .sin{padding:10px;font-size:16px;line-height:1.05}
 .poster button{height:44px;border:0;background:none;font-weight:700;font-size:13px;color:var(--num);display:flex;align-items:center;justify-content:center;gap:4px}
 .poster small{font-size:12px;color:var(--suave);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fila-scroll{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
 .fila-scroll::-webkit-scrollbar{display:none}
 .tarjetita{flex:none;width:172px;display:flex;flex-direction:column;gap:8px}
 .tarjetita .mini-img{width:172px;height:98px;border-radius:14px}
+.tarjetita .mini-img .sin{font-size:15px;padding:10px 12px}
+.acceso-izq,.acceso-der{display:flex;flex-direction:column;gap:14px;min-width:0}
 .tarjetita small{font-size:13px;line-height:1.35;color:var(--suave)}
 @media (min-width:900px){.fila-scroll{margin:0;padding:0 0 4px}.perfil-tabs{margin:0;padding:2px 0}}
 
@@ -245,7 +248,15 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .aviso.error{color:var(--rosa2)}
 @keyframes sube{from{opacity:0;transform:translate(-50%,10px)}}
 @media (min-width:900px){.aviso{bottom:32px}}
-@media (min-width:900px){.rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media (min-width:900px){
+  .rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .rejilla.inicio{align-items:stretch}
+  .rejilla .ancha{grid-column:1/-1}
+  .acceso{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);column-gap:40px;align-items:center;padding:24px 28px}
+  .acceso .fecha-grande{font-size:38px}
+  .ancha .tarjetita{width:228px}
+  .ancha .tarjetita .mini-img{width:228px;height:128px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -293,6 +304,8 @@ function hace(ms) {
   const d = Math.round(h / 24);
   return d === 1 ? "ayer" : `hace ${d} días`;
 }
+/** La foto con el título debajo: si la imagen no carga, se quita y queda el título. */
+const foto = (url, titulo) => `<span class="sin">${esc(titulo)}</span>${url ? `<img src="${esc(url)}" alt="" loading="lazy" onerror="this.remove()">` : ""}`;
 const wa = (num, texto) => num ? `https://wa.me/${num}${texto ? `?text=${encodeURIComponent(texto)}` : ""}` : "";
 
 const ICO = {
@@ -566,13 +579,17 @@ function estadoAcceso() {
 function tarjetaAcceso() {
   const s = estadoAcceso();
   const r = E.yo.renovacion;
-  return `<section class="tarjeta" aria-labelledby="tAcceso">
+  return `<section class="tarjeta acceso ancha" aria-labelledby="tAcceso">
+   <div class="acceso-izq">
     <div class="tarjeta-cab"><h2 id="tAcceso">Tu acceso</h2><span class="chip ${s.chip[0]}">${s.chip[1]}</span></div>
     <div style="display:flex;flex-direction:column;gap:2px"><span class="suave" style="font-size:14px">${s.linea}</span><span class="fecha-grande">${esc(s.grande)}</span></div>
     ${s.barra !== undefined ? `<div style="display:flex;flex-direction:column;gap:8px"><div class="barrita"><i style="width:${s.barra}%;background:${s.color || "var(--rosa)"}"></i></div><div class="fila-sep"><span>${s.quedan}</span></div></div>` : ""}
+   </div>
+   <div class="acceso-der">
     ${r ? `<div class="caja menta" style="display:flex;flex-direction:column;gap:6px"><b>Pediste ${esc(r.nombre)} el ${fechaCorta(r.pedida)}.</b><span style="color:var(--suave2)">Fito te escribe por WhatsApp para el pago. En cuanto lo confirme, tu nueva fecha aparece aquí.</span><a class="enlace" href="#/renovar">Cambiar lo que pedí</a></div>`
       : s.boton ? `<a class="btn" href="#/renovar">${ico("renovar", 18, 2.2)}${s.boton}</a>` : ""}
     ${s.nota ? `<p class="suave" style="font-size:14px">${s.nota}</p>` : ""}
+   </div>
   </section>`;
 }
 function vistaInicio() {
@@ -584,7 +601,7 @@ function vistaInicio() {
   const seguir = l ? l.seguir.slice(0, 8) : [];
   return `<div class="titulo"><h1>Hola, ${esc(primerNombre(y.usuario.nombre))}</h1><p>Todo lo que cambies aquí se ve en tus teles.</p></div>
   ${y.usuario.cambiarClave ? `<a class="caja ambar" href="#/cuenta" style="text-decoration:none;font-weight:700">Estás usando la contraseña que te mandaron. Toca aquí para poner una tuya.</a>` : ""}
-  <div class="rejilla">
+  <div class="rejilla inicio">
     ${tarjetaAcceso()}
     <section class="tarjeta" aria-labelledby="tTeles">
       <div class="tarjeta-cab"><h2 id="tTeles">Teles <span>· ${tt.length} de ${y.maxTeles} ${y.maxTeles === 1 ? "lugar" : "lugares"}</span></h2><a class="enlace" href="#/teles">Ver teles</a></div>
@@ -596,9 +613,9 @@ function vistaInicio() {
       ${pp.length ? `<div class="avatares-fila">${pp.slice(0, 4).map((p) => `<div class="mini-perfil"><img src="${avatar(p.avatar)}" alt=""><span>${esc(p.nombre)}</span></div>`).join("")}</div>${pp.length > 4 ? `<p class="suave" style="font-size:14px">y ${pp.length - 4} más</p>` : ""}`
         : `<p class="suave">Aún no hay perfiles. <a href="#/perfiles">Crea el primero</a></p>`}
     </section>
-    ${seguir.length ? `<section class="tarjeta" aria-labelledby="tSeguir">
+    ${seguir.length ? `<section class="tarjeta ancha" aria-labelledby="tSeguir">
       <div class="tarjeta-cab"><h2 id="tSeguir">Seguir viendo <span>· ${esc(p0.nombre)}</span></h2><a class="enlace" href="#/lista">Ver todo</a></div>
-      <div class="fila-scroll">${seguir.map((s) => `<div class="tarjetita"><div class="mini-img">${s.horizontal || s.imagen ? `<img src="${esc(s.horizontal || s.imagen)}" alt="" loading="lazy">` : ""}<div class="prog"><i style="width:${s.progreso}%"></i></div></div><b style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>`).join("")}</div>
+      <div class="fila-scroll">${seguir.map((s) => `<div class="tarjetita"><div class="mini-img">${foto(s.horizontal || s.imagen, s.titulo)}<div class="prog"><i style="width:${s.progreso}%"></i></div></div><b style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>`).join("")}</div>
     </section>` : ""}
   </div>`;
 }
@@ -854,7 +871,7 @@ function vistaLista() {
   <section style="display:flex;flex-direction:column;gap:12px">
     <h2 class="seccion-cab">Seguir viendo</h2>
     ${l.seguir.length ? `<div style="display:flex;flex-direction:column;gap:10px;max-width:640px">${l.seguir.map((s) => `<div class="seguir">
-      <div class="mini-img">${s.horizontal || s.imagen ? `<img src="${esc(s.horizontal || s.imagen)}" alt="" loading="lazy">` : ""}<div class="prog"><i style="width:${s.progreso}%"></i></div></div>
+      <div class="mini-img">${foto(s.horizontal || s.imagen, s.titulo)}<div class="prog"><i style="width:${s.progreso}%"></i></div></div>
       <div class="seguir-txt"><b>${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>
       <button type="button" class="quitar-x" data-quitar="${esc(s.clave)}" aria-label="Quitar ${esc(s.titulo)} de Seguir viendo">${ico("x", 18, 2.2)}</button>
     </div>`).join("")}</div>` : vacio("Nada a medias por ahora.")}
@@ -862,7 +879,7 @@ function vistaLista() {
   <section style="display:flex;flex-direction:column;gap:12px">
     <h2 class="seccion-cab">Guardado en Mi lista</h2>
     ${l.miLista.length ? `<div class="posters">${l.miLista.map((m) => `<div class="poster">
-      <div class="poster-img">${m.imagen ? `<img src="${esc(m.imagen)}" alt="" loading="lazy">` : `<span class="sin">${esc(m.titulo)}</span>`}</div>
+      <div class="poster-img">${foto(m.imagen, m.titulo)}</div>
       <small>${esc(m.titulo)}</small>
       <button type="button" data-quitar="${esc(m.clave)}" aria-label="Quitar ${esc(m.titulo)} de Mi lista">${ico("x", 14, 2.4)}Quitar</button>
     </div>`).join("")}</div>` : vacio("Aquí aparece lo que guardes en tu tele.")}

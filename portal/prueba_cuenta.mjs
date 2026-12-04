@@ -120,6 +120,18 @@ const k = `r:fitotv-catalogo|fp${peli}`;
 ok(!d2.recents.some((x) => x.channelId === "fp" + peli) && d2.quitados[k] > ahora - 5000 && d2.favorites[0] === "c1" && r.data.cambiado >= d2.updatedAt, "la tele recibe la marca de quitado (para que otra tele no lo regrese) y lo demás queda igual");
 r = await req(ana, `/cuenta/api/perfiles/${pAna}/quitar`, "POST", { clave: "x:cosa" });
 ok(r.status === 409, "clave rara: no");
+// Lo de la Fuente Autorizada: el episodio trae el nombre de la serie; lo que mande la tele como «nombre» e «imagen», también.
+const ahora2 = Date.now();
+await req(null, `/api/perfiles/${pNinos}/datos`, "PUT", { datos: JSON.stringify({
+  recents: [{ channelId: "xe9", listId: "fuente-1", kind: "SERIES", at: ahora2 - 1000, positionMs: 600000, durationMs: 3600000,
+    snapshot: { id: "xe9", num: 0, name: "S01E02 - Episodio 2", url: "", logo: "http://proveedor.ejemplo/e.jpg", group: "La casa de papel", kind: "SERIES", seriesId: "x:7", season: 1, episode: 2 } },
+    { channelId: "xm5", listId: "fuente-1", kind: "MOVIE", at: ahora2 - 900, positionMs: 600000, durationMs: 3600000 }],
+  miLista: [{ channelId: "xs7", listId: "fuente-1", kind: "SERIES", at: ahora2 - 500, nombre: "La casa de papel", imagen: "https://img.ejemplo/casa.jpg" }],
+  updatedAt: ahora2 }), cambiado: ahora2 }, tele(t1));
+r = await req(ana, `/cuenta/api/perfiles/${pNinos}/lista`);
+const ep = r.data.seguir[0];
+ok(r.data.seguir.length === 1 && ep.titulo === "La casa de papel" && ep.tipo === "T1 · E2" && !ep.imagen && !ep.horizontal, "episodio de la Fuente: con el nombre de la serie, temporada y episodio (sin la imagen http que no se vería)");
+ok(r.data.miLista.length === 1 && r.data.miLista[0].titulo === "La casa de papel" && r.data.miLista[0].imagen === "https://img.ejemplo/casa.jpg", "con «nombre» e «imagen» de la tele: sale en Mi lista");
 
 // ---- teles: nombre, conectar con código, lugares y cerrar sesión
 r = await req(ana, "/cuenta/api/yo");
