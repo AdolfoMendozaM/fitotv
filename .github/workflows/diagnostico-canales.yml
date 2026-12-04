@@ -26,3 +26,5 @@ jobs:
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
           npx wrangler d1 execute fitotv --remote --json --command "SELECT c.nombre, c.url, c.senal, c.senal_detalle, c.revisado, c.tele_ok, c.tele_falla, c.tele_falla_detalle, k.nombre AS cat FROM canales c LEFT JOIN categorias k ON k.id = c.categoria_id WHERE c.activo = 1 ORDER BY k.orden, c.orden" > /tmp/canales.json 2>/dev/null
           python3 -I ../.github/scripts/diagnostico_canales.py /tmp/canales.json
+          echo "== Listas (nombre | publicada | estado | canales | revisada por | cuándo)"
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT nombre, publicada, estado, canales, revisada_por, revisada FROM listas ORDER BY orden" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const r of JSON.parse(s)[0].results){const t=r.revisada?new Date(r.revisada).toLocaleString("es-MX",{timeZone:"America/Mexico_City"}):"nunca";console.log(`${r.nombre} | ${r.publicada} | ${r.estado} | ${r.canales} | ${r.revisada_por} | ${t}`)}})'
