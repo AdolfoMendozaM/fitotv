@@ -392,14 +392,15 @@ private fun StartBlock(onGo: () -> Unit, fr: FocusRequester?) {
 @Composable
 private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long, fr: FocusRequester?, modifier: Modifier, pin: Int, onClick: () -> Unit) {
     LaunchedEffect(ch.id) { vm.wantEpg(ch) }
-    val (cur, _) = vm.epgFor(ch)
+    val (cur, sigue) = vm.epgFor(ch)
     // La fila se recorre con el foco (la tira elegida queda al inicio, como las portadas).
     val rowPin = LocalRowPin.current
     FocusBox(
         onClick = onClick,
         onFocusChange = { if (it) rowPin?.focus(pin) },
         focusRequester = fr,
-        modifier = modifier.width(340.dp).height(84.dp),
+        // La orilla clara siempre se ve, también sin el foco (como Novedades).
+        modifier = modifier.width(340.dp).height(84.dp).border(2.dp, Color(0x80C9C3FF), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         radius = 16.dp,
         bg = Fc.S1,
@@ -411,11 +412,25 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ChannelLogo(ch.name, ch.logo, width = 60.dp, height = 60.dp, corner = 14.dp, fontSize = 15f)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            ChannelLogo(ch.name, ch.logo, width = 56.dp, height = 56.dp, corner = 14.dp, fontSize = 14f)
+            // Lo que pasa, su avance y lo que le falta, y lo que sigue (el logo ya dice el canal).
+            val tenue = if (f) Color(0xFFECE8FF) else Fc.Muted
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 T(cur?.title ?: "En vivo", size = 15.sp, weight = FontWeight.Bold)
-                T("${ch.name} · ${visitedAgo(r.at, now).removePrefix("Visitado ")}", size = 12.5.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
-                if (cur != null) ProgressBar(progressOf(cur, now), 200.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                if (cur != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProgressBar(progressOf(cur, now), 96.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        T(minutesLeft(cur, now), size = 12.sp, color = tenue)
+                    }
+                } else {
+                    T(ch.name, size = 12.sp, color = tenue)
+                }
+                if (sigue != null) {
+                    Row {
+                        T("Sigue ${hhmm(sigue.start)}", size = 12.sp, weight = FontWeight.Bold, color = if (f) Color.White else Color(0xFFD9D5FF))
+                        T(" · ${sigue.title}", size = 12.sp, color = tenue)
+                    }
+                }
             }
         }
     }
