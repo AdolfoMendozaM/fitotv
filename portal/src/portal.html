@@ -342,6 +342,12 @@ nav a .cuenta{margin-left:auto;min-width:22px;height:22px;border-radius:11px;bac
 .msj-resp{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--linea2);align-items:flex-end}
 .msj-resp textarea{flex:1;min-height:46px;max-height:160px;border-radius:12px;border:1px solid var(--borde);background:var(--sup);color:var(--tinta);padding:12px 14px;font:inherit;font-size:14px;resize:vertical}
 .msj-vacio{margin:auto;text-align:center;color:var(--gris);max-width:380px;padding:24px;font-size:14.5px}
+details.conexion summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none;border-radius:10px}
+details.conexion summary::-webkit-details-marker{display:none}
+details.conexion summary .abre{display:flex;color:var(--gris2);transition:transform .2s}
+details.conexion[open] summary .abre{transform:rotate(180deg)}
+details.conexion:not([open]){gap:0}
+@media (prefers-reduced-motion:reduce){details.conexion summary .abre{transition:none}}
 .conexion .renglon b{font-size:14px}.conexion .renglon small{display:block;color:var(--gris2);font-size:12.5px;font-weight:400}
 .conexion .dato{min-height:40px;font-size:13px;overflow-wrap:anywhere}
 .conexion .dato code{font-size:12.5px}
@@ -477,6 +483,7 @@ const ICO = {
   film: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/>',
   evento: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9 1 5.6L12 16.6l-5.1 2.6 1-5.6-4-3.9 5.6-.8z"/>',
   series: '<rect x="3.5" y="7" width="13.5" height="13" rx="2.5"/><path d="M7 4h11.5a2 2 0 0 1 2 2v10.5"/><path d="M9 11.5v5l4-2.5z"/>',
+  chev: '<path d="m6 9 6 6 6-6"/>',
   msgs: '<path d="M3.5 15.5V6a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 17.5 6v5a2.5 2.5 0 0 1-2.5 2.5H7.5z"/><path d="M20.5 9.5v10l-3-2.5h-6a2.5 2.5 0 0 1-2.5-2.5"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
@@ -545,7 +552,7 @@ const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas
 let nuevosMsgs = 0;
 
 /** Canales, Películas y Series en el menú (interruptor en Listas). null: todavía no se sabe → se ven. */
-let menuPropio = null;
+let menuPropio = (() => { try { const v = localStorage.getItem("fitotv_menu"); return v === null ? null : v === "1"; } catch { return null; } })();
 const PROPIAS = ["canales", "peliculas", "series"];
 
 function armazon(activa, contenido) {
@@ -575,7 +582,10 @@ function armarTema() {
 
 async function recargar() {
   datos = await pedir("/admin/api/inicio");
-  if (typeof datos.menu === "boolean") menuPropio = datos.menu;
+  if (typeof datos.menu === "boolean") {
+    menuPropio = datos.menu;
+    try { localStorage.setItem("fitotv_menu", menuPropio ? "1" : "0"); } catch {}
+  }
   if (typeof datos.mensajes === "number") nuevosMsgs = datos.mensajes;
   return datos;
 }
@@ -1418,6 +1428,11 @@ async function vistaAvisos() {
   porTipo.bienvenida = bv.codigo ? { estado: "APPROVED", motivo: "", nota: "Sale sola, con su código" }
     : respaldo ? { estado: porTipo.bienvenida_simple.estado, motivo: porTipo.bienvenida_simple.motivo, nota: "fitotv_bienvenida_simple" }
     : { estado: w.plantillas.some((t) => t.bienvenida && t.estado) ? "PENDING" : "", motivo: "", nota: "Se manda en dos mensajes (abajo)" };
+  // La conexión se esconde sola cuando ya está todo; tu última elección (abierta o cerrada) se recuerda.
+  const conexionLista = w.conectada && w.cuenta && w.secreto && !!w.fito;
+  let guardada = null;
+  try { guardada = localStorage.getItem("fitotv_conexion"); } catch {}
+  const conexionAbierta = !conexionLista || guardada === "abierta";
   // Qué falta, dicho claro (en lugar de «falta poco»).
   const porAprobar = usadas.filter((t) => !t.bienvenida && !(t.estado === "APPROVED" && !t.marketing)).length + (bienvenidaLista ? 0 : 1);
   const faltaQue = !w.cuenta ? "Falta la cuenta (WA_CUENTA)" : !w.secreto ? "Falta la clave secreta" : !w.fito ? "Falta tu WhatsApp"
@@ -1434,9 +1449,9 @@ async function vistaAvisos() {
   armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde el número FitoTV, con la API de Meta</div></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${LOGO}
       <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
-      <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} avisos${a.pendientes ? ` · ${a.pendientes} pendientes` : ""}</span>
+      <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} ${a.mes === 1 ? "aviso" : "avisos"}${a.pendientes ? ` · ${a.pendientes} ${a.pendientes === 1 ? "pendiente" : "pendientes"}` : ""}</span>
       <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : !w.conectada ? "Sin conectar" : faltaQue}</span></div>
-    <div class="card conexion"><span class="t">Conexión con Meta</span>
+    <details class="card conexion" id="conexion" ${conexionAbierta ? "open" : ""}><summary><span class="t">Conexión con Meta</span><span class="pill ${conexionLista ? "ok" : "warn"}" style="margin-left:auto">${conexionLista ? "Todo listo" : "Falta algo"}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary>
       ${paso(w.conectada, "Llave y número", "WA_TOKEN y WA_PHONE_ID en los secretos de GitHub")}
       ${paso(w.cuenta, "Cuenta de WhatsApp Business", "WA_CUENTA: para mandar los textos a revisión y saber cuáles ya aprobó WhatsApp")}
       ${paso(w.secreto, "Clave secreta de la app", "WA_SECRETO: sin ella no se toman los mensajes que te escriben (así nadie se hace pasar por ti)")}
@@ -1445,7 +1460,8 @@ async function vistaAvisos() {
       <div class="renglon"><span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px"><b>Para Meta: Configurar webhooks</b><small>Pega estos dos datos en Meta, en «Configurar webhooks», y dale «Verificar y guardar».</small>
         <span class="dato"><span><small style="display:inline">URL de devolución de llamada</small><br><code>${esc(w.webhook.url)}</code></span><button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.url)}">${ico("copy", 16)}Copiar</button></span>
         <span class="dato"><span><small style="display:inline">Token de verificación</small><br><code>${w.webhook.token ? "••••••••••••" : "—"}</code></span>${w.webhook.token ? `<button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.token)}">${ico("copy", 16)}Copiar</button>` : ""}</span></span></div>
-      <div class="renglon"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos.</small></span>
+    </details>
+    <div class="card conexion">      <div class="renglon" style="border-top:0;padding-top:0"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos.</small></span>
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
     <h2>A tus amigos</h2>
     <div class="cuadro">${a.tipos.map((t) => tarjeta(t, true)).join("")}${tarjeta(porTipo.respuesta, false)}</div>
@@ -1458,6 +1474,7 @@ async function vistaAvisos() {
   for (const c of document.querySelectorAll("[data-tipo]")) c.onchange = () =>
     pedir(`/admin/api/avisos/${c.dataset.tipo}`, "PATCH", { activo: c.checked }).then(() => toast(c.checked ? "Encendido" : "Apagado"), (e) => toast(e.message));
   for (const b of document.querySelectorAll("[data-copiar]")) b.onclick = () => copiar(b.dataset.copiar);
+  $("#conexion").addEventListener("toggle", (e) => { try { localStorage.setItem("fitotv_conexion", e.target.open ? "abierta" : "cerrada"); } catch {} });
   $("#fito").onsubmit = async (e) => {
     e.preventDefault();
     try { await pedir("/admin/api/whatsapp", "PATCH", { fito: e.target.tel.value }); toast("Guardado"); vistaAvisos(); } catch (er) { if (er.message !== "sesión") toast(er.message); }
@@ -3552,7 +3569,12 @@ async function ruta() {
     if (e.message !== "sesión") toast(e.message);
   }
 }
-function arrancar() { ruta(); }
+/** Antes de pintar la primera pantalla se sabe si Canales, Películas y Series van en el menú (y si hay mensajes nuevos):
+ *  así no aparecen un momento aunque los tengas ocultos, entres por la sección que entres. */
+async function arrancar() {
+  try { await recargar(); } catch (e) { if (e.message === "sesión") return; }
+  ruta();
+}
 window.addEventListener("hashchange", ruta);
 arrancar();
 </script>
