@@ -21,7 +21,9 @@ import { cuentaPortal } from "./cuenta.js";
 const HORA = 3600_000;
 const DIA = 24 * HORA;
 const PRUEBA = HORA;
-const MAX_PERFILES = 6;
+// Como en la página de FitoTV: hasta 4 perfiles y 3 teles por cuenta.
+const MAX_PERFILES = 4;
+const TELES_NUEVA = 3;
 
 // ---------------------------------------------------------------- avisos por WhatsApp
 
@@ -727,7 +729,7 @@ async function admin(req, env, url, ip) {
     const todas = b.listas === "todas" || !Array.isArray(b.listas) ? 1 : 0;
     await env.DB.prepare(
       "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, ilimitado, teles, todas_listas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, ?)",
-    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, ilimitado, Number(b.teles) || 2, todas, now).run();
+    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, ilimitado, Number(b.teles) || TELES_NUEVA, todas, now).run();
     if (!todas) for (const l of b.listas) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(id, String(l)).run();
     let u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
     if (externa) {

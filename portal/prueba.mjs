@@ -69,7 +69,11 @@ ok(r.data.listo && r.data.token, "la tele recibe su sesión");
 const t2 = r.data.token;
 
 r = await req("/api/entrar", "POST", { usuario: "ana.robles", clave: "mi-clave-nueva", tele: { nombre: "Cocina" } });
-ok(r.status === 409, "tercera tele: no (máximo 2): " + r.data?.error);
+ok(r.status === 200 && r.data.token, "tercera tele: sí (cada cuenta nueva trae 3)");
+const t3 = r.data.token;
+r = await req("/api/entrar", "POST", { usuario: "ana.robles", clave: "mi-clave-nueva", tele: { nombre: "Cuarto" } });
+ok(r.status === 409, "cuarta tele: no (máximo 3): " + r.data?.error);
+await req("/api/salir", "POST", null, tele(t3));
 
 // Perfiles y sus datos en la cuenta
 r = await req("/api/perfiles/p1", "PUT", { nombre: "Ana", avatar: "zorro", infantil: false, creado: 1, cambiado: 10 }, tele(t1));
