@@ -11,6 +11,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -125,15 +126,24 @@ private class Capa(val copos: List<Copo>, val vuelta: Float, val meneo: Float, v
  * Si en Ajustes están apagadas las animaciones, no sale.
  */
 @Composable
-fun Nieve(modifier: Modifier = Modifier) {
+fun Nieve(modifier: Modifier = Modifier, quieta: Boolean = false) {
     val motion = LocalMotion.current
     if (!motion) return
     // Cae parejo todo el tiempo, también mientras te mueves: el reloj solo se lee al dibujar (no
     // redibuja la pantalla, solo esta capa) y la posición sale de la hora, así que un cuadro que la
     // tele tarde en dibujar no la detiene ni la hace brincar.
-    val reloj = rememberInfiniteTransition(label = "nieve").animateFloat(
+    // Mientras te mueves con el control ([quieta]) no hay reloj: la nieve no pide cuadros y se queda donde iba.
+    val reloj = if (quieta) null else rememberInfiniteTransition(label = "nieve").animateFloat(
         0f, 120f, infiniteRepeatable(tween(120_000, easing = LinearEasing), RepeatMode.Restart), label = "t",
     )
+    // [0] cuánto tiempo ha estado quieta en total y [1] desde cuándo lo está: al soltar el control sigue
+    // cayendo desde donde se quedó (no brinca a donde iría).
+    val pausa = remember { longArrayOf(0L, 0L) }
+    LaunchedEffect(quieta) {
+        val ahora = android.os.SystemClock.uptimeMillis()
+        if (quieta) pausa[1] = ahora
+        else if (pausa[1] > 0L) { pausa[0] += ahora - pausa[1]; pausa[1] = 0L }
+    }
     val capas = remember {
         fun capa(seed: Long, n: Int, rmin: Float, rmax: Float, op: Float, vuelta: Float, meneo: Float, suave: Boolean = false, color: Color = Color.White): Capa {
             val r = java.util.Random(seed)
@@ -159,8 +169,9 @@ fun Nieve(modifier: Modifier = Modifier) {
             onDrawBehind {
                 // El reloj de la animación solo pide el siguiente cuadro; la posición sale de la hora del
                 // aparato, así que al volver de una película la nieve sigue donde iba (no vuelve a empezar).
-                reloj.value
-                val t = (android.os.SystemClock.uptimeMillis() % 120_000L) / 1000f
+                reloj?.value
+                val hora = if (pausa[1] > 0L) pausa[1] else android.os.SystemClock.uptimeMillis()
+                val t = ((hora - pausa[0]).coerceAtLeast(0L) % 120_000L) / 1000f
                 capas.forEachIndexed { ci, c ->
                     val baja = (t / c.vuelta % 1f) * 720f
                     val mece = 10f * sin(t / c.meneo * 2 * PI).toFloat()

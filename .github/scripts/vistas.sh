@@ -165,7 +165,13 @@ key KEYCODE_BACK; sleep 1
 key KEYCODE_DPAD_CENTER; sleep 1; shot V23g-info-botones
 for i in 1 2 3 4; do key KEYCODE_DPAD_RIGHT; done; sleep 0.5; shot V23h-info-corregir
 key KEYCODE_DPAD_CENTER; sleep 1.5; shot V23i-corregir-en-canal
-key KEYCODE_BACK; sleep 1
+# «Correr la hora»: hasta abajo y ▶ ▶ (+10 min, se ve al momento); Atrás cierra el panel.
+for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_DOWN; done
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 0.8; shot V23j-correr-la-hora
+if hay_texto "+10 min"; then echo "OK: «Correr la hora» cambia al momento (+10 min)"; else echo "FALTA: «Correr la hora» no cambió a +10 min"; fi
+key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; sleep 0.5
+key KEYCODE_BACK; sleep 1.2; shot V23k-corregir-cerrado
+if hay_texto "Correr la hora"; then echo "FALTA: Atrás no cerró «Corregir guía»"; else echo "OK: Atrás cierra «Corregir guía»"; fi
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 2
 adb logcat -d > "$OUT/logcat-vistas.txt"
 grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat-vistas.txt" | head -60

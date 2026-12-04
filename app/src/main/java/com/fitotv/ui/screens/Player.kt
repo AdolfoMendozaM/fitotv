@@ -296,9 +296,20 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         vm.sounds.play(Sfx.TICK)
     }
 
+    /**
+     * Los canales en el orden en que se ven en TV (el grupo donde estás, ya acomodado), no en el que tenían
+     * al abrir el canal ni por número. Si el canal no está en ese grupo (lo abriste desde Recientes o con su
+     * número), los de la lista con la que se abrió.
+     */
+    fun ordenDeLista(desde: Channel?): List<Channel> {
+        if (desde == null || desde.kind != ContentKind.LIVE) return zap
+        val grupo = vm.channelsOf(vm.selectedGroup)
+        return if (grupo.any { it.id == desde.id || it.name == desde.name }) grupo else zap.ifEmpty { grupo }
+    }
+
     /** El canal al que lleva ▲ (-1) o ▼ (+1) desde [desde], en el mismo orden que la consulta. */
     fun vecinoDe(desde: Channel?, delta: Int): Channel? {
-        val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
+        val pool = ordenDeLista(desde).ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (desde == null || pool.size < 2) return null
         val idx = pool.indexOfFirst { it.id == desde.id }.takeIf { it >= 0 }
             ?: pool.indexOfFirst { it.name == desde.name }.takeIf { it >= 0 } ?: return null
@@ -307,7 +318,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
 
     fun zapBy(delta: Int) {
         val ch = current ?: return
-        val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
+        val pool = ordenDeLista(ch).ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (pool.size < 2) return
         // Si el canal cambió de dirección (y de id) al actualizarse la lista, se ubica por su nombre.
         val idx = pool.indexOfFirst { it.id == ch.id }.takeIf { it >= 0 }
@@ -1279,7 +1290,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         PanelLateral(
             visible = prevPanel,
             pestana = pestanaLateral,
-            guia = if (prevPanel) zap else emptyList(),
+            guia = if (prevPanel) ordenDeLista(current).ifEmpty { zap } else emptyList(),
             actual = current,
             recientes = remember(prevPanel, current?.id) { if (prevPanel) vm.liveHistory(9).filter { it.first.id != current?.id }.take(7) else emptyList() },
             grupo = current?.group.orEmpty(),

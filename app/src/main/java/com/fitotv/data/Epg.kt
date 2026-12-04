@@ -429,7 +429,7 @@ class EpgRepository(private val store: Store) {
             val desc = if (r.hasNext()) r.nextString() else ""
             while (r.hasNext()) r.skipValue()
             r.endArray()
-            out.add(Programme(start, stop, title, desc))
+            out.add(Programme(start, stop, tituloLimpio(title), desc))
         }
         r.endArray()
         return untangle(out)
@@ -614,7 +614,7 @@ class EpgRepository(private val store: Store) {
                     "programme" -> if (inProgramme) {
                         val k = key
                         if (k != null) {
-                            out.getOrPut(k) { ArrayList() }.add(Programme(start, stop, title.ifEmpty { "Sin título" }, desc.take(400)))
+                            out.getOrPut(k) { ArrayList() }.add(Programme(start, stop, tituloLimpio(title).ifEmpty { "Sin título" }, desc.take(400)))
                         }
                         inProgramme = false
                         key = null
@@ -653,6 +653,21 @@ class EpgRepository(private val store: Store) {
     }
 
     companion object {
+        /**
+         * Lo que algunas guías le pegan al nombre del programa: «First Take [NEW]», «Noticias (EN VIVO)»,
+         * «Serie (R)». Se quita para que solo quede el nombre.
+         */
+        private val ETIQUETA = Regex(
+            """\s*[\[(](?:NEW|NUEVO|NUEVA|ESTRENO|EST|N|R|REP|REPETICI[OÓ]N|HD|SD|UHD|4K|CC|AD|LIVE|EN VIVO|VIVO|DIRECTO|EN DIRECTO|STEREO|SUB|SUBT|SUBTITULADO|DOB|DOBLADO)[\])]""",
+            RegexOption.IGNORE_CASE,
+        )
+
+        fun tituloLimpio(t: String): String {
+            if ('[' !in t && '(' !in t && 'ᴺ' !in t) return t
+            val limpio = t.replace(ETIQUETA, "").replace("ᴺᵉʷ", "").replace(Regex("""\s{2,}"""), " ").trim()
+            return limpio.ifEmpty { t }
+        }
+
         private const val SEP = "\u0001"
 
         /**

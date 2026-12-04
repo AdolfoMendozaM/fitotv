@@ -73,16 +73,16 @@ note "Otra cuenta: $(admin POST /admin/api/usuarios '{"nombre":"Beto Familia","t
 BETO=$(admin GET /admin/api/inicio | python3 -c 'import json,sys; print([u["usuario"] for u in json.load(sys.stdin)["usuarios"] if u["nombre"].startswith("Beto")][0])')
 TOK=$(curl -s -X POST -H "content-type: application/json" http://127.0.0.1:8787/api/entrar -d "{\"usuario\":\"$BETO\",\"clave\":\"beto-clave-123\",\"tele\":{\"nombre\":\"Sala de Beto\"}}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 visto() { curl -s -X POST -H "content-type: application/json" -H "authorization: Bearer $TOK" http://127.0.0.1:8787/api/top/visto -d "{\"perfil\":\"$1\",\"tipo\":\"$2\",\"nombre\":\"$3\",\"anio\":\"$4\"}" >/dev/null; }
-# Cuántos perfiles vieron cada una (de más a menos): así sale el orden del Top.
-for p in p1 p2 p3 p4; do visto $p peli "Vuelo Nocturno" 2026; done
-for p in p1 p2 p3; do visto $p peli "Marea Alta" 2026; done
-for p in p1 p2 p3; do visto $p peli "La Última Función" 2025; done
-for p in p1 p2; do visto $p peli "Noches de Puerto" 2025; done
-for p in p1 p2; do visto $p peli "Tres Veranos" 2025; done
-visto p1 peli "Casa del Lago" 2024
-for p in p1 p2 p3; do visto $p serie "Mesa de Análisis" 2026; done
-for p in p1 p2; do visto $p serie "Ruta al Sur" 2026; done
-for p in p1 p2; do visto $p serie "Barrio Bravo" 2025; done
+# Cuántos perfiles vieron cada una (de más a menos): así sale el orden del Top. (El portal pide perfiles de 4 letras o más.)
+for p in perfil1 perfil2 perfil3 perfil4; do visto $p peli "Vuelo Nocturno" 2026; done
+for p in perfil1 perfil2 perfil3; do visto $p peli "Marea Alta" 2026; done
+for p in perfil1 perfil2 perfil3; do visto $p peli "La Última Función" 2025; done
+for p in perfil1 perfil2; do visto $p peli "Noches de Puerto" 2025; done
+for p in perfil1 perfil2; do visto $p peli "Tres Veranos" 2025; done
+visto perfil1 peli "Casa del Lago" 2024
+for p in perfil1 perfil2 perfil3; do visto $p serie "Mesa de Análisis" 2026; done
+for p in perfil1 perfil2; do visto $p serie "Ruta al Sur" 2026; done
+for p in perfil1 perfil2; do visto $p serie "Barrio Bravo" 2025; done
 TOP=$(curl -s -H "authorization: Bearer $TOK" http://127.0.0.1:8787/api/top10)
 note "Top del portal: $TOP"
 case "$TOP" in *'"vuelo nocturno"'*'"marea alta"'*) note "OK: el portal arma el Top con lo que vio la familia (en orden)";; *) note "FALTA: el Top del portal no salió como se esperaba";; esac

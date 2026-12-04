@@ -739,7 +739,13 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
         exit = slideOutHorizontally(tween(motionMs(260), easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(motionMs(200))),
     ) {
         val c = shownCh ?: return@AnimatedVisibility
-        val fix = vm.guideFixOf(c)
+        // Se vuelve a armar en cuanto se guarda: lo elegido y «Correr la hora» se ven al momento (en el canal
+        // en grande no se veían: la pantalla no se enteraba del cambio y las flechas siempre partían de «Igual»).
+        val datos by vm.data.collectAsState()
+        val fix = remember(datos, c.id) { vm.guideFixOf(c) }
+        val fixActual by androidx.compose.runtime.rememberUpdatedState(fix)
+        // Lo que corrigió la familia en otras teles se revisa al abrir (antes tardaba hasta 30 minutos).
+        LaunchedEffect(c.id) { vm.bajarGuias() }
         val alts = vm.guideAltsOf(c)
         val labels = remember(alts) { altLabels(alts) }
         val shift = fix.shiftMin * 60_000L
@@ -759,6 +765,12 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
         Column(
             Modifier
                 .fillMaxHeight()
+                .onPreviewKeyEvent { e ->
+                    val k = e.nativeKeyEvent.keyCode
+                    if (k != android.view.KeyEvent.KEYCODE_BACK && k != android.view.KeyEvent.KEYCODE_ESCAPE) return@onPreviewKeyEvent false
+                    if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) onClose()
+                    true
+                }
                 .focusProperties { exit = { FocusRequester.Cancel } }
                 .focusGroup()
                 .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 60.dp),
@@ -818,8 +830,12 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                             val k = e.nativeKeyEvent.keyCode
                             if (k != android.view.KeyEvent.KEYCODE_DPAD_LEFT && k != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
                             if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
-                                val nuevo = (fix.shiftMin + if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) 5 else -5).coerceIn(-180, 180)
-                                if (nuevo != fix.shiftMin) vm.setGuideFix(c, fix.copy(shiftMin = nuevo))
+                                val f = fixActual
+                                val nuevo = (f.shiftMin + if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) 5 else -5).coerceIn(-180, 180)
+                                if (nuevo != f.shiftMin) {
+                                    vm.setGuideFix(c, f.copy(shiftMin = nuevo))
+                                    vm.sounds.play(com.fitotv.sound.Sfx.TICK)
+                                }
                             }
                             true
                         },

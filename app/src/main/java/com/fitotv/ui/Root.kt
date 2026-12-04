@@ -47,7 +47,7 @@ fun Root(vm: AppViewModel) {
         val saved = rememberSaveableStateHolder()
         val motion = com.fitotv.ui.components.LocalMotion.current
         // Nieve de temporada (diciembre a Reyes): detrás de todo, solo en las secciones principales.
-        if (com.fitotv.ui.components.esTemporadaDeNieve() && esPrincipal(vm.screen)) com.fitotv.ui.components.Nieve()
+        if (com.fitotv.ui.components.esTemporadaDeNieve() && esPrincipal(vm.screen)) com.fitotv.ui.components.Nieve(quieta = vm.navegando)
         androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
         val compartido = this
         androidx.compose.animation.AnimatedContent(

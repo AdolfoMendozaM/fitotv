@@ -114,6 +114,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // No es estado de Compose: cambiar de tecla no redibuja nada.
     @Volatile var ultimaTecla = 0L
     @Volatile var ultimaTeclaCodigo = 0
+
+    /**
+     * Te estás moviendo con el control (hasta 1.2 s después de la última tecla). Mientras, la nieve se queda
+     * quieta: así la tele usa todo para mover la pantalla y no se traba al subir y bajar.
+     */
+    var navegando by mutableStateOf(false)
+        private set
+    private var navegandoTrabajo: kotlinx.coroutines.Job? = null
+
+    fun teclaApretada() {
+        if (!navegando) navegando = true
+        navegandoTrabajo?.cancel()
+        navegandoTrabajo = viewModelScope.launch {
+            kotlinx.coroutines.delay(1_200)
+            navegando = false
+        }
+    }
     /** En qué pantalla se apretó la última tecla (Atrás para regresar no es Atrás para abrir el menú). */
     @Volatile var ultimaTeclaPantalla: Any? = null
 

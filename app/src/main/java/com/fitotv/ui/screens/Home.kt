@@ -237,13 +237,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             .weight(1f)
             .fillMaxWidth()
             .columnaEntry(cf)
-            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            // Arriba se desvanece con el color de la pantalla encima (antes la lista entera se volvía a pintar
+            // aparte en cada cuadro para desvanecerla: era lo que más trababa al subir y bajar).
             .drawWithContent {
                 drawContent()
-                drawRect(
-                    Brush.verticalGradient(0f to Color.Transparent, 24.dp.toPx() / size.height to Color.Black),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                )
+                drawRect(Brush.verticalGradient(0f to Fc.Noche, 1f to Fc.Noche.copy(alpha = 0f), endY = 24.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 24.dp.toPx()))
             },
         contentPadding = PaddingValues(top = 24.dp, bottom = 56.dp),
         verticalArrangement = Arrangement.spacedBy(30.dp),

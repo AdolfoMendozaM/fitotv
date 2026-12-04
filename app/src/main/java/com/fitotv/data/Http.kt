@@ -28,12 +28,14 @@ object Http {
         .build()
 
     /**
-     * Para el video: si el proveedor deja de mandar 6 s sin cortar la conexión, se corta y el
-     * reproductor vuelve a pedir solo (antes esperaba hasta 60 s con la pantalla «cargando»).
+     * Para el video: si el proveedor deja de mandar 20 s sin cortar la conexión, se corta y el
+     * reproductor vuelve a pedir solo (antes esperaba hasta 60 s con la pantalla «cargando»). Con 6 s
+     * se cortaba en las pausas cortas normales del proveedor: reconectaba de más (se trababa más seguido
+     * y gastaba conexiones de la cuenta).
      */
     val video: OkHttpClient = client.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
     /** Abre una dirección y entrega el contenido, descomprimiendo si viene en .gz. */

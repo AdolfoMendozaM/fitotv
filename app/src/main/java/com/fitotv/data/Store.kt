@@ -164,7 +164,7 @@ class Store(private val dir: File) {
                     val key = inp.str()
                     val m = inp.readInt()
                     val list = ArrayList<Programme>(m)
-                    repeat(m) { list.add(Programme(inp.readLong(), inp.readLong(), inp.str(), inp.str())) }
+                    repeat(m) { list.add(Programme(inp.readLong(), inp.readLong(), EpgRepository.tituloLimpio(inp.str()), inp.str())) }
                     out[key] = list
                 }
                 out

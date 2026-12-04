@@ -395,12 +395,15 @@ private fun Bloque(
         modifier = Modifier.zIndex(if (enfocado) 1f else 0f).offset(x = izqVisto).width(anchoVisto).fillMaxHeight().then(extra),
         radius = 12.dp,
         shape = RoundedCornerShape(12.dp),
-        bg = if (pasado) Fc.Noche else if (hueco) Fc.S1 else Fc.S2,
+        // Cada programa con su cuadro visible (también los que ya pasaron y lo que le falta al de ahora):
+        // en la tele, el fondo de antes casi no se distinguía de la pantalla y parecían huecos en la guía.
+        bg = if (pasado || hueco) BLOQUE_PASADO else BLOQUE,
         focusedBg = Fc.Azul,
         zoom = 1.0f,
     ) { f ->
         Box(Modifier.fillMaxSize()) {
-            if (transcurrido > 0f && !f) Box(Modifier.fillMaxHeight().fillMaxWidth(transcurrido).background(Color(0x1FFFFFFF)))
+            if (!f) Box(Modifier.fillMaxSize().border(1.dp, if (pasado || hueco) Fc.Line else Fc.Line2, RoundedCornerShape(12.dp)))
+            if (transcurrido > 0f && !f) Box(Modifier.fillMaxHeight().fillMaxWidth(transcurrido).background(Color(0x17FFFFFF)))
             if (!muyAngosto) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
                     if (arriba != null && !angosto) T(arriba, size = 11.sp, weight = FontWeight.Bold, letterSpacing = 1.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1)
@@ -418,6 +421,10 @@ private fun Bloque(
         }
     }
 }
+
+/** El cuadro de un programa en la guía y el de uno que ya pasó (o donde la guía no dice nada). */
+private val BLOQUE = Color(0xFF1D1A52)
+private val BLOQUE_PASADO = Color(0xFF13113A)
 
 /** Lo mínimo para que un bloque enfocado se lea («18 MIN RESTANTES» y un nombre corto). */
 private val ANCHO_LEIBLE = 230.dp
