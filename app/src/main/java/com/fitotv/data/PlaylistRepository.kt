@@ -29,6 +29,7 @@ class PlaylistRepository(private val store: Store) {
             store.saveChannels(listId, list)
             store.update { d -> d.copy(playlists = d.playlists.map { if (it.id == listId) it.copy(namesVersion = NAMES_VERSION) else it }) }
         }
+        list = sinIdsRepetidos(store.data.value.playlists.firstOrNull { it.id == listId }, list)
         cache[listId] = list
         list
     }
@@ -156,7 +157,7 @@ class PlaylistRepository(private val store: Store) {
     /** Guarda los canales de una lista que ya revisamos ([soloVivo]: películas y series siguen como estaban). */
     suspend fun commit(p: Playlist, result: M3uParser.Result, soloVivo: Boolean = false) = withContext(Dispatchers.IO) {
         store.saveChannels(p.id, result.channels)
-        cache[p.id] = result.channels
+        cache[p.id] = sinIdsRepetidos(p, result.channels)
         val now = System.currentTimeMillis()
         store.update { d ->
             d.copy(playlists = d.playlists.map {
@@ -276,3 +277,36 @@ class PlaylistRepository(private val store: Store) {
         store.deleteListFiles(listId)
     }
 }
+
+/**
+ * Algunos proveedores le ponen el mismo id de guía a muchos canales distintos: todos salían con la guía de
+ * ese canal («First Take» de ESPN en canales que no son ESPN). En la fuente de la cuenta (su guía se arma en
+ * la tele), si un id lo comparten canales cuyos nombres no tienen nada en común, a esos se les quita y su
+ * guía se busca por su nombre. Las versiones del mismo canal (HD, FHD, +1, regiones) sí lo conservan.
+ */
+internal fun sinIdsRepetidos(p: Playlist?, list: List<Channel>): List<Channel> {
+    if (!FuenteCuenta.esFuente(p)) return list
+    val r = quitarIdsRepetidos(list)
+    if (r !== list) android.util.Log.i("FitoEPG", "canales con id de guía de otro canal: ${r.indices.count { r[it].tvgId != list[it].tvgId }} (buscan su guía por nombre)")
+    return r
+}
+
+private val GENERICAS = setOf("canal", "channel", "tv", "television", "tele", "the", "los", "las", "del", "network", "plus", "live", "vivo")
+
+internal fun quitarIdsRepetidos(list: List<Channel>): List<Channel> {
+    val porId = list.filter { it.kind == ContentKind.LIVE && it.tvgId.isNotBlank() }.groupBy { it.tvgId.lowercase() }
+    val malos = HashSet<String>()
+    for ((id, chs) in porId) {
+        if (chs.size < 2) continue
+        val nombres = chs.map { EpgNames.key(it.name) }.filter { it.isNotEmpty() }.distinct()
+        if (nombres.size < 2) continue
+        // Las palabras que tienen todos (sin las de relleno): si no queda ninguna, no son el mismo canal.
+        val palabras = nombres.map { n -> n.split(' ').filter { it.length >= 3 && it !in GENERICAS }.toSet() }
+        // Si a alguno no le queda ninguna palabra («Canal 5»), no se puede saber: se deja.
+        if (palabras.any { it.isEmpty() }) continue
+        if (palabras.reduce { a, b -> a intersect b }.isEmpty()) malos.add(id)
+    }
+    if (malos.isEmpty()) return list
+    return list.map { if (it.kind == ContentKind.LIVE && it.tvgId.lowercase() in malos) it.copy(tvgId = "") else it }
+}
+
