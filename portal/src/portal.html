@@ -1385,24 +1385,28 @@ const pillPlantilla = (t) => { const [txt, k] = ESTADO_PLANTILLA[t.estado] || [t
 async function vistaAvisos() {
   const [a, w] = await Promise.all([pedir("/admin/api/avisos"), pedir("/admin/api/whatsapp")]);
   const porTipo = Object.fromEntries(w.plantillas.map((t) => [t.tipo, t]));
-  const aprobadas = w.plantillas.filter((t) => t.estado === "APPROVED").length;
-  const enRevision = w.plantillas.filter((t) => ["PENDING", "IN_APPEAL"].includes(t.estado)).length;
-  const sinMandar = w.plantillas.filter((t) => !t.estado).length;
-  const rechazadas = w.plantillas.filter((t) => t.estado === "REJECTED").length;
+  // Sin el código (WhatsApp no lo deja crear), esas dos piezas no se usan: no se cuentan ni se enseñan.
+  const sinCodigo = !w.bienvenida?.codigo && w.bienvenida?.codigoMal;
+  const usadas = w.plantillas.filter((t) => !(sinCodigo && ["bienvenida_codigo", "codigo"].includes(t.tipo)));
+  const aprobadas = usadas.filter((t) => t.estado === "APPROVED").length;
+  const enRevision = usadas.filter((t) => ["PENDING", "IN_APPEAL"].includes(t.estado)).length;
+  const sinMandar = usadas.filter((t) => !t.estado).length;
+  const rechazadas = usadas.filter((t) => t.estado === "REJECTED").length;
   const bv = w.bienvenida || {};
   const bienvenidaLista = bv.codigo || (bv.codigoMal && bv.responde);
-  const listo = w.conectada && w.cuenta && w.secreto && w.fito && bienvenidaLista && w.plantillas.every((t) => t.bienvenida || t.estado === "APPROVED");
+  const listo = w.conectada && w.cuenta && w.secreto && w.fito && bienvenidaLista && usadas.every((t) => t.bienvenida || t.estado === "APPROVED");
   // Sin el código (WhatsApp no lo deja crear o lo rechazó), la bienvenida es la de respaldo.
   const respaldo = !bv.codigo && bv.codigoMal;
   porTipo.bienvenida = bv.codigo ? { estado: "APPROVED", motivo: "", nota: "Sale sola, con su código" }
-    : respaldo ? { estado: porTipo.bienvenida_simple.estado, motivo: porTipo.bienvenida_simple.motivo, nota: bv.responde ? "Sale sola; su contraseña, en cuanto conteste" : "Va la de respaldo (abajo)" }
+    : respaldo ? { estado: porTipo.bienvenida_simple.estado, motivo: porTipo.bienvenida_simple.motivo, nota: "fitotv_bienvenida_simple" }
     : { estado: w.plantillas.some((t) => t.bienvenida && t.estado) ? "PENDING" : "", motivo: "", nota: "Se manda en dos mensajes (abajo)" };
   const paso = (ok, titulo, detalle, extra = "") => `<div class="renglon"><span style="min-width:0;flex:1"><b>${titulo}</b><small>${detalle}</small>${extra}</span><span class="pill ${ok ? "ok" : "warn"}">${ok ? "Listo" : "Falta"}</span></div>`;
   const tarjeta = (t, sw) => `<div class="card"><span style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span><b>${esc(t.titulo)}</b><small style="display:block;color:var(--gris2)">${esc(t.cuando)}</small></span>
       ${sw ? `<label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label>` : ""}</span>
       <div class="burbuja">${esc(t.tipo === "bienvenida" ? (respaldo ? porTipo.bienvenida_simple.ejemplo : porTipo.bienvenida_codigo.ejemplo + "\n\n" + porTipo.codigo.ejemplo) : t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.tipo === "bienvenida" ? porTipo.bienvenida.nota : t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
       ${porTipo[t.tipo]?.motivo ? `<span class="ayuda" style="color:var(--mal)">WhatsApp dice: ${esc(porTipo[t.tipo].motivo)}</span>` : ""}
-      ${porTipo[t.tipo]?.error ? `<span class="ayuda" style="color:var(--mal)">No se pudo mandar a revisión: ${esc(porTipo[t.tipo].error)}</span>` : ""}</div>`;
+      ${porTipo[t.tipo]?.error ? `<span class="ayuda" style="color:var(--mal)">No se pudo mandar a revisión: ${esc(porTipo[t.tipo].error)}</span>` : ""}
+      ${t.tipo === "bienvenida" && respaldo ? `<span class="nota">Su contraseña le llega sola en cuanto te escriba, o se la mandas tú desde su página. La versión con código se activa si verificas tu negocio en Meta.</span>` : ""}</div>`;
 
   armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde el número FitoTV, con la API de Meta</div></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${LOGO}
@@ -1418,13 +1422,13 @@ async function vistaAvisos() {
       <div class="renglon"><span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px"><b>Para Meta: Configurar webhooks</b><small>Pega estos dos datos en Meta, en «Configurar webhooks», y dale «Verificar y guardar».</small>
         <span class="dato"><span><small style="display:inline">URL de devolución de llamada</small><br><code>${esc(w.webhook.url)}</code></span><button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.url)}">${ico("copy", 16)}Copiar</button></span>
         <span class="dato"><span><small style="display:inline">Token de verificación</small><br><code>${w.webhook.token ? "••••••••••••" : "—"}</code></span>${w.webhook.token ? `<button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.token)}">${ico("copy", 16)}Copiar</button>` : ""}</span></span></div>
-      <div class="renglon"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${w.plantillas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos.</small></span>
+      <div class="renglon"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos.</small></span>
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
     <h2>A tus amigos</h2>
     <div class="cuadro">${a.tipos.map((t) => tarjeta(t, true)).join("")}${tarjeta(porTipo.respuesta, false)}</div>
-    <h2>Cómo sale la bienvenida</h2>
+    ${respaldo ? "" : `<h2>Cómo sale la bienvenida</h2>
     <span class="sub" style="margin-top:-12px">WhatsApp no deja mencionar contraseñas en un aviso: la bienvenida va sin contraseña y enseguida llega su código, con el formato fijo de WhatsApp. Si no aprueba el código, va la de respaldo y su contraseña le llega en cuanto te conteste.</span>
-    <div class="cuadro">${tarjeta(porTipo.bienvenida_codigo, false)}${tarjeta(porTipo.codigo, false)}${tarjeta(porTipo.bienvenida_simple, false)}</div>
+    <div class="cuadro">${tarjeta(porTipo.bienvenida_codigo, false)}${tarjeta(porTipo.codigo, false)}${tarjeta(porTipo.bienvenida_simple, false)}</div>`}
     <h2>Para ti</h2>
     <div class="cuadro">${tarjeta(porTipo.para_fito, false)}${tarjeta(porTipo.por_vencer, false)}</div>
     <span class="nota">Las partes con los datos de cada persona se llenan solas. Cada aviso que sale solo cuesta unos 16 centavos; contestar a quien te escribió en las últimas 24 h es gratis.</span>`);
