@@ -98,7 +98,7 @@ fun ListaGuia(
     var ultimo by remember(canales) { mutableStateOf<String?>(null) }
     val propios = remember { HashMap<String, FocusRequester>() }
     fun propio(c: Channel) = propios.getOrPut(c.id) { FocusRequester() }
-    val motion = LocalMotion.current
+    val motion = false
     // Al abrir la guía (o cambiar de grupo) los primeros canales entran uno tras otro y su barrita se llena.
     val cascada = remember(canales) { mutableStateOf(motion) }
     LaunchedEffect(canales) { kotlinx.coroutines.delay(1800); cascada.value = false }
@@ -175,7 +175,7 @@ private fun FilaLista(
     onVer: () -> Unit,
 ) {
     var foco by remember { mutableStateOf(false) }
-    val motion = LocalMotion.current
+    val motion = false
     val conDesc = foco && !ahora?.desc.isNullOrBlank()
     val alto by animateDpAsState(if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp, tween(if (motion) 340 else 0, easing = SUAVE), label = "alto")
     // El morado del enfocado entra y sale suave (se lee al dibujar).
