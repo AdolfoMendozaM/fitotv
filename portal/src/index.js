@@ -10,7 +10,7 @@ import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenConteni
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
-import { waListo, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
+import { waListo, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, mandarBienvenida, formasBienvenida, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -107,15 +107,10 @@ function igual(a, b) {
   return r === 0;
 }
 
-const PALABRAS = ["mora", "tigre", "luna", "nube", "piña", "mango", "rio", "sol", "faro", "lince", "coral", "cielo", "roca", "pino", "ola",
-  "lima", "trigo", "puma", "nido", "rayo", "menta", "cobre", "jade", "palma", "ciervo", "loro", "kiwi", "salsa", "tango", "cacao",
-  "fresa", "volcan", "brisa", "duna", "mapa", "cometa", "pera", "uva", "nopal", "maiz", "tuna", "colibri", "jaguar", "quetzal",
-  "ajolote", "canela", "vainilla", "chile", "limon", "coco"];
-
+/** Contraseña temporal: 6 números (cabe en el mensaje de código de WhatsApp; al entrar la cambia por una suya). */
 function claveNueva() {
-  const r = crypto.getRandomValues(new Uint32Array(3));
-  const p = (i) => PALABRAS[r[i] % PALABRAS.length].normalize("NFD").replace(/[̀-ͯ]/g, "").replace("ñ", "n");
-  return `${p(0)}-${p(1)}-${String(r[2] % 900 + 100)}`;
+  const r = crypto.getRandomValues(new Uint32Array(1));
+  return String(r[0] % 1_000_000).padStart(6, "0");
 }
 
 /** "Ana Robles" → "ana.robles". */
@@ -225,6 +220,20 @@ async function mandarPendientes(env) {
       continue;
     }
     if (!waListo(env)) continue; // se quedan pendientes; el portal ofrece mandarlos a mano
+    // La bienvenida: con su código, o «responde para recibir tu contraseña» (o espera a que WhatsApp apruebe alguna).
+    if (a.tipo === "bienvenida") {
+      try {
+        const datos = JSON.parse(a.datos);
+        const r = await mandarBienvenida(env, plantillas(AVISOS), telefono(a.telefono), datos);
+        if (!r) continue;
+        if (!r.olvidar) await env.DB.prepare("UPDATE avisos SET datos = ? WHERE id = ?").bind(JSON.stringify({ ...datos, porRespuesta: true }), a.id).run();
+        await env.DB.prepare("UPDATE avisos SET estado = 'enviado', enviado = ?, wa_id = ?, error = NULL WHERE id = ?").bind(Date.now(), r.id, a.id).run();
+        if (r.olvidar) await olvidarClave(env, a.id);
+      } catch (e) {
+        await env.DB.prepare("UPDATE avisos SET estado = 'error', error = ? WHERE id = ?").bind(String(e.message).slice(0, 300), a.id).run();
+      }
+      continue;
+    }
     // Hasta que WhatsApp apruebe la plantilla, el aviso espera.
     if (!(await aprobada(env, a.tipo))) continue;
     try {
@@ -652,7 +661,7 @@ async function admin(req, env, url, ip) {
         contenido: externas[u.id] || null,
       });
     });
-    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenidaSola: waListo(env) && (await aprobada(env, "bienvenida")), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
+    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenida: await formasBienvenida(env), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
   }
 
   if (p === "/admin/api/usuarios" && m === "POST") {

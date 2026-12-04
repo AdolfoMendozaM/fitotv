@@ -33,7 +33,7 @@ r = await req("/admin/api/usuarios", "POST", { nombre: "Ana Robles", telefono: "
 ok(r.status === 200 && r.data.usuario === "ana.robles", "usuario creado: ana.robles");
 const ana = r.data.id;
 r = await req("/admin/api/usuarios", "POST", { nombre: "Ana Robles", telefono: "", acceso: "prueba", listas: [lista2] });
-ok(r.data.usuario === "ana.robles2" && r.data.clave.split("-").length === 3, `otro con el mismo nombre: ${r.data.usuario}, contraseña generada ${r.data.clave}`);
+ok(r.data.usuario === "ana.robles2" && /^\d{6}$/.test(r.data.clave), `otro con el mismo nombre: ${r.data.usuario}, contraseña generada ${r.data.clave}`);
 const ana2 = r.data.id, clave2 = r.data.clave;
 
 r = await req(`/admin/api/usuarios/${ana}`);
@@ -140,7 +140,7 @@ const beto = r.data.id;
 r = await req(`/admin/api/usuarios/${beto}`);
 ok(r.data.usuario.ilimitado && r.data.usuario.acceso.ok && !r.data.usuario.vence && r.data.proximos.length === 0, "ilimitado: no vence y sin recordatorios");
 ok(r.data.avisos[0].texto.includes("no tiene fecha de vencimiento"), "la bienvenida dice que no vence");
-const claveBeto = r.data.avisos[0].texto.match(/contraseña ([a-z]+-[a-z]+-\d+)/)[1];
+const claveBeto = r.data.avisos[0].texto.match(/contraseña (\d{6})/)[1];
 r = await req("/api/entrar", "POST", { usuario: "beto.sin", clave: claveBeto, tele: { nombre: "Sala" } });
 const tb = r.data.token;
 ok(r.status === 200 && r.data.cuenta.acceso.ilimitado, "la tele sabe que es ilimitado");

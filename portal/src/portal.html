@@ -442,10 +442,10 @@ function sumar(desde, c) {
   if (d.getUTCDate() < dia) d.setUTCDate(0);
   return d.getTime();
 }
-const PALABRAS = ["mora", "tigre", "luna", "nube", "pina", "mango", "rio", "sol", "faro", "lince", "coral", "cielo", "roca", "pino", "ola", "lima", "trigo", "puma", "nido", "rayo", "menta", "cobre", "jade", "palma", "ciervo", "loro", "kiwi", "salsa", "tango", "cacao", "fresa", "volcan", "brisa", "duna", "mapa", "cometa", "pera", "uva", "nopal", "maiz", "tuna", "colibri", "jaguar", "quetzal", "ajolote", "canela", "vainilla", "chile", "limon", "coco"];
+/** Contraseña temporal: 6 números (WhatsApp la manda como código; al entrar la cambia por una suya). */
 function claveNueva() {
-  const r = crypto.getRandomValues(new Uint32Array(3));
-  return `${PALABRAS[r[0] % PALABRAS.length]}-${PALABRAS[r[1] % PALABRAS.length]}-${r[2] % 900 + 100}`;
+  const r = crypto.getRandomValues(new Uint32Array(1));
+  return String(r[0] % 1000000).padStart(6, "0");
 }
 const usuarioDe = (n) => n.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.+|\.+$/g, "").split(".").slice(0, 2).join(".");
 /** "525512345678" → "55 1234 5678". */
@@ -699,10 +699,19 @@ async function vistaNuevo() {
   const pintarMsg = () => {
     const n = (f.nombre.value.trim().split(" ")[0]) || "Ana";
     const acc = st.acceso === "prueba" ? "Tienes una hora de prueba desde que entres" : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
-    $("#msg").textContent = `Hola ${n}, ya tienes FitoTV. Entra en tu tele con tu usuario ${f.usuario.value || "…"} y la contraseña ${f.clave.value}. ${acc}. Guarda este número como FitoTV para recibir tus avisos.`;
-    $("#msgnota").textContent = !f.avisos.checked || !f.telefono.value.trim() ? "Sin WhatsApp o sin permiso: no se manda nada; pásale tú los datos."
-      : datos.bienvenidaSola ? "Se manda solo desde la cuenta FitoTV al crear el usuario."
-      : datos.whatsapp ? "WhatsApp todavía no aprueba este texto: después de crearlo te dejo un botón para mandarlo desde tu WhatsApp."
+    const conWa = f.avisos.checked && f.telefono.value.trim();
+    const modo = conWa ? comoSaleBienvenida(datos.bienvenida, f.clave.value) : null;
+    const usu = f.usuario.value || "…";
+    $("#msg").textContent = modo === "codigo"
+      ? `Hola ${n}, ya tienes FitoTV. Tu usuario es ${usu}. En un momento te llega tu código: escríbelo como contraseña en tu tele. ${acc}. Guarda este número como FitoTV para recibir tus avisos.\n\n${f.clave.value} es tu código de verificación. Por tu seguridad, no lo compartas.`
+      : modo === "responde"
+        ? `Hola ${n}, ya tienes FitoTV. Tu usuario es ${usu}. ${acc}. Para recibir tu contraseña, responde a este mensaje. Guarda este número como FitoTV para recibir tus avisos.`
+        : `Hola ${n}, ya tienes FitoTV. Entra en tu tele con tu usuario ${usu} y la contraseña ${f.clave.value}. ${acc}. Guarda este número como FitoTV para recibir tus avisos.`;
+    $("#msgnota").textContent = !conWa ? "Sin WhatsApp o sin permiso: no se manda nada; pásale tú los datos."
+      : modo === "codigo" ? "Se manda solo desde FitoTV al crear el usuario: la bienvenida y enseguida su código."
+      : modo === "responde" ? "Se manda solo desde FitoTV. En cuanto conteste, le llega su contraseña (sin costo)."
+      : datos.whatsapp ? (datos.bienvenida?.codigo && !/^[A-Za-z0-9]{1,15}$/.test(f.clave.value) ? "Para que salga sola, la contraseña debe ser de puros números o letras (hasta 15). Si no, después de crearlo te dejo un botón para mandarla desde tu WhatsApp."
+        : "WhatsApp todavía no aprueba la bienvenida: después de crearlo te dejo un botón para mandarla desde tu WhatsApp.")
       : "WhatsApp todavía no está conectado: después de crearlo te dejo un botón para mandarlo desde tu WhatsApp.";
     if (f.externa?.checked) $("#msgnota").textContent += " Igual que hoy: solo su usuario y contraseña de FitoTV; los de la fuente no se mandan.";
   };
@@ -1259,6 +1268,15 @@ async function vistaVigencias() {
 
 // ---------------------------------------------------------------- mensajes
 
+/** Igual que en el servidor: con código si cabe y está aprobado; si no, «responde para recibirla». */
+function comoSaleBienvenida(formas, clave) {
+  if (!formas) return null;
+  const cabe = /^[A-Za-z0-9]{1,15}$/.test(String(clave || ""));
+  if (cabe && formas.codigo) return "codigo";
+  if ((!cabe || formas.codigoMal) && formas.responde) return "responde";
+  return null;
+}
+
 let relojMensajes = null;
 const diaCorto = (ms) => { const d = mx(ms); return `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`; };
 function horaConv(ms) {
@@ -1369,11 +1387,17 @@ async function vistaAvisos() {
   const enRevision = w.plantillas.filter((t) => ["PENDING", "IN_APPEAL"].includes(t.estado)).length;
   const sinMandar = w.plantillas.filter((t) => !t.estado).length;
   const rechazadas = w.plantillas.filter((t) => t.estado === "REJECTED").length;
-  const listo = w.conectada && w.cuenta && w.secreto && w.fito && aprobadas === w.plantillas.length;
+  const bv = w.bienvenida || {};
+  const bienvenidaLista = bv.codigo || (bv.codigoMal && bv.responde);
+  const listo = w.conectada && w.cuenta && w.secreto && w.fito && bienvenidaLista && w.plantillas.every((t) => t.bienvenida || t.estado === "APPROVED");
+  porTipo.bienvenida = {
+    estado: bv.codigo ? "APPROVED" : bienvenidaLista ? "APPROVED" : bv.codigoMal && !bv.responde ? "PENDING" : w.plantillas.some((t) => t.bienvenida && t.estado) ? "PENDING" : "",
+    motivo: "", nota: bv.codigo ? "Sale sola, con su código" : bienvenidaLista ? "Sale sola; la contraseña, al contestar" : "",
+  };
   const paso = (ok, titulo, detalle, extra = "") => `<div class="renglon"><span style="min-width:0;flex:1"><b>${titulo}</b><small>${detalle}</small>${extra}</span><span class="pill ${ok ? "ok" : "warn"}">${ok ? "Listo" : "Falta"}</span></div>`;
   const tarjeta = (t, sw) => `<div class="card"><span style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span><b>${esc(t.titulo)}</b><small style="display:block;color:var(--gris2)">${esc(t.cuando)}</small></span>
       ${sw ? `<label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label>` : ""}</span>
-      <div class="burbuja">${esc(t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
+      <div class="burbuja">${esc(t.tipo === "bienvenida" ? (bv.codigo || !bienvenidaLista ? porTipo.bienvenida_codigo.ejemplo + "\n\n" + porTipo.codigo.ejemplo : porTipo.bienvenida_responde.ejemplo) : t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.tipo === "bienvenida" ? (porTipo.bienvenida.nota || "Se manda en dos mensajes (abajo)") : t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
       ${porTipo[t.tipo]?.motivo ? `<span class="ayuda" style="color:var(--mal)">WhatsApp dice: ${esc(porTipo[t.tipo].motivo)}</span>` : ""}</div>`;
 
   armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde el número FitoTV, con la API de Meta</div></div>
@@ -1394,6 +1418,9 @@ async function vistaAvisos() {
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
     <h2>A tus amigos</h2>
     <div class="cuadro">${a.tipos.map((t) => tarjeta(t, true)).join("")}${tarjeta(porTipo.respuesta, false)}</div>
+    <h2>Cómo sale la bienvenida</h2>
+    <span class="sub" style="margin-top:-12px">WhatsApp no deja mandar contraseñas en un aviso: la bienvenida va sin contraseña y enseguida llega su código, con el formato fijo de WhatsApp. Si WhatsApp no aprueba el código, va la de respaldo.</span>
+    <div class="cuadro">${tarjeta(porTipo.bienvenida_codigo, false)}${tarjeta(porTipo.codigo, false)}${tarjeta(porTipo.bienvenida_responde, false)}</div>
     <h2>Para ti</h2>
     <div class="cuadro">${tarjeta(porTipo.para_fito, false)}${tarjeta(porTipo.por_vencer, false)}</div>
     <span class="nota">Las partes con los datos de cada persona se llenan solas. Cada aviso que sale solo cuesta unos 16 centavos; contestar a quien te escribió en las últimas 24 h es gratis.</span>`);
