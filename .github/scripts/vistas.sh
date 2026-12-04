@@ -134,7 +134,8 @@ sleep 0.45; shot V20-carga-plays
 sleep 0.5; shot V21-carga-nombre
 sleep 2; shot V22-tras-carga
 # (Se hace aquí, ya con la app recién abierta: antes de esto el recorrido a veces termina fuera de la app.)
-sleep 6; key KEYCODE_DPAD_CENTER; sleep 6; shot V22b-inicio
+# La app ya abre en el Inicio con el último perfil (un OK aquí abriría la novedad).
+sleep 6; shot V22b-inicio
 for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
 for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_DOWN; done
 key KEYCODE_DPAD_CENTER; sleep 3; shot V22c-ajustes

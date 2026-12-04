@@ -531,7 +531,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 }
                 buffering = false
                 errorDatos = player.datosDelError(e)
-                error = describe(e, maxScreens)
+                error = describe(e, maxScreens).let { if (current?.kind != null && current?.kind != ContentKind.LIVE) paraVideo(it) else it }
                 // Si no se pudo leer, se pregunta al servidor qué manda (para la foto).
                 if (e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                     e.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED) {
@@ -1407,6 +1407,17 @@ private fun httpCode(e: PlaybackException): Int? {
     }
     return null
 }
+
+/** Los mensajes hablan de «canal»; en películas y episodios se dice «video». */
+private fun paraVideo(m: String): String = m
+    .replace("Este canal ya no existe en tu proveedor.", "Este video ya no está en tu proveedor.")
+    .replace("El servidor de este canal", "El servidor de este video")
+    .replace("abrir el canal", "abrir el video")
+    .replace("El canal está fallando", "El video está fallando")
+    .replace("El canal no respondió", "El video no respondió")
+    .replace("con el canal", "con el video")
+    .replace("Este canal no está mandando video ahora. Puede estar caído en tu proveedor.", "Este video no se pudo leer. Puede estar dañado en tu proveedor.")
+    .replace("Este canal no está disponible ahora.", "Este video no está disponible ahora.")
 
 private fun describe(e: PlaybackException, maxScreens: Int = 0): String = when (e.errorCode) {
     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> when (httpCode(e)) {
