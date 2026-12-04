@@ -423,6 +423,15 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     }
 
     /** El texto del recuadro de datos: sin direcciones ni contraseñas, solo cómo viene el video. */
+    /** La parte de la red en «Datos del video»: qué tan rápido llega, cuánto pide la señal, el colchón y las paradas. */
+    private fun red(): String {
+        fun mb(b: Long) = "%.1f".format(java.util.Locale.US, b / 1_000_000.0)
+        val pide = exo.videoFormat?.bitrate?.takeIf { it > 0 }?.let { " · la señal pide ${mb(it.toLong())} Mb/s" } ?: ""
+        val llega = if (datos.velocidad > 0) "llega a ${mb(datos.velocidad)} Mb/s" else "velocidad sin medir"
+        val colchon = "%.1f".format(java.util.Locale.US, exo.totalBufferedDuration / 1000.0)
+        return "Red: $llega$pide · colchón $colchon s · se paró a cargar ${datos.trabadas} veces (${datos.msTrabado / 1000} s) · reconexiones ${datos.reconexiones}"
+    }
+
     fun datosDelVideo(): String {
         val c = exo.videoDecoderCounters?.also { it.ensureUpdated() }
         val cuadros = if (c == null) "sin contador" else
@@ -433,6 +442,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
             "Decodificador de video: ${datos.videoDecoder} ($modoVideo)",
             "Cuadros: $cuadros",
             "Sonido: ${datos.audio} · ${datos.audioDecoder}",
+            red(),
             datos.error?.let { "Último aviso: $it" },
         ).filterNotNull().joinToString("\n")
     }
@@ -639,6 +649,51 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
     @Volatile var audio = "—"
     @Volatile var audioDecoder = "—"
     @Volatile var error: String? = null
+
+    // Para «Datos del video»: cuántas veces se paró a cargar este canal y cuánto tiempo, qué tan rápido llega
+    // la señal y cuántas veces se cayó la conexión (para saber si el «cargando» viene del proveedor o de la tele).
+    @Volatile var trabadas = 0
+    @Volatile var msTrabado = 0L
+    @Volatile var velocidad = 0L
+    @Volatile var reconexiones = 0
+    private var yaSeVio = false
+    private var trabadoDesde = 0L
+
+    override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+        trabadas = 0; msTrabado = 0L; reconexiones = 0; yaSeVio = false; trabadoDesde = 0L
+    }
+
+    override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+        val ahora = android.os.SystemClock.elapsedRealtime()
+        if (state == androidx.media3.common.Player.STATE_BUFFERING && yaSeVio && trabadoDesde == 0L) {
+            trabadas++
+            trabadoDesde = ahora
+            Log.i(TAG, "se paró a cargar ($trabadas) · llega a ${velocidad / 1000} kb/s")
+        }
+        if (state == androidx.media3.common.Player.STATE_READY) {
+            if (trabadoDesde > 0L) {
+                msTrabado += ahora - trabadoDesde
+                Log.i(TAG, "siguió tras ${(ahora - trabadoDesde) / 100 / 10.0} s cargando")
+                trabadoDesde = 0L
+            }
+            yaSeVio = true
+        }
+    }
+
+    override fun onBandwidthEstimate(eventTime: AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
+        velocidad = bitrateEstimate
+    }
+
+    override fun onLoadError(
+        eventTime: AnalyticsListener.EventTime,
+        loadEventInfo: androidx.media3.exoplayer.source.LoadEventInfo,
+        mediaLoadData: androidx.media3.exoplayer.source.MediaLoadData,
+        error: java.io.IOException,
+        wasCanceled: Boolean,
+    ) {
+        reconexiones++
+        Log.i(TAG, "la conexión de la señal falló (${error.javaClass.simpleName}); se vuelve a pedir ($reconexiones)")
+    }
 
     override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
         val fps = if (format.frameRate > 0) " · ${"%.2f".format(java.util.Locale.US, format.frameRate)} cps" else ""
