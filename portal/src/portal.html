@@ -348,6 +348,12 @@ details.conexion summary .abre{display:flex;color:var(--gris2);transition:transf
 details.conexion[open] summary .abre{transform:rotate(180deg)}
 details.conexion{gap:0}
 .conexion-cuerpo{display:flex;flex-direction:column;gap:12px;overflow:hidden;padding-top:12px}
+#textos .conexion-cuerpo{gap:16px;padding-top:18px}
+.seg{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border-radius:22px;border:1px solid var(--linea);background:var(--fondo)}
+.seg button{height:34px;padding:0 16px;border-radius:17px;border:0;background:transparent;color:var(--gris);font:700 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+.seg button.on{background:var(--tinta);color:var(--fondo)}
+[data-panel][hidden]{display:none!important}
+#textos summary .logo{flex-shrink:0}
 @media (prefers-reduced-motion:reduce){details.conexion summary .abre{transition:none}}
 .conexion .renglon b{font-size:14px}.conexion .renglon small{display:block;color:var(--gris2);font-size:12.5px;font-weight:400}
 .conexion .dato{min-height:40px;font-size:13px;overflow-wrap:anywhere}
@@ -1453,6 +1459,9 @@ async function vistaAvisos() {
   let guardada = null;
   try { guardada = localStorage.getItem("fitotv_conexion"); } catch {}
   const conexionAbierta = !conexionLista || guardada === "abierta";
+  let textosGuardada = null;
+  try { textosGuardada = localStorage.getItem("fitotv_textos"); } catch {}
+  const textosAbierta = textosGuardada !== "cerrada";
   // Qué falta, dicho claro (en lugar de «falta poco»).
   const porAprobar = usadas.filter((t) => !t.bienvenida && !(t.estado === "APPROVED" && !t.marketing)).length + (bienvenidaLista ? 0 : 1);
   const faltaQue = !w.cuenta ? "Falta la cuenta (WA_CUENTA)" : !w.secreto ? "Falta la clave secreta" : !w.fito ? "Falta tu WhatsApp"
@@ -1467,10 +1476,8 @@ async function vistaAvisos() {
       ${t.tipo === "bienvenida" && respaldo ? `<span class="nota">Su contraseña le llega sola en cuanto te escriba, o se la mandas tú desde su página. La versión con código se activa si verificas tu negocio en Meta.</span>` : ""}</div>`;
 
   armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde el número FitoTV, con la API de Meta</div></div>
-    <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${LOGO}
-      <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
-      <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} ${a.mes === 1 ? "aviso" : "avisos"}${a.pendientes ? ` · ${a.pendientes} ${a.pendientes === 1 ? "pendiente" : "pendientes"}` : ""}</span>
-      <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : !w.conectada ? "Sin conectar" : faltaQue}</span></div>
+    <div class="card conexion">      <div class="renglon" style="border-top:0;padding-top:0"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos, a veces hasta 24 h.${w.revisado ? ` Última consulta a WhatsApp: ${esc(cuando(w.revisado))}.` : ""}</small>${w.falla ? `<small style="color:var(--mal)">No se pudo preguntar a WhatsApp: ${esc(w.falla)}</small>` : ""}</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
     <details class="card conexion" id="conexion" ${conexionAbierta ? "open" : ""}><summary><span class="t">Conexión con Meta</span><span class="pill ${conexionLista ? "ok" : "warn"}" style="margin-left:auto">${conexionLista ? "Todo listo" : "Falta algo"}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary><div class="conexion-cuerpo">
       ${paso(w.conectada, "Llave y número", "WA_TOKEN y WA_PHONE_ID en los secretos de GitHub")}
       ${paso(w.cuenta, "Cuenta de WhatsApp Business", "WA_CUENTA: para mandar los textos a revisión y saber cuáles ya aprobó WhatsApp")}
@@ -1481,21 +1488,42 @@ async function vistaAvisos() {
         <span class="dato"><span><small style="display:inline">URL de devolución de llamada</small><br><code>${esc(w.webhook.url)}</code></span><button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.url)}">${ico("copy", 16)}Copiar</button></span>
         <span class="dato"><span><small style="display:inline">Token de verificación</small><br><code>${w.webhook.token ? "••••••••••••" : "—"}</code></span>${w.webhook.token ? `<button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.token)}">${ico("copy", 16)}Copiar</button>` : ""}</span></span></div>
     </div></details>
-    <div class="card conexion">      <div class="renglon" style="border-top:0;padding-top:0"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos, a veces hasta 24 h.${w.revisado ? ` Última consulta a WhatsApp: ${esc(cuando(w.revisado))}.` : ""}</small>${w.falla ? `<small style="color:var(--mal)">No se pudo preguntar a WhatsApp: ${esc(w.falla)}</small>` : ""}</span>
-        <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
-    <h2>A tus amigos</h2>
+    <details class="card conexion" id="textos" ${textosAbierta ? "open" : ""}><summary style="flex-wrap:wrap">${LOGO}
+      <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
+      <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} ${a.mes === 1 ? "aviso" : "avisos"}${a.pendientes ? ` · ${a.pendientes} ${a.pendientes === 1 ? "pendiente" : "pendientes"}` : ""}</span>
+      <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : !w.conectada ? "Sin conectar" : faltaQue}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary><div class="conexion-cuerpo">
+      <div class="seg" role="tablist" aria-label="Textos"><button type="button" role="tab" data-pestana="amigos">A tus amigos (${a.tipos.length + 1})</button><button type="button" role="tab" data-pestana="ti">Para ti (2)</button></div>
+      <div role="tabpanel" data-panel="amigos" style="display:flex;flex-direction:column;gap:16px">
     <div class="cuadro">${a.tipos.map((t) => tarjeta(t, true)).join("")}${tarjeta(porTipo.respuesta, false)}</div>
     ${respaldo ? "" : `<h2>Cómo sale la bienvenida</h2>
     <span class="sub" style="margin-top:-12px">WhatsApp no deja mencionar contraseñas en un aviso: la bienvenida va sin contraseña y enseguida llega su código, con el formato fijo de WhatsApp. Si no aprueba el código, va la de respaldo y su contraseña le llega en cuanto te conteste.</span>
     <div class="cuadro">${tarjeta(porTipo.bienvenida_codigo, false)}${tarjeta(porTipo.codigo, false)}${tarjeta(porTipo.bienvenida_simple, false)}</div>`}
-    <h2>Para ti</h2>
+      </div>
+      <div role="tabpanel" data-panel="ti">
     <div class="cuadro">${tarjeta(porTipo.para_fito, false)}${tarjeta(porTipo.por_vencer, false)}</div>
-    <span class="nota">Las partes con los datos de cada persona se llenan solas. Cada aviso que sale solo cuesta unos 16 centavos; contestar a quien te escribió en las últimas 24 h es gratis.</span>`);
+      </div>
+    <span class="nota">Las partes con los datos de cada persona se llenan solas. Cada aviso que sale solo cuesta unos 16 centavos; contestar a quien te escribió en las últimas 24 h es gratis.</span>
+    </div></details>`);
   for (const c of document.querySelectorAll("[data-tipo]")) c.onchange = () =>
     pedir(`/admin/api/avisos/${c.dataset.tipo}`, "PATCH", { activo: c.checked }).then(() => toast(c.checked ? "Encendido" : "Apagado"), (e) => toast(e.message));
   for (const b of document.querySelectorAll("[data-copiar]")) b.onclick = () => copiar(b.dataset.copiar);
   $("#conexion").addEventListener("toggle", (e) => { try { localStorage.setItem("fitotv_conexion", e.target.open ? "abierta" : "cerrada"); } catch {} });
   deslizar($("#conexion"));
+  $("#textos").addEventListener("toggle", (e) => { try { localStorage.setItem("fitotv_textos", e.target.open ? "abierta" : "cerrada"); } catch {} });
+  deslizar($("#textos"));
+  // Pestañas: A tus amigos / Para ti (se recuerda la última).
+  const pestana = (cual) => {
+    for (const b of document.querySelectorAll("[data-pestana]")) { const on = b.dataset.pestana === cual; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; }
+    for (const pn of document.querySelectorAll("[data-panel]")) pn.hidden = pn.dataset.panel !== cual;
+    try { localStorage.setItem("fitotv_textos_pestana", cual); } catch {}
+  };
+  for (const b of document.querySelectorAll("[data-pestana]")) {
+    b.onclick = () => pestana(b.dataset.pestana);
+    b.onkeydown = (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const otra = b.dataset.pestana === "amigos" ? "ti" : "amigos"; pestana(otra); document.querySelector(`[data-pestana="${otra}"]`).focus(); } };
+  }
+  let ultima = "amigos";
+  try { ultima = localStorage.getItem("fitotv_textos_pestana") || "amigos"; } catch {}
+  pestana(ultima === "ti" ? "ti" : "amigos");
   $("#fito").onsubmit = async (e) => {
     e.preventDefault();
     try { await pedir("/admin/api/whatsapp", "PATCH", { fito: e.target.tel.value }); toast("Guardado"); vistaAvisos(); } catch (er) { if (er.message !== "sesión") toast(er.message); }
