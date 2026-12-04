@@ -400,7 +400,7 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
         onFocusChange = { if (it) rowPin?.focus(pin) },
         focusRequester = fr,
         // La orilla clara siempre se ve, también sin el foco (como Novedades).
-        modifier = modifier.width(340.dp).height(84.dp).border(2.dp, Color(0x80C9C3FF), RoundedCornerShape(16.dp)),
+        modifier = modifier.width(370.dp).height(108.dp).border(2.dp, Color(0x80C9C3FF), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         radius = 16.dp,
         bg = Fc.S1,
@@ -412,23 +412,22 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ChannelLogo(ch.name, ch.logo, width = 56.dp, height = 56.dp, corner = 14.dp, fontSize = 14f)
-            // Lo que pasa, su avance y lo que le falta, y lo que sigue (el logo ya dice el canal).
+            ChannelLogo(ch.name, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 15f)
+            // El canal, lo que pasa, su avance con lo que le falta y lo que sigue.
             val tenue = if (f) Color(0xFFECE8FF) else Fc.Muted
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                T(cur?.title ?: "En vivo", size = 15.sp, weight = FontWeight.Bold)
+                T(ch.name, size = 12.sp, color = tenue)
+                T(cur?.title ?: "En vivo", size = 16.sp, weight = FontWeight.Bold)
                 if (cur != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ProgressBar(progressOf(cur, now), 96.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        ProgressBar(progressOf(cur, now), 110.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
                         T(minutesLeft(cur, now), size = 12.sp, color = tenue)
                     }
-                } else {
-                    T(ch.name, size = 12.sp, color = tenue)
                 }
                 if (sigue != null) {
                     Row {
-                        T("Sigue ${hhmm(sigue.start)}", size = 12.sp, weight = FontWeight.Bold, color = if (f) Color.White else Color(0xFFD9D5FF))
-                        T(" · ${sigue.title}", size = 12.sp, color = tenue)
+                        T("Sigue ${hhmm(sigue.start)}", size = 12.5.sp, weight = FontWeight.Bold, color = if (f) Color.White else Color(0xFFD9D5FF))
+                        T(" · ${sigue.title}", size = 12.5.sp, color = tenue)
                     }
                 }
             }
