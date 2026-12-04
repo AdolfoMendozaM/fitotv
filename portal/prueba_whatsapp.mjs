@@ -299,6 +299,13 @@ if (process.argv.includes("--meta")) {
   await tareas(); await espera(1500);
   ok((await mandados()).filter((x) => x.template?.name === "fitotv_por_vencer").length === 1, "una sola vez al día");
 
+  // Aviso de privacidad (para Meta) y borrar a alguien borra sus mensajes
+  v = await fetch(BASE + "/privacidad");
+  ok(v.status === 200 && (await v.text()).includes("hasta 6 meses"), "el portal sirve su aviso de privacidad");
+  r = await req(`/admin/api/usuarios/${ana}`, "DELETE", { confirmar: "ana.robles" });
+  ok(r.status === 200, "borrar a Ana");
+  ok(sql("SELECT COUNT(*) AS n FROM mensajes WHERE telefono = '525512345678'")[0].n === 0, "sus mensajes de WhatsApp también se borran");
+
   console.log(fallas ? `\n${fallas} cosas fallaron` : "\nTodo bien");
   process.exit(fallas ? 1 : 0);
 }

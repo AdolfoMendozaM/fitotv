@@ -10,9 +10,10 @@ import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenConteni
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
-import { waListo, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, mandarBienvenida, formasBienvenida, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
+import { waListo, claveTel, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, mandarBienvenida, formasBienvenida, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
+import PRIVACIDAD from "./privacidad.html";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
@@ -765,6 +766,8 @@ async function admin(req, env, url, ip) {
       env.DB.prepare("DELETE FROM codigos_tele WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM usuario_listas WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM avisos WHERE usuario_id = ?").bind(u.id),
+      // Sus mensajes de WhatsApp también se van.
+      env.DB.prepare("DELETE FROM mensajes WHERE usuario_id = ? OR (telefono != '' AND telefono = ?)").bind(u.id, claveTel(u.telefono)),
       env.DB.prepare("DELETE FROM reproducciones WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM cuentas_externas WHERE usuario_id = ?").bind(u.id),
       env.DB.prepare("DELETE FROM usuarios WHERE id = ?").bind(u.id),
@@ -1040,6 +1043,7 @@ export default {
       if (url.pathname === "/guias/canales" && req.method === "POST") return await canalesDesdeGuias(req, env);
       if (url.pathname === "/whatsapp") return await webhookWhatsApp(req, env, url, { json, igual, AVISOS });
       if (url.pathname === "/tele") return html(TELE);
+      if (url.pathname === "/privacidad") return html(PRIVACIDAD);
       if (url.pathname.startsWith("/img/") && req.method === "GET") return (await vodImagen(env, url)) || new Response("No encontrado", { status: 404 });
       if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);
       return new Response("No encontrado", { status: 404 });
