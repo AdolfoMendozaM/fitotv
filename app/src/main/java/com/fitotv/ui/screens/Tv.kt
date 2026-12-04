@@ -65,6 +65,7 @@ import com.fitotv.ui.components.FocusBox
 import com.fitotv.ui.components.Gap
 import com.fitotv.ui.components.Ico
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import com.fitotv.ui.components.Icons
 import com.fitotv.ui.components.MainScaffold
 import com.fitotv.ui.components.PrimaryButton
