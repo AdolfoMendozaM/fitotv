@@ -177,7 +177,7 @@ private fun FilaLista(
     var foco by remember { mutableStateOf(false) }
     val motion = LocalMotion.current
     val conDesc = foco && !ahora?.desc.isNullOrBlank()
-    val alto by animateDpAsState(if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp, tween(if (motion) 340 else 0, easing = SUAVE), label = "alto")
+    val alto by animateDpAsState(if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp, tween(0), label = "alto")
     // El morado del enfocado entra y sale suave (se lee al dibujar).
     val luz = animateFloatAsState(if (foco) 1f else 0f, tween(if (motion) 300 else 0, easing = SUAVE), label = "luz")
     Row(
