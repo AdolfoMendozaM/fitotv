@@ -187,6 +187,16 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .poster-img{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--s3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .poster-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .poster-img .sin{padding:10px;font-size:16px;line-height:1.05}
+.poster-img .sombra,.mini-img .sombra{position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(11,10,36,.78) 78%,rgba(11,10,36,.95))}
+.poster-img .abajo{position:absolute;left:6px;right:6px;bottom:8px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.poster-img .abajo .logo{position:static;width:88%;height:auto;max-height:46px;object-fit:contain}
+.poster-img .abajo b{font-family:var(--display);font-weight:800;font-size:15px;line-height:1.05}
+.mini-img .logo-h{position:absolute;left:10px;bottom:10px;top:auto;right:auto;width:auto;height:auto;max-width:58%;max-height:40%;object-fit:contain;object-position:left bottom}
+.cinta{display:inline-block;padding:2px 7px;border-radius:5px;background:rgba(245,247,255,.94);color:var(--noche);font-weight:800;font-size:10px;line-height:1.35;white-space:nowrap}
+.cinta.arriba{position:absolute;top:8px;left:50%;transform:translateX(-50%)}
+.sello{position:absolute;top:6px;right:6px;height:20px;padding:0 6px;border-radius:5px;background:rgba(11,10,36,.78);color:var(--texto);font-weight:800;font-size:10.5px;display:flex;align-items:center}
+.datos-logo{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:9.5px;color:#DCD8FA}
+.datos-logo .clasif{border:1px solid rgba(245,247,255,.6);border-radius:3px;padding:0 3px;font-weight:700;color:#ECE8FF}
 .poster button{height:44px;border:0;background:none;font-weight:700;font-size:13px;color:var(--num);display:flex;align-items:center;justify-content:center;gap:4px}
 .poster small{font-size:12px;color:var(--suave);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fila-scroll{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
@@ -306,6 +316,18 @@ function hace(ms) {
 }
 /** La foto con el título debajo: si la imagen no carga, se quita y queda el título. */
 const foto = (url, titulo) => `<span class="sin">${esc(titulo)}</span>${url ? `<img src="${esc(url)}" alt="" loading="lazy" onerror="this.remove()">` : ""}`;
+/** Portada de Mi lista como en la tele: póster sin letras con su cinta, el logo del título y sus datos; si no, la portada de siempre. Con su sello HD/4K. */
+const portada = (m) => {
+  const sello = m.calidad ? `<span class="sello">${esc(m.calidad)}</span>` : "";
+  if (m.logo) {
+    return `<span class="sin">${esc(m.titulo)}</span><img src="${esc(m.imagen)}" alt="" loading="lazy" style="object-position:center ${m.posterHorizontal ? "30%" : "center"}" onerror="this.remove()"><span class="sombra"></span>`
+      + `<span class="abajo">${m.cinta ? `<span class="cinta">${esc(m.cinta)}</span>` : ""}<img class="logo" src="${esc(m.logo)}" alt="${esc(m.titulo)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.alt}))">`
+      + `${m.clasif || m.linea ? `<span class="datos-logo">${m.clasif ? `<span class="clasif">${esc(m.clasif)}</span>` : ""}${esc(m.linea)}</span>` : ""}</span>${sello}`;
+  }
+  return `${foto(m.imagen, m.titulo)}${m.cinta ? `<span class="cinta arriba">${esc(m.cinta)}</span>` : ""}${sello}`;
+};
+/** Miniatura de Seguir viendo: la foto horizontal y, si hay, el logo del título encima. */
+const miniatura = (s) => `${foto(s.horizontal || s.imagen, s.titulo)}${s.logoHorizontal ? `<span class="sombra"></span><img class="logo-h" src="${esc(s.logoHorizontal)}" alt="" loading="lazy" onerror="this.remove()">` : ""}`;
 const wa = (num, texto) => num ? `https://wa.me/${num}${texto ? `?text=${encodeURIComponent(texto)}` : ""}` : "";
 
 const ICO = {
@@ -615,7 +637,7 @@ function vistaInicio() {
     </section>
     ${seguir.length ? `<section class="tarjeta ancha" aria-labelledby="tSeguir">
       <div class="tarjeta-cab"><h2 id="tSeguir">Seguir viendo <span>· ${esc(p0.nombre)}</span></h2><a class="enlace" href="#/lista">Ver todo</a></div>
-      <div class="fila-scroll">${seguir.map((s) => `<div class="tarjetita"><div class="mini-img">${foto(s.horizontal || s.imagen, s.titulo)}<div class="prog"><i style="width:${s.progreso}%"></i></div></div><b style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>`).join("")}</div>
+      <div class="fila-scroll">${seguir.map((s) => `<div class="tarjetita"><div class="mini-img">${miniatura(s)}<div class="prog"><i style="width:${s.progreso}%"></i></div></div><b style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>`).join("")}</div>
     </section>` : ""}
   </div>`;
 }
@@ -871,7 +893,7 @@ function vistaLista() {
   <section style="display:flex;flex-direction:column;gap:12px">
     <h2 class="seccion-cab">Seguir viendo</h2>
     ${l.seguir.length ? `<div style="display:flex;flex-direction:column;gap:10px;max-width:640px">${l.seguir.map((s) => `<div class="seguir">
-      <div class="mini-img">${foto(s.horizontal || s.imagen, s.titulo)}<div class="prog"><i style="width:${s.progreso}%"></i></div></div>
+      <div class="mini-img">${miniatura(s)}<div class="prog"><i style="width:${s.progreso}%"></i></div></div>
       <div class="seguir-txt"><b>${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>
       <button type="button" class="quitar-x" data-quitar="${esc(s.clave)}" aria-label="Quitar ${esc(s.titulo)} de Seguir viendo">${ico("x", 18, 2.2)}</button>
     </div>`).join("")}</div>` : vacio("Nada a medias por ahora.")}
@@ -879,7 +901,7 @@ function vistaLista() {
   <section style="display:flex;flex-direction:column;gap:12px">
     <h2 class="seccion-cab">Guardado en Mi lista</h2>
     ${l.miLista.length ? `<div class="posters">${l.miLista.map((m) => `<div class="poster">
-      <div class="poster-img">${foto(m.imagen, m.titulo)}</div>
+      <div class="poster-img">${portada(m)}</div>
       <small>${esc(m.titulo)}</small>
       <button type="button" data-quitar="${esc(m.clave)}" aria-label="Quitar ${esc(m.titulo)} de Mi lista">${ico("x", 14, 2.4)}Quitar</button>
     </div>`).join("")}</div>` : vacio("Aquí aparece lo que guardes en tu tele.")}

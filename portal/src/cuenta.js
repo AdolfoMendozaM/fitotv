@@ -122,12 +122,20 @@ async function porIds(env, sql, ids) {
 
 /** Solo imágenes https: una http (como las de muchos proveedores) no se ve en una página segura. */
 const httpsSolo = (u) => (/^https:\/\//i.test(String(u || "")) ? String(u) : "");
+/** Las fotos de TMDB a un tamaño de página (se guardan en su calidad original). */
+const tam = (u, n) => String(u || "").replace("image.tmdb.org/t/p/original/", `image.tmdb.org/t/p/w${n}/`);
+/** Las cintas de las portadas, con los mismos textos que la tele. */
+const CINTAS = { nuevo: "Recién agregada", estreno: "Estreno", serie: "Nueva serie", temporada: "Nueva temporada", episodio: "Nuevo episodio" };
+const ETIQUETA_MS = 14 * DIA;
+/** HD o 4K por el nombre (como la tele con lo de la Fuente). */
+const calidadDe = (t) => (/(^|[^a-z0-9])(4k|uhd|2160p?)([^a-z0-9]|$)/i.test(t) ? "4K" : /(^|[^a-z0-9])(fhd|full ?hd|1080p?|hd)([^a-z0-9]|$)/i.test(t) ? "HD" : "");
 
 /**
- * Fotos de TMDB por nombre (las mismas que usa la tele en Novedades): primero lo que el portal ya guardó y,
- * para lo que nunca se ha buscado, unas cuantas búsquedas. [pedidos]: [{ id, nombre, tipo: "serie" | "peli", anio, tmdb }].
+ * Lo de TMDB por nombre (lo mismo que usa la tele para armar sus portadas): foto horizontal, póster sin letras,
+ * logo del título, clasificación, año y géneros. Primero lo que el portal ya guardó y, para lo que nunca se ha
+ * buscado, unas cuantas búsquedas. [pedidos]: [{ id, nombre, tipo: "serie" | "peli", anio }].
  */
-async function fotosPorNombre(env, pedidos) {
+async function arteTmdb(env, pedidos) {
   const out = {};
   if (!pedidos.length) return out;
   const claveDe = (x) => {
@@ -135,31 +143,36 @@ async function fotosPorNombre(env, pedidos) {
     return `${x.tipo}:${t}:${/^(19|20)\d\d$/.test(String(x.anio || "")) ? String(x.anio) : anio}`;
   };
   const claves = [...new Set(pedidos.map(claveDe))];
-  const guardadas = new Map((await env.DB.prepare("SELECT clave, fondo, poster_limpio FROM tmdb_fondos WHERE clave IN (SELECT value FROM json_each(?))")
-    .bind(JSON.stringify(claves)).all()).results.map((r) => [r.clave, r]));
+  const guardadas = new Map((await env.DB.prepare(
+    "SELECT clave, fondo, poster_limpio, logo, clasif, estreno, generos FROM tmdb_fondos WHERE clave IN (SELECT value FROM json_each(?))",
+  ).bind(JSON.stringify(claves)).all()).results.map((r) => [r.clave, r]));
   const faltan = [];
   for (const x of pedidos) {
     const g = guardadas.get(claveDe(x));
-    if (g) out[x.id] = { fondo: g.fondo || "", poster: g.poster_limpio || "" };
+    if (g) out[x.id] = { fondo: g.fondo || "", poster: g.poster_limpio || "", logo: g.logo || "", clasif: g.clasif || "", estreno: g.estreno || "", generos: g.generos || "" };
     else faltan.push(x);
   }
   if (faltan.length) {
     try {
       const r = await fondosTmdb(env, faltan.slice(0, 12));
-      for (const x of faltan) out[x.id] = { fondo: r.fondos[x.id] || "", poster: r.datos[x.id]?.poster || "" };
+      for (const x of faltan) {
+        const d = r.datos[x.id] || {};
+        out[x.id] = { fondo: r.fondos[x.id] || "", poster: d.poster || "", logo: d.logo || "", clasif: d.clasif || "", estreno: d.estreno || "", generos: d.generos || "" };
+      }
     } catch (e) {
-      console.error("fotos:", e.message);
+      console.error("arte:", e.message);
     }
   }
   return out;
 }
 
 /**
- * Títulos e imágenes de lo que guardó y va viendo un perfil. Lo del portal sale de su catálogo; lo de otras listas
- * (la Fuente Autorizada), del nombre que guardó la tele: en los episodios, la copia que trae el nombre de la serie
- * (o «nombre» e «imagen», si la tele los manda en cada elemento), y la foto de TMDB por ese nombre.
+ * Títulos e imágenes de lo que guardó y va viendo un perfil, armados como en la tele: con el póster sin letras,
+ * el logo del título, la cinta («Estreno», «Nuevo episodio»…) y el sello HD/4K cuando los hay. Lo del portal sale
+ * de su catálogo; lo de otras listas (la Fuente Autorizada), del nombre que guardó la tele: en los episodios, la
+ * copia que trae el nombre de la serie (o «nombre» e «imagen», si la tele los manda en cada elemento).
  */
-async function listaDe(env, datos) {
+async function listaDe(env, datos, now = Date.now()) {
   const d = datos || {};
   const vistos = d.vistos || {};
   const seguir = (d.recents || [])
@@ -170,19 +183,29 @@ async function listaDe(env, datos) {
   const del = (x, pre) => x.listId === CATALOGO && String(x.channelId).startsWith(pre);
   const quita = (x, pre) => String(x.channelId).slice(pre.length);
   const todos = [...seguir, ...mis];
-  const pelis = await porIds(env, "SELECT id, titulo, portada, fondo FROM peliculas WHERE id IN (?)", todos.filter((x) => del(x, "fp")).map((x) => quita(x, "fp")));
-  const series = await porIds(env, "SELECT id, titulo, portada FROM series WHERE id IN (?)", mis.filter((x) => del(x, "fs")).map((x) => quita(x, "fs")));
+  const pelis = await porIds(env, "SELECT id, titulo, anio, portada, fondo, etiqueta, etiqueta_desde, calidad FROM peliculas WHERE id IN (?)", todos.filter((x) => del(x, "fp")).map((x) => quita(x, "fp")));
+  const series = await porIds(env, "SELECT id, titulo, anio, portada, fondo, etiqueta, etiqueta_desde, calidad FROM series WHERE id IN (?)", mis.filter((x) => del(x, "fs")).map((x) => quita(x, "fs")));
   const eps = await porIds(env,
-    "SELECT e.id, e.numero, e.imagen, s.titulo AS serie, s.portada, s.fondo, t.numero AS temporada FROM episodios e JOIN series s ON s.id = e.serie_id LEFT JOIN temporadas t ON t.id = e.temporada_id WHERE e.id IN (?)",
+    "SELECT e.id, e.numero, e.imagen, s.titulo AS serie, s.anio, s.portada, s.fondo, t.numero AS temporada FROM episodios e JOIN series s ON s.id = e.serie_id LEFT JOIN temporadas t ON t.id = e.temporada_id WHERE e.id IN (?)",
     seguir.filter((x) => del(x, "fe")).map((x) => quita(x, "fe")));
   const minutos = (ms) => {
     const m = Math.max(1, Math.round(ms / MIN));
     return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ""}`.trim() : `${m} min`;
   };
+  const cintaDe = (x) => (x.etiqueta && x.etiqueta_desde && x.etiqueta_desde > now - ETIQUETA_MS ? CINTAS[x.etiqueta] || "" : "");
   const info = (x) => {
-    if (del(x, "fp")) { const p = pelis[quita(x, "fp")]; return p && { titulo: p.titulo, imagen: p.portada, horizontal: p.fondo || "", tipo: "Película" }; }
-    if (del(x, "fs")) { const s = series[quita(x, "fs")]; return s && { titulo: s.titulo, imagen: s.portada, tipo: "Serie" }; }
-    if (del(x, "fe")) { const e = eps[quita(x, "fe")]; return e && { titulo: e.serie, imagen: e.portada, horizontal: e.imagen || e.fondo || "", tipo: `T${e.temporada || 1} · E${e.numero}` }; }
+    if (del(x, "fp")) {
+      const p = pelis[quita(x, "fp")];
+      return p && { titulo: p.titulo, tipo: "Película", propia: p.portada, horizontal: p.fondo || "", cinta: cintaDe(p), calidad: p.calidad || "", buscar: { nombre: p.titulo, tipo: "peli", anio: p.anio } };
+    }
+    if (del(x, "fs")) {
+      const s = series[quita(x, "fs")];
+      return s && { titulo: s.titulo, tipo: "Serie", propia: s.portada, horizontal: s.fondo || "", cinta: cintaDe(s), calidad: s.calidad || "", buscar: { nombre: s.titulo, tipo: "serie", anio: s.anio } };
+    }
+    if (del(x, "fe")) {
+      const e = eps[quita(x, "fe")];
+      return e && { titulo: e.serie, tipo: `T${e.temporada || 1} · E${e.numero}`, propia: e.portada, horizontal: e.imagen || e.fondo || "", cinta: "", calidad: "", buscar: { nombre: e.serie, tipo: "serie", anio: e.anio } };
+    }
     if (x.listId === CATALOGO) return null;
     const s = x.snapshot || {};
     const serie = x.kind === "SERIES";
@@ -190,8 +213,8 @@ async function listaDe(env, datos) {
     if (!titulo) return null;
     const ep = serie && (s.season || s.episode) ? `T${s.season || 1} · E${s.episode || 0}` : "";
     return {
-      titulo, tipo: ep || (serie ? "Serie" : "Película"), propia: httpsSolo(x.imagen || s.logo),
-      buscar: { nombre: titulo, tipo: serie ? "serie" : "peli", anio: s.anio || "", tmdb: s.tmdb || "" },
+      titulo, tipo: ep || (serie ? "Serie" : "Película"), propia: httpsSolo(x.imagen || s.logo), horizontal: "", cinta: "",
+      calidad: calidadDe(`${titulo} ${s.name || ""} ${s.group || ""}`), buscar: { nombre: titulo, tipo: serie ? "serie" : "peli", anio: s.anio || "" },
     };
   };
   const out = {
@@ -204,14 +227,19 @@ async function listaDe(env, datos) {
       return i && { clave: `m:${x.listId}|${x.channelId}`, ...i };
     }).filter(Boolean),
   };
-  // Lo de otras listas: la foto de TMDB (horizontal para Seguir viendo, portada para Mi lista) o, si no hay, la de la tele.
-  const ajenos = [...out.seguir, ...out.miLista].filter((x) => x.buscar);
-  const fotos = await fotosPorNombre(env, ajenos.map((x) => ({ id: x.clave, ...x.buscar })));
-  for (const x of ajenos) {
-    const f = fotos[x.clave] || {};
-    x.horizontal = f.fondo || "";
-    x.imagen = f.poster || x.propia || f.fondo || "";
-    if (!x.horizontal) x.horizontal = x.propia;
+  const items = [...out.seguir, ...out.miLista];
+  const arte = await arteTmdb(env, items.map((x) => ({ id: x.clave, ...x.buscar })));
+  for (const x of items) {
+    const a = arte[x.clave] || {};
+    // Como en la tele: el póster sin letras (o la foto horizontal) solo con el logo PNG encima; sin logo, la portada de siempre.
+    const conLogo = !!a.logo && !!(a.poster || a.fondo);
+    x.logo = conLogo ? tam(a.logo, 500) : "";
+    x.imagen = conLogo ? (a.poster ? tam(a.poster, 500) : tam(a.fondo, 780)) : x.propia || tam(a.poster || a.fondo, 500);
+    x.posterHorizontal = conLogo && !a.poster;
+    x.horizontal = a.fondo ? tam(a.fondo, 780) : x.horizontal || x.propia || "";
+    x.logoHorizontal = a.fondo && a.logo ? tam(a.logo, 500) : "";
+    x.clasif = conLogo ? a.clasif || "" : "";
+    x.linea = conLogo ? [String(a.estreno || "").slice(0, 4), a.generos].filter(Boolean).join(" · ") : "";
     delete x.buscar;
     delete x.propia;
   }
