@@ -25,12 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -313,11 +315,29 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
         if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.go(Screen.Movie(ch.id))
     }
 
+    // Top 10 en FitoTV: arriba, la foto, el logo y por qué está en el Top del que tienes enfrente.
+    val top = if (s.kind == ContentKind.MOVIE) vm.topPeliculas else vm.topSeries
+    var enfrente by remember(s.kind) { mutableStateOf<com.fitotv.data.TopDiez.Puesto?>(null) }
+    val arribaPuesto = enfrente?.takeIf { e -> top.any { it.ch.id == e.ch.id } } ?: top.firstOrNull()
+    val colState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val conFondo by remember { derivedStateOf { colState.firstVisibleItemIndex == 0 } }
+    val fondoAlfa by androidx.compose.animation.core.animateFloatAsState(if (conFondo && cat == null) 1f else 0f, androidx.compose.animation.core.tween(400), label = "fondoTop")
+    LaunchedEffect(Unit) { vm.cargarTop10() }
+
     // Si cambiaste a una lista sin películas (o series), no te deja en una pantalla vacía.
     LaunchedEffect(all.isEmpty(), vm.loading, vm.lib) {
         if (all.isEmpty() && !vm.loading && vm.lib.all.isNotEmpty()) vm.openTab(Screen.Home)
     }
     MainScaffold(vm, tab) {
+        if (top.isNotEmpty() && fondoAlfa > 0f) FondoTop10(
+            vm, arribaPuesto,
+            Modifier
+                .align(Alignment.TopEnd)
+                .graphicsLayer {
+                    alpha = fondoAlfa
+                    translationY = if (colState.firstVisibleItemIndex == 0) -colState.firstVisibleItemScrollOffset.toFloat() else 0f
+                },
+        )
         if (all.isEmpty()) {
             EmptyState(
                 "Tu lista no trae $title".lowercase().replaceFirstChar { it.uppercase() },
@@ -349,11 +369,28 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 val cf = rememberColumnaFocus()
                 LazyColumn(
                     modifier = Modifier.columnaEntry(cf),
+                    state = colState,
                     verticalArrangement = Arrangement.spacedBy(26.dp),
                     contentPadding = PaddingValues(top = 4.dp, bottom = 48.dp),
                 ) {
                     var firstUsed = false
                     fun isFirst(): Boolean = if (!firstUsed) { firstUsed = true; true } else false
+                    if (top.isNotEmpty()) {
+                        val first = isFirst()
+                        fila(cf, "top10") {
+                            val rf = rememberRowFocus()
+                            Column {
+                                if (arribaPuesto != null) ArribaTop10(vm, arribaPuesto, serie = s.kind == ContentKind.SERIES, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+                                Gap(h = 22.dp)
+                                FilaTop10(
+                                    vm, "Top 10 en FitoTV", NOTA_TOP10, top, 140.dp, 210.dp, rf,
+                                    inicio = 4.dp, separacion = 30.dp, tituloTam = 21f,
+                                    foco = { i, p -> ef.of("top:" + p.ch.id, first && i == 0) },
+                                    onFoco = { enfrente = it },
+                                ) { p -> open(p.ch, "top:" + p.ch.id) }
+                            }
+                        }
+                    }
                     if (continueItems.isNotEmpty()) {
                         val first = isFirst()
                         fila(cf, "continua") {

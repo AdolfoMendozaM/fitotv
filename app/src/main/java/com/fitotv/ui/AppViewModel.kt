@@ -333,6 +333,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             loadActive()
             refreshIfStale()
+            // El Top 10 en FitoTV (el portal lo calcula cada mañana).
+            cargarTop10()
             // Lo que corrigieron las demás teles de la familia en «Corregir guía».
             kotlinx.coroutines.delay(8_000)
             bajarGuias()
@@ -402,6 +404,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val kids = profile()?.kids == true
         val delPortal = catalogoCanales(kids)
         lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
+        acomodarTop10()
         ordenFuente.clear()
         ordenConGuia = false
         // El nombre limpio y la demanda de cada canal se calculan aquí, fuera de la pantalla: entrar a TV
@@ -1780,12 +1783,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         schedulePush(pid)
     }
 
+    /**
+     * Para «Mi cuenta» en el portal: el título y la portada de lo que no es del catálogo del portal (de un
+     * episodio, los de su serie). La portada es la del proveedor o, si no trae, la de TMDB; nunca una dirección
+     * que lleve el usuario o la contraseña de la lista.
+     */
+    private fun nombreImagen(ch: Channel): Pair<String, String> {
+        if (com.fitotv.data.CatalogoFito.esDelCatalogo(ch)) return "" to ""
+        val episodio = ch.kind == ContentKind.SERIES && !ch.isShow
+        val show = if (episodio) lib.shows.items.firstOrNull { it.seriesId.isNotEmpty() && it.seriesId == ch.seriesId } else null
+        val nombre = (if (episodio) show?.name ?: com.fitotv.ui.screens.showNameOf(this, ch) else ch.name).trim().take(120)
+        val base = show ?: ch
+        val imagen = listOf(base.logo, ch.logo).firstOrNull { it.isNotBlank() && imagenSegura(it) }
+            ?: extras[base.id]?.poster?.takeIf { it.isNotBlank() }?.let { tamTmdb(it, 500) }
+            ?: ""
+        return nombre to imagen
+    }
+
+    /** Una portada que se puede guardar en la cuenta: http(s) y sin el usuario ni la contraseña de la lista. */
+    private fun imagenSegura(url: String): Boolean {
+        if (url.length > 600 || !(url.startsWith("https://") || url.startsWith("http://"))) return false
+        val u = url.lowercase()
+        if ("username=" in u || "password=" in u || "token=" in u) return false
+        val l = activeList() ?: return true
+        val desdeUrl = com.fitotv.data.XtreamApi.credsFromUrl(l.url)
+        val secretos = listOfNotNull(l.user, l.pass, desdeUrl?.user, desdeUrl?.pass).filter { it.length >= 3 }
+        return secretos.none { it in url }
+    }
+
     fun recordRecent(channel: Channel, positionMs: Long = 0, durationMs: Long = 0, siguiente: Channel? = null) {
         // Películas y series del portal: no dependen de la lista abierta.
         val listId = if (com.fitotv.data.CatalogoFito.esDelCatalogo(channel)) com.fitotv.data.CatalogoFito.LISTA else activeList()?.id ?: return
         // Los episodios de Xtream no están en la lista guardada: se guarda una copia para "Continuar viendo".
         val snap = if (lib.byId[channel.id] == null) channel else null
-        val item = RecentItem(channel.id, listId, channel.kind, System.currentTimeMillis(), positionMs, durationMs, snap)
+        val (nombre, imagen) = nombreImagen(channel)
+        val item = RecentItem(channel.id, listId, channel.kind, System.currentTimeMillis(), positionMs, durationMs, snap, nombre, imagen)
         updateProfileData { pd ->
             // Si ya casi terminó una película o episodio, sale de "Continuar viendo" y queda como visto
             // (así otra tele con el mismo perfil tampoco lo muestra a medias).
@@ -1793,13 +1825,116 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val rest = pd.recents.filterNot { it.channelId == channel.id && it.listId == listId }
             // Terminaste un episodio: el siguiente queda en «Sigue viendo» (sin empezar) aunque todavía no lo abras.
             val sig = siguiente?.takeIf { finished && it.id != channel.id }?.let { nx ->
-                RecentItem(nx.id, listId, nx.kind, item.at + 1, 0, 0, if (lib.byId[nx.id] == null) nx else null)
+                val (n2, i2) = nombreImagen(nx)
+                RecentItem(nx.id, listId, nx.kind, item.at + 1, 0, 0, if (lib.byId[nx.id] == null) nx else null, n2, i2)
             }
             if (finished) pd.copy(
                 recents = (listOfNotNull(sig) + rest.filterNot { r -> sig != null && r.channelId == sig.channelId && r.listId == listId }).take(com.fitotv.data.PerfilMezcla.MAX_RECIENTES),
                 vistos = pd.vistos + (com.fitotv.data.PerfilMezcla.clave(listId, channel.id) to item.at),
             )
             else pd.copy(recents = (listOf(item) + rest).take(com.fitotv.data.PerfilMezcla.MAX_RECIENTES))
+        }
+        if (channel.kind != ContentKind.LIVE) contarParaTop(channel, positionMs, durationMs)
+    }
+
+    // ---- Top 10 en FitoTV ----
+
+    /** El Top 10 de esta tele: los primeros 10 del portal que hay en la lista (vacío si no hay ninguno). */
+    var topPeliculas by mutableStateOf<List<com.fitotv.data.TopDiez.Puesto>>(emptyList())
+        private set
+    var topSeries by mutableStateOf<List<com.fitotv.data.TopDiez.Puesto>>(emptyList())
+        private set
+    private var topDiez: com.fitotv.data.TopDiez.Lista? = null
+    private var topBajado = 0L
+    private var topTrabajo: kotlinx.coroutines.Job? = null
+    private val topPrefs by lazy { getApplication<Application>().getSharedPreferences("top10", android.content.Context.MODE_PRIVATE) }
+    private val topJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    /** Lo que ya se contó hoy (perfil, título): cada uno se avisa una vez al día. */
+    private val topContados = HashSet<String>()
+    private var topContadosDia = 0L
+
+    /**
+     * Baja el Top del portal (como mucho cada hora; el portal lo calcula una vez en la mañana). Mientras
+     * llega se usa el que se guardó la vez pasada, así las filas salen desde que abres.
+     */
+    fun cargarTop10() {
+        if (!lanzamiento || account.cached == null) return
+        if (topDiez == null) {
+            topPrefs.getString("lista", null)?.let { s ->
+                runCatching { topJson.decodeFromString(com.fitotv.data.TopDiez.Lista.serializer(), s) }.getOrNull()?.let {
+                    topDiez = it
+                    acomodarTop10()
+                }
+            }
+        }
+        val ahora = System.currentTimeMillis()
+        if (ahora - topBajado < 60 * 60_000L) return
+        topBajado = ahora
+        viewModelScope.launch {
+            val r = runCatching { withContext(Dispatchers.IO) { account.top10() } }.getOrNull()
+            if (r == null) {
+                topBajado = 0L   // sin internet un momento: se vuelve a pedir la próxima vez
+                return@launch
+            }
+            if (r.calculado == topDiez?.calculado) return@launch
+            topDiez = r
+            withContext(Dispatchers.IO) { topPrefs.edit().putString("lista", topJson.encodeToString(com.fitotv.data.TopDiez.Lista.serializer(), r)).apply() }
+            acomodarTop10()
+        }
+    }
+
+    /** Busca en la lista abierta los títulos del Top (fuera de la pantalla: las listas grandes traen miles). */
+    private fun acomodarTop10() {
+        val top = topDiez ?: return
+        val l = lib
+        // El número de TMDB que trae el proveedor o que ya encontró el portal.
+        val porExtras = extras.toMap()
+        val porDetalle = vodDetails.toMap()
+        topTrabajo?.cancel()
+        topTrabajo = viewModelScope.launch {
+            val (p, s) = withContext(Dispatchers.Default) {
+                fun tmdbDe(c: Channel): Long = c.tmdb.toLongOrNull() ?: porExtras[c.id]?.tmdb?.takeIf { it > 0 } ?: porDetalle[c.id]?.tmdb?.toLongOrNull() ?: 0L
+                com.fitotv.data.TopDiez.enLista(top.peliculas, l.movies.items, ::tmdbDe) to
+                    com.fitotv.data.TopDiez.enLista(top.series, l.shows.items, ::tmdbDe)
+            }
+            if (lib !== l) return@launch
+            topPeliculas = p
+            topSeries = s
+            // Fotos, logos y datos de los diez, para que estén cuando llegues a la fila.
+            (p + s).forEach { quiereExtras(it.ch) }
+        }
+    }
+
+    /**
+     * Un perfil vio un rato una película o un episodio (10 minutos, o la mitad si dura menos de 20): se
+     * le avisa al portal para el Top 10. De una serie cuenta la serie, no el episodio.
+     */
+    private fun contarParaTop(ch: Channel, positionMs: Long, durationMs: Long) {
+        if (!lanzamiento || account.cached == null) return
+        val pid = profileId ?: return
+        val minimo = if (durationMs in 1 until 20 * 60_000L) durationMs / 2 else 10 * 60_000L
+        if (positionMs < minimo) return
+        val serie = ch.kind == ContentKind.SERIES
+        val show = if (serie) lib.shows.items.firstOrNull { it.seriesId.isNotEmpty() && it.seriesId == ch.seriesId } else null
+        val nombre = when {
+            !serie -> ch.name
+            show != null -> show.name
+            else -> com.fitotv.ui.screens.showNameOf(this, ch)
+        }.trim()
+        if (nombre.length < 2) return
+        val base = show ?: ch
+        val anio = if (serie && show == null) "" else base.anio
+        val tmdb = base.tmdb.ifEmpty { extras[base.id]?.tmdb?.takeIf { it > 0 }?.toString() ?: vodDetails[base.id]?.tmdb.orEmpty() }
+        val dia = System.currentTimeMillis() / 86_400_000L
+        if (dia != topContadosDia) {
+            topContados.clear()
+            topContadosDia = dia
+        }
+        if (!topContados.add("$pid|$serie|$nombre")) return
+        viewModelScope.launch {
+            val ok = runCatching { withContext(Dispatchers.IO) { account.topVisto(pid, if (serie) "serie" else "peli", nombre, anio, tmdb) } }.isSuccess
+            if (!ok) topContados.remove("$pid|$serie|$nombre")   // se vuelve a intentar en el siguiente guardado
         }
     }
 
@@ -1993,7 +2128,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val rest = pd.miLista.filterNot { it.channelId == ch.id && it.listId == listId }
             val now = System.currentTimeMillis()
             if (ya) pd.copy(miLista = rest, quitados = pd.quitados + (com.fitotv.data.PerfilMezcla.quitadoMiLista(listId, ch.id) to now))
-            else pd.copy(miLista = (listOf(com.fitotv.data.MiListaItem(ch.id, listId, ch.kind, now)) + rest).take(com.fitotv.data.PerfilMezcla.MAX_MI_LISTA))
+            else {
+                val (nombre, imagen) = nombreImagen(ch)
+                pd.copy(miLista = (listOf(com.fitotv.data.MiListaItem(ch.id, listId, ch.kind, now, nombre, imagen)) + rest).take(com.fitotv.data.PerfilMezcla.MAX_MI_LISTA))
+            }
         }
         return !ya
     }

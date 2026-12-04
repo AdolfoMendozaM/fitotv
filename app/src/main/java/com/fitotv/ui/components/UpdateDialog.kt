@@ -70,7 +70,8 @@ fun UpdateDialog(vm: AppViewModel) {
                     }
                 }
                 if (info.notes.isNotBlank()) {
-                    T(info.notes, size = 17.sp, color = Fc.Muted2, maxLines = 3, lineHeight = 24.sp)
+                    // Lo que trae, en renglones cortos (uno por novedad).
+                    T(info.notes, size = 17.sp, color = Fc.Muted2, maxLines = 6, lineHeight = 26.sp)
                 }
                 T("Se instala encima: tus perfiles, listas y recientes se quedan igual.", size = 15.sp, color = Fc.Muted, maxLines = 2)
                 if (prog != null) {

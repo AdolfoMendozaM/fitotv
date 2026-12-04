@@ -166,6 +166,12 @@ data class RecentItem(
     val durationMs: Long = 0,
     /** Copia del episodio cuando no forma parte de la lista guardada (episodios de Xtream). */
     val snapshot: Channel? = null,
+    /**
+     * Para «Mi cuenta» en el portal (lo que no es del catálogo del portal): el título (de un episodio, el de
+     * su serie) y la portada que muestra la tele. Las versiones anteriores de la app no los conocen y los ignoran.
+     */
+    val nombre: String = "",
+    val imagen: String = "",
 )
 
 /** Una película o serie guardada en «Mi lista» (las del portal van con [CatalogoFito.LISTA]). */
@@ -175,6 +181,9 @@ data class MiListaItem(
     val listId: String,
     val kind: ContentKind,
     val at: Long,
+    /** Para «Mi cuenta» en el portal (lo que no es del catálogo del portal): el título y la portada que muestra la tele. */
+    val nombre: String = "",
+    val imagen: String = "",
 )
 
 @Serializable

@@ -27,7 +27,7 @@ export function limpiarTitulo(s) {
   const corto = partes.length > 1 ? plano(partes[0]) : "";
   return { t: plano(t), anio, corto: corto.length >= 3 && corto !== plano(t) ? corto : "" };
 }
-const plano = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " y ").replace(/[^a-z0-9ñ]+/g, " ").trim();
+export const plano = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " y ").replace(/[^a-z0-9ñ]+/g, " ").trim();
 
 /**
  * Qué tan bien se parece un resultado de TMDB al título del proveedor (menos es mejor; -1: no es):

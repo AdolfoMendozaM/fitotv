@@ -1,1 +1,5 @@
-Perfiles: hasta 4 por cuenta, como en la página de FitoTV. Si ya tenías más, se quedan; solo ya no sale «Agregar».
+• Nuevo: Top 10 con lo más visto por la familia esta semana.
+• Al ver un canal: datos más claros y guía a un lado con ◀.
+• Si la guía no coincide, la corriges para toda la familia.
+• Los canales cargan más rápido y se reconectan solos.
+• Cada cuenta puede tener hasta 4 perfiles.

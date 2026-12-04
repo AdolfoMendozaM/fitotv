@@ -269,6 +269,20 @@ class Account(context: Context) {
     @kotlinx.serialization.Serializable
     data class GuiasCorregidas(val guias: List<GuiaCorregida> = emptyList(), val ahora: Long = 0)
 
+    /** El Top 10 de hoy (lo calcula el portal cada mañana). */
+    suspend fun top10(): TopDiez.Lista = json.decodeFromString(TopDiez.Lista.serializer(), call("GET", "/api/top10"))
+
+    /**
+     * Un perfil vio un rato una película o un episodio de una serie: cuenta para el Top 10. El portal solo
+     * guarda una huella del perfil (no quién es) y lo borra a los 8 días. [tipo] "peli" o "serie".
+     */
+    suspend fun topVisto(perfil: String, tipo: String, nombre: String, anio: String, tmdb: String) {
+        call("POST", "/api/top/visto", buildJsonObject {
+            put("perfil", perfil); put("tipo", tipo); put("nombre", nombre); put("anio", anio)
+            if (tmdb.isNotEmpty()) put("tmdb", tmdb)
+        }.toString())
+    }
+
     /** Lo que corrigieron las teles de la familia desde [desde] (hora del portal). */
     suspend fun guias(desde: Long): GuiasCorregidas =
         json.decodeFromString(GuiasCorregidas.serializer(), call("GET", "/api/guias?desde=$desde"))

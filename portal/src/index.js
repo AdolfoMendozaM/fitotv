@@ -17,6 +17,7 @@ import { archivosPush, pushApi, pushEnTareas, notificar } from "./push.js";
 import { guiasTele, guiasAdmin } from "./correcciones.js";
 import PRIVACIDAD from "./privacidad.html";
 import { cuentaPortal } from "./cuenta.js";
+import { topVisto, top10Tele, top10EnTareas, top10Admin } from "./top10.js";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
@@ -531,6 +532,17 @@ async function api(req, env, url, ip) {
     if (r) return r;
   }
 
+  // Top 10 en FitoTV: lo que más vio la familia esta semana y tendencias (se calcula cada mañana).
+  if (p === "/api/top10" && m === "GET") {
+    if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    return json(await top10Tele(env, now), 200, { "cache-control": "no-store" });
+  }
+  // La tele avisa que un perfil vio un rato una película o una serie (cuenta para el Top 10).
+  if (p === "/api/top/visto" && m === "POST") {
+    if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
+    return json(await topVisto(env, u, await body(req), now));
+  }
+
   // La tele avisa si un canal, una película o un episodio se vio bien (o si el servidor contestó con error).
   if (p === "/api/senal" && m === "POST") {
     if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
@@ -672,6 +684,8 @@ async function admin(req, env, url, ip) {
     const r = await guiasAdmin(req, env, url, now, { json, err, body });
     if (r) return r;
   }
+  // El Top 10 como lo ven las teles (con cuántos perfiles vieron cada título).
+  if (p === "/admin/api/top10" && m === "GET") return json(await top10Admin(env, now));
   if (p.startsWith("/admin/api/eventos")) {
     const r = await eventosApi(req, env, url, now, { json, err, body });
     if (r) return r;
@@ -1051,6 +1065,13 @@ export async function tareas(env, now = Date.now()) {
 
   // Los eventos que ya pasaron se borran solos.
   await limpiarEventos(env, now);
+
+  // Top 10: una vez al día, desde las 6 de la mañana.
+  try {
+    await top10EnTareas(env, now);
+  } catch (e) {
+    console.error("top10:", e.message);
+  }
 
   // Tus notificaciones: quién vence en la semana, una vez al día.
   try {

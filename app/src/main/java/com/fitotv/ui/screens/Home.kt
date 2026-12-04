@@ -147,6 +147,8 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     val vodRecents = remember(d, vm.byId) { vm.recents(kindLive = false) }
     val newMovies = remember(vm.lib) { vm.recienAgregadas(series = false) }
     val newShows = remember(vm.lib) { vm.recienAgregadas(series = true) }
+    val topPelis = vm.topPeliculas
+    val topSeries = vm.topSeries
     val recentMap = remember(d) { vm.profileData(d).recents.associateBy { it.channelId } }
     val miLista = remember(d, vm.byId) { vm.miLista(vm.profileData(d)) }
     val ef = rememberEntryFocus(vm, "home", list.id)
@@ -205,6 +207,8 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             if (vm.screen is Screen.Home && !vm.data.value.settings.recorridoVisto) vm.go(Screen.Recorrido)
         }
     }
+    // El Top 10 de hoy (como mucho una vez por hora; el portal lo calcula en la mañana).
+    LaunchedEffect(Unit) { vm.cargarTop10() }
     // Recién elegiste perfil: todo entra en cascada (menú, Novedades y filas).
     val motion = com.fitotv.ui.components.LocalMotion.current
     val entrada = remember { Animatable(if (motion && vm.entradaInicio) 0f else 1f) }
@@ -330,6 +334,17 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 }
             }
         }
+        // Top 10 en FitoTV: lo más visto por la familia esta semana y tendencias (el portal lo arma cada mañana).
+        if (topPelis.isNotEmpty()) {
+            fila(cf, "top-pelis") {
+                val rf = rememberRowFocus()
+                FilaTop10(
+                    vm, "Top 10 películas en FitoTV", "Lo más visto por tu familia y tendencias", topPelis, 130.dp, 195.dp, rf,
+                    inicio = 56.dp, separacion = 26.dp, tituloTam = 24f,
+                    foco = { _, p -> ef.of("tp:" + p.ch.id, false) },
+                ) { p -> openVod(p.ch, "tp:" + p.ch.id) }
+            }
+        }
         if (newMovies.isNotEmpty()) {
             fila(cf, "pelis") {
                 val rf = rememberRowFocus()
@@ -348,6 +363,16 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                         )
                     }
                 }
+            }
+        }
+        if (topSeries.isNotEmpty()) {
+            fila(cf, "top-series") {
+                val rf = rememberRowFocus()
+                FilaTop10(
+                    vm, "Top 10 series en FitoTV", "Lo más visto por tu familia y tendencias", topSeries, 130.dp, 195.dp, rf,
+                    inicio = 56.dp, separacion = 26.dp, tituloTam = 24f,
+                    foco = { _, p -> ef.of("ts:" + p.ch.id, false) },
+                ) { p -> openVod(p.ch, "ts:" + p.ch.id) }
             }
         }
         if (newShows.isNotEmpty()) {

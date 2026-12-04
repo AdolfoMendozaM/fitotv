@@ -269,7 +269,7 @@ fun durationText(min: Int): String = when {
 
 /** ★ 7.4 · 2026 | 1 h 52 min | Comedia (solo lo que haya). */
 @Composable
-private fun MetaLine(ch: Channel, d: VodDetails?, rt: String = "") {
+internal fun MetaLine(ch: Channel, d: VodDetails?, rt: String = "") {
     val parts = ArrayList<String>()
     if (d != null) {
         if (d.year.isNotEmpty()) parts.add(d.year)
