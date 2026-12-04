@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -138,11 +139,17 @@ fun PosterArt(ch: Channel, modifier: Modifier = Modifier, fontSize: Float = 28f,
     // Con póster sin letras de TMDB: la imagen, abajo la etiqueta y el logo del título (como Disney+). Si
     // TMDB no tiene póster sin letras pero sí logo, su foto horizontal sin letras recortada en vertical (donde
     // están las caras): la portada del proveedor ya trae el título dibujado y la etiqueta lo taparía.
-    val datos = LocalArteTmdb.current(ch)
-    val fondo = if (datos != null && datos.poster.isBlank() && datos.logo.isNotBlank()) LocalFondoTmdb.current(ch)?.takeIf { it.isNotBlank() } else null
+    // Solo se vuelve a armar cuando cambian los datos de ESTA portada (no cada vez que llega algo de otra).
+    val arteDe = LocalArteTmdb.current
+    val fondoDe = LocalFondoTmdb.current
+    val etiquetaDe = LocalEtiquetas.current
+    val datos by androidx.compose.runtime.remember(ch.id, arteDe) { androidx.compose.runtime.derivedStateOf { arteDe(ch) } }
+    val fondoTmdb by androidx.compose.runtime.remember(ch.id, fondoDe) { androidx.compose.runtime.derivedStateOf { fondoDe(ch) } }
+    val etiquetaEstado by androidx.compose.runtime.remember(ch.id, etiquetaDe) { androidx.compose.runtime.derivedStateOf { etiquetaDe(ch) } }
+    val fondo = datos?.takeIf { it.poster.isBlank() && it.logo.isNotBlank() }?.let { fondoTmdb?.takeIf { f -> f.isNotBlank() } }
     // Sin logo PNG no: algunos pósters «sin letras» de TMDB sí traen el título y quedaría encima otro en texto.
     val arte = datos?.takeIf { it.logo.isNotBlank() && (it.poster.isNotBlank() || fondo != null) }
-    val e = if (etiqueta) LocalEtiquetas.current(ch) else null
+    val e = if (etiqueta) etiquetaEstado else null
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(modifier.background(Fc.tileFor(ch.name)), contentAlignment = Alignment.Center) {
         T(initials(ch.name), size = fontSize.sp, display = true, color = Color.White.copy(alpha = 0.9f))

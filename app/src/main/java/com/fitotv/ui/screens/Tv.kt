@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -112,7 +113,11 @@ fun TvScreen(vm: AppViewModel) {
                 "Agregar una lista",
                 { vm.go(Screen.AddList(firstTime = false)) },
             )
-            vm.lib.live.isEmpty() && vm.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(48.dp) }
+            vm.lib.live.isEmpty() && vm.loading -> Box(
+                // Al centro de la tele (no del espacio a la derecha del menú lateral).
+                Modifier.fillMaxSize().offset(x = (-40).dp),
+                contentAlignment = Alignment.Center,
+            ) { Spinner(48.dp) }
             vm.lib.live.isEmpty() -> EmptyState(
                 if (profile?.kids == true) "No hay canales infantiles aquí" else "Esta lista no trae canales en vivo",
                 if (profile?.kids == true) "Esta lista no trae un grupo Infantil. Prueba con otra lista." else "Revisa la lista o elige otra.",
@@ -208,12 +213,12 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
         }
     })
     GuideFixPanel(vm, fixing, now, onClose = {
-        fixing = null
-        vm.guideFixClosed()
         // El Atrás que cerró el panel ya se usó: que el menú lateral no lo tome como si lo hubieras pedido.
         vm.ultimaTeclaCodigo = 0
-        // El foco regresa a «Corregir» cuando el panel ya lo soltó (si no, caía en el menú lateral).
+        // El foco pasa a «Corregir» antes de quitar el panel: si no, caía un instante en el menú lateral.
         runCatching { fixFr.requestFocus() }
+        fixing = null
+        vm.guideFixClosed()
         cierre.launch {
             repeat(3) {
                 delay(80)

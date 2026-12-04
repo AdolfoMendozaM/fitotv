@@ -1,1 +1,1 @@
-«Viste hace poco» con su orilla siempre marcada, lo que le falta al programa y lo que sigue. En Recientes, el primer OK pone el canal en el cuadro y el segundo lo abre en grande. Al cerrar «Corregir» con Atrás ya no se abre el menú lateral.
+Más fluida: entrar a TV ya no se traba (el orden de los canales se calcula mucho más rápido) y las portadas solo se vuelven a dibujar cuando cambian sus propios datos. El ícono de carga sale al centro. Al cerrar «Corregir» el foco va directo al botón.

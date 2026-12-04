@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
  * detalle, un poco cargado al centro. Así la portada lleva el logo y la etiqueta como las demás.
  */
 object RecorteVertical : Transformation {
-    override val cacheKey = "recorte-vertical-1"
+    override val cacheKey = "recorte-vertical-2"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val w = input.width
@@ -34,7 +34,8 @@ object RecorteVertical : Transformation {
 
     /** El centro (en x) de las caras de frente que encuentra Android, pesadas por su tamaño; null si no hay. */
     private fun centroDeCaras(input: Bitmap): Float? {
-        val ancho = min(480, input.width) and 1.inv()           // el detector pide ancho par
+        // Chica (240 px): las caras de una foto de cartel se encuentran igual y cuesta 4 veces menos en la tele.
+        val ancho = min(240, input.width) and 1.inv()           // el detector pide ancho par
         if (ancho < 64) return null
         val escala = ancho.toFloat() / input.width
         val alto = max(2, (input.height * escala).roundToInt())

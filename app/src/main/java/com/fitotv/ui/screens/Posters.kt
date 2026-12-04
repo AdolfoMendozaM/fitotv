@@ -365,7 +365,8 @@ fun OpeningPoster(
     val cerrada by remember { derivedStateOf { openState.value < 1f } }
     val openW = height * (16f / 9f)
     val ancho: () -> Dp = { lerp(width, openW, openState.value) }
-    val det = vm.vodDetails[ch.id]
+    // Cada portada solo se vuelve a armar cuando cambian SUS datos (no cada vez que llega algo de otra).
+    val det by remember(ch.id) { derivedStateOf { vm.vodDetails[ch.id] } }
     var playing by remember { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     // Cuántos tráilers no se pudieron ver (YouTube no deja ver algunos fuera de su página): se pasa al siguiente.
@@ -401,7 +402,8 @@ fun OpeningPoster(
     val letters by animateFloatAsState(if (shown) 0f else 1f, tween(if (motion) 400 else 0), label = "letras")
     // El del proveedor; si no trae, el de YouTube que encontró el portal en TMDB (no usa la cuenta del proveedor).
     // De preferencia en español: el del portal si es en español; si no, el del proveedor o el del portal.
-    val extra = vm.extras[ch.id]
+    val extraEstado by remember(ch.id) { derivedStateOf { vm.extras[ch.id] } }
+    val extra = extraEstado
     val trailers = remember(extra, det?.trailer) {
         listOfNotNull(
             extra?.trailer?.takeIf { it.isNotEmpty() && extra.trailerEs },
@@ -482,7 +484,7 @@ fun OpeningPoster(
                         } else {
                             T(ch.name, size = titleSize.sp, display = true, maxLines = 2, lineHeight = (titleSize * 1.04f).sp, letterSpacing = (-0.3).sp)
                         }
-                        MetaLine(ch, det, vm.extras[ch.id]?.imdb.orEmpty())
+                        MetaLine(ch, det, extra?.imdb.orEmpty())
                         val plot = vm.sinopsisDe(ch, det)
                         if (plot.isNotEmpty() && !inset) T(plot, size = 12.5.sp, color = Fc.Muted2, maxLines = 2, lineHeight = 17.5.sp)
                     }
@@ -553,9 +555,9 @@ fun ContinueCard(
     val serie = if (episode) remember(ch.seriesId, vm.lib) { vm.lib.shows.items.firstOrNull { it.isShow && it.seriesId == ch.seriesId } } else null
     val ref = serie ?: ch
     LaunchedEffect(ref.id) { if (!ref.isEpisodio()) vm.quiereExtras(ref) }
-    val logo = vm.extras[ref.id]?.logo?.takeIf { it.isNotBlank() }
-    val foto = if (logo != null) vm.fondoAncho(ref) else vm.fondoAncho(ch)
-    val det = vm.vodDetails[ch.id]
+    val logo by remember(ref.id) { derivedStateOf { vm.extras[ref.id]?.logo?.takeIf { it.isNotBlank() } } }
+    val foto by remember(ref.id, ch.id) { derivedStateOf { if (logo != null) vm.fondoAncho(ref) else vm.fondoAncho(ch) } }
+    val det by remember(ch.id) { derivedStateOf { vm.vodDetails[ch.id] } }
     val h = width * (9f / 16f)
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(width)) {

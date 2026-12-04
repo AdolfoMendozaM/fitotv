@@ -27,14 +27,24 @@ object Conocidos {
         "disney", "cartoon", "nick", "nickelodeon", "discovery kids", "baby tv", "boomerang", "cartoonito",
         "tooncast", "dreamworks", "canal once ninos",
     )
-    private val claves = nombres.map { limpiar(it) }
+    private val claves by lazy { nombres.map { limpiar(it) } }
+
+    // Se arman una sola vez (armarlas en cada nombre hacía lenta la entrada a TV con miles de canales).
+    private val marcas = Regex("\\p{M}+")
+    private val otros = Regex("[^a-z0-9+&! ]")
+    private val espacios = Regex("\\s+")
 
     fun limpiar(s: String): String =
-        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9+&! ]"), " ").replace(Regex("\\s+"), " ").trim()
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(marcas, "").replace(otros, " ").replace(espacios, " ").trim()
+
+    private val conEspacios by lazy { claves.map { " $it " } }
 
     /** ¿Es un canal conocido? Compara por palabras completas («canal 5» no confunde a «canal 51»). */
-    fun es(nombre: String): Boolean {
-        val n = " " + limpiar(nombre) + " "
-        return claves.any { k -> n.contains(" $k ") }
+    fun es(nombre: String): Boolean = esLimpio(limpiar(nombre))
+
+    /** Igual que [es], con el nombre ya limpio. */
+    fun esLimpio(limpio: String): Boolean {
+        val n = " $limpio "
+        return conEspacios.any { k -> n.contains(k) }
     }
 }

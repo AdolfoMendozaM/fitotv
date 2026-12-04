@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,7 +98,11 @@ fun HomeScreen(vm: AppViewModel) {
                 "Agregar una lista",
                 { vm.go(Screen.AddList(firstTime = false)) },
             )
-            vm.channels.isEmpty() && vm.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(48.dp) }
+            vm.channels.isEmpty() && vm.loading -> Box(
+                // Al centro de la tele (no del espacio a la derecha del menú lateral).
+                Modifier.fillMaxSize().offset(x = (-40).dp),
+                contentAlignment = Alignment.Center,
+            ) { Spinner(48.dp) }
             vm.channels.isEmpty() -> EmptyState(
                 if (profile?.kids == true) "No hay canales infantiles aquí" else "Esta lista no tiene canales",
                 if (profile?.kids == true) "Esta lista no trae un grupo Infantil. Prueba con otra lista." else "Revisa la lista o elige otra.",

@@ -1094,16 +1094,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun ordenarGrupo(base: List<Channel>): List<Channel> {
         fun conGuia(c: Channel) = c.tvgId.isNotBlank() || com.fitotv.data.EpgRepository.programmesOf(epg, c)?.isNotEmpty() == true
-        return base.sortedWith(
-            compareBy<Channel>(
-                { c ->
-                    val g = conGuia(c)
-                    val k = com.fitotv.data.Conocidos.es(c.name)
-                    when { g && k -> 0; g -> 1; k -> 2; else -> 3 }
-                },
-                { c -> com.fitotv.data.Conocidos.limpiar(c.name) },
-            )
-        )
+        // Cada nombre se limpia una sola vez (no en cada comparación): con miles de canales eso trababa la entrada a TV.
+        class Orden(val c: Channel, val rango: Int, val nombre: String)
+        return base.map { c ->
+            val limpio = com.fitotv.data.Conocidos.limpiar(c.name)
+            val g = conGuia(c)
+            val k = com.fitotv.data.Conocidos.esLimpio(limpio)
+            Orden(c, when { g && k -> 0; g -> 1; k -> 2; else -> 3 }, limpio)
+        }.sortedWith(compareBy<Orden>({ it.rango }, { it.nombre })).map { it.c }
     }
 
     /** Películas o series (una entrada por serie) con sus categorías. */
