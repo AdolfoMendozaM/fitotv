@@ -6,6 +6,8 @@
 // - Meta firma cada aviso que manda al portal (X-Hub-Signature-256) con la llave secreta de la app (WA_SECRETO):
 //   sin esa firma no se toma ningún mensaje, para que nadie pueda hacerse pasar por ti o por tus amigos.
 
+import { notificar } from "./push.js";
+
 const HORA = 3600_000;
 const DIA = 24 * HORA;
 /** Las 24 h que Meta deja contestar gratis, con un margen. */
@@ -187,6 +189,11 @@ async function estadoPlantillas(env, { fresco = false } = {}) {
     // Si WhatsApp acaba de rechazar alguno, te avisa a tu WhatsApp (y en Avisos queda el motivo).
     const rechazados = Object.keys(nuevo).filter((k) => nuevo[k].estado === "REJECTED" && guardado[k]?.estado !== "REJECTED");
     if (rechazados.length) await avisarRechazo(env, rechazados.map((k) => `«${k.replace(/^fitotv_/, "").replace(/_/g, " ")}»`));
+    // En tu compu: lo que WhatsApp aprobó o rechazó desde la última vez.
+    const nombre = (k) => `«${k.replace(/^fitotv_/, "").replace(/_\d+$/, "").replace(/_/g, " ")}»`;
+    const aprobados = Object.keys(nuevo).filter((k) => nuevo[k].estado === "APPROVED" && guardado[k] && guardado[k].estado !== "APPROVED");
+    if (aprobados.length) await notificar(env, { titulo: "WhatsApp aprobó textos", texto: `${aprobados.map(nombre).join(", ")} ya salen solos.`, ruta: "#/avisos", tipo: "plantillas" });
+    if (rechazados.length) await notificar(env, { titulo: "WhatsApp rechazó textos", texto: `${rechazados.map(nombre).join(", ")}. El motivo está en Avisos.`, ruta: "#/avisos", tipo: "plantillas" });
     await guardar(env, "wa_plantillas_falla", "");
     return nuevo;
   } catch (e) {
@@ -415,6 +422,9 @@ async function deAmigo(env, PL, m, tel, perfil, now) {
     console.error("contraseña:", e.message);
   }
   await reenviarPendientes(env, PL, now);
+  // También en tu compu (si prendiste las notificaciones del portal).
+  const quien = String(u?.nombre || perfil || mostrarTel(tel)).split(" ")[0];
+  await notificar(env, { titulo: `Mensaje de ${quien}`, texto: texto.slice(0, 160) || "Te mandó algo por WhatsApp.", ruta: `#/mensajes/${tel}`, tipo: `msg:${tel}` });
 }
 
 /** Te pasa a tu WhatsApp lo que te escribieron. Con tus 24 h abiertas es gratis; si no, un solo aviso hasta que contestes. */

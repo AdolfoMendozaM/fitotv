@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>FitoTV · Administración</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0B0A24">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icono-192.png">
+<meta name="apple-mobile-web-app-title" content="FitoTV">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>
@@ -421,6 +426,14 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .tema{display:flex;gap:4px;padding:4px;border-radius:20px;border:1px solid var(--linea);background:var(--fondo);margin:0 6px 4px}
 .tema button{flex:1;height:30px;border-radius:15px;border:0;background:transparent;color:var(--gris);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .tema button.on{background:var(--tinta);color:var(--fondo)}
+.compu{display:flex;flex-direction:column;gap:4px;margin:0 6px 6px}
+.compu button{height:34px;border-radius:17px;border:1px solid var(--linea);background:var(--fondo);color:var(--gris3);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 12px;text-align:left}
+.compu button svg{flex-shrink:0}
+.compu button b{margin-left:auto;font-weight:800;color:var(--gris2)}
+.compu button.on b{color:var(--ok)}
+.compu button.bloq b{color:var(--mal)}
+.compu button:hover{border-color:var(--borde);color:var(--tinta)}
+@media (max-width:900px){.compu{flex-direction:row;margin:0}.compu button b{display:none}}
 </style>
 </head>
 <body>
@@ -491,6 +504,8 @@ const ICO = {
   evento: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9 1 5.6L12 16.6l-5.1 2.6 1-5.6-4-3.9 5.6-.8z"/>',
   series: '<rect x="3.5" y="7" width="13.5" height="13" rx="2.5"/><path d="M7 4h11.5a2 2 0 0 1 2 2v10.5"/><path d="M9 11.5v5l4-2.5z"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
+  bajar: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/>',
+  campana: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   msgs: '<path d="M3.5 15.5V6a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 17.5 6v5a2.5 2.5 0 0 1-2.5 2.5H7.5z"/><path d="M20.5 9.5v10l-3-2.5h-6a2.5 2.5 0 0 1-2.5-2.5"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
@@ -568,12 +583,96 @@ function armazon(activa, contenido) {
     <aside>
       <div class="marca">${LOGO}<div><b>FitoTV</b><span>Administración</span></div></div>
       <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
+      <div class="compu" role="group" aria-label="En esta compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar en esta compu</button><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<b>…</b></button></div>
       <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div>
       <div class="yo"><i>F</i>Fito<button id="salir" type="button">Salir</button></div>
     </aside>
     <main>${contenido}</main></div>`;
   armarTema();
+  armarCompu();
   $("#salir").onclick = async () => { await pedir("/admin/api/salir", "POST").catch(() => {}); pantallaEntrar(); };
+}
+
+// ---------------------------------------------------------------- instalar y notificaciones
+
+/** El portal como app en esta compu (Chrome y Edge lo ofrecen) y sus notificaciones. */
+let instalable = null;
+const enApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalable = e; armarCompu(); });
+window.addEventListener("appinstalled", () => { instalable = null; armarCompu(); toast("Listo: FitoTV quedó instalado en esta compu"); });
+const ayudante = "serviceWorker" in navigator ? navigator.serviceWorker.register("/sw.js").catch(() => null) : Promise.resolve(null);
+const sePuedeAvisar = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+/** «Chrome en Windows», para reconocer cada compu (solo se guarda eso, nada más del aparato). */
+function nombreAparato() {
+  const u = navigator.userAgent;
+  const nav = /Edg\//.test(u) ? "Edge" : /Firefox\//.test(u) ? "Firefox" : /Chrome\//.test(u) ? "Chrome" : /Safari\//.test(u) ? "Safari" : "Navegador";
+  const so = /Windows/.test(u) ? "Windows" : /Mac OS X/.test(u) && !/iPhone|iPad/.test(u) ? "Mac" : /Android/.test(u) ? "Android" : /iPhone|iPad/.test(u) ? "iPhone" : "Linux";
+  return `${nav} en ${so}`;
+}
+
+const b64aBytes = (b) => {
+  const s = atob((b + "===".slice((b.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+
+async function suscripcion() {
+  const reg = await ayudante;
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+
+async function armarCompu() {
+  const bi = $("#instalar");
+  const bn = $("#notis");
+  if (!bi || !bn) return;
+  bi.hidden = !instalable || enApp();
+  bi.onclick = async () => {
+    if (!instalable) return;
+    instalable.prompt();
+    const r = await instalable.userChoice.catch(() => null);
+    if (r?.outcome === "accepted") { instalable = null; bi.hidden = true; }
+  };
+  if (!sePuedeAvisar()) { bn.hidden = true; return; }
+  bn.hidden = false;
+  const pintar = (estado) => {
+    bn.classList.toggle("on", estado === "prendidas");
+    bn.classList.toggle("bloq", estado === "bloqueadas");
+    bn.querySelector("b").textContent = estado;
+    bn.setAttribute("aria-pressed", estado === "prendidas");
+  };
+  let sub = await suscripcion().catch(() => null);
+  if (Notification.permission === "denied") pintar("bloqueadas");
+  else if (sub) {
+    // Que el portal también la tenga (si se borró allá, se vuelve a guardar).
+    const r = await pedir("/admin/api/push?e=" + encodeURIComponent(sub.endpoint)).catch(() => null);
+    if (r && !r.prendidas) await pedir("/admin/api/push", "POST", { ...sub.toJSON(), nombre: nombreAparato() }).catch(() => {});
+    pintar("prendidas");
+  } else pintar("apagadas");
+  bn.onclick = async () => {
+    if (Notification.permission === "denied") return toast("Están bloqueadas en este navegador: actívalas en el candado junto a la dirección");
+    try {
+      sub = await suscripcion();
+      if (sub) {
+        // Apagarlas solo en esta compu.
+        await pedir("/admin/api/push", "DELETE", { endpoint: sub.endpoint }).catch(() => {});
+        await sub.unsubscribe();
+        pintar("apagadas");
+        return toast("Notificaciones apagadas en esta compu");
+      }
+      const permiso = await Notification.requestPermission();
+      if (permiso !== "granted") { pintar(permiso === "denied" ? "bloqueadas" : "apagadas"); return; }
+      const { clave } = await pedir("/admin/api/push");
+      const reg = await ayudante;
+      if (!reg) throw new Error("Este navegador no deja prender las notificaciones.");
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(clave) });
+      await pedir("/admin/api/push", "POST", { ...sub.toJSON(), nombre: nombreAparato() });
+      pintar("prendidas");
+      await pedir("/admin/api/push/prueba", "POST", { endpoint: sub.endpoint }).catch((e) => toast(e.message));
+      toast("Notificaciones prendidas: te mandé una de prueba");
+    } catch (e) {
+      if (e.message !== "sesión") toast(e.message || "No se pudieron prender. Vuelve a intentar.");
+    }
+  };
 }
 
 /** Claro u oscuro: se guarda en esta compu (de entrada sigue lo que tenga la compu). */

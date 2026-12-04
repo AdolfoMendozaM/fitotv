@@ -13,6 +13,7 @@ import { fondosTmdb, repartoTmdb } from "./tmdb.js";
 import { waListo, claveTel, plantillaDe, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, mandarBienvenida, formasBienvenida, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
+import { archivosPush, pushApi, pushEnTareas, notificar } from "./push.js";
 import PRIVACIDAD from "./privacidad.html";
 
 const HORA = 3600_000;
@@ -251,6 +252,7 @@ async function mandarPendientes(env) {
         if (r.olvidar) await marcarClaveEnviada(env, a.id, "fitotv");
       } catch (e) {
         await env.DB.prepare("UPDATE avisos SET estado = 'error', error = ? WHERE id = ?").bind(String(e.message).slice(0, 300), a.id).run();
+        await notificar(env, { titulo: "No salió un aviso", texto: `La bienvenida de ${a.nombre} no se pudo mandar. Mándala tú desde Avisos.`, ruta: "#/avisos", tipo: "avisos" });
       }
       continue;
     }
@@ -262,6 +264,7 @@ async function mandarPendientes(env) {
       await olvidarClave(env, a.id);
     } catch (e) {
       await env.DB.prepare("UPDATE avisos SET estado = 'error', error = ? WHERE id = ?").bind(String(e.message).slice(0, 300), a.id).run();
+      await notificar(env, { titulo: "No salió un aviso", texto: `El aviso de ${a.nombre} no se pudo mandar. Mándalo tú desde Avisos.`, ruta: "#/avisos", tipo: "avisos" });
     }
   }
 }
@@ -650,6 +653,10 @@ async function admin(req, env, url, ip) {
     const r = await vodApi(req, env, url, now, { json, err, body, demasiados });
     if (r) return r;
   }
+  if (p.startsWith("/admin/api/push")) {
+    const r = await pushApi(req, env, url, now, { json, err, body });
+    if (r) return r;
+  }
   if (p.startsWith("/admin/api/eventos")) {
     const r = await eventosApi(req, env, url, now, { json, err, body });
     if (r) return r;
@@ -1029,6 +1036,13 @@ export async function tareas(env, now = Date.now()) {
 
   // Los eventos que ya pasaron se borran solos.
   await limpiarEventos(env, now);
+
+  // Tus notificaciones: quién vence en la semana, una vez al día.
+  try {
+    await pushEnTareas(env, now);
+  } catch (e) {
+    console.error("notificaciones:", e.message);
+  }
 }
 
 export default {
@@ -1045,6 +1059,10 @@ export default {
       if (url.pathname === "/tele") return html(TELE);
       if (url.pathname === "/privacidad") return html(PRIVACIDAD);
       if (url.pathname.startsWith("/img/") && req.method === "GET") return (await vodImagen(env, url)) || new Response("No encontrado", { status: 404 });
+      if (req.method === "GET") {
+        const a = archivosPush(url);
+        if (a) return a;
+      }
       if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);
       return new Response("No encontrado", { status: 404 });
     } catch (e) {

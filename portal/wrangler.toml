@@ -10,6 +10,12 @@ type = "Text"
 globs = ["**/*.html"]
 fallthrough = false
 
+# Los íconos del portal instalable (se sirven tal cual).
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = false
+
 [[d1_databases]]
 binding = "DB"
 database_name = "fitotv"
