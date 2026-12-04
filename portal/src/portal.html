@@ -434,6 +434,30 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .compu button.bloq b{color:var(--mal)}
 .compu button:hover{border-color:var(--borde);color:var(--tinta)}
 @media (max-width:900px){.compu{flex-direction:row;margin:0}.compu button b{display:none}}
+/* Campanita: las notificaciones recientes, por si se te pasó alguna */
+.campana{position:relative;margin-left:auto;width:38px;height:38px;border-radius:19px;border:1px solid var(--linea);background:var(--fondo);color:var(--gris3);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+.campana:hover{border-color:var(--borde);color:var(--tinta)}
+.campana .cuenta{position:absolute;top:-5px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:var(--mal);color:#fff;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid var(--fondo)}
+.cajon-velo{position:fixed;inset:0;z-index:30;background:rgba(10,23,71,.22)}
+.cajon{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;background:var(--sup);border-left:1px solid var(--linea);box-shadow:-18px 0 44px rgba(10,23,71,.14);display:flex;flex-direction:column;animation:cajonEntra .22s ease-out}
+@keyframes cajonEntra{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.cajon{animation:none}}
+.cajon header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:22px 22px 12px}
+.cajon header h2{font-size:21px}
+.cajon header button{width:36px;height:36px;border-radius:18px;border:1px solid var(--linea);background:var(--fondo);cursor:pointer;font-size:18px;line-height:1;color:var(--gris3)}
+.cajon .lista{flex:1;overflow:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:2px}
+.cajon .dia{font-size:12px;font-weight:800;color:var(--gris2);padding:12px 10px 4px}
+.nota{display:flex;gap:12px;align-items:flex-start;padding:11px 10px;border-radius:12px;text-decoration:none;color:var(--tinta)}
+.nota:hover,.nota:focus-visible{background:var(--fondo)}
+.nota i{width:34px;height:34px;border-radius:17px;background:var(--suave);color:var(--azul);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-style:normal}
+.nota b{display:block;font-size:14.5px}
+.nota span{display:block;font-size:13.5px;color:var(--gris);line-height:1.4}
+.nota small{display:block;font-size:12px;color:var(--gris2);margin-top:3px}
+.nota.nueva b::after{content:"";display:inline-block;width:8px;height:8px;border-radius:4px;background:var(--azul);margin-left:8px;vertical-align:middle}
+.cajon .vacio{padding:30px 22px;color:var(--gris);font-size:14px;line-height:1.5}
+.cajon footer{border-top:1px solid var(--linea);padding:14px 22px 18px;display:flex;flex-direction:column;gap:10px}
+.cajon footer p{margin:0;font-size:13px;color:var(--gris);line-height:1.45}
+.cajon footer .fila-btn{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -581,7 +605,7 @@ function armazon(activa, contenido) {
   const secciones = SECCIONES.filter(([r]) => menuPropio !== false || !PROPIAS.includes(r) || r === activa);
   $("#raiz").innerHTML = `<div class="app">
     <aside>
-      <div class="marca">${LOGO}<div><b>FitoTV</b><span>Administración</span></div></div>
+      <div class="marca">${LOGO}<div><b>FitoTV</b><span>Administración</span></div><button type="button" class="campana" id="campana" aria-label="Notificaciones recientes">${ico("campana", 18)}<span class="cuenta" hidden></span></button></div>
       <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
       <div class="compu" role="group" aria-label="En esta compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar en esta compu</button><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<b>…</b></button></div>
       <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div>
@@ -590,6 +614,8 @@ function armazon(activa, contenido) {
     <main>${contenido}</main></div>`;
   armarTema();
   armarCompu();
+  $("#campana").onclick = abrirNotas;
+  contarNotas();
   $("#salir").onclick = async () => { await pedir("/admin/api/salir", "POST").catch(() => {}); pantallaEntrar(); };
 }
 
@@ -671,6 +697,97 @@ async function armarCompu() {
       toast("Notificaciones prendidas: te mandé una de prueba");
     } catch (e) {
       if (e.message !== "sesión") toast(e.message || "No se pudieron prender. Vuelve a intentar.");
+    }
+  };
+}
+
+// ---------------------------------------------------------------- notificaciones recientes (la campanita)
+
+/** Cuántas hay sin ver (el número rojo de la campanita). */
+async function contarNotas() {
+  const sub = await suscripcion().catch(() => null);
+  const r = await pedir("/admin/api/push/recientes?e=" + encodeURIComponent(sub?.endpoint || "")).catch(() => null);
+  const c = document.querySelector("#campana .cuenta");
+  if (!r || !c) return r;
+  const n = r.notas.filter((x) => x.creado > r.vistas).length;
+  c.hidden = !n;
+  c.textContent = n > 9 ? "9+" : String(n);
+  $("#campana").setAttribute("aria-label", n ? `Notificaciones recientes: ${n} sin ver` : "Notificaciones recientes");
+  return r;
+}
+if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data?.fitotv === "nota") contarNotas(); });
+
+const ICONO_NOTA = { msg: "msgs", vigencias: "cal", aviso: "chat", plantillas: "chat", prueba: "campana", guias: "list" };
+function cuandoNota(t) {
+  const d = new Date(t), hoy = new Date();
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 1) return "ahora";
+  if (min < 60) return `hace ${min} min`;
+  const hora = d.toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit" });
+  if (d.toDateString() === hoy.toDateString()) return hora;
+  return `${d.toLocaleDateString("es-MX", { day: "numeric", month: "short" })}, ${hora}`;
+}
+function diaNota(t) {
+  const d = new Date(t), hoy = new Date(), ayer = new Date(Date.now() - 86400000);
+  if (d.toDateString() === hoy.toDateString()) return "Hoy";
+  if (d.toDateString() === ayer.toDateString()) return "Ayer";
+  return d.toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
+}
+
+async function abrirNotas() {
+  document.querySelector(".cajon-velo")?.remove();
+  const velo = document.createElement("div");
+  velo.className = "cajon-velo";
+  velo.innerHTML = `<div class="cajon" role="dialog" aria-modal="true" aria-labelledby="t-notas">
+    <header><h2 id="t-notas">Notificaciones</h2><button type="button" data-cerrar aria-label="Cerrar">×</button></header>
+    <div class="lista" aria-live="polite"><p class="vacio">Cargando…</p></div>
+    <footer><p id="notas-estado"></p><div class="fila-btn"><button type="button" class="btn chico sec" id="notas-probar">${ico("campana", 15)}Probar en esta compu</button></div></footer></div>`;
+  document.body.append(velo);
+  const cerrar = () => { velo.remove(); document.removeEventListener("keydown", alEsc); $("#campana")?.focus(); };
+  const alEsc = (e) => { if (e.key === "Escape") cerrar(); };
+  document.addEventListener("keydown", alEsc);
+  velo.addEventListener("click", (e) => { if (e.target === velo || e.target.closest("[data-cerrar]")) cerrar(); });
+  velo.querySelector("[data-cerrar]").focus();
+
+  const r = await contarNotas();
+  const lista = velo.querySelector(".lista");
+  if (!r) { lista.innerHTML = `<p class="vacio">No se pudieron traer. Vuelve a intentar.</p>`; return; }
+  if (!r.notas.length) lista.innerHTML = `<p class="vacio">Todavía no hay notificaciones. Aquí salen los mensajes de tus amigos, quién vence en la semana, los avisos que no salieron y las guías que alguien corrija, aunque se te pase la notificación.</p>`;
+  else {
+    let dia = "";
+    lista.innerHTML = r.notas.map((x) => {
+      const d = diaNota(x.creado);
+      const cab = d !== dia ? `<div class="dia">${esc(d)}</div>` : "";
+      dia = d;
+      const tipo = String(x.tipo || "").split(":")[0];
+      return `${cab}<a class="nota${x.creado > r.vistas ? " nueva" : ""}" href="/${x.ruta || "#/usuarios"}"><i>${ico(ICONO_NOTA[tipo] || "campana", 17)}</i><div><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span><small>${cuandoNota(x.creado)}</small></div></a>`;
+    }).join("");
+    lista.querySelectorAll("a.nota").forEach((a) => a.addEventListener("click", cerrar));
+  }
+  // Ya se vieron: se apaga el número rojo.
+  pedir("/admin/api/push/recientes", "POST").then(() => { const c = document.querySelector("#campana .cuenta"); if (c) c.hidden = true; }).catch(() => {});
+
+  // Estado de esta compu y la prueba de dos pasos (la del navegador y la que viaja por internet).
+  const estado = velo.querySelector("#notas-estado");
+  const sub = await suscripcion().catch(() => null);
+  if (!sePuedeAvisar()) estado.textContent = "Este navegador no puede mostrar notificaciones. Lo de arriba igual se guarda aquí.";
+  else if (Notification.permission === "denied") estado.textContent = "Las notificaciones están bloqueadas en este navegador: actívalas en el candado junto a la dirección.";
+  else if (!sub) estado.textContent = "En esta compu las notificaciones están apagadas. Préndelas con «Notificaciones» en el menú de la izquierda.";
+  else estado.textContent = "Prendidas en esta compu. Si no te llegan, usa la prueba: manda una directa del navegador y otra por internet.";
+  velo.querySelector("#notas-probar").onclick = async () => {
+    try {
+      if (!sePuedeAvisar()) return toast("Este navegador no puede mostrar notificaciones");
+      if (Notification.permission !== "granted") return toast("Primero prende las notificaciones en el menú de la izquierda");
+      const reg = await ayudante;
+      if (!reg) return toast("Este navegador no deja mostrar notificaciones");
+      const [nav, so] = nombreAparato().split(" en ");
+      await reg.showNotification("1 de 2 · directa del navegador", { body: `Si ves esta, ${so} sí deja mostrar las notificaciones de ${nav}.`, icon: "/icono-192.png", badge: "/insignia.png", tag: "prueba-local", lang: "es-MX" });
+      const s = await suscripcion().catch(() => null);
+      if (!s) return toast("Te mandé la 1 de 2. Para la otra, prende las notificaciones en el menú de la izquierda");
+      await pedir("/admin/api/push/prueba", "POST", { endpoint: s.endpoint });
+      toast(`Te mandé 2. Si no ves ninguna, revisa en ${so} que deje mostrar las notificaciones de ${nav}`);
+    } catch (e) {
+      if (e.message !== "sesión") toast(e.message || "No se pudo probar. Vuelve a intentar.");
     }
   };
 }
