@@ -10,6 +10,7 @@ import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenConteni
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
+import { waListo, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 
@@ -25,42 +26,42 @@ export const AVISOS = {
   bienvenida: {
     titulo: "Bienvenida", cuando: "Al darlo de alta",
     texto: (d) => `Hola ${d.nombre}, ya tienes FitoTV. Entra en tu tele con tu usuario ${d.usuario} y la contraseña ${d.clave}. ${d.acceso}. Guarda este número como FitoTV para recibir tus avisos.`,
-    huecos: (d) => [d.nombre, d.usuario, d.clave, d.acceso],
+    campos: ["nombre", "usuario", "clave", "acceso"],
   },
   recordatorio: {
     titulo: "Recordatorio", cuando: "7 días y 1 día antes de vencer",
     texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV vence el ${d.fecha}. Si quieres seguir, avísale a Fito.`,
-    huecos: (d) => [d.nombre, d.fecha],
+    campos: ["nombre", "fecha"],
   },
   renovacion: {
     titulo: "Renovación", cuando: "Al extender su acceso",
-    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV se extendió hasta el ${d.fecha}.`,
-    huecos: (d) => [d.nombre, d.fecha],
+    texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV se extendió hasta el ${d.fecha}. ¡Que lo disfrutes!`,
+    campos: ["nombre", "fecha"],
   },
   pausa: {
     titulo: "Pausa", cuando: "Al pausarlo",
     texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV quedó en pausa. Cualquier duda, con Fito.`,
-    huecos: (d) => [d.nombre],
+    campos: ["nombre"],
   },
   reactivacion: {
     titulo: "Reactivación", cuando: "Al quitarle la pausa",
     texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV ya está activo otra vez.`,
-    huecos: (d) => [d.nombre],
+    campos: ["nombre"],
   },
   baja: {
     titulo: "Baja", cuando: "Al darlo de baja",
     texto: (d) => `Hola ${d.nombre}, tu cuenta de FitoTV se dio de baja. Gracias por ver con nosotros.`,
-    huecos: (d) => [d.nombre],
+    campos: ["nombre"],
   },
   ilimitado: {
     titulo: "Acceso ilimitado", cuando: "Al darle acceso ilimitado",
     texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV ya no tiene fecha de vencimiento. ¡Que lo disfrutes!`,
-    huecos: (d) => [d.nombre],
+    campos: ["nombre"],
   },
   fin_prueba: {
     titulo: "Fin de la prueba", cuando: "Cuando se acaba su hora de prueba",
     texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV. Si te gustó, avísale a Fito.`,
-    huecos: (d) => [d.nombre],
+    campos: ["nombre"],
   },
 };
 
@@ -211,44 +212,23 @@ async function olvidarClave(env, avisoId) {
   await env.DB.prepare("UPDATE avisos SET datos = ? WHERE id = ?").bind(JSON.stringify(d), avisoId).run();
 }
 
-const waListo = (env) => !!(env.WA_TOKEN && env.WA_PHONE_ID);
-
-async function mandarWhatsApp(env, aviso, u) {
-  const tipo = AVISOS[aviso.tipo];
-  const datos = JSON.parse(aviso.datos);
-  const res = await fetch(`https://graph.facebook.com/v21.0/${env.WA_PHONE_ID}/messages`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${env.WA_TOKEN}`, "content-type": "application/json" },
-    body: JSON.stringify({
-      messaging_product: "whatsapp",
-      to: telefono(u.telefono),
-      type: "template",
-      template: {
-        name: `fitotv_${aviso.tipo}`,
-        language: { code: env.WA_IDIOMA || "es_MX" },
-        components: [{ type: "body", parameters: tipo.huecos(datos).map((t) => ({ type: "text", text: String(t) })) }],
-      },
-    }),
-  });
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out?.error?.message || `WhatsApp respondió ${res.status}`);
-  return out?.messages?.[0]?.id || null;
-}
-
+/** Los avisos que ya tocan. Los que se quedaron esperando más de 3 días ya no salen solos: el portal los deja para mandarlos a mano. */
 async function mandarPendientes(env) {
   const now = Date.now();
   const activos = await avisosActivos(env);
   const rows = (await env.DB.prepare(
-    "SELECT a.*, u.telefono, u.avisos, u.nombre FROM avisos a JOIN usuarios u ON u.id = a.usuario_id WHERE a.estado = 'pendiente' AND a.programado <= ? ORDER BY a.programado LIMIT 40",
-  ).bind(now).all()).results;
+    "SELECT a.*, u.telefono, u.avisos, u.nombre FROM avisos a JOIN usuarios u ON u.id = a.usuario_id WHERE a.estado = 'pendiente' AND a.programado <= ? AND a.programado >= ? ORDER BY a.programado LIMIT 40",
+  ).bind(now, now - 3 * DIA).all()).results;
   for (const a of rows) {
     if (!activos[a.tipo]) {
       await env.DB.prepare("UPDATE avisos SET estado = 'apagado' WHERE id = ?").bind(a.id).run();
       continue;
     }
     if (!waListo(env)) continue; // se quedan pendientes; el portal ofrece mandarlos a mano
+    // Hasta que WhatsApp apruebe la plantilla, el aviso espera.
+    if (!(await aprobada(env, a.tipo))) continue;
     try {
-      const id = await mandarWhatsApp(env, a, a);
+      const id = await mandarPlantilla(env, plantillas(AVISOS), telefono(a.telefono), a.tipo, JSON.parse(a.datos));
       await env.DB.prepare("UPDATE avisos SET estado = 'enviado', enviado = ?, wa_id = ?, error = NULL WHERE id = ?").bind(Date.now(), id, a.id).run();
       await olvidarClave(env, a.id);
     } catch (e) {
@@ -672,7 +652,7 @@ async function admin(req, env, url, ip) {
         contenido: externas[u.id] || null,
       });
     });
-    return json({ usuarios: out, listas, whatsapp: waListo(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
+    return json({ usuarios: out, listas, whatsapp: waListo(env), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
   }
 
   if (p === "/admin/api/usuarios" && m === "POST") {
@@ -866,12 +846,17 @@ async function admin(req, env, url, ip) {
     return json(await revisarLista(env, l));
   }
 
+  if (p.startsWith("/admin/api/mensajes") || p.startsWith("/admin/api/whatsapp")) {
+    const r = await whatsappApi(req, env, url, now, { json, err, body, demasiados, AVISOS });
+    if (r) return r;
+  }
+
   if (p === "/admin/api/avisos" && m === "GET") {
     const activos = await avisosActivos(env);
     const desde = now - 30 * DIA;
     const mes = (await env.DB.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado IN ('enviado', 'leido') AND enviado > ?").bind(desde).first()).n;
     const pendientes = (await env.DB.prepare("SELECT COUNT(*) AS n FROM avisos WHERE estado = 'pendiente'").first()).n;
-    const ejemplo = { nombre: "Ana", usuario: "ana.robles", clave: "mora-tigre-421", acceso: "Tu acceso es hasta el 31 de diciembre de 2026", fecha: "31 de diciembre de 2026" };
+    const ejemplo = EJEMPLO_AVISO;
     return json({
       whatsapp: waListo(env),
       numero: env.WA_NUMERO || "",
@@ -948,20 +933,6 @@ async function listasParaGuias(req, env) {
   return new Response(rows.map((r) => r.url).join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 }
 
-// Estados de los mensajes de WhatsApp (entregado, leído).
-async function webhook(req, env, url) {
-  if (req.method === "GET") {
-    const ok = env.WA_VERIFICAR && url.searchParams.get("hub.verify_token") === env.WA_VERIFICAR;
-    return ok ? new Response(url.searchParams.get("hub.challenge") || "") : new Response("no", { status: 403 });
-  }
-  const b = await body(req);
-  for (const e of b.entry || []) for (const c of e.changes || []) for (const s of c.value?.statuses || []) {
-    const estado = s.status === "read" ? "leido" : s.status === "failed" ? "error" : null;
-    if (estado) await env.DB.prepare("UPDATE avisos SET estado = ?, error = ? WHERE wa_id = ?").bind(estado, s.errors?.[0]?.title || null, s.id).run();
-  }
-  return json({ ok: true });
-}
-
 // ---------------------------------------------------------------- cada 15 minutos
 
 export async function tareas(env, now = Date.now()) {
@@ -981,6 +952,8 @@ export async function tareas(env, now = Date.now()) {
   for (const u of pruebas) await avisar(env, u, "fin_prueba", await datosAviso(env, u, "fin_prueba"), `fin_prueba-${u.id}-${u.prueba_inicio}`);
 
   await mandarPendientes(env);
+  // WhatsApp: lo que te escribieron y tu resumen de los que vencen.
+  await whatsappEnTareas(env, AVISOS, now);
 
   // Revisar las listas cada 4 horas (unas cuantas por vuelta).
   // Las de IP o puerto propio no: esas las revisa GitHub.
@@ -1010,7 +983,7 @@ export default {
       if (url.pathname === "/guias/listas.txt") return await listasParaGuias(req, env);
       if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
       if (url.pathname === "/guias/canales" && req.method === "POST") return await canalesDesdeGuias(req, env);
-      if (url.pathname === "/whatsapp") return await webhook(req, env, url);
+      if (url.pathname === "/whatsapp") return await webhookWhatsApp(req, env, url, { json, igual, AVISOS });
       if (url.pathname === "/tele") return html(TELE);
       if (url.pathname.startsWith("/img/") && req.method === "GET") return (await vodImagen(env, url)) || new Response("No encontrado", { status: 404 });
       if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);

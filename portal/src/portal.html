@@ -316,6 +316,37 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
 .dato b{font-size:17px}
 .cuadro{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .nota{font-size:12.5px;color:var(--gris4)}
+nav a .cuenta{margin-left:auto;min-width:22px;height:22px;border-radius:11px;background:var(--ok);color:#0B0A24;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.msj{display:grid;grid-template-columns:300px minmax(0,1fr);background:var(--sup);border:1px solid var(--linea);border-radius:16px;overflow:hidden;height:calc(100vh - 170px);min-height:460px}
+.msj-lista{border-right:1px solid var(--linea2);overflow:auto;padding:8px;display:flex;flex-direction:column;gap:2px}
+.msj-conv{display:flex;gap:11px;align-items:center;padding:10px 12px;border-radius:12px;text-decoration:none;color:var(--tinta)}
+.msj-conv:hover{background:var(--sup2)}.msj-conv.on{background:var(--suave)}
+.msj-conv .av{width:38px;height:38px;border-radius:19px;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;color:#0B0A24;flex-shrink:0}
+.msj-conv .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.msj-conv .l1{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.msj-conv .l1 small{font-size:11.5px;color:var(--gris2);white-space:nowrap}
+.msj-conv .l2{font-size:12.5px;color:var(--gris2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msj-conv.nuevo .l2{color:var(--tinta);font-weight:700}.msj-conv.nuevo .l1 small{color:var(--ok);font-weight:800}
+.msj-conv .pt{width:10px;height:10px;border-radius:5px;background:var(--ok);flex-shrink:0}
+.msj-hilo{display:flex;flex-direction:column;min-width:0;min-height:0}
+.msj-cab{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--linea2)}
+.msj-cab small{color:var(--gris2);font-size:12.5px}
+.msj-cab .pill{margin-left:auto}
+.msj-atras{display:none}
+.msj-cuerpo{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.msj-b{max-width:min(520px,80%);border-radius:16px 16px 16px 4px;padding:9px 13px 7px;font-size:14px;line-height:1.45;background:var(--sup2);border:1px solid var(--linea);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}
+.msj-b.tuyo{align-self:flex-end;border-radius:16px 16px 4px 16px;background:var(--suave);border-color:var(--elegido-borde)}
+.msj-b small{display:block;text-align:right;font-size:11px;color:var(--gris2);margin-top:3px}
+.msj-b small.mal{background:none;color:var(--mal)}
+.msj-dia{align-self:center;font-size:12px;color:var(--gris2);background:var(--fondo);border-radius:8px;padding:3px 10px}
+.msj-resp{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--linea2);align-items:flex-end}
+.msj-resp textarea{flex:1;min-height:46px;max-height:160px;border-radius:12px;border:1px solid var(--borde);background:var(--sup);color:var(--tinta);padding:12px 14px;font:inherit;font-size:14px;resize:vertical}
+.msj-vacio{margin:auto;text-align:center;color:var(--gris);max-width:380px;padding:24px;font-size:14.5px}
+.conexion .renglon b{font-size:14px}.conexion .renglon small{display:block;color:var(--gris2);font-size:12.5px;font-weight:400}
+.conexion .dato{min-height:40px;font-size:13px;overflow-wrap:anywhere}
+.conexion .dato code{font-size:12.5px}
+.conexion form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.conexion form input{height:38px;border-radius:12px;background:var(--sup);border:1px solid var(--borde);padding:0 12px;font-weight:600;color:var(--tinta);width:170px}
 @media (max-width:900px){
   .app{flex-direction:column}
   aside{width:auto;height:auto;position:static;flex-direction:row;align-items:center;flex-wrap:wrap;padding:12px 14px;gap:4px;border-right:0;border-bottom:1px solid var(--linea)}
@@ -327,6 +358,11 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
   main{padding:20px 16px 50px}
   .tarjetas{grid-template-columns:1fr 1fr}
   .dos,.cuadro{grid-template-columns:1fr}
+  .msj{grid-template-columns:1fr;height:auto;min-height:0}
+  .msj.con-hilo .msj-lista{display:none}
+  .msj:not(.con-hilo) .msj-hilo{display:none}
+  .msj-cuerpo{max-height:60vh}
+  .msj-atras{display:inline-flex}
   .dos.usuario{display:flex;flex-direction:column;gap:18px}
   .dos.usuario>.col{display:contents}
   .dos.usuario .peligro{order:9}
@@ -360,6 +396,7 @@ textarea.nota{min-height:70px;border-radius:12px;border:1px solid var(--borde);p
 html[data-tema="oscuro"]{--azul:#8F75FF;--tinta:#ECE8FF;--gris:#AEB0E6;--gris2:#9A94D6;--linea:#2A2660;--fondo:#0B0A24;--suave:#241E60;--ok:#4FE3B5;--okf:#10332E;--warn:#FFC966;--warnf:#33290F;--mal:#FF8A80;--malf:#3A1620;--off:#AEB0E6;--offf:#232052;--wa:#12341F;
   --sup:#16143F;--sup2:#1B1850;--sup3:#1B1850;--borde:#3B3585;--linea2:#232052;--gris3:#C9C5F0;--gris4:#8F8AC9;--texto2:#CFCBF5;--azul2:#C7B8FF;--apagado:#3B3585;--amarillof:#2B2414;--rojof:#2E1420;--elegido:#1B1850;--elegido-borde:#4C35B5;--sombra:rgba(0,0,0,.55);color-scheme:dark}
 html[data-tema="oscuro"] aside{background:#110F30}
+html[data-tema="oscuro"] .burbuja{color:#D9F7E6}
 html[data-tema="oscuro"] .toast{background:#ECE8FF;color:#0B0A24}
 html[data-tema="oscuro"] .pestana.on{background:#ECE8FF;border-color:#ECE8FF;color:#0B0A24}
 html[data-tema="oscuro"] .aviso{color:#C7B8FF}
@@ -440,6 +477,7 @@ const ICO = {
   film: '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 4.5v15M16.5 4.5v15M3.5 9h4M3.5 15h4M16.5 9h4M16.5 15h4"/>',
   evento: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9 1 5.6L12 16.6l-5.1 2.6 1-5.6-4-3.9 5.6-.8z"/>',
   series: '<rect x="3.5" y="7" width="13.5" height="13" rx="2.5"/><path d="M7 4h11.5a2 2 0 0 1 2 2v10.5"/><path d="M9 11.5v5l4-2.5z"/>',
+  msgs: '<path d="M3.5 15.5V6a2.5 2.5 0 0 1 2.5-2.5h9A2.5 2.5 0 0 1 17.5 6v5a2.5 2.5 0 0 1-2.5 2.5H7.5z"/><path d="M20.5 9.5v10l-3-2.5h-6a2.5 2.5 0 0 1-2.5-2.5"/>',
 };
 const ico = (n, s = 19) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
 /** El logo de FitoTV: los tres plays (rosa, turquesa y violeta) sobre medianoche. */
@@ -502,7 +540,9 @@ function pantallaEntrar(error = "") {
 
 // ---------------------------------------------------------------- armazón
 
-const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["vigencias", "cal", "Vigencias"], ["avisos", "chat", "Avisos"]];
+const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["vigencias", "cal", "Vigencias"], ["mensajes", "msgs", "Mensajes"], ["avisos", "chat", "Avisos"]];
+/** Conversaciones con mensajes que no has visto (el número junto a «Mensajes»). */
+let nuevosMsgs = 0;
 
 /** Canales, Películas y Series en el menú (interruptor en Listas). null: todavía no se sabe → se ven. */
 let menuPropio = null;
@@ -513,7 +553,7 @@ function armazon(activa, contenido) {
   $("#raiz").innerHTML = `<div class="app">
     <aside>
       <div class="marca">${LOGO}<div><b>FitoTV</b><span>Administración</span></div></div>
-      <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}</a>`).join("")}</nav>
+      <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
       <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div>
       <div class="yo"><i>F</i>Fito<button id="salir" type="button">Salir</button></div>
     </aside>
@@ -536,6 +576,7 @@ function armarTema() {
 async function recargar() {
   datos = await pedir("/admin/api/inicio");
   if (typeof datos.menu === "boolean") menuPropio = datos.menu;
+  if (typeof datos.mensajes === "number") nuevosMsgs = datos.mensajes;
   return datos;
 }
 
@@ -1215,21 +1256,162 @@ async function vistaVigencias() {
   };
 }
 
+// ---------------------------------------------------------------- mensajes
+
+let relojMensajes = null;
+const diaCorto = (ms) => { const d = mx(ms); return `${d.getUTCDate()} ${MESES[d.getUTCMonth()]}`; };
+function horaConv(ms) {
+  const hoy = mx(Date.now()), d = mx(ms);
+  if (d.toISOString().slice(0, 10) === hoy.toISOString().slice(0, 10)) return hora(ms);
+  if (Date.now() - ms < 2 * 864e5 && d.getUTCDate() === mx(Date.now() - 864e5).getUTCDate()) return "ayer";
+  return diaCorto(ms);
+}
+/** «Gratis para contestar: 23 h», o que ya pasaron las 24 h. */
+function pillVentana(gratisHasta, ahora) {
+  if (gratisHasta && gratisHasta > ahora) {
+    const h = Math.ceil((gratisHasta - ahora) / 3600e3);
+    return `<span class="pill ok">Gratis para contestar: ${h === 1 ? "menos de 1 h" : `${h} h`}</span>`;
+  }
+  return `<span class="pill warn" title="Pasaron 24 h desde su último mensaje: tu respuesta le llega como aviso">Tu respuesta sale como aviso (16 centavos)</span>`;
+}
+
+async function vistaMensajes(tel) {
+  clearInterval(relojMensajes);
+  const L = await pedir("/admin/api/mensajes");
+  if (!tel && matchMedia("(min-width: 901px)").matches && L.conversaciones.length) tel = L.conversaciones[0].telefono;
+  const H = tel ? await pedir(`/admin/api/mensajes/${encodeURIComponent(tel)}`) : null;
+  nuevosMsgs = L.conversaciones.filter((c) => c.nuevos && c.telefono !== tel).length;
+  const ahora = L.ahora;
+
+  const lista = L.conversaciones.map((c) => {
+    const nuevo = c.nuevos && c.telefono !== tel;
+    return `<a class="msj-conv ${c.telefono === tel ? "on" : ""} ${nuevo ? "nuevo" : ""}" href="#/mensajes/${c.telefono}" ${c.telefono === tel ? 'aria-current="true"' : ""}>
+      <span class="av" style="background:${color(c.nombre)}" aria-hidden="true">${esc((c.nombre.match(/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/) || ["?"])[0].toUpperCase())}</span>
+      <span class="tx"><span class="l1"><b>${esc(c.nombre)}</b><small>${horaConv(c.ultimo.creado)}</small></span>
+      <span class="l2">${c.ultimo.tuyo ? "Tú: " : ""}${esc(c.ultimo.texto)}</span></span>${nuevo ? '<span class="pt" aria-label="Nuevo"></span>' : ""}</a>`;
+  }).join("");
+
+  let hilo = `<div class="msj-vacio">${!L.whatsapp ? "WhatsApp todavía no está conectado. Cuando lo conectes en <a href=\"#/avisos\">Avisos</a>, aquí verás lo que tus amigos le escriben a FitoTV."
+    : L.conversaciones.length ? "Elige una conversación." : "Todavía nadie le ha escrito a FitoTV. Cuando alguien escriba, te llega a tu WhatsApp y queda aquí."}</div>`;
+  if (H) {
+    let dia = "";
+    const burbujas = H.mensajes.map((x) => {
+      const d = diaCorto(x.creado);
+      const sep = d !== dia ? `<span class="msj-dia">${d === diaCorto(ahora) ? "Hoy" : d}</span>` : "";
+      dia = d;
+      if (x.direccion === "entra") return `${sep}<div class="msj-b">${esc(x.texto)}<small>${hora(x.creado)}</small></div>`;
+      const estado = x.estado === "leido" ? " · Leído" : x.estado === "error" ? "" : "";
+      const pie = x.estado === "error" ? `<small class="mal">No le llegó${x.error ? `: ${esc(x.error)}` : ""}</small>` : `<small>${x.via === "portal" ? "desde el portal" : "desde tu WhatsApp"} · ${hora(x.creado)}${estado}</small>`;
+      return `${sep}<div class="msj-b tuyo">${esc(x.texto)}${pie}</div>`;
+    }).join("");
+    const u = H.usuario;
+    hilo = `<div class="msj-cab">
+        <a class="link msj-atras" href="#/mensajes/">‹ Conversaciones</a>
+        <b style="font-size:15.5px">${esc(H.nombre)}</b>
+        <small>${u ? `<a class="link" href="#/usuarios/${u.id}">${esc(u.usuario)}</a>${u.ilimitado ? " · ilimitado" : u.vence ? ` · vence el ${esc(larga(u.vence))}` : ""}` : `${esc(H.numero)} · no está en tus usuarios`}</small>
+        ${H.mensajes.some((x) => x.direccion === "entra") ? pillVentana(H.gratisHasta, ahora) : ""}</div>
+      <div class="msj-cuerpo" id="cuerpo">${burbujas}</div>
+      <form class="msj-resp" id="resp"><label class="sr" for="texto" style="position:absolute;left:-9999px">Tu respuesta</label>
+        <textarea id="texto" name="texto" maxlength="3500" placeholder="${L.whatsapp ? "Escribe tu respuesta…" : "WhatsApp no está conectado"}" ${L.whatsapp ? "" : "disabled"}></textarea>
+        <button class="btn" type="submit" ${L.whatsapp ? "" : "disabled"}>Mandar</button></form>`;
+  }
+
+  armazon("mensajes", `<div class="top"><div><h1>Mensajes</h1><div class="sub">Lo que tus amigos le escriben a FitoTV. También te llega a tu WhatsApp, y contestas desde ahí deslizando el mensaje.</div></div></div>
+    <div class="msj ${H ? "con-hilo" : ""}"><div class="msj-lista" role="navigation" aria-label="Conversaciones">${lista || '<span class="msj-vacio" style="font-size:13.5px">Sin conversaciones</span>'}</div>
+    <section class="msj-hilo" aria-label="Conversación">${hilo}</section></div>`);
+
+  const cuerpo = $("#cuerpo");
+  if (cuerpo) cuerpo.scrollTop = cuerpo.scrollHeight;
+  const f = $("#resp");
+  if (f) {
+    const ta = f.texto;
+    const mandar = async () => {
+      const t = ta.value.trim();
+      if (!t) return;
+      const b = f.querySelector("button");
+      b.disabled = true;
+      try {
+        const r = await pedir(`/admin/api/mensajes/${encodeURIComponent(tel)}`, "POST", { texto: t });
+        toast(r.gratis ? "Mandado" : "Mandado como aviso");
+        ta.value = "";
+        vistaMensajes(tel);
+      } catch (e) { b.disabled = false; if (e.message !== "sesión") toast(e.message); }
+    };
+    f.addEventListener("submit", (e) => { e.preventDefault(); mandar(); });
+    ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); mandar(); } });
+  }
+  // Se pone al día solo cada 20 s (si no estás escribiendo).
+  const firma = JSON.stringify([L.conversaciones.map((c) => [c.telefono, c.ultimo.creado, c.nuevos]), H?.mensajes.length]);
+  relojMensajes = setInterval(async () => {
+    if (!location.hash.startsWith("#/mensajes")) return clearInterval(relojMensajes);
+    if (document.hidden || $("#texto")?.value.trim() || document.activeElement?.id === "texto") return;
+    try {
+      const n = await pedir("/admin/api/mensajes");
+      const nueva = JSON.stringify([n.conversaciones.map((c) => [c.telefono, c.ultimo.creado, c.telefono === tel ? 0 : c.nuevos]), H?.mensajes.length]);
+      if (nueva !== firma) vistaMensajes(tel);
+    } catch {}
+  }, 20000);
+}
+
 // ---------------------------------------------------------------- avisos
 
+const ESTADO_PLANTILLA = {
+  APPROVED: ["Aprobado", "ok"], PENDING: ["En revisión", "warn"], IN_APPEAL: ["En revisión", "warn"], REJECTED: ["Rechazado", "mal"],
+  PAUSED: ["Pausado", "off"], DISABLED: ["Desactivado", "off"], "": ["Sin mandar a revisión", "off"],
+};
+const pillPlantilla = (t) => { const [txt, k] = ESTADO_PLANTILLA[t.estado] || [t.estado, "off"]; return `<span class="pill ${k}" title="${esc(t.motivo || "")}">${esc(txt)}</span>`; };
+
 async function vistaAvisos() {
-  const a = await pedir("/admin/api/avisos");
-  armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde la cuenta FitoTV</div></div>
+  const [a, w] = await Promise.all([pedir("/admin/api/avisos"), pedir("/admin/api/whatsapp")]);
+  const porTipo = Object.fromEntries(w.plantillas.map((t) => [t.tipo, t]));
+  const aprobadas = w.plantillas.filter((t) => t.estado === "APPROVED").length;
+  const enRevision = w.plantillas.filter((t) => ["PENDING", "IN_APPEAL"].includes(t.estado)).length;
+  const sinMandar = w.plantillas.filter((t) => !t.estado).length;
+  const rechazadas = w.plantillas.filter((t) => t.estado === "REJECTED").length;
+  const listo = w.conectada && w.cuenta && w.secreto && w.fito && aprobadas === w.plantillas.length;
+  const paso = (ok, titulo, detalle, extra = "") => `<div class="renglon"><span style="min-width:0;flex:1"><b>${titulo}</b><small>${detalle}</small>${extra}</span><span class="pill ${ok ? "ok" : "warn"}">${ok ? "Listo" : "Falta"}</span></div>`;
+  const tarjeta = (t, sw) => `<div class="card"><span style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span><b>${esc(t.titulo)}</b><small style="display:block;color:var(--gris2)">${esc(t.cuando)}</small></span>
+      ${sw ? `<label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label>` : ""}</span>
+      <div class="burbuja">${esc(t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
+      ${porTipo[t.tipo]?.motivo ? `<span class="ayuda" style="color:var(--mal)">WhatsApp dice: ${esc(porTipo[t.tipo].motivo)}</span>` : ""}</div>`;
+
+  armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde el número FitoTV, con la API de Meta</div></div>
     <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${LOGO}
-      <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${a.whatsapp ? `${esc(a.numero || "Cuenta de WhatsApp Business")}` : "Cuando conectes la cuenta de WhatsApp Business, los avisos se mandan solos. Mientras, quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
+      <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
       <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} avisos${a.pendientes ? ` · ${a.pendientes} pendientes` : ""}</span>
-      <span class="pill ${a.whatsapp ? "ok" : "warn"}">${a.whatsapp ? "Conectada" : "Sin conectar"}</span></div>
-    <div class="cuadro">${a.tipos.map((t) => `<div class="card"><span style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span><b>${esc(t.titulo)}</b><small style="display:block;color:var(--gris2)">${esc(t.cuando)}</small></span>
-      <label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label></span>
-      <div class="burbuja">${esc(t.ejemplo)}</div><span class="nota">Plantilla en WhatsApp: ${esc(t.plantilla)}</span></div>`).join("")}</div>
-    <span class="nota">Las partes con los datos de cada persona se llenan solas. WhatsApp revisa cada texto una vez antes de poder mandarlo.</span>`);
+      <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : w.conectada ? "Falta poco" : "Sin conectar"}</span></div>
+    <div class="card conexion"><span class="t">Conexión con Meta</span>
+      ${paso(w.conectada, "Llave y número", "WA_TOKEN y WA_PHONE_ID en los secretos de GitHub")}
+      ${paso(w.cuenta, "Cuenta de WhatsApp Business", "WA_CUENTA: para mandar los textos a revisión y saber cuáles ya aprobó WhatsApp")}
+      ${paso(w.secreto, "Clave secreta de la app", "WA_SECRETO: sin ella no se toman los mensajes que te escriben (así nadie se hace pasar por ti)")}
+      ${paso(!!w.fito, "Tu WhatsApp", w.fito ? `Ahí te llegan las preguntas de tus amigos y tus avisos: ${esc(w.fito)}` : "Ahí te llegan las preguntas de tus amigos y tus avisos",
+        `<form id="fito" style="margin-top:8px"><label class="sr" for="fitotel" style="position:absolute;left:-9999px">Tu WhatsApp</label><input id="fitotel" name="tel" inputmode="tel" placeholder="55 1234 5678" value="${esc(w.fito)}" autocomplete="off"><button class="btn sec chico" type="submit">Guardar</button></form>`)}
+      <div class="renglon"><span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px"><b>Para Meta: Configurar webhooks</b><small>Pega estos dos datos en Meta, en «Configurar webhooks», y dale «Verificar y guardar».</small>
+        <span class="dato"><span><small style="display:inline">URL de devolución de llamada</small><br><code>${esc(w.webhook.url)}</code></span><button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.url)}">${ico("copy", 16)}Copiar</button></span>
+        <span class="dato"><span><small style="display:inline">Token de verificación</small><br><code>${w.webhook.token ? "••••••••••••" : "—"}</code></span>${w.webhook.token ? `<button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.token)}">${ico("copy", 16)}Copiar</button>` : ""}</span></span></div>
+      <div class="renglon"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${w.plantillas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos.</small></span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
+    <h2>A tus amigos</h2>
+    <div class="cuadro">${a.tipos.map((t) => tarjeta(t, true)).join("")}${tarjeta(porTipo.respuesta, false)}</div>
+    <h2>Para ti</h2>
+    <div class="cuadro">${tarjeta(porTipo.para_fito, false)}${tarjeta(porTipo.por_vencer, false)}</div>
+    <span class="nota">Las partes con los datos de cada persona se llenan solas. Cada aviso que sale solo cuesta unos 16 centavos; contestar a quien te escribió en las últimas 24 h es gratis.</span>`);
   for (const c of document.querySelectorAll("[data-tipo]")) c.onchange = () =>
     pedir(`/admin/api/avisos/${c.dataset.tipo}`, "PATCH", { activo: c.checked }).then(() => toast(c.checked ? "Encendido" : "Apagado"), (e) => toast(e.message));
+  for (const b of document.querySelectorAll("[data-copiar]")) b.onclick = () => copiar(b.dataset.copiar);
+  $("#fito").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await pedir("/admin/api/whatsapp", "PATCH", { fito: e.target.tel.value }); toast("Guardado"); vistaAvisos(); } catch (er) { if (er.message !== "sesión") toast(er.message); }
+  };
+  const btnRev = $("#revision");
+  if (btnRev) btnRev.onclick = async () => {
+    btnRev.disabled = true;
+    try { const r = await pedir("/admin/api/whatsapp/plantillas", "POST"); toast(r.ok ? "Mandados a revisión" : `Algunos no se pudieron mandar: ${r.errores.join(" · ")}`); vistaAvisos(); }
+    catch (er) { btnRev.disabled = false; if (er.message !== "sesión") toast(er.message); }
+  };
+  $("#revisar").onclick = async () => {
+    try { await pedir("/admin/api/whatsapp?revisar=1"); vistaAvisos(); } catch (er) { if (er.message !== "sesión") toast(er.message); }
+  };
 }
 
 // ---------------------------------------------------------------- eventos
@@ -3282,6 +3464,7 @@ async function vistaImportarSeries() {
 }
 
 async function ruta() {
+  clearInterval(relojMensajes);
   const h = location.hash.replace(/^#\/?/, "") || "usuarios";
   const [s, id, sub] = h.split("/");
   try {
@@ -3302,6 +3485,7 @@ async function ruta() {
     else if (s === "eventos" && id) await vistaEvento(id);
     else if (s === "eventos") await vistaEventos();
     else if (s === "vigencias") await vistaVigencias();
+    else if (s === "mensajes") await vistaMensajes(id);
     else if (s === "avisos") await vistaAvisos();
     else await vistaUsuarios();
     window.scrollTo(0, 0);

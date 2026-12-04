@@ -5,7 +5,9 @@ name: Portal FitoTV
 #   CLOUDFLARE_API_TOKEN  llave de Cloudflare con permiso para Workers y D1
 #   CLOUDFLARE_ACCOUNT_ID el id de su cuenta de Cloudflare
 #   PORTAL_CLAVE          la contraseña para entrar al portal
-# Y, cuando conecte WhatsApp Business: WA_TOKEN, WA_PHONE_ID (y WA_NUMERO, el número para mostrar).
+# WhatsApp (API de Meta): WA_TOKEN (la llave permanente del usuario del sistema), WA_PHONE_ID (identificador del número),
+# WA_CUENTA (identificador de la cuenta de WhatsApp Business, para mandar las plantillas a revisión) y
+# WA_SECRETO (la clave secreta de la app de Meta: sin ella el portal no toma los mensajes que llegan).
 # Para las fuentes autenticadas: FUENTES_LLAVE (un texto largo al azar; cifra las contraseñas de reproducción).
 # No se cambia después: con otra llave, las contraseñas guardadas ya no se pueden leer y hay que escribirlas de nuevo.
 # Para las fotos horizontales de Novedades: TMDB_TOKEN (el «token de lectura» de tu cuenta de themoviedb.org).
@@ -68,6 +70,8 @@ jobs:
           WA_TOKEN: ${{ secrets.WA_TOKEN }}
           WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
           WA_NUMERO: ${{ secrets.WA_NUMERO }}
+          WA_CUENTA: ${{ secrets.WA_CUENTA }}
+          WA_SECRETO: ${{ secrets.WA_SECRETO }}
           FUENTES_LLAVE: ${{ secrets.FUENTES_LLAVE }}
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           OMDB_LLAVE: ${{ secrets.OMDB_LLAVE }}
@@ -82,7 +86,7 @@ jobs:
           # La llave con que GitHub lee las listas para preparar las guías (sale de la de Cloudflare).
           GUIA_TOKEN=$(printf '%s' "${CLOUDFLARE_API_TOKEN}guias" | sha256sum | cut -c1-40)
           WA_VERIFICAR=$(printf '%s' "${CLOUDFLARE_API_TOKEN}whatsapp" | sha256sum | cut -c1-32)
-          for n in GUIA_TOKEN WA_VERIFICAR PORTAL_CLAVE WA_TOKEN WA_PHONE_ID WA_NUMERO FUENTES_LLAVE TMDB_TOKEN OMDB_LLAVE; do
+          for n in GUIA_TOKEN WA_VERIFICAR PORTAL_CLAVE WA_TOKEN WA_PHONE_ID WA_NUMERO WA_CUENTA WA_SECRETO FUENTES_LLAVE TMDB_TOKEN OMDB_LLAVE; do
             v="${!n}"
             [ "$n" = PORTAL_CLAVE ] && n=ADMIN_CLAVE
             if [ -n "$v" ]; then printf '%s' "$v" | npx wrangler secret put "$n" >/dev/null && echo "secreto $n listo"; fi
