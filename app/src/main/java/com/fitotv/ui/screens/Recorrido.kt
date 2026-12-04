@@ -90,7 +90,7 @@ private val pasos = listOf(
     Paso("La ficha", "Reproducir (o Continuar), Desde el inicio y Mi lista: lo que guardes sale en Inicio para verlo después.", P_FICHA, listOf(92, 424, 660, 72, 28), listOf(660, 500, 560)),
     Paso("Grupos y Favoritos", "Desde la guía, ▲ sube a Grupos y Favoritos. Con la ★ de arriba guardas el canal en Favoritos.", P_TV, listOf(92, 272, 480, 60, 16), listOf(600, 400, 560)),
     Paso("La guía", "▲ ▼ cambia de canal y ◀ ▶ de programa. En la Fuente: el primer OK lo ve en el cuadro de arriba y el segundo en grande. «Corregir guía» si no coincide.", P_TV, listOf(92, 336, 1120, 252, 20), listOf(108, 52, 600)),
-    Paso("Viendo un canal", "▲ ▼ consulta el canal de arriba o de abajo sin cambiar: OK cambia y Atrás regresa. CH+ / CH− y los números cambian directo. ◀ canales anteriores, ▶ idioma.", P_CANAL, listOf(36, 528, 1208, 164, 28), listOf(620, 48, 600)),
+    Paso("Viendo un canal", "▲ ▼ consulta el canal de arriba o de abajo sin cambiar: OK cambia y Atrás regresa. CH+ / CH− y los números cambian directo. ◀ abre la guía de lado (con Recientes), ▶ idioma.", P_CANAL, listOf(36, 528, 1208, 164, 28), listOf(620, 48, 600)),
     Paso("Viendo una película", "OK muestra los controles y otro OK pausa. ▲ sube a la barra: ◀ ▶ mueven 10 s (déjalo presionado para seguir). ▼ baja a Episodios e Idioma. Al acabar, sale el siguiente.", P_PELI, listOf(36, 488, 1208, 208, 28), listOf(620, 48, 600)),
     Paso("Ajustes", "Si tu tele va lenta, apaga Animaciones. Aquí vuelves a ver este recorrido y los atajos del control.", P_AJUSTES, listOf(92, 300, 744, 68, 20), listOf(660, 400, 540)),
 )
@@ -401,7 +401,7 @@ private val atajos = listOf(
         listOf("OK", "OK") to "Fuente: el 1.º en el cuadro, el 2.º en grande",
         listOf("▲", "▼") to "En el canal: consulta otro sin cambiar; OK cambia",
         listOf("CH±", "0–9") to "Cambian de canal directo",
-        listOf("◀") to "Dentro del canal: canales anteriores",
+        listOf("◀") to "Dentro del canal: la guía de lado y Recientes",
         listOf("▶") to "Dentro del canal: idioma y subtítulos",
     ),
     "Películas y series" to listOf(

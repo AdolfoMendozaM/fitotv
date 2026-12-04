@@ -156,6 +156,16 @@ sleep 5; key KEYCODE_DPAD_CENTER; sleep 2.5; key KEYCODE_DPAD_CENTER; sleep 5; s
 key KEYCODE_DPAD_DOWN; sleep 0.8; shot V23a-canal-consulta
 key KEYCODE_DPAD_DOWN; sleep 0.8; shot V23b-canal-consulta-2
 key KEYCODE_BACK; sleep 0.8; shot V23c-canal-regresa
+# ◀ la guía de lado: empieza en tu canal; ▼ baja; ▶ Recientes; Atrás cierra.
+key KEYCODE_DPAD_LEFT; sleep 1.2; shot V23d-guia-lateral
+key KEYCODE_DPAD_DOWN; sleep 0.6; shot V23e-guia-lateral-abajo
+key KEYCODE_DPAD_RIGHT; sleep 0.8; shot V23f-recientes
+key KEYCODE_BACK; sleep 1
+# Info del canal → Corregir guía (el último botón) con el video a la derecha.
+key KEYCODE_DPAD_CENTER; sleep 1; shot V23g-info-botones
+for i in 1 2 3 4; do key KEYCODE_DPAD_RIGHT; done; sleep 0.5; shot V23h-info-corregir
+key KEYCODE_DPAD_CENTER; sleep 1.5; shot V23i-corregir-en-canal
+key KEYCODE_BACK; sleep 1
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 2
 adb logcat -d > "$OUT/logcat-vistas.txt"
 grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat-vistas.txt" | head -60

@@ -50,10 +50,11 @@ import com.fitotv.ui.theme.T
 
 /** Un botón de los controles del reproductor (se elige con ◀ ▶ y se usa con OK). */
 enum class BotonOsd(val etiqueta: String, val icono: String) {
+    /** En un canal: abre la guía de lado (con la pestaña Recientes). */
     GUIA("Guía", "M3 4h18v16H3zM3 9h18M9 9v11"),
-    ANTERIORES("Canales anteriores", "M14.5 6l-6 6 6 6"),
     IDIOMA("Idioma y subtítulos", "M3 5h18v14H3zM7 13h4M13 13h4M7 16h10"),
     FAVORITO("Favorito", "M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"),
+    CORREGIR("Corregir guía", Icons.GUIDE_FIX),
     EPISODIOS("Episodios", "M3 4h18v12H3zM7 20h10"),
     SIGUIENTE("Siguiente episodio", "M5.5 5.5L15 12l-9.5 6.5zM18.5 5v14"),
     INICIO("Desde el inicio", "M6 5v14M18.5 5.5L9.5 12l9 6.5z"),

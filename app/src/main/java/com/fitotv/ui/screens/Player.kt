@@ -139,8 +139,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     LaunchedEffect(current?.id, isVod) { if (isVod) { fila = 1; sel = 1 } }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
     var panel by remember { mutableStateOf(false) }
-    /** Panel de "Canales anteriores" (◀ mientras ves un canal). */
+    /** La guía de lado (◀ mientras ves un canal), con sus pestañas Guía (0) y Recientes (1). */
     var prevPanel by remember { mutableStateOf(false) }
+    var pestanaLateral by remember { mutableIntStateOf(0) }
+    /** «Corregir guía» abierto desde el canal en grande (el video queda a la derecha para comparar). */
+    var corrigiendo by remember { mutableStateOf<Channel?>(null) }
     var playerView by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
     var attempts by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -802,7 +805,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     val idxActual = episodiosLista.indexOfFirst { it.id == current?.id }
     val siguienteEp = if (idxActual >= 0) episodiosLista.getOrNull(idxActual + 1) else null
     val botonesVivo = buildList {
-        add(BotonOsd.GUIA); add(BotonOsd.ANTERIORES); if (hasOptions) add(BotonOsd.IDIOMA); add(BotonOsd.FAVORITO)
+        add(BotonOsd.GUIA); if (hasOptions) add(BotonOsd.IDIOMA); add(BotonOsd.FAVORITO)
+        if (current?.let { vm.canFixGuide(it) } == true) add(BotonOsd.CORREGIR)
     }
     val botonesVod = buildList {
         if (esSerie && episodiosLista.size > 1) add(BotonOsd.EPISODIOS)
@@ -810,17 +814,27 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         if (siguienteEp != null) add(BotonOsd.SIGUIENTE)
         if (!esSerie) add(BotonOsd.INICIO)
     }
-    fun abrirAnteriores() {
-        if (vm.liveHistory(8).any { it.first.id != current?.id }) {
-            snapshot()
-            prevPanel = true
-            showInfo = false
-        } else bumpInfo()
+    fun cerrarCorregir() {
+        corrigiendo = null
+        vm.guideFixClosed()
+        runCatching { fr.requestFocus() }
+        bumpInfo()
+    }
+    fun abrirLateral(pestana: Int = 0) {
+        snapshot()
+        consulta = null
+        pestanaLateral = pestana
+        prevPanel = true
+        showInfo = false
     }
     fun usarBoton(b: BotonOsd) {
         when (b) {
-            BotonOsd.GUIA -> { exit(); vm.openTab(com.fitotv.ui.Screen.Guide) }
-            BotonOsd.ANTERIORES -> abrirAnteriores()
+            BotonOsd.GUIA -> abrirLateral(0)
+            BotonOsd.CORREGIR -> current?.let { c ->
+                consulta = null
+                showInfo = false
+                corrigiendo = c
+            }
             BotonOsd.IDIOMA -> panel = true
             BotonOsd.FAVORITO -> current?.let { c ->
                 vm.toggleFavorite(c.id)
@@ -893,6 +907,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     BackHandler {
         when {
             limite -> exit()
+            corrigiendo != null -> cerrarCorregir()
             prevPanel -> {
                 prevPanel = false
                 runCatching { fr.requestFocus() }
@@ -926,17 +941,23 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 val code = e.nativeKeyEvent.keyCode
                 // Con el panel de idioma abierto, las flechas y OK son del panel; Atrás lo cierra
                 // (se atiende aquí, al soltar la tecla, para que el primer Atrás no se pierda).
+                // «Corregir guía» se maneja solo (sus flechas, OK y su Atrás).
+                if (corrigiendo != null) return@onPreviewKeyEvent false
                 if (prevPanel) {
-                    // Atrás se atiende al soltar la tecla (para que no se pierda); ◀ y ▶ al apretarla,
-                    // así el ◀ que abrió el panel no lo vuelve a cerrar al soltarse.
-                    val close = when (code) {
-                        AndroidKey.KEYCODE_BACK, AndroidKey.KEYCODE_ESCAPE -> e.type == KeyEventType.KeyUp
-                        AndroidKey.KEYCODE_DPAD_RIGHT, AndroidKey.KEYCODE_DPAD_LEFT -> e.type == KeyEventType.KeyDown
+                    // ◀ Guía y ▶ Recientes (al apretar, así el ◀ que abrió el panel no hace nada más al
+                    // soltarse). Atrás se atiende al soltar la tecla, para que no se pierda.
+                    when (code) {
+                        AndroidKey.KEYCODE_BACK, AndroidKey.KEYCODE_ESCAPE -> if (e.type == KeyEventType.KeyUp) {
+                            prevPanel = false
+                            runCatching { fr.requestFocus() }
+                        }
+                        AndroidKey.KEYCODE_DPAD_LEFT -> if (e.type == KeyEventType.KeyDown && pestanaLateral != 0) {
+                            pestanaLateral = 0; vm.sounds.play(Sfx.TICK)
+                        }
+                        AndroidKey.KEYCODE_DPAD_RIGHT -> if (e.type == KeyEventType.KeyDown && pestanaLateral != 1 && vm.liveHistory(8).any { it.first.id != current?.id }) {
+                            pestanaLateral = 1; vm.sounds.play(Sfx.TICK)
+                        }
                         else -> return@onPreviewKeyEvent false
-                    }
-                    if (close) {
-                        prevPanel = false
-                        runCatching { fr.requestFocus() }
                     }
                     return@onPreviewKeyEvent true
                 }
@@ -1129,12 +1150,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         true
                     }
                     !isVod && code == AndroidKey.KEYCODE_DPAD_LEFT -> {
-                        // Canales anteriores: los últimos que viste, para regresar rápido.
-                        if (vm.liveHistory(8).any { it.first.id != current?.id }) {
-                            snapshot()
-                            prevPanel = true
-                            showInfo = false
-                        } else bumpInfo()
+                        // La guía de lado (y en su pestaña Recientes, los últimos canales que viste).
+                        abrirLateral(0)
                         true
                     }
                     else -> false
@@ -1210,7 +1227,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         val ch = current
         val ahora = rememberNow()
         AnimatedVisibility(
-            visible = !panel && !prevPanel && !limite && !episodiosAbierto && cuentaSig < 0 && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null,
+            visible = !panel && !prevPanel && corrigiendo == null && !limite && !episodiosAbierto && cuentaSig < 0 && (showInfo || (isVod && !playing && !buffering)) && ch != null && error == null,
             enter = fadeIn(tween(200)) + androidx.compose.animation.slideInVertically(tween(260)) { it / 24 },
             exit = fadeOut(tween(220)),
         ) {
@@ -1224,16 +1241,21 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             FinalEpisodio(current, sig, vm.infoEpisodios[sig.id], cuentaSig, cuentaSig / 10f, selSig, aparece = pf)
         }
 
-        PreviousPanel(
+        PanelLateral(
             visible = prevPanel,
-            items = remember(prevPanel, current?.id) { if (prevPanel) vm.liveHistory(9).filter { it.first.id != current?.id }.take(7) else emptyList() },
+            pestana = pestanaLateral,
+            guia = if (prevPanel) zap else emptyList(),
+            actual = current,
+            recientes = remember(prevPanel, current?.id) { if (prevPanel) vm.liveHistory(9).filter { it.first.id != current?.id }.take(7) else emptyList() },
+            grupo = current?.group.orEmpty(),
             vm = vm,
             onPick = { ch ->
                 prevPanel = false
                 runCatching { fr.requestFocus() }
-                if (ch.id != current?.id) current = ch
+                if (ch.id != current?.id) { snapshot(); current = ch }
             },
         )
+        GuideFixPanel(vm, corrigiendo, ahora, oscurecer = false, onClose = { cerrarCorregir() })
 
         if (panel) {
             TracksPanel(
@@ -1726,116 +1748,109 @@ private fun TrackRow(label: String, selected: Boolean, fr: FocusRequester?, onCl
 
 
 /**
- * Canales anteriores: entra desde la izquierda sobre el video y los canales aparecen uno tras
- * otro. El primero es el anterior, para regresar con un solo botón. OK cambia; Atrás cierra.
+ * La guía de lado (◀ mientras ves un canal): entra desde la izquierda sobre el video, que sigue a la
+ * derecha. Dos pestañas: Guía (los canales del grupo con lo que pasa ahora; empieza en el tuyo) y
+ * Recientes (los últimos que viste; el primero es el anterior). ◀ Guía, ▶ Recientes, OK cambia,
+ * Atrás cierra.
  */
 @Composable
-private fun PreviousPanel(
+private fun PanelLateral(
     visible: Boolean,
-    items: List<Pair<Channel, com.fitotv.data.RecentItem>>,
+    pestana: Int,
+    guia: List<Channel>,
+    actual: Channel?,
+    recientes: List<Pair<Channel, com.fitotv.data.RecentItem>>,
+    grupo: String,
     vm: AppViewModel,
     onPick: (Channel) -> Unit,
 ) {
     val motion = com.fitotv.ui.components.LocalMotion.current
     androidx.compose.animation.AnimatedVisibility(
-        visible = visible && items.isNotEmpty(),
+        visible = visible && guia.isNotEmpty(),
         enter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(if (motion) 340 else 0)) { -it } +
             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(if (motion) 200 else 0)),
         exit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(if (motion) 240 else 0)) { -it } +
             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (motion) 200 else 0)),
     ) {
-        val first = remember { FocusRequester() }
-        var shown by remember { mutableIntStateOf(if (motion) 0 else items.size) }
-        LaunchedEffect(Unit) {
-            // Uno tras otro (cada 60 ms) para que se note de dónde salen.
-            while (shown < items.size) {
-                delay(60)
-                shown += 1
+        val now = System.currentTimeMillis()
+        val enGuia = pestana == 0 || recientes.isEmpty()
+        val idx = remember(guia, actual?.id) { guia.indexOfFirst { it.id == actual?.id }.coerceAtLeast(0) }
+        val frGuia = remember { FocusRequester() }
+        val frRecientes = remember { FocusRequester() }
+        LaunchedEffect(enGuia) {
+            // Un poco después (y otra vez) por si la fila todavía no estaba armada.
+            repeat(3) {
+                delay(70)
+                runCatching { (if (enGuia) frGuia else frRecientes).requestFocus() }
             }
         }
-        LaunchedEffect(Unit) {
-            delay(80)
-            runCatching { first.requestFocus() }
-        }
-        val now = System.currentTimeMillis()
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
-                    .width(640.dp)
+                    .width(680.dp)
                     .fillMaxHeight()
-                    .background(Brush.horizontalGradient(listOf(Color(0xF708123C), Color(0xF208123C), Color(0x0008123C))))
+                    .background(Brush.horizontalGradient(listOf(Color(0xF808123C), Color(0xF008123C), Color(0x0008123C))))
             )
             Column(
                 Modifier
-                    .width(480.dp)
+                    .width(520.dp)
                     .fillMaxHeight()
-                    .padding(start = 56.dp, end = 24.dp, top = 48.dp, bottom = 36.dp),
+                    .padding(start = 48.dp, end = 12.dp, top = 40.dp, bottom = 30.dp),
             ) {
-                T("Canales anteriores", size = 32.sp, display = true)
-                Gap(h = 4.dp)
-                T("Los últimos que viste", size = 15.sp, color = Fc.Muted)
-                Gap(h = 20.dp)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
-                    items(items.size, key = { items[it].first.id }) { i ->
-                        val (ch, r) = items[i]
-                        val (cur, _) = vm.epgFor(ch)
-                        val visibleNow = i < shown
-                        val a by androidx.compose.animation.core.animateFloatAsState(if (visibleNow) 1f else 0f, androidx.compose.animation.core.tween(if (motion) 240 else 0), label = "aparece")
-                        FocusBox(
-                            onClick = { onPick(ch) },
-                            focusRequester = if (i == 0) first else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(72.dp)
-                                .fadeSlide(a),
-                            shape = RoundedCornerShape(14.dp),
-                            radius = 14.dp,
-                            bg = Color.Transparent,
-                            focusedBg = Fc.Azul,
-                        ) { f ->
-                            Row(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(start = 12.dp, end = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                ChannelLogo(ch.name, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        T(ch.name, size = 17.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
-                                        if (i == 0) {
-                                            Box(
-                                                Modifier
-                                                    .height(22.dp)
-                                                    .clip(RoundedCornerShape(11.dp))
-                                                    .background(if (f) Color.White else Color(0xFF2A2470))
-                                                    .padding(horizontal = 9.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) { T("Anterior", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Azul else Fc.Menta) }
-                                        }
-                                    }
-                                    if (cur != null) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                            ProgressBar(progressOf(cur, now), 44.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
-                                            T("Ahora: ${cur.title}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
-                                        }
-                                    } else {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
-                                            T("En vivo", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
-                                        }
-                                    }
-                                }
-                                T(visitedShort(r.at, now), size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        T("Guía", size = 32.sp, display = true)
+                        T(listOf(grupo, "ahora, ${hhmm(now)}").filter { it.isNotBlank() }.joinToString(" · "), size = 14.sp, color = Fc.Muted, maxLines = 1)
+                    }
+                    Row(
+                        Modifier.clip(RoundedCornerShape(21.dp)).background(Color(0x0FFFFFFF)).padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        PestanaLateral("Guía", enGuia)
+                        if (recientes.isNotEmpty()) PestanaLateral("Recientes", !enGuia)
+                    }
+                }
+                Gap(h = 16.dp)
+                Box(Modifier.weight(1f)) {
+                    if (enGuia) {
+                        val estado = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (idx - 2).coerceAtLeast(0))
+                        LazyColumn(state = estado, verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
+                            items(guia.size, key = { guia[it].id }) { i ->
+                                val ch = guia[i]
+                                val (cur, _) = vm.epgFor(ch)
+                                val tuyo = ch.id == actual?.id
+                                FilaLateral(
+                                    vm, ch, cur, now,
+                                    derecha = if (tuyo) null else cur?.let { minutesLeft(it) },
+                                    enPantalla = tuyo,
+                                    fr = if (i == idx) frGuia else null,
+                                ) { onPick(ch) }
+                            }
+                        }
+                    } else {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
+                            items(recientes.size, key = { recientes[it].first.id }) { i ->
+                                val (ch, r) = recientes[i]
+                                val (cur, _) = vm.epgFor(ch)
+                                FilaLateral(
+                                    vm, ch, cur, now,
+                                    derecha = visitedShort(r.at, now),
+                                    anterior = i == 0,
+                                    fr = if (i == 0) frRecientes else null,
+                                ) { onPick(ch) }
                             }
                         }
                     }
                 }
-                Box(Modifier.weight(1f))
+                Gap(h = 12.dp)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Keycap(label = "OK")
                     T("Cambiar", size = 15.sp, color = Fc.Muted2)
+                    if (recientes.isNotEmpty()) {
+                        Gap(w = 12.dp)
+                        Keycap(label = "◀ ▶")
+                        T("Guía · Recientes", size = 15.sp, color = Fc.Muted2)
+                    }
                     Gap(w = 12.dp)
                     Keycap(label = "Atrás")
                     T("Cerrar", size = 15.sp, color = Fc.Muted2)
@@ -1845,4 +1860,84 @@ private fun PreviousPanel(
     }
 }
 
-private fun Modifier.fadeSlide(a: Float): Modifier = this.then(Modifier.graphicsLayer { alpha = a; translationX = (1f - a) * -24f })
+@Composable
+private fun PestanaLateral(texto: String, activa: Boolean) {
+    Box(
+        Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(if (activa) Color.White else Color(0x1AFFFFFF))
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) { T(texto, size = 14.sp, weight = FontWeight.ExtraBold, color = if (activa) Fc.Noche else Color.White) }
+}
+
+/** Un canal en la guía de lado: logo, número, nombre y lo que pasa ahora. */
+@Composable
+private fun FilaLateral(
+    vm: AppViewModel,
+    ch: Channel,
+    cur: com.fitotv.data.Programme?,
+    now: Long,
+    derecha: String?,
+    enPantalla: Boolean = false,
+    anterior: Boolean = false,
+    fr: FocusRequester?,
+    onClick: () -> Unit,
+) {
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(68.dp),
+        shape = RoundedCornerShape(14.dp),
+        radius = 14.dp,
+        bg = Color.Transparent,
+        focusedBg = Fc.Azul,
+    ) { f ->
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(start = 10.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ChannelLogo(ch.name, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
+            if (ch.num > 0) T(ch.num.toString(), size = 18.sp, display = true, color = if (f) Color.White else Fc.Num)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    T(ch.name, size = 16.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    if (anterior) {
+                        Box(
+                            Modifier
+                                .height(22.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(if (f) Color.White else Color(0xFF2A2470))
+                                .padding(horizontal = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { T("Anterior", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Azul else Fc.Menta) }
+                    }
+                }
+                if (cur != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        ProgressBar(progressOf(cur, now), 40.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        T("Ahora: ${cur.title}", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
+                        T("En vivo", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
+                    }
+                }
+            }
+            if (enPantalla) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3D5A)))
+                    T("En pantalla", size = 12.5.sp, weight = FontWeight.Bold, color = Color.White)
+                }
+            } else if (derecha != null) T(derecha, size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
+        }
+    }
+}
+

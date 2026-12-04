@@ -698,12 +698,13 @@ private fun altLabels(alts: List<com.fitotv.data.GuideAlt>): List<String> {
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, onClose: () -> Unit) {
+internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, oscurecer: Boolean = true, onClose: () -> Unit) {
     val visible = ch != null
     BackHandler(enabled = visible) { onClose() }
-    // Se oscurece la lista de canales (el video de arriba a la derecha queda a la vista).
+    // Se oscurece la lista de canales (el video de arriba a la derecha queda a la vista). En el canal en
+    // grande no: ahí el video es todo lo de la derecha.
     AnimatedVisibility(
-        visible = visible,
+        visible = visible && oscurecer,
         modifier = Modifier
             .matchParentSize()
             .padding(top = 284.dp),
