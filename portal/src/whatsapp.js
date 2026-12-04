@@ -54,8 +54,9 @@ export const PARA_FITO = {
 };
 
 /** La bienvenida va en dos mensajes: el aviso (sin contraseña) y el código para entrar, con el formato fijo que
- *  WhatsApp exige para mandar claves. Si WhatsApp no aprueba el código, va la de respaldo: «responde para recibir tu
- *  contraseña», y en cuanto contesta se la manda el portal (gratis, porque ella escribió primero). */
+ *  WhatsApp exige para mandar claves. Si WhatsApp no aprueba el código, va la sencilla (sin hablar de contraseñas:
+ *  WhatsApp rechaza cualquier aviso que las mencione) y, en cuanto la persona contesta, el portal le manda su
+ *  contraseña (gratis, porque ella escribió primero). */
 export const BIENVENIDAS = {
   bienvenida_codigo: {
     titulo: "Bienvenida con código", cuando: "Al darlo de alta; enseguida le llega su código",
@@ -64,12 +65,12 @@ export const BIENVENIDAS = {
   },
   codigo: {
     titulo: "Código para entrar", cuando: "Justo después de la bienvenida (texto fijo de WhatsApp)",
-    texto: (d) => `${d.clave} es tu código de verificación. Por tu seguridad, no lo compartas.`,
+    texto: (d) => `Tu código de verificación es ${d.clave}. Por tu seguridad, no lo compartas.`,
     campos: ["clave"], autenticacion: true,
   },
-  bienvenida_responde: {
-    titulo: "Bienvenida de respaldo", cuando: "Solo si WhatsApp no aprueba el código: contesta y le llega su contraseña",
-    texto: (d) => `Hola ${d.nombre}, ya tienes FitoTV. Tu usuario es ${d.usuario}. ${d.acceso}. Para recibir tu contraseña, responde a este mensaje. Guarda este número como FitoTV para recibir tus avisos.`,
+  bienvenida_simple: {
+    titulo: "Bienvenida de respaldo", cuando: "Solo si WhatsApp no aprueba el código. Su contraseña le llega en cuanto te conteste (o se la mandas tú)",
+    texto: (d) => `Hola ${d.nombre}, ya tienes FitoTV. Tu usuario es ${d.usuario}. ${d.acceso}. Guarda este número como FitoTV para recibir tus avisos.`,
     campos: ["nombre", "usuario", "acceso"],
   },
 };
@@ -124,6 +125,7 @@ export async function mandarPlantilla(env, PL, to, tipo, datos) {
   const componentes = [{ type: "body", parameters: t.campos.map((c) => ({ type: "text", text: hueco(datos[c]) })) }];
   // El código lleva además el botón de copiar, con el mismo código.
   if (t.autenticacion) componentes.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: hueco(datos[t.campos[0]]) }] });
+  const idioma = t.autenticacion ? JSON.parse((await leer(env, "wa_plantillas")) || "{}")[`fitotv_${tipo}`]?.idioma : "";
   const out = await graph(env, `${env.WA_PHONE_ID}/messages`, {
     method: "POST",
     body: {
@@ -132,7 +134,7 @@ export async function mandarPlantilla(env, PL, to, tipo, datos) {
       type: "template",
       template: {
         name: `fitotv_${tipo}`,
-        language: { code: env.WA_IDIOMA || "es_MX" },
+        language: { code: idioma || env.WA_IDIOMA || "es_MX" },
         components: componentes,
       },
     },
@@ -170,8 +172,10 @@ async function estadoPlantillas(env, { fresco = false } = {}) {
     const nuevo = {};
     for (const p of out.data || []) {
       if (!String(p.name).startsWith("fitotv_")) continue;
-      if (p.language && p.language !== (env.WA_IDIOMA || "es_MX")) continue;
-      nuevo[p.name] = { estado: p.status, motivo: p.rejected_reason && p.rejected_reason !== "NONE" ? p.rejected_reason : "" };
+      // El código puede estar en otro español (WhatsApp no tiene mensajes de código en todos los idiomas).
+      if (p.language && p.language !== (env.WA_IDIOMA || "es_MX") && p.name !== "fitotv_codigo") continue;
+      if (nuevo[p.name] && p.language !== (env.WA_IDIOMA || "es_MX")) continue;
+      nuevo[p.name] = { estado: p.status, motivo: p.rejected_reason && p.rejected_reason !== "NONE" ? p.rejected_reason : "", idioma: p.language || "" };
     }
     await guardar(env, "wa_plantillas", JSON.stringify(nuevo));
     await guardar(env, "wa_plantillas_hora", Date.now());
@@ -205,38 +209,54 @@ export async function aprobada(env, tipo) {
   return est[`fitotv_${tipo}`]?.estado === "APPROVED";
 }
 
-/** Manda a revisión las que todavía no están en WhatsApp. */
+/** Manda a revisión las que todavía no están en WhatsApp. Lo que no se pudo mandar queda con su motivo. */
 async function mandarARevision(env, PL) {
   const antes = await estadoPlantillas(env, { fresco: true });
   const errores = [];
+  const motivos = {};
+  const idioma = env.WA_IDIOMA || "es_MX";
   for (const [tipo, t] of Object.entries(PL)) {
     const nombre = `fitotv_${tipo}`;
     if (antes[nombre]) continue;
-    try {
-      await graph(env, `${env.WA_CUENTA}/message_templates`, {
-        method: "POST",
-        body: t.autenticacion
-          ? {
-            // Texto fijo de WhatsApp: «<código> es tu código de verificación. Por tu seguridad, no lo compartas.»
-            name: nombre,
-            language: env.WA_IDIOMA || "es_MX",
-            category: "AUTHENTICATION",
-            components: [
-              { type: "BODY", add_security_recommendation: true },
-              { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Copiar código" }] },
-            ],
-          }
-          : {
-            name: nombre,
-            language: env.WA_IDIOMA || "es_MX",
-            category: "UTILITY",
-            components: [{ type: "BODY", text: cuerpo(t), example: { body_text: [t.campos.map((c) => hueco(EJEMPLO[c]))] } }],
-          },
-      });
-    } catch (e) {
-      errores.push(`${t.titulo}: ${e.message}`);
+    // Los mensajes de código no existen en todos los idiomas: si no hay en español de México, otro español.
+    const idiomas = t.autenticacion ? [...new Set([idioma, "es", "es_ES"])] : [idioma];
+    let ultimo = "";
+    for (const lengua of idiomas) {
+      try {
+        await graph(env, `${env.WA_CUENTA}/message_templates`, {
+          method: "POST",
+          body: t.autenticacion
+            ? {
+              // Texto fijo de WhatsApp: «Tu código de verificación es <código>. Por tu seguridad, no lo compartas.»
+              name: nombre,
+              language: lengua,
+              category: "AUTHENTICATION",
+              components: [
+                { type: "BODY", add_security_recommendation: true },
+                { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE" }] },
+              ],
+            }
+            : {
+              name: nombre,
+              language: lengua,
+              category: "UTILITY",
+              components: [{ type: "BODY", text: cuerpo(t), example: { body_text: [t.campos.map((c) => hueco(EJEMPLO[c]))] } }],
+            },
+        });
+        ultimo = "";
+        break;
+      } catch (e) {
+        ultimo = e.message;
+      }
+    }
+    if (ultimo) {
+      // Los mensajes de código solo los deja crear a negocios verificados que ya mandaron muchos mensajes.
+      if (t.autenticacion && /permis/i.test(ultimo)) ultimo = "WhatsApp solo deja mandar códigos a negocios verificados que ya mandaron miles de mensajes. Mientras, va la bienvenida de respaldo.";
+      motivos[nombre] = ultimo;
+      errores.push(`${t.titulo}: ${ultimo}`);
     }
   }
+  await guardar(env, "wa_plantillas_errores", JSON.stringify(motivos));
   await guardar(env, "wa_plantillas_hora", 0);
   return { estado: await estadoPlantillas(env, { fresco: true }), errores };
 }
@@ -247,9 +267,11 @@ async function mandarARevision(env, PL) {
 export async function formasBienvenida(env) {
   if (!waListo(env) || !env.WA_CUENTA) return { codigo: false, responde: false, codigoMal: false };
   const est = await estadoPlantillas(env);
+  const fallas = JSON.parse((await leer(env, "wa_plantillas_errores")) || "{}");
   const ok = (n) => est[`fitotv_${n}`]?.estado === "APPROVED";
-  const mal = (n) => ["REJECTED", "DISABLED", "PAUSED"].includes(est[`fitotv_${n}`]?.estado);
-  return { codigo: ok("bienvenida_codigo") && ok("codigo"), responde: ok("bienvenida_responde"), codigoMal: mal("bienvenida_codigo") || mal("codigo") };
+  // Rechazada, o que WhatsApp ni siquiera dejó mandarla a revisión (los códigos piden negocio verificado).
+  const mal = (n) => ["REJECTED", "DISABLED", "PAUSED"].includes(est[`fitotv_${n}`]?.estado) || (!est[`fitotv_${n}`] && !!fallas[`fitotv_${n}`]);
+  return { codigo: ok("bienvenida_codigo") && ok("codigo"), responde: ok("bienvenida_simple"), codigoMal: mal("bienvenida_codigo") || mal("codigo") };
 }
 
 /** Cómo sale la bienvenida con esta contraseña: «codigo», «responde» o null (todavía no sale sola). */
@@ -268,7 +290,7 @@ export async function mandarBienvenida(env, PL, to, datos) {
     await mandarPlantilla(env, PL, to, "codigo", datos);
     return { id, olvidar: true };
   }
-  if (modo === "responde") return { id: await mandarPlantilla(env, PL, to, "bienvenida_responde", datos), olvidar: false };
+  if (modo === "responde") return { id: await mandarPlantilla(env, PL, to, "bienvenida_simple", datos), olvidar: false };
   return null;
 }
 
@@ -574,6 +596,7 @@ export async function whatsappApi(req, env, url, now, h) {
 
   if (p === "/admin/api/whatsapp" && m === "GET") {
     const est = await estadoPlantillas(env, { fresco: url.searchParams.has("revisar") });
+    const fallas = JSON.parse((await leer(env, "wa_plantillas_errores")) || "{}");
     const fito = await leer(env, "wa_fito");
     // El número FitoTV como lo muestra WhatsApp (se pregunta una vez).
     let numero = env.WA_NUMERO || (await leer(env, "wa_numero")) || "";
@@ -592,7 +615,7 @@ export async function whatsappApi(req, env, url, now, h) {
       webhook: { url: `${url.origin}/whatsapp`, token: env.WA_VERIFICAR || "" },
       plantillas: Object.entries(PL).map(([tipo, t]) => ({
         tipo, nombre: `fitotv_${tipo}`, titulo: t.titulo, cuando: t.cuando, ejemplo: t.texto(EJEMPLO),
-        estado: est[`fitotv_${tipo}`]?.estado || "", motivo: est[`fitotv_${tipo}`]?.motivo || "", para: PARA_FITO[tipo] ? (tipo === "respuesta" ? "amigos" : "ti") : "amigos", bienvenida: !!BIENVENIDAS[tipo],
+        estado: est[`fitotv_${tipo}`]?.estado || "", motivo: est[`fitotv_${tipo}`]?.motivo || "", error: est[`fitotv_${tipo}`] ? "" : fallas[`fitotv_${tipo}`] || "", para: PARA_FITO[tipo] ? (tipo === "respuesta" ? "amigos" : "ti") : "amigos", bienvenida: !!BIENVENIDAS[tipo],
       })),
       ahora: now,
     });

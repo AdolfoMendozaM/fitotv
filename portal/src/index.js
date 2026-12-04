@@ -710,7 +710,7 @@ async function admin(req, env, url, ip) {
       .map((a) => {
         const d = JSON.parse(a.datos);
         const texto = AVISOS[a.tipo]?.texto(d) || "";
-        return { ...a, datos: undefined, titulo: AVISOS[a.tipo]?.titulo || a.tipo, texto, manual: `https://wa.me/${telefono(u.telefono)}?text=${encodeURIComponent(texto)}` };
+        return { ...a, datos: undefined, titulo: AVISOS[a.tipo]?.titulo || a.tipo, texto, manual: `https://wa.me/${telefono(u.telefono)}?text=${encodeURIComponent(texto)}`, esperaRespuesta: !!(d.porRespuesta && d.clave) };
       });
     const listas = u.todas_listas ? null : (await env.DB.prepare("SELECT lista_id FROM usuario_listas WHERE usuario_id = ?").bind(u.id).all()).results.map((r) => r.lista_id);
     // Los recordatorios que vienen.

@@ -14,6 +14,7 @@ if (process.argv.includes("--meta")) {
   let n = 0;
   const mandados = [];
   const plantillas = {};
+  const idiomas = {};
   const leer = (req) => new Promise((r) => { let s = ""; req.on("data", (d) => (s += d)).on("end", () => r(s)); });
   http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
@@ -28,17 +29,21 @@ if (process.argv.includes("--meta")) {
     if (u.pathname === "/111/messages" && req.method === "POST") {
       const b = JSON.parse(await leer(req));
       if (b.type === "template" && plantillas[b.template.name] !== "APPROVED") return out(400, { error: { message: `Template ${b.template.name} no aprobada` } });
+      if (b.type === "template" && b.template.language.code !== (idiomas[b.template.name] || "es_MX")) return out(400, { error: { message: `Template ${b.template.name} no existe en ${b.template.language.code}` } });
       const id = `wamid.${++n}`;
       mandados.push({ id, ...b });
       return out(200, { messages: [{ id }] });
     }
     if (u.pathname === "/222/message_templates" && req.method === "GET") {
-      return out(200, { data: Object.entries(plantillas).map(([name, status]) => ({ name, status, language: "es_MX" })) });
+      return out(200, { data: Object.entries(plantillas).map(([name, status]) => ({ name, status, language: idiomas[name] || "es_MX" })) });
     }
     if (u.pathname === "/222/message_templates" && req.method === "POST") {
       const b = JSON.parse(await leer(req));
+      // Como pasa en Meta con algunos idiomas: no hay mensajes de código en español de México.
+      if (b.category === "AUTHENTICATION" && b.language === "es_MX") return out(400, { error: { message: "Language not supported for authentication templates" } });
       mandados.push({ id: "plantilla", ...b });
       plantillas[b.name] = "PENDING";
+      idiomas[b.name] = b.language;
       return out(200, { id: "t" + n, status: "PENDING" });
     }
     if (u.pathname === "/111" && req.method === "GET") return out(200, { display_phone_number: "+52 1 55 0000 1111" });
@@ -95,6 +100,8 @@ if (process.argv.includes("--meta")) {
   ok(bienv.category === "UTILITY" && bienv.language === "es_MX" && bienv.components[0].text.includes("{{3}}") && !/contraseña \{\{/.test(bienv.components[0].text) && bienv.components[0].example.body_text[0].length === 3, "bienvenida sin contraseña, con huecos {{1}}… y ejemplo");
   const cod = creadas.find((x) => x.name === "fitotv_codigo");
   ok(cod.category === "AUTHENTICATION" && cod.components[0].add_security_recommendation && cod.components[1].buttons[0].otp_type === "COPY_CODE", "el código va como mensaje de código de WhatsApp, con botón de copiar");
+  ok(cod.language === "es", "sin mensajes de código en español de México: lo manda en español");
+  ok(!/contraseña|código|clave/i.test(creadas.find((x) => x.name === "fitotv_bienvenida_simple").components[0].text), "la de respaldo no menciona contraseñas");
   ok(!creadas.some((x) => x.name === "fitotv_bienvenida"), "la bienvenida con contraseña ya no se manda a revisión");
   ok(creadas.filter((x) => x.category === "UTILITY").every((x) => !/^\{\{|\}\}\.?$/.test(x.components[0].text)), "ningún texto empieza ni termina con un hueco");
   r = await req("/admin/api/whatsapp/plantillas", "POST");
@@ -120,7 +127,7 @@ if (process.argv.includes("--meta")) {
   let b = m.find((x) => x.template?.name === "fitotv_bienvenida_codigo");
   ok(b && b.to === "525512345678" && /^Ana\|ana\.robles\|Tu acceso es hasta el/.test(b.template.components[0].parameters.map((p) => p.text).join("|")), "aprobada: la bienvenida sale sola, sin contraseña");
   let c = m.find((x) => x.template?.name === "fitotv_codigo");
-  ok(c && c.to === "525512345678" && c.template.components[0].parameters[0].text === claveAna && c.template.components[1].parameters[0].text === claveAna && m.indexOf(c) > m.indexOf(b), "y enseguida su código, con el botón de copiarlo");
+  ok(c && c.to === "525512345678" && c.template.language.code === "es" && c.template.components[0].parameters[0].text === claveAna && c.template.components[1].parameters[0].text === claveAna && m.indexOf(c) > m.indexOf(b), "y enseguida su código, con el botón de copiarlo");
   r = await req(`/admin/api/usuarios/${ana}`);
   ok(r.data.avisos[0].estado === "enviado" && !r.data.avisos[0].texto.includes(claveAna), "queda como enviada y ya no se guarda la contraseña");
 
@@ -129,9 +136,9 @@ if (process.argv.includes("--meta")) {
   const luis = r.data.id;
   await tareas(); await espera(1500);
   m = await mandados();
-  ok(m.some((x) => x.template?.name === "fitotv_bienvenida_responde" && x.to === "525522223333") && !m.some((x) => x.template?.name === "fitotv_codigo" && x.to === "525522223333"), "con otra contraseña: va la de «responde para recibirla»");
+  ok(m.some((x) => x.template?.name === "fitotv_bienvenida_simple" && x.to === "525522223333") && !m.some((x) => x.template?.name === "fitotv_codigo" && x.to === "525522223333"), "con otra contraseña: va la de «responde para recibirla»");
   r = await req(`/admin/api/usuarios/${luis}`);
-  ok(r.data.avisos[0].estado === "enviado" && r.data.avisos[0].texto.includes("luna-mango-482"), "su contraseña se guarda hasta que conteste");
+  ok(r.data.avisos[0].estado === "enviado" && r.data.avisos[0].texto.includes("luna-mango-482") && r.data.avisos[0].esperaRespuesta, "su contraseña se guarda hasta que conteste (con botón para mandársela ya)");
 
   // Mensajes que llegan
   ok((await meta(msg("5215512345678", "Oye, ¿cómo lo pongo en la tele del cuarto?"), { firma: false })) === 401, "sin la firma de Meta: no se toma");
@@ -222,7 +229,21 @@ if (process.argv.includes("--meta")) {
   r = await req("/admin/api/usuarios", "POST", { nombre: "Marta Gil", telefono: "55 4444 5555", acceso: "1m", listas: "todas" });
   await tareas(); await espera(1500);
   m = await mandados();
-  ok(m.some((x) => x.template?.name === "fitotv_bienvenida_responde" && x.to === "525544445555") && !m.some((x) => x.to === "525544445555" && x.template?.name === "fitotv_codigo"), "nueva usuaria: le llega «responde para recibirla»");
+  ok(m.some((x) => x.template?.name === "fitotv_bienvenida_simple" && x.to === "525544445555") && !m.some((x) => x.to === "525544445555" && x.template?.name === "fitotv_codigo"), "nueva usuaria: le llega «responde para recibirla»");
+
+  // WhatsApp no deja crear el código (negocio sin verificar): la bienvenida sale con el respaldo
+  sql(`UPDATE ajustes SET valor = '{"fitotv_codigo":"WhatsApp solo deja mandar códigos a negocios verificados"}' WHERE clave = 'wa_plantillas_errores'`);
+  const sinCodigo = JSON.parse(sql(`SELECT valor FROM ajustes WHERE clave = 'wa_plantillas'`)[0].valor);
+  delete sinCodigo.fitotv_codigo;
+  sinCodigo.fitotv_bienvenida_codigo = { estado: "PENDING", motivo: "" };
+  sql(`UPDATE ajustes SET valor = '${JSON.stringify(sinCodigo)}' WHERE clave = 'wa_plantillas'`);
+  sql(`UPDATE ajustes SET valor = '${Date.now()}' WHERE clave = 'wa_plantillas_hora'`);
+  r = await req("/admin/api/inicio");
+  ok(r.data.bienvenida.codigo === false && r.data.bienvenida.codigoMal === true, "sin permiso para el código: cuenta como no disponible");
+  r = await req("/admin/api/usuarios", "POST", { nombre: "Nora Ruiz", telefono: "55 6666 7777", acceso: "1m", listas: "todas" });
+  await tareas(); await espera(1500);
+  m = await mandados();
+  ok(m.some((x) => x.template?.name === "fitotv_bienvenida_simple" && x.to === "525566667777"), "con contraseña de 6 números: le llega la de respaldo");
 
   // Tu resumen de los que vencen
   sql(`UPDATE usuarios SET vence = ${Date.now() + 7 * 864e5 - 3600_000} WHERE id = '${ana}'`);
