@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -177,7 +176,9 @@ private fun FilaLista(
     var foco by remember { mutableStateOf(false) }
     val motion = LocalMotion.current
     val conDesc = foco && !ahora?.desc.isNullOrBlank()
-    val alto by animateDpAsState(if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp, tween(if (motion) 340 else 0, easing = SUAVE), label = "alto")
+    // La tarjeta enfocada se abre de golpe (animar el alto obligaba a reacomodar toda la lista en cada cuadro y la
+    // guía se sentía más pesada en la medición); lo que se ve suave es el morado y lo que aparece adentro.
+    val alto = if (!foco) 68.dp else if (conDesc) 116.dp else 92.dp
     // El morado del enfocado entra y sale suave (se lee al dibujar).
     val luz = animateFloatAsState(if (foco) 1f else 0f, tween(if (motion) 300 else 0, easing = SUAVE), label = "luz")
     Row(
