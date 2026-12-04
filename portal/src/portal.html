@@ -1392,14 +1392,15 @@ async function vistaAvisos() {
   const bv = w.bienvenida || {};
   const bienvenidaLista = bv.codigo || (bv.codigoMal && bv.responde);
   const listo = w.conectada && w.cuenta && w.secreto && w.fito && bienvenidaLista && w.plantillas.every((t) => t.bienvenida || t.estado === "APPROVED");
-  porTipo.bienvenida = {
-    estado: bv.codigo ? "APPROVED" : bienvenidaLista ? "APPROVED" : bv.codigoMal && !bv.responde ? "PENDING" : w.plantillas.some((t) => t.bienvenida && t.estado) ? "PENDING" : "",
-    motivo: "", nota: bv.codigo ? "Sale sola, con su código" : bienvenidaLista ? "Sale sola; la contraseña, al contestar" : "",
-  };
+  // Sin el código (WhatsApp no lo deja crear o lo rechazó), la bienvenida es la de respaldo.
+  const respaldo = !bv.codigo && bv.codigoMal;
+  porTipo.bienvenida = bv.codigo ? { estado: "APPROVED", motivo: "", nota: "Sale sola, con su código" }
+    : respaldo ? { estado: porTipo.bienvenida_simple.estado, motivo: porTipo.bienvenida_simple.motivo, nota: bv.responde ? "Sale sola; su contraseña, en cuanto conteste" : "Va la de respaldo (abajo)" }
+    : { estado: w.plantillas.some((t) => t.bienvenida && t.estado) ? "PENDING" : "", motivo: "", nota: "Se manda en dos mensajes (abajo)" };
   const paso = (ok, titulo, detalle, extra = "") => `<div class="renglon"><span style="min-width:0;flex:1"><b>${titulo}</b><small>${detalle}</small>${extra}</span><span class="pill ${ok ? "ok" : "warn"}">${ok ? "Listo" : "Falta"}</span></div>`;
   const tarjeta = (t, sw) => `<div class="card"><span style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><span><b>${esc(t.titulo)}</b><small style="display:block;color:var(--gris2)">${esc(t.cuando)}</small></span>
       ${sw ? `<label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label>` : ""}</span>
-      <div class="burbuja">${esc(t.tipo === "bienvenida" ? (bv.codigo || !bienvenidaLista ? porTipo.bienvenida_codigo.ejemplo + "\n\n" + porTipo.codigo.ejemplo : porTipo.bienvenida_simple.ejemplo) : t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.tipo === "bienvenida" ? (porTipo.bienvenida.nota || "Se manda en dos mensajes (abajo)") : t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
+      <div class="burbuja">${esc(t.tipo === "bienvenida" ? (respaldo ? porTipo.bienvenida_simple.ejemplo : porTipo.bienvenida_codigo.ejemplo + "\n\n" + porTipo.codigo.ejemplo) : t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.tipo === "bienvenida" ? porTipo.bienvenida.nota : t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
       ${porTipo[t.tipo]?.motivo ? `<span class="ayuda" style="color:var(--mal)">WhatsApp dice: ${esc(porTipo[t.tipo].motivo)}</span>` : ""}
       ${porTipo[t.tipo]?.error ? `<span class="ayuda" style="color:var(--mal)">No se pudo mandar a revisión: ${esc(porTipo[t.tipo].error)}</span>` : ""}</div>`;
 
