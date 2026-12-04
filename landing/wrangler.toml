@@ -1,0 +1,15 @@
+# La landing pública de FitoTV (qué es, planes, cómo instalar y preguntas), en https://fitotv.<subdominio>.workers.dev.
+# Se publica desde GitHub (.github/workflows/landing.yml) con la llave de Cloudflare de Fito.
+name = "fitotv"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = false
+
+# Marca para saber que el Worker «fitotv» de la cuenta es esta landing (el flujo no pisa otro con el mismo nombre).
+[vars]
+SITIO = "fitotv-landing"

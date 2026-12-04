@@ -1,0 +1,52 @@
+name: Landing FitoTV
+
+# Publica la landing pública (carpeta landing/) en la cuenta de Cloudflare de Fito, como el Worker «fitotv»:
+# https://fitotv.<subdominio>.workers.dev. Usa los mismos secretos que el portal: CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, landing]
+    paths: ["landing/**", ".github/workflows/landing.yml"]
+
+concurrency:
+  group: landing
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar la landing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Publicar
+        working-directory: landing
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Faltan CLOUDFLARE_API_TOKEN y CLOUDFLARE_ACCOUNT_ID en los secretos: no se publica."
+            exit 1
+          fi
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers"
+          # Si en la cuenta ya hay otro Worker llamado «fitotv» que no es esta landing, no se toca.
+          estado=$(curl -sS -o /tmp/ajustes.json -w '%{http_code}' -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/scripts/fitotv/settings")
+          if [ "$estado" = "200" ]; then
+            if ! node -e 'const s=require("/tmp/ajustes.json");process.exit(((s.result||{}).bindings||[]).some((b)=>b.name==="SITIO"&&b.text==="fitotv-landing")?0:1)'; then
+              echo "::error::Ya hay otro Worker llamado «fitotv» en tu Cloudflare que no es la landing: no se toca."
+              exit 1
+            fi
+          elif [ "$estado" != "404" ]; then
+            echo "::error::No se pudo revisar si ya existe un Worker «fitotv» (Cloudflare respondió $estado): no se publica."
+            exit 1
+          fi
+          npx --yes wrangler@4 deploy
+          sub=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log((JSON.parse(s).result||{}).subdomain||"")}catch(e){console.log("")}})')
+          echo "Landing: https://fitotv.$sub.workers.dev"
+          echo "### Landing publicada: https://fitotv.$sub.workers.dev" >> "$GITHUB_STEP_SUMMARY"

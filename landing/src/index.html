@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FitoTV · La tele de la familia, en un solo lugar</title>
+<meta name="description" content="Canales en vivo, películas y series en Fire TV y Google TV. Comienza tu prueba de 2 horas.">
+<meta name="theme-color" content="#0B0A24">
+<!-- Sitio para familia y amigos: que no salga en Google. Si algún día quieres que aparezca, borra esta línea. -->
+<meta name="robots" content="noindex">
+<meta property="og:title" content="FitoTV · La tele de la familia, en un solo lugar">
+<meta property="og:description" content="Canales en vivo, películas y series. Comienza tu prueba de 2 horas.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 110'%3E%3Cpath d='M24 22V88L74 55Z' fill='%23FF4FA3'/%3E%3Cpath d='M36 22V88L86 55Z' fill='%232EE6D6' fill-opacity='.85'/%3E%3Cpath d='M48 22V88L98 55Z' fill='%237C5CFF' fill-opacity='.85'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@5/800.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/plus-jakarta-sans@5/800.css">
+<style>
+:root{
+  --noche:#0B0A24;--panel:#110F30;--s2:#16143F;--s3:#241E60;--linea:#241F5C;--linea2:#2E2872;--linea3:#3B3585;
+  --texto:#F5F7FF;--suave:#AEB0E6;--suave2:#CFCBF5;--num:#B9A8FF;--boton:#6A48F5;
+  --menta:#2EE6D6;--rosa:#FF4FA3;--ambar:#FFC53D;--morado:#7C5CFF;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;--cuerpo:'Plus Jakarta Sans',system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--noche)}
+body{margin:0;background:var(--noche);color:var(--texto);font-family:var(--cuerpo);-webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative;isolation:isolate}
+[id]{scroll-margin-top:96px}
+a{color:var(--num)}a:hover{color:var(--texto)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button{font:inherit}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.display{font-family:var(--display);font-weight:800;letter-spacing:-.02em}
+.seccion{max-width:1100px;margin:0 auto;padding:0 32px 104px}
+.titulo-seccion{font-family:var(--display);font-weight:800;font-size:clamp(32px,4.4vw,44px);letter-spacing:-.02em;line-height:1.05;text-align:center}
+.bajada{font-size:18px;color:var(--suave2);text-align:center;line-height:1.5}
+
+/* ---------- Nieve (igual que en la app) ---------- */
+.nieve{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.copo{position:absolute;top:0;animation:caer linear infinite;will-change:transform}
+.copo i{display:block;border-radius:50%;animation:mecer ease-in-out infinite alternate}
+@keyframes caer{from{transform:translateY(-4vh)}to{transform:translateY(104vh)}}
+@keyframes mecer{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
+
+/* ---------- Cielo del inicio: estrellas y ondas de «¿Quién va a ver?» ---------- */
+.cielo{position:relative;isolation:isolate;overflow:hidden;padding-top:90px;padding-bottom:170px}
+.cielo-fondo{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.estrella{position:absolute;border-radius:50%;animation:titila ease-in-out infinite}
+@keyframes titila{0%,100%{opacity:.25}50%{opacity:1}}
+.olas{position:absolute;left:0;right:0;bottom:0;aspect-ratio:1280/200;min-height:120px;animation:subeOla 1.6s cubic-bezier(.2,.8,.2,1) .25s both}
+.olas svg{position:absolute;left:0;bottom:0;height:100%;animation-timing-function:linear;animation-iteration-count:infinite}
+.olas::after{content:"";position:absolute;left:0;right:0;bottom:0;height:45%;background:linear-gradient(rgba(11,10,36,0),var(--noche))}
+@keyframes subeOla{from{transform:translateY(75%)}to{transform:none}}
+
+/* ---------- Encabezado fijo ---------- */
+.barra-fija{position:fixed;top:0;left:0;right:0;z-index:50;transition:background-color .3s ease,box-shadow .3s ease}
+.barra-fija.con-fondo{background:rgba(11,10,36,.8);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--linea)}
+.menu-btn{display:none;width:46px;height:46px;border-radius:23px;border:0;cursor:pointer;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea3);color:var(--texto);align-items:center;justify-content:center}
+
+.hb{position:relative;display:block;width:22px;height:14px}
+.hb i{position:absolute;left:0;width:100%;height:2.4px;border-radius:2px;background:currentColor;transition:top .4s cubic-bezier(.65,0,.35,1),transform .4s cubic-bezier(.65,0,.35,1),width .4s ease}
+.hb i:nth-child(1){top:2px}.hb i:nth-child(2){top:10px;width:64%;left:auto;right:0}
+.menu-btn{transition:background-color .35s ease,color .35s ease,box-shadow .35s ease,transform .15s ease}
+.menu-btn:active{transform:scale(.92)}
+.menu-btn[aria-expanded="true"]{background:var(--texto);color:var(--noche);box-shadow:none}
+.menu-btn[aria-expanded="true"] .hb i:nth-child(1){top:6px;transform:rotate(45deg)}
+.menu-btn[aria-expanded="true"] .hb i:nth-child(2){top:6px;width:100%;transform:rotate(-45deg)}
+.btn-sesion{transition:opacity .25s ease}
+html.menu-abierto{overflow:hidden}
+.barra{max-width:1280px;margin:0 auto;padding:22px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.marca{font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:-.02em;color:var(--texto);text-decoration:none}
+.menu{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.menu .liga{color:var(--suave2);text-decoration:none;font-weight:600;font-size:16px;padding:12px 14px;border-radius:12px}
+.btn-sesion{margin-left:8px;height:46px;padding:0 22px;border-radius:23px;display:inline-flex;align-items:center;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea3);color:var(--texto);text-decoration:none;font-weight:700;font-size:16px}
+.sube{transition:transform .2s ease,filter .2s ease}
+.sube:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.sube:active{transform:scale(.96);transition-duration:.08s}
+
+/* ---------- Inicio ---------- */
+.hero{position:relative;isolation:isolate;max-width:900px;margin:0 auto;padding:40px 32px 24px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px}
+.brillo-logo{position:absolute;z-index:-1;left:50%;top:0;width:900px;height:480px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(124,92,255,.3),rgba(11,10,36,0));animation:respira 7s ease-in-out infinite}
+@keyframes respira{0%,100%{opacity:.75;transform:translateX(-50%) scale(1)}50%{opacity:1;transform:translateX(-50%) scale(1.08)}}
+.logo{isolation:isolate;margin-bottom:4px}
+.logo path{mix-blend-mode:screen;stroke-width:8;stroke-linejoin:round}
+.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(40px,6vw,60px);line-height:1.02;letter-spacing:-.03em;max-width:12em}
+.hero .sub{font-size:20px;line-height:1.5;color:var(--suave2)}
+.pastilla{height:34px;padding:0 14px;border-radius:17px;display:inline-flex;align-items:center;gap:8px;background:rgba(46,230,214,.14);color:var(--menta);font-weight:700;font-size:15px}
+.suscribir{width:100%;max-width:640px;display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.campo{flex:1 1 300px;height:60px;border-radius:14px;display:flex;align-items:center;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea3);overflow:hidden;transition:box-shadow .2s ease}
+.campo:focus-within{box-shadow:inset 0 0 0 2px var(--menta)}
+.lada{flex:none;height:100%;padding:0 14px 0 16px;display:flex;align-items:center;gap:8px;border-right:1px solid var(--linea3);font-weight:700;font-size:16px}
+.campo input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;padding:0 16px;font:inherit;font-size:17px;color:var(--texto)}
+.campo input::placeholder{color:var(--suave)}
+.btn-principal{flex:1 1 200px;max-width:100%;height:60px;padding:0 30px;border:0;cursor:pointer;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;background:var(--boton);color:#fff;font-weight:800;font-size:17px;letter-spacing:.04em;text-transform:uppercase;text-decoration:none}
+.btn-principal:hover{color:#fff}
+.btn-secundario{height:54px;padding:0 20px;border-radius:14px;display:inline-flex;align-items:center;box-shadow:inset 0 0 0 1.5px var(--linea3);color:var(--texto);text-decoration:none;font-weight:700;font-size:15px}
+.brillo{position:relative;overflow:hidden}
+.brillo::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);animation:barrido 4.5s ease-in-out infinite;pointer-events:none}
+@keyframes barrido{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.aviso{font-size:15px;color:var(--suave);min-height:1.5em}
+.aviso.ok{color:var(--menta);font-weight:700}
+.aviso.mal{color:#FF8CC4;font-weight:700}
+.ver-plan{font-weight:700;font-size:16px;color:var(--num);display:inline-block}
+.ya-cuenta{font-size:15px;line-height:1.6;color:var(--suave)}
+.ya-cuenta a{font-weight:700}
+
+/* Entrada al abrir */
+@keyframes subir{from{opacity:0;transform:translateY(26px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes entraPlay{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.entra{animation:subir .9s cubic-bezier(.2,.7,.2,1) both}
+.e1{animation-delay:.1s}.e2{animation-delay:.55s}.e3{animation-delay:.7s}.e4{animation-delay:.85s}.e5{animation-delay:1s}
+.play{animation:entraPlay .7s cubic-bezier(.2,.7,.2,1) both}.p1{animation-delay:.15s}.p2{animation-delay:.27s}.p3{animation-delay:.39s}
+
+/* Aparecer al bajar */
+@keyframes aparecer{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.js .aparece{opacity:0}
+.js .aparece.visible{animation:aparecer .8s cubic-bezier(.2,.7,.2,1) both}
+@keyframes llegar{0%,100%{text-shadow:0 0 0 rgba(124,92,255,0)}35%{text-shadow:0 0 28px rgba(124,92,255,.95)}}
+section:target .titulo-seccion{animation:llegar 1.3s ease}
+
+/* ---------- Carruseles ---------- */
+.cintas{padding:0 0 96px;display:flex;flex-direction:column;gap:16px}
+.cinta-marco{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.cinta{display:flex;gap:16px;width:max-content;animation:cinta 45s linear infinite}
+.cinta.rev{animation-direction:reverse}
+@keyframes cinta{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.ficha{flex:none;width:210px;height:100px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;font-family:var(--display);font-weight:800;font-size:24px;letter-spacing:-.01em}
+.ficha.canal{background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea2)}
+.ficha.vod{background:var(--s2);color:var(--texto)}
+
+/* ---------- Donde la quieras ver ---------- */
+.aparatos{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:56px;margin-top:36px}
+.aparato{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.aparato .dibujo{height:180px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;animation:flota 5s ease-in-out infinite}
+@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.pantalla{box-sizing:border-box;border:6px solid var(--linea3);background:var(--s2);display:flex;align-items:center;justify-content:center}
+.p-tele{width:250px;height:142px;border-radius:12px}.base-tele{width:90px;height:10px;border-radius:0 0 8px 8px;background:var(--linea3)}
+.p-cel{width:92px;height:176px;border-radius:20px;border-width:5px}
+.p-web{width:210px;height:132px;border-radius:10px 10px 0 0;border-width:5px;border-bottom:0}.base-web{width:260px;height:12px;border-radius:0 0 10px 10px;background:var(--linea3)}
+.texto-aparato{display:flex;flex-direction:column;align-items:center;gap:14px}
+.aparato h3{font-size:20px;font-weight:700}
+.aparato .detalle{font-size:15px;color:var(--suave);margin-top:-8px}
+.aparato .btn{margin-top:4px;height:50px;padding:0 24px;border-radius:14px;display:inline-flex;align-items:center;text-decoration:none;font-weight:700;font-size:16px;color:var(--texto);background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea3)}
+.aparato .btn.fuerte{background:var(--boton);box-shadow:none;color:#fff}
+.notas{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:36px;text-align:center}
+.notas p:first-child{font-size:17px;line-height:1.5;color:var(--suave2)}
+.notas p:last-child{font-size:16px;line-height:1.5;color:var(--suave)}
+
+/* ---------- Pestañas (instalar y planes) ---------- */
+.pestanas{position:relative;margin:28px auto 0;display:grid;gap:4px;padding:4px;border-radius:14px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--linea2)}
+.pestanas button{position:relative;height:44px;padding:0 4px;border-radius:10px;border:0;cursor:pointer;font-weight:700;font-size:16px;white-space:nowrap;background:transparent;color:var(--suave2);transition:color .3s ease,transform .15s ease}
+.pestanas button[aria-pressed="true"]{color:var(--noche)}
+.pestanas button:active{transform:scale(.97)}
+.indicador{position:absolute;top:4px;bottom:4px;left:4px;width:0;border-radius:10px}
+.indicador.listo{transition:left .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1),background-color .4s ease,box-shadow .4s ease}
+
+/* ---------- Cómo instalar ---------- */
+.inst-pestanas{width:min(360px,100%);grid-template-columns:repeat(2,minmax(0,1fr))}
+.inst{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto 1fr;gap:16px 28px;align-items:start;margin-top:28px}
+.inst .pasos{grid-row:1 / span 2}
+.inst .ayuda{grid-column:2}
+.pasos{min-width:0;margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+.paso{display:flex;gap:18px;padding:20px 22px;border-radius:20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);animation:item .45s cubic-bezier(.2,.8,.2,1) both}
+.paso .n{flex:none;width:40px;height:40px;border-radius:20px;background:var(--s3);color:var(--num);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:20px}
+.paso b{color:var(--texto);font-weight:700}
+.paso .t{font-weight:700;font-size:18px}
+.paso .d{font-size:16px;line-height:1.5;color:var(--suave);margin-top:6px}
+.caja{border-radius:24px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--linea2);padding:28px;display:flex;flex-direction:column;gap:12px}
+.caja .etiqueta{font-size:14px;font-weight:700;color:var(--menta);letter-spacing:.08em;text-transform:uppercase}
+.caja .valor{font-family:var(--display);font-weight:800;line-height:1.1;color:var(--num);word-break:break-word}
+.caja .nota{font-size:15px;line-height:1.5;color:var(--suave)}
+.ayuda{border-radius:24px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);padding:24px 28px;display:flex;flex-direction:column;gap:12px}
+.ayuda strong{font-size:18px}
+.ayuda p{font-size:15px;line-height:1.5;color:var(--suave)}
+.btn-wa{align-self:flex-start;height:46px;padding:0 20px;border-radius:23px;display:inline-flex;align-items:center;gap:8px;box-shadow:inset 0 0 0 1.5px var(--menta);color:var(--menta);text-decoration:none;font-weight:700;font-size:15px}
+
+/* ---------- Planes ---------- */
+.planes{max-width:980px}
+.plan-pestanas{width:min(660px,100%);grid-template-columns:repeat(5,minmax(0,1fr))}
+.tarjeta{position:relative;overflow:hidden;margin-top:28px;border-radius:30px;background:var(--panel);padding:40px;transition:box-shadow .5s ease}
+.tarjeta-dentro{position:relative;display:flex;flex-wrap:wrap;gap:36px}
+.halo{position:absolute;z-index:0;right:-160px;top:-200px;width:460px;height:460px;border-radius:50%;pointer-events:none;animation:halo .9s ease-out both}
+@keyframes halo{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+.plan-izq{position:relative;flex:1.5 1 320px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.plan-der{position:relative;flex:1 1 300px;min-width:0;padding-left:32px;border-left:1px solid var(--linea);display:flex;flex-direction:column;gap:14px}
+.plan-nombre{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700;font-size:20px}
+.reco{height:28px;padding:0 12px;border-radius:14px;display:inline-flex;align-items:center;background:var(--boton);color:#fff;font-weight:700;font-size:13px}
+.plan-dur{display:block;font-family:var(--display);font-weight:800;font-size:clamp(56px,8vw,76px);line-height:1;letter-spacing:-.03em}
+.plan-desc{font-size:17px;line-height:1.5;color:var(--suave2)}
+.plan-botones{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px}
+.plan-botones .btn-principal{flex:none;height:54px;padding:0 22px;font-size:15px}
+.plan-botones .btn-secundario{padding:0 16px;font-size:14px}
+.incluye{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px}
+.incluye li{display:flex;gap:10px;align-items:flex-start;font-size:16px;line-height:1.4;color:var(--suave2);animation:item .45s cubic-bezier(.2,.8,.2,1) both}
+.incluye svg{flex:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.incluye path{stroke-dasharray:24;animation:palomita .45s ease-out both}
+@keyframes deslizaDer{from{opacity:0;transform:translateX(44px)}to{opacity:1;transform:none}}
+@keyframes deslizaIzq{from{opacity:0;transform:translateX(-44px)}to{opacity:1;transform:none}}
+@keyframes rueda{from{opacity:0;transform:translateY(55%) scale(.92);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@keyframes item{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+@keyframes palomita{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+.mov-der .anim{animation:deslizaDer .55s cubic-bezier(.2,.8,.2,1) both}
+.mov-izq .anim{animation:deslizaIzq .55s cubic-bezier(.2,.8,.2,1) both}
+.rueda{animation:rueda .65s cubic-bezier(.2,.8,.2,1) .06s both}
+
+/* ---------- Preguntas ---------- */
+.preguntas{max-width:1000px}
+.preguntas details{border-radius:16px;background:var(--panel);margin-top:10px;padding:0 24px}
+.preguntas details:first-of-type{margin-top:24px}
+.preguntas summary{min-height:64px;display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;font-weight:700;font-size:18px;list-style:none}
+.preguntas summary::-webkit-details-marker{display:none}
+.preguntas summary svg{flex:none;transition:transform .3s ease}
+.preguntas details[open] summary svg{transform:rotate(180deg)}
+.preguntas details p{padding:0 0 22px;font-size:16px;line-height:1.5;color:var(--suave);animation:item .4s ease both}
+
+/* ---------- Pie ---------- */
+.pie{border-top:1px solid var(--linea)}
+.pie-dentro{max-width:1280px;margin:0 auto;padding:28px 32px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;font-size:15px;color:var(--suave)}
+.pie-dentro .marca{font-size:18px;margin-right:8px}
+.pie-ligas{display:flex;gap:20px;flex-wrap:wrap}
+
+/* ---------- Barra de abajo (celular) ---------- */
+.dock{display:none}
+@keyframes subeDock{from{opacity:0;transform:translateY(120%)}to{opacity:1;transform:none}}
+
+/* ---------- Celular ---------- */
+@media (max-width:760px){
+  [id]{scroll-margin-top:76px}
+  /* menú */
+  .barra{padding:12px 16px}
+  .marca{font-size:22px}
+  .menu .liga{display:none}
+  .btn-sesion{height:42px;padding:0 16px;font-size:14px;margin-left:0}
+  .menu{gap:8px}
+  .menu-btn{display:inline-flex}
+  .dock{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:49;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:64px;padding:3.5px;border-radius:32px;
+    border:1.5px solid transparent;background:linear-gradient(#16143F,#16143F) padding-box,linear-gradient(90deg,#FF4FA3,#2EE6D6 50%,#7C5CFF) border-box;box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 24px rgba(124,92,255,.18);animation:subeDock .6s cubic-bezier(.22,1,.36,1) 1.1s both}
+  .dock a{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:27px;color:var(--suave);text-decoration:none;font-size:10.5px;font-weight:700;transition:color .3s ease,transform .15s ease}
+  .dock a:active{transform:scale(.92)}
+  .dock a.activo{color:#FFFFFF}
+  .dock-ind{position:absolute;top:3.5px;bottom:3.5px;left:3.5px;width:0;border-radius:27px;opacity:0;transition:left .45s cubic-bezier(.22,1,.36,1),width .45s cubic-bezier(.22,1,.36,1),background-color .35s ease,box-shadow .35s ease,opacity .3s ease}
+  .dock-ind.ver{opacity:1}
+  .pie{padding-bottom:88px}
+  /* inicio */
+  .cielo{padding-top:66px;padding-bottom:96px}
+  .olas{min-height:70px}
+  .hero{padding:20px 18px 8px;gap:14px}
+  .hero .logo{width:84px;height:84px}
+  .hero h1{font-size:34px}
+  .hero .sub{font-size:17px}
+  .pastilla{height:30px;font-size:13px;padding:0 12px}
+  .suscribir{margin-top:4px}
+  .campo,.btn-principal{height:54px}
+  .campo input{font-size:16px}
+  .btn-principal{font-size:15px;padding:0 20px}
+  .aviso,.ya-cuenta{font-size:14px}
+  .ver-plan{font-size:15px}
+  /* carruseles */
+  .cintas{padding-bottom:56px;gap:10px}
+  .cinta{gap:10px}
+  .ficha{width:140px;height:64px;font-size:17px;border-radius:14px;gap:6px}
+  .ficha svg{width:16px;height:16px}
+  /* secciones */
+  .seccion{padding:0 16px 64px}
+  .titulo-seccion{font-size:28px}
+  .bajada{font-size:15px}
+  /* donde la quieras ver: tarjetas compactas */
+  .aparatos{flex-direction:column;align-items:stretch;gap:10px;margin-top:22px}
+  .aparato{flex-direction:row;align-items:center;gap:14px;padding:14px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);text-align:left}
+  .aparato .dibujo{flex:none;width:76px;height:64px;justify-content:center;animation:none}
+  .p-tele{width:72px;height:42px;border-width:3px;border-radius:6px}.base-tele{width:26px;height:4px}
+  .p-cel{width:30px;height:56px;border-width:3px;border-radius:8px}
+  .p-web{width:62px;height:40px;border-width:3px;border-radius:5px 5px 0 0}.base-web{width:76px;height:5px}
+  .pantalla svg{width:18px;height:18px}
+  .texto-aparato{flex:1;min-width:0;align-items:flex-start;gap:2px}
+  .aparato h3{font-size:16px}
+  .aparato .detalle{font-size:13px;margin:0}
+  .aparato .btn{flex:none;height:40px;padding:0 14px;font-size:13px;margin:0;border-radius:12px}
+  .notas{margin-top:18px}
+  .notas p:first-child{font-size:15px}
+  .notas p:last-child{font-size:14px}
+  /* cómo instalar */
+  .inst{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:12px;margin-top:18px}
+  .inst .caja{grid-row:1}
+  .inst .pasos{grid-row:2}
+  .inst .ayuda{grid-column:1;grid-row:3}
+  .pestanas{margin-top:18px}
+  .pestanas button{height:40px;font-size:13px;padding:0 2px}
+  .pasos{gap:8px}
+  .paso{gap:12px;padding:14px 14px;border-radius:16px}
+  .paso .n{width:30px;height:30px;font-size:16px}
+  .paso .t{font-size:16px}
+  .paso .d{font-size:14px;margin-top:4px}
+  .caja{padding:18px 20px;gap:6px;border-radius:20px}
+  .caja .etiqueta{font-size:12px}
+  .caja .valor{font-size:44px!important}
+  .caja .valor.chico{font-size:20px!important}
+  .caja .nota{font-size:13px}
+  .ayuda{padding:16px 20px;gap:8px;border-radius:20px}
+  .ayuda strong{font-size:16px}
+  .ayuda p{font-size:14px}
+  .btn-wa{height:42px;font-size:14px}
+  /* planes */
+  .tarjeta{margin-top:18px;padding:22px 18px;border-radius:24px}
+  .tarjeta-dentro{gap:18px}
+  .halo{width:300px;height:300px;right:-120px;top:-140px}
+  .plan-izq{gap:8px}
+  .plan-nombre{font-size:17px}
+  .plan-dur{font-size:52px}
+  .plan-desc{font-size:15px}
+  .plan-botones{margin-top:8px;flex-direction:column}
+  .plan-botones a{justify-content:center;width:100%;height:48px!important}
+  .plan-der{padding-left:0;padding-top:16px;border-left:0;border-top:1px solid var(--linea);gap:10px}
+  .incluye{gap:8px}
+  .incluye li{font-size:14px}
+  .incluye svg{width:18px;height:18px}
+  /* preguntas */
+  .preguntas details{padding:0 16px;border-radius:14px}
+  .preguntas details:first-of-type{margin-top:18px}
+  .preguntas summary{min-height:54px;font-size:15px}
+  .preguntas details p{font-size:14px;padding-bottom:16px}
+  /* pie */
+  .pie-dentro{padding:22px 16px;font-size:14px;flex-direction:column;align-items:flex-start;gap:10px}
+}
+
+@media (max-width:360px){.pestanas button{font-size:12px}}
+
+/* Si la persona pidió menos movimiento en su aparato, todo se queda quieto */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .js .aparece{opacity:1}
+}
+</style>
+</head>
+<body>
+
+<div class="nieve" id="nieve" aria-hidden="true"></div>
+
+<header class="barra-fija entra e1" id="barra">
+  <div class="barra">
+    <a class="marca" href="#">FitoTV</a>
+    <nav class="menu" aria-label="Principal">
+      <a class="liga sube" href="#que-trae">Qué trae</a>
+      <a class="liga sube" href="#plan">Planes</a>
+      <a class="liga sube" href="#instalar">Cómo instalar</a>
+      <a class="liga sube" href="#preguntas">Preguntas</a>
+      <a class="btn-sesion sube" href="#" data-cuenta>Iniciar sesión</a>
+    </nav>
+  </div>
+</header>
+<nav class="dock" id="dock" aria-label="Secciones">
+  <span class="dock-ind" id="dockInd" aria-hidden="true"></span>
+  <a href="#inicio"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg><span>Inicio</span></a>
+  <a href="#que-trae"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.6L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.9z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>Qué trae</span></a>
+  <a href="#instalar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg><span>Instalar</span></a>
+  <a href="#plan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Planes</span></a>
+  <a href="#preguntas"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.4"/><path d="M12 16.8v.2"/></svg><span>Preguntas</span></a>
+</nav>
+
+<div class="cielo" id="inicio">
+  <div class="cielo-fondo" aria-hidden="true">
+    <div id="estrellas"></div>
+    <div class="olas" id="olas"></div>
+  </div>
+
+
+  <section class="hero" aria-labelledby="titulo">
+    <div class="brillo-logo" aria-hidden="true"></div>
+    <svg class="logo" width="140" height="140" viewBox="0 0 110 110" role="img" aria-label="Logo de FitoTV">
+      <path class="play p1" d="M24 22V88L74 55Z" fill="#FF4FA3" stroke="#FF4FA3"/>
+      <path class="play p2" d="M36 22V88L86 55Z" fill="#2EE6D6" stroke="#2EE6D6"/>
+      <path class="play p3" d="M48 22V88L98 55Z" fill="#7C5CFF" stroke="#7C5CFF"/>
+    </svg>
+    <h1 id="titulo" class="entra e2">La tele de la familia, en un solo lugar.</h1>
+    <p class="sub entra e3">Canales en vivo, películas y series.</p>
+    <span class="pastilla entra e3">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      Comienza tu prueba de 2 horas
+    </span>
+    <form class="suscribir entra e4" id="suscribirme" novalidate>
+      <div class="campo">
+        <span class="lada" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2EE6D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>+52
+        </span>
+        <label class="sr" for="wa">Tu número de WhatsApp (10 dígitos)</label>
+        <input id="wa" name="whatsapp" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="14" placeholder="Tu número de WhatsApp">
+      </div>
+      <button class="btn-principal brillo sube" type="submit">Suscribirme ahora</button>
+    </form>
+    <p class="aviso entra e5" id="aviso" role="status" aria-live="polite">Te escribimos por WhatsApp con tu usuario.</p>
+    <a class="ver-plan entra e5 sube" href="#plan">Ver detalles del plan</a>
+    <p class="ya-cuenta entra e5">¿Ya tienes tu cuenta? <a href="#instalar" data-ir-tab="fire">Instalar en mi tele</a></p>
+  </section>
+</div>
+
+<section id="que-trae" class="cintas" aria-label="Lo que trae FitoTV">
+  <div class="cinta-marco aparece"><div class="cinta" id="cinta1"></div></div>
+  <div class="cinta-marco aparece"><div class="cinta rev" id="cinta2"></div></div>
+</section>
+
+<section id="donde" class="seccion" aria-labelledby="t-donde">
+  <h2 id="t-donde" class="titulo-seccion aparece">En tu tele</h2>
+  <div class="aparatos">
+    <div class="aparato aparece">
+      <div class="dibujo">
+        <div class="pantalla p-tele">
+          <svg width="52" height="52" viewBox="0 0 110 110" aria-hidden="true" class="logo"><path d="M24 22V88L74 55Z" fill="#FF4FA3"/><path d="M36 22V88L86 55Z" fill="#2EE6D6"/><path d="M48 22V88L98 55Z" fill="#7C5CFF"/></svg>
+        </div>
+        <div class="base-tele"></div>
+      </div>
+      <div class="texto-aparato">
+      <h3>Fire TV</h3>
+      <p class="detalle">Fire TV Stick y teles con Fire TV</p>
+      <a class="btn fuerte sube" href="#instalar" data-ir-tab="fire">Instalar en Fire TV</a>
+      </div>
+    </div>
+    <div class="aparato aparece" style="animation-delay:.08s">
+      <div class="dibujo" style="animation-delay:-2.4s">
+        <div class="pantalla p-tele">
+          <svg width="52" height="52" viewBox="0 0 110 110" aria-hidden="true" class="logo"><path d="M24 22V88L74 55Z" fill="#FF4FA3"/><path d="M36 22V88L86 55Z" fill="#2EE6D6"/><path d="M48 22V88L98 55Z" fill="#7C5CFF"/></svg>
+        </div>
+        <div class="base-tele"></div>
+      </div>
+      <div class="texto-aparato">
+      <h3>Google TV</h3>
+      <p class="detalle">Google TV y Android TV</p>
+      <a class="btn fuerte sube" href="#instalar" data-ir-tab="google">Instalar en Google TV</a>
+      </div>
+    </div>
+  </div>
+  <div class="notas aparece">
+    <p>Entras con el mismo usuario en todas tus teles y lo que dejaste a medias te sigue.</p>
+    <p>Roku, LG, Windows, Mac, iPhone y Android, pronto.</p>
+  </div>
+</section>
+
+<section id="instalar" class="seccion" aria-labelledby="t-instalar">
+  <h2 id="t-instalar" class="titulo-seccion aparece">Cómo instalar FitoTV</h2>
+  <p class="bajada aparece" style="margin-top:10px">Elige tu tele. Son unos minutos y solo se hace una vez.</p>
+  <div class="pestanas inst-pestanas aparece" role="group" aria-label="Tu tele" id="instPestanas">
+    <span class="indicador" id="instIndicador" aria-hidden="true"></span>
+  </div>
+  <div class="inst aparece">
+    <ol class="pasos" id="pasos"></ol>
+      <div class="caja">
+        <span class="etiqueta" id="cajaEtiqueta"></span>
+        <span class="valor" id="cajaValor"></span>
+        <span class="nota" id="cajaNota"></span>
+      </div>
+      <div class="ayuda">
+        <strong>¿Te atoraste?</strong>
+        <p>Mándale a Fito una foto de tu pantalla y te dice qué sigue.</p>
+        <a class="btn-wa sube" href="#suscribirme" data-wa="Hola, me atoré instalando FitoTV.">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
+          Escribir por WhatsApp
+        </a>
+      </div>
+  </div>
+</section>
+
+<section id="plan" class="seccion planes" aria-labelledby="t-plan">
+  <h2 id="t-plan" class="titulo-seccion aparece">Elige tu plan</h2>
+  <p class="bajada aparece" style="margin-top:10px">Todos traen lo mismo; solo cambia cuánto dura. Comienza tu prueba de 2 horas.</p>
+  <div class="pestanas plan-pestanas aparece" role="group" aria-label="Duración del plan" id="planPestanas">
+    <span class="indicador" id="planIndicador" aria-hidden="true"></span>
+  </div>
+  <article class="tarjeta aparece" id="tarjeta" aria-live="polite"></article>
+</section>
+
+<section id="preguntas" class="seccion preguntas" aria-labelledby="t-preguntas">
+  <h2 id="t-preguntas" class="titulo-seccion aparece">Preguntas frecuentes</h2>
+  <details class="aparece"><summary>¿Cómo me suscribo?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#AEB0E6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>Deja tu número de WhatsApp arriba y te escribimos con tu usuario y contraseña.</p></details>
+  <details class="aparece"><summary>¿En qué la puedo ver?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#AEB0E6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>En Fire TV, Google TV y Android TV. Pronto también en Roku, LG, Windows, Mac, iPhone y Android.</p></details>
+  <details class="aparece"><summary>¿En cuántas pantallas a la vez?<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#AEB0E6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><p>Hasta 3 dispositivos al mismo tiempo con la misma cuenta, y hasta 4 usuarios.</p></details>
+</section>
+
+<footer class="pie">
+  <div class="pie-dentro">
+    <span><span class="marca">FitoTV</span>Hecho en CDMX por Fito.</span>
+    <span class="pie-ligas">
+      <a href="#" data-cuenta>Iniciar sesión</a>
+      <a href="#" data-privacidad>Privacidad</a>
+      <a href="#suscribirme" data-wa="Hola, quiero saber más de FitoTV.">WhatsApp</a>
+    </span>
+  </div>
+</footer>
+
+<script>
+/* =========================================================
+   AJUSTES: lo único que tendrías que cambiar
+   ========================================================= */
+const CONFIG = {
+  // Número que recibe los mensajes, con lada y sin espacios (ej. '5215512345678').
+  // Si lo dejas vacío, los botones de WhatsApp te llevan al campo de arriba.
+  whatsapp: '525665865985',
+  // Dirección del portal que recibe los números de quien se suscribe (cuando la tengamos).
+  solicitudes: '',
+  // Sitio donde vive tu página de privacidad.
+  web: 'https://adolfomendozam.github.io/fitotv/',
+  // Código de Downloader.
+  codigo: '7628079',
+  // Mi cuenta: donde tus amigos entran con su usuario (tu portal + /cuenta).
+  cuenta: 'https://fitotv-portal.adolfomendoza-mkt.workers.dev/cuenta'
+};
+
+document.documentElement.classList.add('js');
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let semilla = 7;
+const azar = () => { semilla = (semilla * 16807) % 2147483647; return (semilla - 1) / 2147483646; };
+
+/* ---------- Ligas ---------- */
+document.querySelectorAll('[data-privacidad]').forEach((a) => { a.href = CONFIG.web.replace(/\/?$/, '/') + 'privacidad.html'; });
+document.querySelectorAll('[data-cuenta]').forEach((a) => { if (CONFIG.cuenta) a.href = CONFIG.cuenta; });
+document.querySelectorAll('[data-wa]').forEach((a) => {
+  if (!CONFIG.whatsapp) return;
+  a.href = 'https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(a.dataset.wa);
+  a.target = '_blank'; a.rel = 'noopener';
+});
+
+/* ---------- Menú fijo y barra de abajo en celular ---------- */
+(function menu() {
+  const barra = $('#barra');
+  const revisar = () => barra.classList.toggle('con-fondo', window.scrollY > 10);
+  addEventListener('scroll', revisar, { passive: true }); revisar();
+
+  // la barra de abajo marca en qué sección vas
+  const dock = $('#dock'), ind = $('#dockInd'), ligas = [...dock.querySelectorAll('a')];
+  const secciones = ligas.map((a) => document.querySelector(a.getAttribute('href')));
+  let actual = -1, pendiente = false;
+  const pintar = () => {
+    pendiente = false;
+    let i = -1;
+    secciones.forEach((sec, k) => { if (sec.getBoundingClientRect().top <= innerHeight * 0.45) i = k; });
+    if (innerHeight + scrollY >= document.body.scrollHeight - 4) i = secciones.length - 1;
+    if (i === actual && ind.style.width) return;
+    actual = i;
+    ligas.forEach((a, k) => { a.classList.toggle('activo', k === i); if (k === i) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+    if (i < 0) { ind.classList.remove('ver'); return; }
+    const a = ligas[i];
+    ind.style.left = a.offsetLeft + 'px';
+    ind.style.width = a.offsetWidth + 'px';
+    ind.style.backgroundColor = '#6A48F5';
+    ind.style.boxShadow = '0 4px 16px rgba(106,72,245,.45)';
+    ind.classList.add('ver');
+  };
+  const pedir = () => { if (!pendiente) { pendiente = true; requestAnimationFrame(pintar); } };
+  addEventListener('scroll', pedir, { passive: true });
+  addEventListener('resize', () => { ind.style.width = ''; pedir(); });
+  pintar();
+})();
+/* ---------- Nieve: del 1 de diciembre al Día de Reyes, como en la app ---------- */
+(function nieve() {
+  const hoy = new Date();
+  const temporada = hoy.getMonth() === 11 || (hoy.getMonth() === 0 && hoy.getDate() <= 6);
+  if (!temporada || quieto) return;
+  const k = 1.125, frag = document.createDocumentFragment();
+  // [copos, radio mín, radio máx, opacidad, segundos por pantalla, segundos de meneo, difuminado]
+  [[90, 0.8, 1.5, 0.45, 24, 6, false], [45, 1.8, 2.6, 0.6, 15, 5, false], [9, 4, 6.5, 0.22, 12, 4, true]].forEach(([n, rmin, rmax, op, vuelta, meneo, suave], capa) => {
+    for (let i = 0; i < n; i++) {
+      const r = (rmin + azar() * (rmax - rmin)) * k, d = suave ? r * 3.6 : r * 2;
+      const copo = document.createElement('span');
+      copo.className = 'copo';
+      copo.style.left = (azar() * 100).toFixed(2) + '%';
+      copo.style.animationDuration = vuelta + 's';
+      copo.style.animationDelay = '-' + (azar() * vuelta).toFixed(2) + 's';
+      const bola = document.createElement('i');
+      bola.style.width = bola.style.height = d.toFixed(1) + 'px';
+      bola.style.background = suave ? 'radial-gradient(circle,#E8E4FF,rgba(232,228,255,0) 70%)' : '#fff';
+      bola.style.opacity = (op * (0.6 + 0.4 * azar())).toFixed(2);
+      bola.style.animationDuration = (meneo / 2) + 's';
+      bola.style.animationDelay = '-' + (capa * 1.3).toFixed(1) + 's';
+      copo.appendChild(bola); frag.appendChild(copo);
+    }
+  });
+  $('#nieve').appendChild(frag);
+})();
+
+/* ---------- Estrellas y ondas del fondo de «¿Quién va a ver?» ---------- */
+(function cielo() {
+  const colores = ['#FFE3A3', '#FFE3A3', '#B9A8FF', '#F5F7FF', '#2EE6D6'], periodos = [2.4, 3, 4, 5, 6];
+  const cont = $('#estrellas'), frag = document.createDocumentFragment();
+  for (let i = 0; i < 110; i++) {
+    const x = 1.5 + azar() * 97, y = 2 + azar() * 70, r = [1.2, 1.6, 2.1, 2.6][Math.floor(azar() * 4)];
+    const c = colores[Math.floor(azar() * 5)], per = periodos[Math.floor(azar() * 5)], fase = azar();
+    if (x > 21 && x < 79 && y > 7 && y < 80) continue; // nada detrás del título ni del campo
+    const e = document.createElement('span');
+    e.className = 'estrella';
+    e.style.cssText = `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;width:${(r * 2.25).toFixed(1)}px;height:${(r * 2.25).toFixed(1)}px;background:${c};animation-duration:${per}s;animation-delay:-${(fase * per).toFixed(2)}s`;
+    frag.appendChild(e);
+  }
+  cont.appendChild(frag);
+
+  const ns = 'http://www.w3.org/2000/svg', olas = $('#olas');
+  [[560, 16, 520, '#1A1448', 24], [598, 20, 430, '#2A1F70', 20], [640, 14, 360, '#4C35B5', 15], [684, 10, 300, '#7C5CFF', 10]].forEach(([y0, amp, per, color, dur], i) => {
+    const ancho = 1280 + 2 * per;
+    let d = 'M0 720';
+    for (let x = 0; x <= ancho; x += 16) d += ' L' + x + ' ' + (y0 + amp * Math.sin(x / per * 2 * Math.PI)).toFixed(1);
+    d += ' L' + ancho + ' 720 Z';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', `0 520 ${ancho} 200`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.style.width = (ancho / 1280 * 100).toFixed(3) + '%';
+    const nombre = 'ola' + (i + 1);
+    const hoja = document.createElement('style');
+    hoja.textContent = `@keyframes ${nombre}{to{transform:translateX(-${(2 * per / ancho * 100).toFixed(2)}%)}}`;
+    document.head.appendChild(hoja);
+    svg.style.animationName = nombre;
+    svg.style.animationDuration = dur + 's';
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d); p.setAttribute('fill', color);
+    svg.appendChild(p); olas.appendChild(svg);
+  });
+})();
+
+/* ---------- Carruseles ---------- */
+(function carruseles() {
+  const canales = [['Noticias', '#FF4FA3'], ['Deportes', '#2EE6D6'], ['Cine', '#B9A8FF'], ['Infantil', '#FFC53D'], ['Música', '#FF4FA3'], ['Novelas', '#2EE6D6'], ['Cultura', '#B9A8FF'], ['Cocina', '#FFC53D']];
+  const vod = ['Estrenos', 'Acción', 'Comedia', 'Terror', 'Drama', 'Animación', 'Documentales', 'Clásicos'];
+  const f1 = canales.map(([t, c]) => `<div class="ficha canal" style="color:${c}"><svg width="22" height="22" viewBox="0 0 110 110" aria-hidden="true"><path d="M24 22V88L74 55Z" fill="${c}"/></svg>${t}</div>`).join('');
+  const f2 = vod.map((t) => `<div class="ficha vod">${t}</div>`).join('');
+  $('#cinta1').innerHTML = f1 + f1.replace(/class="ficha/g, 'aria-hidden="true" class="ficha');
+  $('#cinta2').innerHTML = f2 + f2.replace(/class="ficha/g, 'aria-hidden="true" class="ficha');
+})();
+
+/* ---------- Pestañas con indicador que se desliza ---------- */
+function moverIndicador(cont, ind, i, color) {
+  const b = cont.querySelectorAll('button')[i];
+  if (!b) return;
+  ind.style.left = b.offsetLeft + 'px';
+  ind.style.width = b.offsetWidth + 'px';
+  ind.style.backgroundColor = color;
+  ind.style.boxShadow = `0 4px 14px ${color}33`;
+  if (!ind.classList.contains('listo')) requestAnimationFrame(() => requestAnimationFrame(() => ind.classList.add('listo')));
+}
+
+/* ---------- Cómo instalar ---------- */
+const INSTALAR = (() => {
+  const codigo = { t: 'Escribe el código', d: `Abre Downloader, teclea ${CONFIG.codigo} con el control y elige Instalar.` };
+  const entrar = { t: 'Entra con tu usuario', d: 'Abre FitoTV y escribe el usuario y la contraseña que te llegaron por WhatsApp.' };
+  return [
+    { id: 'fire', nombre: 'Fire TV', tele: true, pasos: [
+      { t: 'Instala Downloader', d: 'En tu Fire TV busca Downloader con la lupa e instálalo.' },
+      { t: 'Activa las opciones de desarrollador', d: 'Configuración → Mi Fire TV → Acerca de. Presiona OK unas 7 veces sobre el nombre de tu Fire TV.' },
+      { t: 'Deja que Downloader instale apps', d: 'Regresa a Opciones para desarrolladores → Instalar apps desconocidas y activa Downloader.' },
+      codigo, entrar] },
+    { id: 'google', nombre: 'Google TV', tele: true, pasos: [
+      { t: 'Instala Downloader', d: 'Busca Downloader en la Play Store de tu tele e instálalo.' },
+      { t: 'Activa el modo de desarrollador', d: 'Configuración → Sistema → Acerca de. Presiona OK unas 7 veces sobre «Compilación del SO de Android TV».' },
+      { t: 'Deja que Downloader instale apps', d: 'Configuración → Apps → Seguridad y restricciones → Fuentes desconocidas, y activa Downloader.' },
+      codigo, entrar] }
+  ];
+})();
+let instSel = 0;
+const instPestanas = $('#instPestanas'), instInd = $('#instIndicador');
+INSTALAR.forEach((tab, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = tab.nombre;
+  b.addEventListener('click', () => pintarInstalar(i));
+  instPestanas.appendChild(b);
+});
+function pintarInstalar(i) {
+  instSel = i;
+  const tab = INSTALAR[i];
+  instPestanas.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === i ? 'true' : 'false'));
+  moverIndicador(instPestanas, instInd, i, '#F5F7FF');
+  $('#pasos').innerHTML = tab.pasos.map((p, k) => `
+    <li class="paso" style="animation-delay:${(k * 0.07).toFixed(2)}s">
+      <span class="n">${k + 1}</span>
+      <div><div class="t">${esc(p.t)}</div><div class="d">${esc(p.d).replace(/Downloader/g, '<b>Downloader</b>')}</div></div>
+    </li>`).join('');
+  $('#cajaEtiqueta').textContent = 'En Downloader, teclea';
+  const valor = $('#cajaValor');
+  valor.textContent = CONFIG.codigo;
+  valor.style.fontSize = '56px';
+  $('#cajaNota').textContent = 'Siempre baja la versión más nueva. Cuando haya actualización, FitoTV te avisa en Ajustes.';
+}
+document.querySelectorAll('[data-ir-tab]').forEach((a) => a.addEventListener('click', () => {
+  const k = INSTALAR.findIndex((t) => t.id === a.dataset.irTab);
+  if (k >= 0) pintarInstalar(k);
+}));
+pintarInstalar(0);
+
+/* ---------- Planes ---------- */
+const PLANES = [
+  { n: 'Mensual', dur: '1 mes', d: 'Para empezar sin compromiso.', c: '#FF4FA3', glow: 'rgba(255,79,163,.22)' },
+  { n: 'Trimestral', dur: '3 meses', d: 'Para una temporada completa.', c: '#FFC53D', glow: 'rgba(255,197,61,.18)' },
+  { n: 'Semestral', dur: '6 meses', d: 'Medio año sin pensar en renovar.', c: '#2EE6D6', glow: 'rgba(46,230,214,.18)', reco: true },
+  { n: 'Casi un año', dur: '9 meses', d: 'Para casi todo el año sin pensar en renovar.', c: '#8FB4FF', glow: 'rgba(143,180,255,.2)' },
+  { n: 'Anual', dur: '1 año', d: 'Todo el año, y te avisamos por WhatsApp antes de que venza.', c: '#B9A8FF', glow: 'rgba(124,92,255,.3)' }
+];
+const INCLUYE = ['Canales en vivo con guía de programación', 'Películas y series, con lo nuevo hasta ahora', 'Hasta 4 usuarios por cuenta', 'Hasta 3 dispositivos para ver en simultáneo', 'Google TV y Fire TV', 'Continúa donde te quedaste en cualquier dispositivo'];
+let planSel = 2;
+const planPestanas = $('#planPestanas'), planInd = $('#planIndicador'), tarjeta = $('#tarjeta');
+PLANES.forEach((p, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.textContent = p.dur;
+  b.addEventListener('click', () => { const dir = i < planSel ? 'izq' : 'der'; planSel = i; pintarPlan(dir); });
+  planPestanas.appendChild(b);
+});
+function pintarPlan(dir) {
+  const p = PLANES[planSel];
+  planPestanas.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', k === planSel ? 'true' : 'false'));
+  moverIndicador(planPestanas, planInd, planSel, p.c);
+  tarjeta.style.boxShadow = `inset 0 0 0 2px ${p.c}`;
+  tarjeta.innerHTML = `
+    <div class="tarjeta-dentro mov-${dir}">
+      <div class="halo" aria-hidden="true" style="background:radial-gradient(closest-side,${p.glow},rgba(17,15,48,0))"></div>
+      <div class="plan-izq">
+        <div class="plan-nombre anim"><span style="color:${p.c}">${p.n}</span>${p.reco ? '<span class="reco">Recomendado</span>' : ''}</div>
+        <span class="plan-dur rueda">${p.dur}</span>
+        <p class="plan-desc anim" style="animation-delay:.14s">${p.d}</p>
+        <div class="plan-botones anim" style="animation-delay:.22s">
+          <a class="btn-principal sube" href="#suscribirme" data-elegir>Suscribirme ahora</a>
+        </div>
+      </div>
+      <div class="plan-der">
+        <span class="anim" style="animation-delay:.1s;font-weight:700;font-size:17px">Incluye</span>
+        <ul class="incluye">
+          ${INCLUYE.map((t, k) => `<li style="animation-delay:${(0.2 + k * 0.08).toFixed(2)}s"><svg width="20" height="20" viewBox="0 0 24 24" stroke="${p.c}" aria-hidden="true"><path d="M5 12l4 4 10-10" style="animation-delay:${(0.32 + k * 0.08).toFixed(2)}s"/></svg>${t}</li>`).join('')}
+        </ul>
+      </div>
+    </div>`;
+}
+tarjeta.addEventListener('click', (e) => { if (e.target.closest('[data-elegir]')) setTimeout(() => $('#wa').focus({ preventScroll: true }), 600); });
+pintarPlan('der');
+
+/* Si cambia el tamaño de la pantalla o terminan de cargar las letras, la bolita se vuelve a acomodar sin animarse */
+function recolocar() {
+  [[instPestanas, instInd, instSel, '#F5F7FF'], [planPestanas, planInd, planSel, PLANES[planSel].c]].forEach(([c, ind, i, color]) => {
+    ind.classList.remove('listo');
+    moverIndicador(c, ind, i, color);
+  });
+}
+addEventListener('resize', recolocar);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(recolocar);
+
+/* ---------- Suscribirme: el número de WhatsApp ---------- */
+$('#suscribirme').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const aviso = $('#aviso'), campo = $('#wa');
+  const num = campo.value.replace(/\D/g, '').replace(/^52/, '');
+  if (num.length !== 10) {
+    aviso.className = 'aviso mal';
+    aviso.textContent = 'Escribe tu número de WhatsApp a 10 dígitos.';
+    campo.focus();
+    return;
+  }
+  const plan = PLANES[planSel].dur;
+  if (CONFIG.solicitudes) {
+    fetch(CONFIG.solicitudes, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ whatsapp: '52' + num, plan }) }).catch(() => {});
+  }
+  if (CONFIG.whatsapp) {
+    window.open('https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(`Hola, quiero mi cuenta de FitoTV (plan de ${plan}). Mi WhatsApp: ${num}`), '_blank', 'noopener');
+  }
+  aviso.className = 'aviso ok';
+  aviso.textContent = 'Listo. Te escribimos por WhatsApp con tu usuario.';
+  campo.value = '';
+});
+
+/* ---------- Cada sección aparece al bajar ---------- */
+(function aparecer() {
+  const els = document.querySelectorAll('.aparece');
+  if (quieto || !('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('visible')); return; }
+  const io = new IntersectionObserver((entradas) => entradas.forEach((en) => {
+    if (en.isIntersecting) { en.target.classList.add('visible'); io.unobserve(en.target); }
+  }), { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+  els.forEach((el) => io.observe(el));
+})();
+</script>
+</body>
+</html>
