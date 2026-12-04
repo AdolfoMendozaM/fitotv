@@ -1,0 +1,28 @@
+name: Diagnóstico de canales (solo lectura)
+
+# Revisa los canales activos de la Fuente Autorizada: lo que dice el portal, lo que avisaron las teles
+# y una prueba desde GitHub. No cambia nada. En el registro solo salen nombres y códigos, nunca links.
+on:
+  push:
+    branches: [diagnostico-canales]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Revisar
+        working-directory: portal
+        run: |
+          npm install --no-audit --no-fund --loglevel=error >/dev/null
+          id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT c.nombre, c.url, c.senal, c.senal_detalle, c.revisado, c.tele_ok, c.tele_falla, c.tele_falla_detalle, k.nombre AS cat FROM canales c LEFT JOIN categorias k ON k.id = c.categoria_id WHERE c.activo = 1 ORDER BY k.orden, c.orden" > /tmp/canales.json 2>/dev/null
+          python3 -I ../.github/scripts/diagnostico_canales.py /tmp/canales.json
