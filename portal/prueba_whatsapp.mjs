@@ -15,6 +15,7 @@ if (process.argv.includes("--meta")) {
   const mandados = [];
   const plantillas = {};
   const idiomas = {};
+  const categorias = {};
   const leer = (req) => new Promise((r) => { let s = ""; req.on("data", (d) => (s += d)).on("end", () => r(s)); });
   http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
@@ -22,7 +23,7 @@ if (process.argv.includes("--meta")) {
     if (u.pathname === "/__mandados") return out(200, mandados);
     if (u.pathname === "/__plantillas") { // cambiar el estado de una plantilla
       const b = JSON.parse(await leer(req));
-      for (const [k, v] of Object.entries(b)) plantillas[k] = v;
+      for (const [k, v] of Object.entries(b)) { if (typeof v === "object") { plantillas[k] = v.status; categorias[k] = v.category; } else plantillas[k] = v; }
       return out(200, plantillas);
     }
     if (req.headers.authorization !== "Bearer prueba") return out(401, { error: { message: "Llave mala" } });
@@ -35,7 +36,7 @@ if (process.argv.includes("--meta")) {
       return out(200, { messages: [{ id }] });
     }
     if (u.pathname === "/222/message_templates" && req.method === "GET") {
-      return out(200, { data: Object.entries(plantillas).map(([name, status]) => ({ name, status, language: idiomas[name] || "es_MX" })) });
+      return out(200, { data: Object.entries(plantillas).map(([name, status]) => ({ name, status, language: idiomas[name] || "es_MX", category: categorias[name] || "UTILITY" })) });
     }
     if (u.pathname === "/222/message_templates" && req.method === "POST") {
       const b = JSON.parse(await leer(req));
@@ -103,6 +104,8 @@ if (process.argv.includes("--meta")) {
   ok(cod.language === "es", "sin mensajes de código en español de México: lo manda en español");
   ok(!/contraseña|código|clave/i.test(creadas.find((x) => x.name === "fitotv_bienvenida_simple").components[0].text), "la de respaldo no menciona contraseñas");
   ok(!creadas.some((x) => x.name === "fitotv_bienvenida"), "la bienvenida con contraseña ya no se manda a revisión");
+  const fin = creadas.find((x) => x.name === "fitotv_fin_prueba_2");
+  ok(fin && fin.components[0].text.endsWith("ya no está activo.") && !creadas.some((x) => x.name === "fitotv_fin_prueba"), "fin de la prueba: texto nuevo, sin «si te gustó, avísale»");
   ok(creadas.filter((x) => x.category === "UTILITY").every((x) => !/^\{\{|\}\}\.?$/.test(x.components[0].text)), "ningún texto empieza ni termina con un hueco");
   r = await req("/admin/api/whatsapp/plantillas", "POST");
   ok((await mandados()).filter((x) => x.id === "plantilla").length === 14, "no vuelve a mandar los que ya están");
@@ -287,6 +290,17 @@ if (process.argv.includes("--meta")) {
   await req(`/admin/api/usuarios/${beto}`, "PATCH", { nombre: "Beto Sánchez R." });
   await tareas(); await espera(1000);
   ok((await mandados()).filter((x) => x.template?.name === "fitotv_avisos_activos").length === 1, "editar otra cosa no lo vuelve a mandar");
+
+  // WhatsApp pasa un texto a marketing: ya no sale solo
+  await fetch(`http://localhost:${META}/__plantillas`, { method: "POST", body: JSON.stringify({ fitotv_renovacion: { status: "APPROVED", category: "MARKETING" } }) });
+  r = await req("/admin/api/whatsapp?revisar=1");
+  ok(r.data.plantillas.find((p) => p.tipo === "renovacion").marketing, "Avisos marca el que pasó a marketing");
+  const antesRen = (await mandados()).filter((x) => x.template?.name === "fitotv_renovacion").length;
+  r = await req("/admin/api/inicio");
+  const deNora = r.data.usuarios.find((u) => u.nombre === "Nora Ruiz").id;
+  await req(`/admin/api/usuarios/${deNora}/acceso`, "POST", { suma: "1m" });
+  await tareas(); await espera(1500);
+  ok((await mandados()).filter((x) => x.template?.name === "fitotv_renovacion").length === antesRen, "una renovación ya no sale como marketing (espera)");
 
   // Tu resumen de los que vencen
   sql(`UPDATE usuarios SET vence = ${Date.now() + 7 * 864e5 - 3600_000} WHERE id = '${ana}'`);

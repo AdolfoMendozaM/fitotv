@@ -1394,7 +1394,11 @@ const ESTADO_PLANTILLA = {
   APPROVED: ["Aprobado", "ok"], PENDING: ["En revisión", "warn"], IN_APPEAL: ["En revisión", "warn"], REJECTED: ["Rechazado", "mal"],
   PAUSED: ["Pausado", "off"], DISABLED: ["Desactivado", "off"], "": ["Sin mandar a revisión", "off"],
 };
-const pillPlantilla = (t) => { const [txt, k] = ESTADO_PLANTILLA[t.estado] || [t.estado, "off"]; return `<span class="pill ${k}" title="${esc(t.motivo || "")}">${esc(txt)}</span>`; };
+const pillPlantilla = (t) => {
+  if (t.estado === "APPROVED" && t.marketing) return `<span class="pill warn" title="WhatsApp lo cambió a marketing: no sale solo">Cambió a marketing</span>`;
+  const [txt, k] = ESTADO_PLANTILLA[t.estado] || [t.estado, "off"];
+  return `<span class="pill ${k}" title="${esc(t.motivo || "")}">${esc(txt)}</span>`;
+};
 
 async function vistaAvisos() {
   const [a, w] = await Promise.all([pedir("/admin/api/avisos"), pedir("/admin/api/whatsapp")]);
@@ -1402,13 +1406,13 @@ async function vistaAvisos() {
   // Sin el código (WhatsApp no lo deja crear), esas dos piezas no se usan: no se cuentan ni se enseñan.
   const sinCodigo = !w.bienvenida?.codigo && w.bienvenida?.codigoMal;
   const usadas = w.plantillas.filter((t) => !(sinCodigo && ["bienvenida_codigo", "codigo"].includes(t.tipo)));
-  const aprobadas = usadas.filter((t) => t.estado === "APPROVED").length;
+  const aprobadas = usadas.filter((t) => t.estado === "APPROVED" && !t.marketing).length;
   const enRevision = usadas.filter((t) => ["PENDING", "IN_APPEAL"].includes(t.estado)).length;
   const sinMandar = usadas.filter((t) => !t.estado).length;
   const rechazadas = usadas.filter((t) => t.estado === "REJECTED").length;
   const bv = w.bienvenida || {};
   const bienvenidaLista = bv.codigo || (bv.codigoMal && bv.responde);
-  const listo = w.conectada && w.cuenta && w.secreto && w.fito && bienvenidaLista && usadas.every((t) => t.bienvenida || t.estado === "APPROVED");
+  const listo = w.conectada && w.cuenta && w.secreto && w.fito && bienvenidaLista && usadas.every((t) => t.bienvenida || (t.estado === "APPROVED" && !t.marketing));
   // Sin el código (WhatsApp no lo deja crear o lo rechazó), la bienvenida es la de respaldo.
   const respaldo = !bv.codigo && bv.codigoMal;
   porTipo.bienvenida = bv.codigo ? { estado: "APPROVED", motivo: "", nota: "Sale sola, con su código" }
@@ -1419,6 +1423,7 @@ async function vistaAvisos() {
       ${sw ? `<label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label>` : ""}</span>
       <div class="burbuja">${esc(t.tipo === "bienvenida" ? (respaldo ? porTipo.bienvenida_simple.ejemplo : porTipo.bienvenida_codigo.ejemplo + "\n\n" + porTipo.codigo.ejemplo) : t.ejemplo)}</div><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="nota">${esc(t.tipo === "bienvenida" ? porTipo.bienvenida.nota : t.plantilla || t.nombre)}</span>${pillPlantilla(porTipo[t.tipo] || { estado: "" })}</span>
       ${porTipo[t.tipo]?.motivo ? `<span class="ayuda" style="color:var(--mal)">WhatsApp dice: ${esc(porTipo[t.tipo].motivo)}</span>` : ""}
+      ${porTipo[t.tipo]?.estado === "APPROVED" && porTipo[t.tipo]?.marketing ? `<span class="ayuda" style="color:var(--warn)">WhatsApp lo pasó a marketing (cuesta unos 73 centavos y no es un aviso), así que no sale solo. Hay que cambiar el texto.</span>` : ""}
       ${porTipo[t.tipo]?.error ? `<span class="ayuda" style="color:var(--mal)">No se pudo mandar a revisión: ${esc(porTipo[t.tipo].error)}</span>` : ""}
       ${t.tipo === "bienvenida" && respaldo ? `<span class="nota">Su contraseña le llega sola en cuanto te escriba, o se la mandas tú desde su página. La versión con código se activa si verificas tu negocio en Meta.</span>` : ""}</div>`;
 

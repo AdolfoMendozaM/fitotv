@@ -85,6 +85,11 @@ const EJEMPLO = {
 };
 export const ejemplo = EJEMPLO;
 
+/** El nombre de cada texto en WhatsApp. Si hay que cambiar uno que WhatsApp ya tiene, va con otro nombre
+ *  (el viejo se queda allá sin usarse). fin_prueba: WhatsApp lo pasó a marketing por «si te gustó, avísale a Fito». */
+const VERSIONES = { fin_prueba: "fitotv_fin_prueba_2" };
+export const plantillaDe = (tipo) => VERSIONES[tipo] || `fitotv_${tipo}`;
+
 /** Todas las plantillas: los avisos a tus amigos (la bienvenida, en sus dos formas) y las tuyas. */
 export const todas = (AVISOS) => {
   const { bienvenida, ...resto } = AVISOS;
@@ -125,7 +130,7 @@ export async function mandarPlantilla(env, PL, to, tipo, datos) {
   const componentes = [{ type: "body", parameters: t.campos.map((c) => ({ type: "text", text: hueco(datos[c]) })) }];
   // El código lleva además el botón de copiar, con el mismo código.
   if (t.autenticacion) componentes.push({ type: "button", sub_type: "url", index: "0", parameters: [{ type: "text", text: hueco(datos[t.campos[0]]) }] });
-  const idioma = t.autenticacion ? JSON.parse((await leer(env, "wa_plantillas")) || "{}")[`fitotv_${tipo}`]?.idioma : "";
+  const idioma = t.autenticacion ? JSON.parse((await leer(env, "wa_plantillas")) || "{}")[plantillaDe(tipo)]?.idioma : "";
   const out = await graph(env, `${env.WA_PHONE_ID}/messages`, {
     method: "POST",
     body: {
@@ -133,7 +138,7 @@ export async function mandarPlantilla(env, PL, to, tipo, datos) {
       to: claveTel(to),
       type: "template",
       template: {
-        name: `fitotv_${tipo}`,
+        name: plantillaDe(tipo),
         language: { code: idioma || env.WA_IDIOMA || "es_MX" },
         components: componentes,
       },
@@ -168,14 +173,14 @@ async function estadoPlantillas(env, { fresco = false } = {}) {
   const edad = Date.now() - hora;
   if (!fresco && edad < (pendientes || !hora ? 20 * 60_000 : 6 * HORA)) return guardado;
   try {
-    const out = await graph(env, `${env.WA_CUENTA}/message_templates?fields=name,status,language,rejected_reason&limit=200`);
+    const out = await graph(env, `${env.WA_CUENTA}/message_templates?fields=name,status,language,category,rejected_reason&limit=200`);
     const nuevo = {};
     for (const p of out.data || []) {
       if (!String(p.name).startsWith("fitotv_")) continue;
       // El código puede estar en otro español (WhatsApp no tiene mensajes de código en todos los idiomas).
       if (p.language && p.language !== (env.WA_IDIOMA || "es_MX") && p.name !== "fitotv_codigo") continue;
       if (nuevo[p.name] && p.language !== (env.WA_IDIOMA || "es_MX")) continue;
-      nuevo[p.name] = { estado: p.status, motivo: p.rejected_reason && p.rejected_reason !== "NONE" ? p.rejected_reason : "", idioma: p.language || "" };
+      nuevo[p.name] = { estado: p.status, motivo: p.rejected_reason && p.rejected_reason !== "NONE" ? p.rejected_reason : "", idioma: p.language || "", categoria: p.category || "" };
     }
     await guardar(env, "wa_plantillas", JSON.stringify(nuevo));
     await guardar(env, "wa_plantillas_hora", Date.now());
@@ -206,7 +211,8 @@ async function avisarRechazo(env, nombres) {
 export async function aprobada(env, tipo) {
   if (!env.WA_CUENTA) return false;
   const est = await estadoPlantillas(env);
-  return est[`fitotv_${tipo}`]?.estado === "APPROVED";
+  // Si WhatsApp lo pasó a marketing ya no sale solo: cuesta casi 5 veces más y no es un aviso.
+  return est[plantillaDe(tipo)]?.estado === "APPROVED" && est[plantillaDe(tipo)]?.categoria !== "MARKETING";
 }
 
 /** Manda a revisión las que todavía no están en WhatsApp. Lo que no se pudo mandar queda con su motivo. */
@@ -216,7 +222,7 @@ async function mandarARevision(env, PL) {
   const motivos = {};
   const idioma = env.WA_IDIOMA || "es_MX";
   for (const [tipo, t] of Object.entries(PL)) {
-    const nombre = `fitotv_${tipo}`;
+    const nombre = plantillaDe(tipo);
     if (antes[nombre]) continue;
     // Los mensajes de código no existen en todos los idiomas: si no hay en español de México, otro español.
     const idiomas = t.autenticacion ? [...new Set([idioma, "es", "es_ES"])] : [idioma];
@@ -268,9 +274,9 @@ export async function formasBienvenida(env) {
   if (!waListo(env) || !env.WA_CUENTA) return { codigo: false, responde: false, codigoMal: false };
   const est = await estadoPlantillas(env);
   const fallas = JSON.parse((await leer(env, "wa_plantillas_errores")) || "{}");
-  const ok = (n) => est[`fitotv_${n}`]?.estado === "APPROVED";
+  const ok = (n) => est[plantillaDe(n)]?.estado === "APPROVED" && est[plantillaDe(n)]?.categoria !== "MARKETING";
   // Rechazada, o que WhatsApp ni siquiera dejó mandarla a revisión (los códigos piden negocio verificado).
-  const mal = (n) => ["REJECTED", "DISABLED", "PAUSED"].includes(est[`fitotv_${n}`]?.estado) || (!est[`fitotv_${n}`] && !!fallas[`fitotv_${n}`]);
+  const mal = (n) => ["REJECTED", "DISABLED", "PAUSED"].includes(est[plantillaDe(n)]?.estado) || (!est[plantillaDe(n)] && !!fallas[plantillaDe(n)]);
   return { codigo: ok("bienvenida_codigo") && ok("codigo"), responde: ok("bienvenida_simple"), codigoMal: mal("bienvenida_codigo") || mal("codigo") };
 }
 
@@ -617,8 +623,8 @@ export async function whatsappApi(req, env, url, now, h) {
       fito: fito ? mostrarTel(fito) : "", fitoGratisHasta: Number((await leer(env, "wa_fito_ultimo")) || 0) + VENTANA,
       webhook: { url: `${url.origin}/whatsapp`, token: env.WA_VERIFICAR || "" },
       plantillas: Object.entries(PL).map(([tipo, t]) => ({
-        tipo, nombre: `fitotv_${tipo}`, titulo: t.titulo, cuando: t.cuando, ejemplo: t.texto(EJEMPLO),
-        estado: est[`fitotv_${tipo}`]?.estado || "", motivo: est[`fitotv_${tipo}`]?.motivo || "", error: est[`fitotv_${tipo}`] ? "" : fallas[`fitotv_${tipo}`] || "", para: PARA_FITO[tipo] ? (tipo === "respuesta" ? "amigos" : "ti") : "amigos", bienvenida: !!BIENVENIDAS[tipo],
+        tipo, nombre: plantillaDe(tipo), titulo: t.titulo, cuando: t.cuando, ejemplo: t.texto(EJEMPLO),
+        estado: est[plantillaDe(tipo)]?.estado || "", marketing: est[plantillaDe(tipo)]?.categoria === "MARKETING", motivo: est[plantillaDe(tipo)]?.motivo || "", error: est[plantillaDe(tipo)] ? "" : fallas[plantillaDe(tipo)] || "", para: PARA_FITO[tipo] ? (tipo === "respuesta" ? "amigos" : "ti") : "amigos", bienvenida: !!BIENVENIDAS[tipo],
       })),
       ahora: now,
     });

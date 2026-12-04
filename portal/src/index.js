@@ -10,7 +10,7 @@ import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenConteni
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
-import { waListo, claveTel, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, mandarBienvenida, formasBienvenida, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
+import { waListo, claveTel, plantillaDe, webhook as webhookWhatsApp, whatsappApi, whatsappEnTareas, mandarPlantilla, mandarBienvenida, formasBienvenida, aprobada, todas as plantillas, nuevosMensajes, ejemplo as EJEMPLO_AVISO } from "./whatsapp.js";
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 import PRIVACIDAD from "./privacidad.html";
@@ -66,7 +66,7 @@ export const AVISOS = {
   },
   fin_prueba: {
     titulo: "Fin de la prueba", cuando: "Cuando se acaba su hora de prueba",
-    texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV. Si te gustó, avísale a Fito.`,
+    texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV y tu acceso ya no está activo.`,
     campos: ["nombre"],
   },
 };
@@ -914,7 +914,7 @@ async function admin(req, env, url, ip) {
       whatsapp: waListo(env),
       numero: env.WA_NUMERO || "",
       mes, pendientes,
-      tipos: Object.entries(AVISOS).map(([tipo, a]) => ({ tipo, titulo: a.titulo, cuando: a.cuando, activo: activos[tipo], ejemplo: a.texto(ejemplo), plantilla: `fitotv_${tipo}` })),
+      tipos: Object.entries(AVISOS).map(([tipo, a]) => ({ tipo, titulo: a.titulo, cuando: a.cuando, activo: activos[tipo], ejemplo: a.texto(ejemplo), plantilla: plantillaDe(tipo) })),
     });
   }
   mm = p.match(/^\/admin\/api\/avisos\/(\w+)$/);
