@@ -194,9 +194,11 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
                     T("En cualquier grupo, ponte sobre un canal y pica la ★ de arriba para guardarlo aquí.", size = 15.sp, color = Fc.Muted)
                 }
             }
-            RejillaCanales(
+            // La guía como «Ahora y después» (una tarjeta por canal, sin huecos); la rejilla de antes sigue en TvRejilla.kt.
+            ListaGuia(
                 vm, channels, now, listState, groupFr,
                 focoDe = { ch, primero -> ef.of("r:" + ch.id, primero) },
+                enPantalla = previaDe,
                 onFoco = {
                     // Te moviste a otro canal: la vista previa encendida se suelta.
                     if (it.id != previaDe) previaDe = null
