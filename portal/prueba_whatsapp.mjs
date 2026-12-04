@@ -82,7 +82,7 @@ if (process.argv.includes("--meta")) {
   await req("/admin/api/entrar", "POST", { clave: "prueba-local-123" });
   let r = await req("/admin/api/whatsapp");
   ok(r.data.conectada && r.data.cuenta && r.data.secreto && r.data.numero === "+52 1 55 0000 1111", "conexión: llave, cuenta, clave secreta y número de Meta");
-  ok(r.data.plantillas.length === 13 && r.data.plantillas.every((p) => p.estado === ""), "13 textos, ninguno mandado a revisión");
+  ok(r.data.plantillas.length === 14 && r.data.plantillas.every((p) => p.estado === ""), "14 textos, ninguno mandado a revisión");
   ok(r.data.webhook.url.endsWith("/whatsapp") && r.data.webhook.token === "verifica-prueba", "datos para el webhook de Meta");
 
   // Webhook: verificación
@@ -95,7 +95,7 @@ if (process.argv.includes("--meta")) {
   r = await req("/admin/api/whatsapp/plantillas", "POST");
   let m = await mandados();
   const creadas = m.filter((x) => x.id === "plantilla");
-  ok(r.data.ok && creadas.length === 13, "manda los 13 textos a revisión");
+  ok(r.data.ok && creadas.length === 14, "manda los 14 textos a revisión");
   const bienv = creadas.find((x) => x.name === "fitotv_bienvenida_codigo");
   ok(bienv.category === "UTILITY" && bienv.language === "es_MX" && bienv.components[0].text.includes("{{3}}") && !/contraseña \{\{/.test(bienv.components[0].text) && bienv.components[0].example.body_text[0].length === 3, "bienvenida sin contraseña, con huecos {{1}}… y ejemplo");
   const cod = creadas.find((x) => x.name === "fitotv_codigo");
@@ -105,7 +105,7 @@ if (process.argv.includes("--meta")) {
   ok(!creadas.some((x) => x.name === "fitotv_bienvenida"), "la bienvenida con contraseña ya no se manda a revisión");
   ok(creadas.filter((x) => x.category === "UTILITY").every((x) => !/^\{\{|\}\}\.?$/.test(x.components[0].text)), "ningún texto empieza ni termina con un hueco");
   r = await req("/admin/api/whatsapp/plantillas", "POST");
-  ok((await mandados()).filter((x) => x.id === "plantilla").length === 13, "no vuelve a mandar los que ya están");
+  ok((await mandados()).filter((x) => x.id === "plantilla").length === 14, "no vuelve a mandar los que ya están");
 
   // Tu WhatsApp
   r = await req("/admin/api/whatsapp", "PATCH", { fito: "123" });
@@ -274,6 +274,19 @@ if (process.argv.includes("--meta")) {
   ok((await mandados()).filter((x) => x.to === "525522223333").length === antesLuis, "restablecer no le manda nada solo (espera a que escriba)");
   await meta(msg("5215522223333", "se me olvidó mi contraseña"));
   ok((await mandados()).some((x) => x.type === "text" && x.to === "525522223333" && x.text.body.startsWith(`Tu contraseña de FitoTV es *${nuevaLuis}*`)), "Luis escribe: le llega la nueva");
+
+  // Alguien que ya tenía cuenta: le pones WhatsApp y le llega «desde hoy tus avisos te llegan por este número»
+  r = await req("/admin/api/usuarios", "POST", { nombre: "Beto Sánchez", telefono: "", acceso: "1m", listas: "todas" });
+  const beto = r.data.id;
+  await req(`/admin/api/usuarios/${beto}`, "PATCH", { telefono: "55 8888 9999", avisos: true });
+  await tareas(); await espera(1500);
+  m = await mandados();
+  let act = m.filter((x) => x.template?.name === "fitotv_avisos_activos" && x.to === "525588889999");
+  ok(act.length === 1 && act[0].template.components[0].parameters[0].text === "Beto", "le pones WhatsApp: le llega que desde hoy sus avisos llegan ahí");
+  ok(!m.some((x) => x.to === "525588889999" && x.template?.name?.startsWith("fitotv_bienvenida")), "sin bienvenida ni contraseña");
+  await req(`/admin/api/usuarios/${beto}`, "PATCH", { nombre: "Beto Sánchez R." });
+  await tareas(); await espera(1000);
+  ok((await mandados()).filter((x) => x.template?.name === "fitotv_avisos_activos").length === 1, "editar otra cosa no lo vuelve a mandar");
 
   // Tu resumen de los que vencen
   sql(`UPDATE usuarios SET vence = ${Date.now() + 7 * 864e5 - 3600_000} WHERE id = '${ana}'`);

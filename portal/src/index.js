@@ -58,6 +58,11 @@ export const AVISOS = {
     texto: (d) => `Hola ${d.nombre}, tu acceso a FitoTV ya no tiene fecha de vencimiento. ¡Que lo disfrutes!`,
     campos: ["nombre"],
   },
+  avisos_activos: {
+    titulo: "Avisos activados", cuando: "Al ponerle WhatsApp a alguien que ya tenía cuenta",
+    texto: (d) => `Hola ${d.nombre}, desde hoy tus avisos de FitoTV te llegan por este número. Guárdalo como FitoTV para tenerlos a la mano.`,
+    campos: ["nombre"],
+  },
   fin_prueba: {
     titulo: "Fin de la prueba", cuando: "Cuando se acaba su hora de prueba",
     texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV. Si te gustó, avísale a Fito.`,
@@ -772,9 +777,15 @@ async function admin(req, env, url, ip) {
     const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
     if (!u) return err("No existe ese usuario.", 404);
     const nombre = b.nombre != null ? String(b.nombre).trim().slice(0, 60) || u.nombre : u.nombre;
+    const nu = { ...u, nombre, telefono: b.telefono != null ? telefono(b.telefono) : u.telefono, avisos: b.avisos != null ? (b.avisos ? 1 : 0) : u.avisos };
     await env.DB.prepare("UPDATE usuarios SET nombre = ?, telefono = ?, avisos = ?, teles = ? WHERE id = ?")
-      .bind(nombre, b.telefono != null ? telefono(b.telefono) : u.telefono, b.avisos != null ? (b.avisos ? 1 : 0) : u.avisos,
+      .bind(nombre, nu.telefono, nu.avisos,
         b.teles != null ? Math.max(1, Math.min(6, Number(b.teles) || u.teles)) : u.teles, u.id).run();
+    // Le acabas de poner WhatsApp (o lo cambiaste): le llega «desde hoy tus avisos te llegan por este número».
+    const antes = u.telefono && u.avisos ? telefono(u.telefono) : "";
+    if (nu.telefono && nu.avisos && telefono(nu.telefono) !== antes && u.estado !== "baja") {
+      await avisar(env, nu, "avisos_activos", { nombre: nombre.split(" ")[0] }, `avisos_activos-${u.id}-${now}`);
+    }
     return json({ ok: true });
   }
 
