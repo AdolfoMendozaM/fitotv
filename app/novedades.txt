@@ -1,5 +1,4 @@
-• Nuevo: Top 10 con lo más visto por la familia esta semana.
-• Más fluida al moverte, y la señal se traba menos.
-• Guía más clara: cada programa con su cuadro y sin «[NEW]».
-• Al ver un canal, ▲ ▼ siguen el orden de tu lista.
-• Corregir guía: «Correr la hora» se ve al momento.
+• Nueva guía de TV: cada canal con lo que pasa ahora, cuánto le queda y lo que sigue.
+• Al pararte en un canal, se abre y te dice de qué trata el programa.
+• Los canales sin guía dicen «En vivo», sin espacios vacíos.
+• El recorrido de la app, al día con el Top 10 y la guía nueva.
