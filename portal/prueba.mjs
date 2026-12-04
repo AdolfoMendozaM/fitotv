@@ -108,6 +108,7 @@ ok(r.status === 401, "sin sesión de tele, no");
 
 // Acceso: sumar, pausar, baja
 r = await req(`/admin/api/usuarios/${ana}`);
+ok(r.data.maxPerfiles === 4 && r.data.usuario.teles === 3, "la ficha dice «de 4» perfiles y trae 3 teles");
 const antes = r.data.usuario.vence;
 await req(`/admin/api/usuarios/${ana}/acceso`, "POST", { suma: "3m" });
 r = await req(`/admin/api/usuarios/${ana}`);
@@ -175,7 +176,7 @@ r = await fetch(BASE + "/guias/listas.txt");
 ok(r.status === 401, "sin el token, no");
 
 r = await req("/admin/api/avisos");
-ok(r.data.tipos.length === 8 && !r.data.whatsapp && r.data.pendientes > 0, `avisos: 8 tipos, ${r.data.pendientes} pendientes sin WhatsApp`);
+ok(r.data.tipos.length === 9 && !r.data.whatsapp && r.data.pendientes > 0, `avisos: 9 tipos (con «Fin de la prueba»), ${r.data.pendientes} pendientes sin WhatsApp`);
 await req("/admin/api/avisos/pausa", "PATCH", { activo: false });
 r = await req("/admin/api/avisos");
 ok(!r.data.tipos.find((t) => t.tipo === "pausa").activo, "se puede apagar un aviso");

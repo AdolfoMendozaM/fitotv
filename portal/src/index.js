@@ -772,7 +772,7 @@ async function admin(req, env, url, ip) {
     const a = acceso(u);
     const proximos = [];
     if (a.ok && !a.prueba && a.hasta) for (const dias of [7, 1]) if (a.hasta - dias * DIA > now) proximos.push({ tipo: "recordatorio", titulo: "Recordatorio", programado: a.hasta - dias * DIA, estado: "programado", dias });
-    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, avisos, proximos, contrasena, whatsapp: waListo(env), contenido: await resumenContenido(env, u, now) });
+    return json({ usuario: resumenUsuario(u, { listas }), teles, perfiles, maxPerfiles: MAX_PERFILES, avisos, proximos, contrasena, whatsapp: waListo(env), contenido: await resumenContenido(env, u, now) });
   }
 
   if (mm && m === "DELETE") {
