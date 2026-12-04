@@ -400,7 +400,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // El nombre limpio y la demanda de cada canal se calculan aquí, fuera de la pantalla: entrar a TV
         // solo acomoda (antes se calculaba todo al entrar y se trababa).
         val vivos = lib.live
-        withContext(Dispatchers.Default) { vivos.forEach { claveOrden(it) } }
+        viewModelScope.launch(Dispatchers.Default) { vivos.forEach { claveOrden(it) } }
         // Proveedores enormes de Xtream: la guía completa (XMLTV) pesa cientos de megas y llenaría la
         // memoria; se pide canal por canal lo que está en pantalla.
         val list = activeList()

@@ -184,6 +184,14 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
         )
         Gap(h = 14.dp)
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            // «Favoritos» siempre está a la mano: si todavía no hay ninguno, se dice cómo agregarlos.
+            if (group == AppViewModel.FAVORITES && channels.isEmpty()) {
+                Column(Modifier.align(Alignment.Center).padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.fitotv.ui.components.Ico(Icons.STAR, 30.dp, Fc.Menta, fill = true)
+                    T("Todavía no tienes favoritos", size = 20.sp, weight = FontWeight.Bold)
+                    T("En cualquier grupo, ponte sobre un canal y pica la ★ de arriba para guardarlo aquí.", size = 15.sp, color = Fc.Muted)
+                }
+            }
             RejillaCanales(
                 vm, channels, now, listState, groupFr,
                 focoDe = { ch, primero -> ef.of("r:" + ch.id, primero) },
