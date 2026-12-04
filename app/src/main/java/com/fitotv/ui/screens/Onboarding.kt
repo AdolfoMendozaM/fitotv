@@ -512,6 +512,9 @@ private fun TutorialChannels() {
 // ¿Quién va a ver?
 // ---------------------------------------------------------------------------
 
+/** Como en la página de FitoTV y en el portal: hasta 4 perfiles por cuenta. Si una cuenta ya tenía más, se quedan; solo ya no sale «Agregar». */
+internal const val MAX_PERFILES = 4
+
 @Composable
 fun ProfilesScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
@@ -577,7 +580,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                         },
                     )
                 }
-                if (ordered.size < 6) {
+                if (ordered.size < MAX_PERFILES) {
                     Column(Modifier.width(150.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         FocusBox(
                             onClick = { vm.go(Screen.CreateProfile(firstTime = false)) },
