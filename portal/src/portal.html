@@ -346,7 +346,8 @@ details.conexion summary{display:flex;align-items:center;gap:12px;cursor:pointer
 details.conexion summary::-webkit-details-marker{display:none}
 details.conexion summary .abre{display:flex;color:var(--gris2);transition:transform .2s}
 details.conexion[open] summary .abre{transform:rotate(180deg)}
-details.conexion:not([open]){gap:0}
+details.conexion{gap:0}
+.conexion-cuerpo{display:flex;flex-direction:column;gap:12px;overflow:hidden;padding-top:12px}
 @media (prefers-reduced-motion:reduce){details.conexion summary .abre{transition:none}}
 .conexion .renglon b{font-size:14px}.conexion .renglon small{display:block;color:var(--gris2);font-size:12.5px;font-weight:400}
 .conexion .dato{min-height:40px;font-size:13px;overflow-wrap:anywhere}
@@ -1278,6 +1279,25 @@ async function vistaVigencias() {
   };
 }
 
+/** Abrir y cerrar un <details> deslizándose (sin animación si la compu pide menos movimiento). */
+function deslizar(d) {
+  const cuerpo = d.querySelector(":scope > summary + *");
+  const sum = d.querySelector(":scope > summary");
+  if (!cuerpo || !sum) return;
+  let anim = null;
+  sum.addEventListener("click", (e) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    e.preventDefault();
+    anim?.cancel();
+    const abrir = !d.open;
+    if (abrir) d.open = true;
+    const alto = cuerpo.scrollHeight;
+    const marco = [{ height: "0px", opacity: 0, transform: "translateY(-6px)" }, { height: alto + "px", opacity: 1, transform: "translateY(0)" }];
+    anim = cuerpo.animate(abrir ? marco : marco.slice().reverse(), { duration: abrir ? 280 : 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    anim.onfinish = () => { anim = null; if (!abrir) d.open = false; };
+  });
+}
+
 // ---------------------------------------------------------------- su contraseña (página del usuario)
 
 /** El renglón «Contraseña»: si le falta, quién se la mandó o si ya entró y puso la suya. */
@@ -1451,7 +1471,7 @@ async function vistaAvisos() {
       <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
       <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} ${a.mes === 1 ? "aviso" : "avisos"}${a.pendientes ? ` · ${a.pendientes} ${a.pendientes === 1 ? "pendiente" : "pendientes"}` : ""}</span>
       <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : !w.conectada ? "Sin conectar" : faltaQue}</span></div>
-    <details class="card conexion" id="conexion" ${conexionAbierta ? "open" : ""}><summary><span class="t">Conexión con Meta</span><span class="pill ${conexionLista ? "ok" : "warn"}" style="margin-left:auto">${conexionLista ? "Todo listo" : "Falta algo"}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary>
+    <details class="card conexion" id="conexion" ${conexionAbierta ? "open" : ""}><summary><span class="t">Conexión con Meta</span><span class="pill ${conexionLista ? "ok" : "warn"}" style="margin-left:auto">${conexionLista ? "Todo listo" : "Falta algo"}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary><div class="conexion-cuerpo">
       ${paso(w.conectada, "Llave y número", "WA_TOKEN y WA_PHONE_ID en los secretos de GitHub")}
       ${paso(w.cuenta, "Cuenta de WhatsApp Business", "WA_CUENTA: para mandar los textos a revisión y saber cuáles ya aprobó WhatsApp")}
       ${paso(w.secreto, "Clave secreta de la app", "WA_SECRETO: sin ella no se toman los mensajes que te escriben (así nadie se hace pasar por ti)")}
@@ -1460,7 +1480,7 @@ async function vistaAvisos() {
       <div class="renglon"><span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:6px"><b>Para Meta: Configurar webhooks</b><small>Pega estos dos datos en Meta, en «Configurar webhooks», y dale «Verificar y guardar».</small>
         <span class="dato"><span><small style="display:inline">URL de devolución de llamada</small><br><code>${esc(w.webhook.url)}</code></span><button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.url)}">${ico("copy", 16)}Copiar</button></span>
         <span class="dato"><span><small style="display:inline">Token de verificación</small><br><code>${w.webhook.token ? "••••••••••••" : "—"}</code></span>${w.webhook.token ? `<button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.token)}">${ico("copy", 16)}Copiar</button>` : ""}</span></span></div>
-    </details>
+    </div></details>
     <div class="card conexion">      <div class="renglon" style="border-top:0;padding-top:0"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos.</small></span>
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
     <h2>A tus amigos</h2>
@@ -1475,6 +1495,7 @@ async function vistaAvisos() {
     pedir(`/admin/api/avisos/${c.dataset.tipo}`, "PATCH", { activo: c.checked }).then(() => toast(c.checked ? "Encendido" : "Apagado"), (e) => toast(e.message));
   for (const b of document.querySelectorAll("[data-copiar]")) b.onclick = () => copiar(b.dataset.copiar);
   $("#conexion").addEventListener("toggle", (e) => { try { localStorage.setItem("fitotv_conexion", e.target.open ? "abierta" : "cerrada"); } catch {} });
+  deslizar($("#conexion"));
   $("#fito").onsubmit = async (e) => {
     e.preventDefault();
     try { await pedir("/admin/api/whatsapp", "PATCH", { fito: e.target.tel.value }); toast("Guardado"); vistaAvisos(); } catch (er) { if (er.message !== "sesión") toast(er.message); }
