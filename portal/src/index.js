@@ -16,6 +16,7 @@ import TELE from "./tele.html";
 import { archivosPush, pushApi, pushEnTareas, notificar } from "./push.js";
 import { guiasTele, guiasAdmin } from "./correcciones.js";
 import PRIVACIDAD from "./privacidad.html";
+import { cuentaPortal } from "./cuenta.js";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
@@ -1068,6 +1069,10 @@ export default {
       if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
       if (url.pathname === "/guias/canales" && req.method === "POST") return await canalesDesdeGuias(req, env);
       if (url.pathname === "/whatsapp") return await webhookWhatsApp(req, env, url, { json, igual, AVISOS });
+      // Mi cuenta: el portal de tus amigos (su vigencia, contraseña, perfiles y teles).
+      if (url.pathname === "/cuenta" || url.pathname.startsWith("/cuenta/")) {
+        return await cuentaPortal(req, env, url, ip, { json, err, html, body, sha256, randomToken, hashClave, igual, demasiados, acceso, revisarClave, abrirTele, olvidarClave, fecha, sumar, AVISOS, MAX_PERFILES });
+      }
       if (url.pathname === "/tele") return html(TELE);
       if (url.pathname === "/privacidad") return html(PRIVACIDAD);
       if (url.pathname.startsWith("/img/") && req.method === "GET") return (await vodImagen(env, url)) || new Response("No encontrado", { status: 404 });
