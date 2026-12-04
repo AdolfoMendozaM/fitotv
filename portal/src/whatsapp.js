@@ -187,9 +187,12 @@ async function estadoPlantillas(env, { fresco = false } = {}) {
     // Si WhatsApp acaba de rechazar alguno, te avisa a tu WhatsApp (y en Avisos queda el motivo).
     const rechazados = Object.keys(nuevo).filter((k) => nuevo[k].estado === "REJECTED" && guardado[k]?.estado !== "REJECTED");
     if (rechazados.length) await avisarRechazo(env, rechazados.map((k) => `«${k.replace(/^fitotv_/, "").replace(/_/g, " ")}»`));
+    await guardar(env, "wa_plantillas_falla", "");
     return nuevo;
   } catch (e) {
+    // Que se vea en Avisos: si no, parecería que WhatsApp no ha revisado nada.
     console.error("plantillas:", e.message);
+    await guardar(env, "wa_plantillas_falla", `${Date.now()}|${String(e.message).slice(0, 200)}`);
     return guardado;
   }
 }
@@ -620,6 +623,8 @@ export async function whatsappApi(req, env, url, now, h) {
     }
     return h.json({
       conectada: waListo(env), numero, cuenta: !!env.WA_CUENTA, secreto: !!env.WA_SECRETO, bienvenida: await formasBienvenida(env),
+      revisado: Number((await leer(env, "wa_plantillas_hora")) || 0) || null,
+      falla: ((await leer(env, "wa_plantillas_falla")) || "").split("|").slice(1).join("|"),
       fito: fito ? mostrarTel(fito) : "", fitoGratisHasta: Number((await leer(env, "wa_fito_ultimo")) || 0) + VENTANA,
       webhook: { url: `${url.origin}/whatsapp`, token: env.WA_VERIFICAR || "" },
       plantillas: Object.entries(PL).map(([tipo, t]) => ({
