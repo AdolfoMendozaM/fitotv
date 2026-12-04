@@ -79,9 +79,6 @@ sleep 5; shot V08-tv
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
 sleep 3.5; shot V09-canal-controles
 key KEYCODE_DPAD_RIGHT; sleep 0.6; shot V10-canal-boton
-# ▼ consulta el canal de abajo sin cambiar (OK cambiaría); Atrás regresa a tu canal.
-key KEYCODE_DPAD_DOWN; sleep 0.8; shot V10a-canal-consulta
-key KEYCODE_BACK; sleep 0.8; shot V10a2-canal-regresa
 # La Guía desde el canal (botón Guía) y recorrerla: no se debe cerrar la app.
 adb logcat -c
 sleep 7; key KEYCODE_DPAD_CENTER; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_CENTER; sleep 3; shot V10b-guia
@@ -139,6 +136,15 @@ for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; done; sleep 1; shot V19d-recorrido
 key KEYCODE_BACK; sleep 1.5
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; sleep 1.5; shot V19e-atajos
 key KEYCODE_BACK; sleep 1
+# Canal en grande: ▼ consulta el de abajo sin cambiar la señal; Atrás regresa a tu canal.
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
+for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
+sleep 5; key KEYCODE_DPAD_CENTER; sleep 2.5; key KEYCODE_DPAD_CENTER; sleep 5; shot V23-canal
+key KEYCODE_DPAD_DOWN; sleep 0.8; shot V23a-canal-consulta
+key KEYCODE_DPAD_DOWN; sleep 0.8; shot V23b-canal-consulta-2
+key KEYCODE_BACK; sleep 0.8; shot V23c-canal-regresa
+key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 2
 # Arranque de nuevo: la carga y los perfiles
 adb shell am force-stop "$PKG"; sleep 1
 adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
