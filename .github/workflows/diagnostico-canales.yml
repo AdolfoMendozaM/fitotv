@@ -25,6 +25,14 @@ jobs:
           id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
           sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
           npx wrangler d1 execute fitotv --remote --json --command "SELECT c.nombre, c.url, c.senal, c.senal_detalle, c.revisado, c.tele_ok, c.tele_falla, c.tele_falla_detalle, k.nombre AS cat FROM canales c LEFT JOIN categorias k ON k.id = c.categoria_id WHERE c.activo = 1 ORDER BY k.orden, c.orden" > /tmp/canales.json 2>/dev/null
-          python3 -I ../.github/scripts/diagnostico_canales.py /tmp/canales.json
+          q() { npx wrangler d1 execute fitotv --remote --json --command "$1" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const f=(v,k)=>/revisada|vence|cambiada|latido|inicio/.test(k)&&v>1e11?new Date(v).toLocaleString("es-MX",{timeZone:"America/Mexico_City"}):v;for(const r of JSON.parse(s)[0].results)console.log(Object.entries(r).map(([k,v])=>`${k}: ${f(v,k)}`).join(" | "))})'; }
+          echo "== Fuentes autenticadas"
+          q "SELECT nombre, activa, estado, revisada, max_conexiones FROM fuentes"
+          echo "== Ajuste: fuentes activas"
+          q "SELECT valor FROM ajustes WHERE clave = 'fuentes_activas'"
+          echo "== Cuentas de reproducción por estado (sin nombres)"
+          q "SELECT estado, COUNT(*) AS cuentas, MIN(vence) AS vence_la_primera FROM cuentas_externas GROUP BY estado"
+          echo "== Reproducciones vivas ahora"
+          q "SELECT COUNT(*) AS teles FROM reproducciones WHERE latido > (strftime('%s','now') * 1000 - 90000)"
           echo "== Listas (nombre | publicada | estado | canales | revisada por | cuándo)"
           npx wrangler d1 execute fitotv --remote --json --command "SELECT nombre, publicada, estado, canales, revisada_por, revisada FROM listas ORDER BY orden" 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const r of JSON.parse(s)[0].results){const t=r.revisada?new Date(r.revisada).toLocaleString("es-MX",{timeZone:"America/Mexico_City"}):"nunca";console.log(`${r.nombre} | ${r.publicada} | ${r.estado} | ${r.canales} | ${r.revisada_por} | ${t}`)}})'
