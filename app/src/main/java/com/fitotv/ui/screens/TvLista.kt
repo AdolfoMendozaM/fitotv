@@ -1,6 +1,5 @@
 package com.fitotv.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -11,9 +10,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -106,14 +102,14 @@ fun ListaGuia(
     // Al abrir la guía (o cambiar de grupo) los primeros canales entran uno tras otro y su barrita se llena.
     val cascada = remember(canales) { mutableStateOf(motion) }
     LaunchedEffect(canales) { kotlinx.coroutines.delay(1800); cascada.value = false }
-    // El puntito rojo de «Ahora» late (solo se vuelve a dibujar, no se arma de nuevo).
-    val latido = if (motion) rememberInfiniteTransition(label = "latido").animateFloat(1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "l") else null
+    // Mientras te mueves rápido, lo que late o brilla se queda quieto (como la nieve): la tele solo dibuja lo que cambia.
+    val quieto = remember(vm) { { vm.navegando } }
     Column(Modifier.fillMaxSize()) {
         // Arriba: qué es cada columna, para que se lea como guía de un vistazo.
         Row(Modifier.height(24.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(118.dp), contentAlignment = Alignment.Center) { Rotulo("CANAL") }
             Row(Modifier.padding(start = 32.dp).weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(7.dp).graphicsLayer { latido?.let { alpha = it.value; scaleX = 0.7f + 0.3f * it.value; scaleY = scaleX } }.clip(CircleShape).background(ROJO_VIVO))
+                PuntoVivo(7.dp, motion, quieto)
                 Rotulo("AHORA · ${hhmm(now)}")
             }
             Box(Modifier.width(290.dp)) { Rotulo("LO QUE SIGUE") }
@@ -145,7 +141,7 @@ fun ListaGuia(
                     if (entra.value < 1f) { kotlinx.coroutines.delay(70L * i); entra.animateTo(1f, tween(900, easing = SUAVE)) }
                 }
                 FilaLista(
-                    ch, ahoraDespues.first, ahoraDespues.second, now, entra,
+                    ch, ahoraDespues.first, ahoraDespues.second, now, entra, quieto,
                     enPantalla = ch.id == enPantalla,
                     fr = focoDe(ch, i == 0),
                     propio = propio(ch),
@@ -169,6 +165,8 @@ private fun FilaLista(
     now: Long,
     /** De 0 a 1 mientras entra la fila al abrir la guía (se lee al dibujar). */
     entra: Animatable<Float, *>,
+    /** true mientras te mueves rápido (entonces no late ni brilla nada). */
+    quieto: () -> Boolean,
     enPantalla: Boolean,
     fr: FocusRequester?,
     propio: FocusRequester,
@@ -248,8 +246,7 @@ private fun FilaLista(
                                     Modifier.height(22.dp).clip(RoundedCornerShape(11.dp)).background(if (f) Color(0x33FFFFFF) else ROJO_VIVO.copy(alpha = 0.18f)).padding(horizontal = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    val late = if (f && motion) rememberInfiniteTransition(label = "vivo").animateFloat(1f, 0.35f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "v") else null
-                                    Box(Modifier.size(6.dp).graphicsLayer { late?.let { alpha = it.value; scaleX = 0.7f + 0.3f * it.value; scaleY = scaleX } }.clip(CircleShape).background(ROJO_VIVO))
+                                    PuntoVivo(6.dp, f && motion, quieto)
                                     T("EN VIVO", size = 11.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Color(0xFFFF8FA0))
                                 }
                                 T("Este canal no trae guía · ábrelo para ver qué pasa", size = 15.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Muted2, maxLines = 1)
@@ -257,13 +254,13 @@ private fun FilaLista(
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 T(ahora.title, size = if (f) 21.sp else 17.sp, weight = FontWeight.ExtraBold, display = f, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                                AnimatedVisibility(enPantalla, enter = if (motion) fadeIn(tween(260)) + scaleIn(tween(320, easing = SUAVE), initialScale = 0.6f) else fadeIn(tween(0)), exit = fadeOut(tween(if (motion) 160 else 0))) { EnPantalla(f) }
+                                if (enPantalla) Aparece(motion, 0, crece = true) { EnPantalla(f) }
                             }
                             T(
                                 "${hhmm(ahora.start)} a ${hhmm(ahora.stop)} · ${queda(ahora.stop, now)}",
                                 size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1,
                             )
-                            AnimatedVisibility(conDesc && f, enter = fadeIn(tween(if (motion) 260 else 0, delayMillis = if (motion) 120 else 0)), exit = fadeOut(tween(0))) {
+                            if (conDesc && f) Aparece(motion, 120) {
                                 T(ahora.desc, size = 13.5.sp, color = Color(0xFFE4DEFF), maxLines = 2, lineHeight = 18.sp)
                             }
                         }
@@ -293,7 +290,7 @@ private fun FilaLista(
                 // enfocado, un brillo la recorre. Todo se lee al dibujar (la fila no se vuelve a armar).
                 if (ahora != null && ahora.stop > ahora.start) {
                     val av = ((now - ahora.start).toFloat() / (ahora.stop - ahora.start)).coerceIn(0f, 1f)
-                    val brillo = if (f && motion) rememberInfiniteTransition(label = "brillo").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "b") else null
+                    val brillo = if (f && motion && !quieto()) rememberInfiniteTransition(label = "brillo").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "b") else null
                     Box(
                         Modifier
                             .align(Alignment.BottomStart)
@@ -331,4 +328,19 @@ private fun EnPantalla(foco: Boolean) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(if (foco) Color.White else Fc.Menta))
         T("En pantalla", size = 11.sp, weight = FontWeight.ExtraBold, color = if (foco) Color.White else Fc.Menta)
     }
+}
+
+/** El puntito rojo de «en vivo»: late suave (solo se vuelve a dibujar); quieto mientras navegas o sin animaciones. */
+@Composable
+private fun PuntoVivo(tam: androidx.compose.ui.unit.Dp, animar: Boolean, quieto: () -> Boolean) {
+    val late = if (animar && !quieto()) rememberInfiniteTransition(label = "vivo").animateFloat(1f, 0.35f, infiniteRepeatable(tween(750), RepeatMode.Reverse), label = "v") else null
+    Box(Modifier.size(tam).graphicsLayer { late?.let { alpha = it.value; scaleX = 0.7f + 0.3f * it.value; scaleY = scaleX } }.clip(CircleShape).background(ROJO_VIVO))
+}
+
+/** Lo que aparece al abrirse la tarjeta enfocada: entra suave (y, si [crece], desde más chico). Solo existe en la enfocada. */
+@Composable
+private fun Aparece(motion: Boolean, espera: Int, crece: Boolean = false, contenido: @Composable () -> Unit) {
+    val a = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) { if (a.value < 1f) a.animateTo(1f, tween(280, delayMillis = espera, easing = SUAVE)) }
+    Box(Modifier.graphicsLayer { alpha = a.value; if (crece) { scaleX = 0.6f + 0.4f * a.value; scaleY = scaleX } }) { contenido() }
 }

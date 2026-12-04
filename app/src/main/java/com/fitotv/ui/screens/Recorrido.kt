@@ -94,7 +94,7 @@ private val pasos = listOf(
     Paso("La ficha", "Reproducir (o Continuar), Desde el inicio y Mi lista: lo que guardes sale en Inicio para verlo después.", P_FICHA, listOf(92, 424, 660, 72, 28), listOf(660, 500, 560)),
     Paso("Grupos y Favoritos", "Desde la guía, ▲ sube a Grupos y Favoritos. Con la ★ de arriba guardas el canal en Favoritos.", P_TV, listOf(92, 270, 760, 58, 16), listOf(600, 420, 560)),
     Paso("La guía", "Cada canal con lo que pasa ahora, cuánto le queda y lo que sigue. ▲ ▼ recorre los canales. En la Fuente, el primer OK lo ve en el cuadro de arriba y el segundo en grande. «Corregir guía» si no coincide.", P_TV, listOf(92, 330, 1144, 382, 20), listOf(640, 40, 560)),
-    Paso("Viendo un canal", "▲ ▼ te enseña el canal de arriba o de abajo sin cambiar (en el orden de tu lista): OK cambia y Atrás regresa. OK abre la tarjeta con Guía, Idioma y subtítulos, Favorito y Corregir guía. CH+ / CH− y los números cambian directo.", P_CANAL, listOf(84, 404, 1112, 300, 30), listOf(620, 48, 600)),
+    Paso("Viendo un canal", "▲ ▼ te enseña el canal de arriba o de abajo sin cambiar (en el orden de tu lista): OK cambia y Atrás regresa. OK abre la tarjeta con Guía, Idioma y subtítulos, Favorito y Corregir guía. CH+ / CH− y los números cambian directo.", P_CANAL, listOf(84, 460, 1112, 244, 30), listOf(620, 48, 600)),
     Paso("La guía de lado", "Viendo un canal, ◀ la abre: lo que pasa en los demás canales y lo que sigue. ▶ pasa a Recientes; OK cambia de canal y Atrás la cierra.", P_LATERAL, listOf(0, 0, 520, 720, 0), listOf(620, 220, 560)),
     Paso("Viendo una película", "OK muestra los controles y otro OK pausa. ▲ sube a la barra: ◀ ▶ mueven 10 s (déjalo presionado para seguir). ▼ baja a Episodios e Idioma. Al acabar, sale el siguiente.", P_PELI, listOf(36, 488, 1208, 208, 28), listOf(620, 48, 600)),
     Paso("Ajustes", "Si tu tele va lenta, apaga Animaciones. Aquí vuelves a ver este recorrido y los atajos del control.", P_AJUSTES, listOf(92, 300, 744, 68, 20), listOf(660, 400, 540)),
@@ -459,7 +459,7 @@ private fun DibujoCanal() {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1F8F86), Color(0xFF2E6A8F), Fc.Noche)))) {
         // ▲: el canal de arriba asomándose (se consulta sin cambiar).
         Row(
-            Modifier.offset(96.dp, 412.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB30B0A24)).padding(horizontal = 14.dp),
+            Modifier.offset(96.dp, 470.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB30B0A24)).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Flecha(true)
@@ -467,7 +467,7 @@ private fun DibujoCanal() {
         }
         // La tarjeta de dos pisos: arriba qué ves, abajo qué puedes hacer.
         Column(
-            Modifier.offset(96.dp, 462.dp).size(1088.dp, 228.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0A24)).border(1.dp, Fc.Line2, RoundedCornerShape(28.dp)).padding(horizontal = 28.dp, vertical = 22.dp),
+            Modifier.offset(96.dp, 520.dp).size(1088.dp, 172.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0A24)).border(1.dp, Fc.Line2, RoundedCornerShape(28.dp)).padding(horizontal = 28.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
