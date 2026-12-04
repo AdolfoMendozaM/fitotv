@@ -14,6 +14,7 @@ import { waListo, claveTel, plantillaDe, webhook as webhookWhatsApp, whatsappApi
 import PORTAL from "./portal.html";
 import TELE from "./tele.html";
 import { archivosPush, pushApi, pushEnTareas, notificar } from "./push.js";
+import { guiasTele, guiasAdmin } from "./correcciones.js";
 import PRIVACIDAD from "./privacidad.html";
 
 const HORA = 3600_000;
@@ -520,6 +521,13 @@ async function api(req, env, url, ip) {
     return estadoDesdeTele(req, env, u, now, { json, body });
   }
 
+  // «Corregir guía» para todas las teles: lo que corrigieron los demás y lo que corrige esta.
+  if (p === "/api/guias") {
+    if (m === "POST" && !acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
+    const r = await guiasTele(req, env, url, u, now, { json, err, body });
+    if (r) return r;
+  }
+
   // La tele avisa si un canal, una película o un episodio se vio bien (o si el servidor contestó con error).
   if (p === "/api/senal" && m === "POST") {
     if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
@@ -655,6 +663,10 @@ async function admin(req, env, url, ip) {
   }
   if (p.startsWith("/admin/api/push")) {
     const r = await pushApi(req, env, url, now, { json, err, body });
+    if (r) return r;
+  }
+  if (p.startsWith("/admin/api/guias")) {
+    const r = await guiasAdmin(req, env, url, now, { json, err, body });
     if (r) return r;
   }
   if (p.startsWith("/admin/api/eventos")) {

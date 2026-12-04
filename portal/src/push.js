@@ -72,14 +72,15 @@ async function tocar(env, v, s) {
 
 /**
  * Una notificación para Fito en todas sus compus y celulares con las notificaciones prendidas.
+ * Se guarda siempre (aunque ninguna compu las tenga prendidas): así sale en «Notificaciones recientes».
  * [ruta]: a dónde lleva al picarla (#/mensajes/…, #/vigencias, #/avisos). Nunca falla hacia afuera.
  */
 export async function notificar(env, { titulo, texto, ruta = "", tipo = "aviso" }) {
   try {
-    const subs = (await env.DB.prepare("SELECT * FROM push_subs").all()).results;
-    if (!subs.length) return;
     await env.DB.prepare("INSERT INTO push_notas (id, titulo, texto, ruta, tipo, creado) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(crypto.randomUUID(), String(titulo).slice(0, 80), String(texto).slice(0, 240), ruta, tipo, Date.now()).run();
+    const subs = (await env.DB.prepare("SELECT * FROM push_subs").all()).results;
+    if (!subs.length) return;
     const v = await llaves(env);
     for (const s of subs) await tocar(env, v, s);
   } catch (e) {
@@ -93,8 +94,7 @@ export async function pushEnTareas(env, now = Date.now()) {
   const d = new Date(now - 6 * 3_600_000);
   const dia = `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
   if (d.getUTCHours() < 9 || (await leer(env, "push_resumen")) === dia) return;
-  const hay = await env.DB.prepare("SELECT COUNT(*) AS n FROM push_subs").first();
-  if (!hay?.n) return;
+  // Aunque ninguna compu tenga las notificaciones prendidas: así sale en la campanita del portal.
   await guardar(env, "push_resumen", dia);
   const us = (await env.DB.prepare("SELECT nombre, vence FROM usuarios WHERE estado = 'activo' AND prueba = 0 AND ilimitado = 0 AND vence > ? AND vence <= ? ORDER BY vence")
     .bind(now, now + 7 * DIA).all()).results;
@@ -146,6 +146,8 @@ self.addEventListener("push", (e) => {
         tag: n.tipo + ":" + (n.ruta || ""), renotify: !callada, silent: callada, data: { ruta: n.ruta || "" },
       });
     }
+    // Las pestañas del portal abiertas ponen al día su campanita.
+    for (const c of await self.clients.matchAll({ type: "window" })) c.postMessage({ fitotv: "nota" });
   })());
 });
 self.addEventListener("notificationclick", (e) => {
@@ -212,9 +214,20 @@ export async function pushApi(req, env, url, now, h) {
     const s = await env.DB.prepare("SELECT * FROM push_subs WHERE endpoint = ?").bind(String(b.endpoint || "")).first();
     if (!s) return h.err("Esta compu no tiene las notificaciones prendidas.");
     await env.DB.prepare("INSERT INTO push_notas (id, titulo, texto, ruta, tipo, creado, para) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), "Así te van a llegar", "Los mensajes de tus amigos, quién vence y lo que pase con los avisos.", "#/avisos", "prueba", now, s.endpoint).run();
+      .bind(crypto.randomUUID(), "2 de 2 · por internet", "Si ves esta, el portal sí te puede avisar aunque lo tengas cerrado.", "#/avisos", "prueba", now, s.endpoint).run();
     const ok = await tocar(env, await llaves(env), s);
     return ok ? h.json({ ok: true }) : h.err("No se pudo mandar la prueba. Revisa que el navegador deje mostrar notificaciones.");
+  }
+
+  // La campanita del portal: lo de los últimos 30 días (lo de todas las compus y lo de esta), y desde cuándo ya se vio.
+  if (p === "/admin/api/push/recientes" && m === "GET") {
+    const e = url.searchParams.get("e") || "";
+    const notas = (await env.DB.prepare("SELECT id, titulo, texto, ruta, tipo, creado FROM push_notas WHERE creado > ? AND (para IS NULL OR para = ?) ORDER BY creado DESC LIMIT 40").bind(now - 30 * DIA, e).all()).results;
+    return h.json({ notas, vistas: Number(await leer(env, "notas_vistas")) || 0 });
+  }
+  if (p === "/admin/api/push/recientes" && m === "POST") {
+    await guardar(env, "notas_vistas", now);
+    return h.json({ ok: true });
   }
 
   // El ayudante del navegador pregunta qué decir: lo nuevo desde la última vez que preguntó (de hasta hace 1 día).
