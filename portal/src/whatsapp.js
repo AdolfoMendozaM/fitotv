@@ -340,8 +340,9 @@ async function nombreDe(env, tel) {
   return r?.nombre || mostrarTel(tel);
 }
 
+/** Su último mensaje por WhatsApp (lo que pide desde Mi cuenta no abre las 24 h de Meta: no cuenta). */
 async function ultimoDeEllos(env, tel) {
-  const r = await env.DB.prepare("SELECT MAX(creado) AS t FROM mensajes WHERE telefono = ? AND direccion = 'entra'").bind(tel).first();
+  const r = await env.DB.prepare("SELECT MAX(creado) AS t FROM mensajes WHERE telefono = ? AND direccion = 'entra' AND via != 'cuenta'").bind(tel).first();
   return r?.t || 0;
 }
 
@@ -572,7 +573,7 @@ export async function whatsappApi(req, env, url, now, h) {
       "SELECT * FROM (SELECT x.*, ROW_NUMBER() OVER (PARTITION BY telefono ORDER BY creado DESC) AS n FROM mensajes x) WHERE n = 1 ORDER BY creado DESC LIMIT 100",
     ).all()).results;
     const cuentas = (await env.DB.prepare(
-      "SELECT telefono, SUM(CASE WHEN direccion = 'entra' AND leido = 0 THEN 1 ELSE 0 END) AS nuevos, MAX(CASE WHEN direccion = 'entra' THEN creado END) AS ultimo_entra FROM mensajes GROUP BY telefono",
+      "SELECT telefono, SUM(CASE WHEN direccion = 'entra' AND leido = 0 THEN 1 ELSE 0 END) AS nuevos, MAX(CASE WHEN direccion = 'entra' AND via != 'cuenta' THEN creado END) AS ultimo_entra FROM mensajes GROUP BY telefono",
     ).all()).results;
     const porTel = Object.fromEntries(cuentas.map((c) => [c.telefono, c]));
     const usuarios = (await env.DB.prepare("SELECT id, nombre, usuario, telefono FROM usuarios WHERE telefono != ''").all()).results;
@@ -661,4 +662,59 @@ export async function whatsappApi(req, env, url, now, h) {
     return h.json({ ok: !r.errores.length, errores: r.errores });
   }
   return null;
+}
+
+// ---------------------------------------------------------------- Mi cuenta (el portal de tus amigos)
+
+/** El número FitoTV para wa.me (con lada, sin el «1» de celular), para el botón «Escribirle a Fito» de Mi cuenta ("" si todavía no se sabe). */
+export async function numeroFitoTV(env) {
+  let numero = env.WA_NUMERO || (await leer(env, "wa_numero")) || "";
+  if (!numero && waListo(env)) {
+    try {
+      const n = await graph(env, `${env.WA_PHONE_ID}?fields=display_phone_number`);
+      numero = n.display_phone_number || "";
+      if (numero) await guardar(env, "wa_numero", numero);
+    } catch (e) {
+      console.error("número:", e.message);
+    }
+  }
+  return claveTel(numero);
+}
+
+/**
+ * Lo que alguien pide desde Mi cuenta (renovar) entra como un mensaje suyo: te llega a tu WhatsApp como los demás,
+ * lo contestas deslizándolo y queda en «Mensajes». No abre las 24 h de Meta: si no te ha escrito por WhatsApp,
+ * tu respuesta le llega como el aviso «Tu respuesta después de 24 h».
+ */
+export async function pedidoDeCuenta(env, AVISOS, u, texto, now = Date.now()) {
+  const tel = claveTel(u.telefono);
+  if (!tel) return false;
+  await env.DB.prepare(
+    "INSERT INTO mensajes (id, telefono, usuario_id, nombre, direccion, texto, via, wa_id, estado, reenviado, leido, creado) VALUES (?, ?, ?, ?, 'entra', ?, 'cuenta', NULL, '', 0, 0, ?)",
+  ).bind(crypto.randomUUID(), tel, u.id, String(u.nombre || "").slice(0, 80), String(texto).slice(0, 4000), now).run();
+  try {
+    await reenviarPendientes(env, todas(AVISOS), now);
+  } catch (e) {
+    console.error("reenviar:", e.message);
+  }
+  return true;
+}
+
+/**
+ * El código para cambiar la contraseña desde Mi cuenta. Sale con el mensaje de código de WhatsApp si ya está aprobado;
+ * si no, como texto normal cuando esa persona le escribió a FitoTV en las últimas 24 h (Meta lo deja gratis).
+ * Si no se puede de ninguna forma: { ok: false, ventana: true } (Mi cuenta le pide mandar un WhatsApp primero).
+ */
+export async function mandarCodigoClave(env, AVISOS, telefono, codigo, now = Date.now()) {
+  if (!waListo(env)) return { ok: false };
+  const tel = claveTel(telefono);
+  if (await aprobada(env, "codigo")) {
+    await mandarPlantilla(env, todas(AVISOS), tel, "codigo", { clave: codigo });
+    return { ok: true };
+  }
+  if (now - (await ultimoDeEllos(env, tel)) < VENTANA) {
+    await mandarTexto(env, tel, `Tu código para cambiar tu contraseña de FitoTV es *${codigo}*. Vence en 10 minutos. Si no lo pediste, ignora este mensaje.`);
+    return { ok: true };
+  }
+  return { ok: false, ventana: true };
 }

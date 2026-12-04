@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0A24">
+<meta name="robots" content="noindex">
+<title>Mi cuenta · FitoTV</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icono-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --noche:#0B0A24;--panel:#110F30;--s2:#16143F;--s3:#241E60;--s4:#1C1850;
+  --linea:#241F5C;--linea2:#2E2872;--linea3:#3B3585;
+  --texto:#F5F7FF;--suave:#AEB0E6;--suave2:#CFCBF5;--num:#B9A8FF;
+  --boton:#6A48F5;--morado:#7C5CFF;--menta:#2EE6D6;--rosa:#FF4FA3;--rosa2:#FF7DBB;--ambar:#FFC53D;
+  --display:'Bricolage Grotesque',system-ui,sans-serif;
+  --abajo:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--noche)}
+body{margin:0;background:var(--noche);color:var(--texto);font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:16px;line-height:1.45;min-height:100vh;-webkit-font-smoothing:antialiased}
+a{color:var(--num)}a:hover{color:var(--texto)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--menta);outline-offset:2px}
+img{display:block}
+h1,h2,p{margin:0}
+.oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- armazón ---------- */
+.marco{min-height:100vh;display:flex;flex-direction:column}
+.barra{width:100%;max-width:1240px;margin:0 auto;padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.marca{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--texto)}
+.marca b{font-family:var(--display);font-weight:800;font-size:21px;letter-spacing:-.02em}
+.marca span{font-size:16px;font-weight:600;color:var(--suave);display:none}
+.barra-der{display:flex;align-items:center;gap:10px}
+.pastilla{height:44px;padding:0 16px 0 12px;border-radius:22px;display:inline-flex;align-items:center;gap:6px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--linea2);color:var(--suave2);text-decoration:none;font-weight:700;font-size:14px;border:0}
+.pastilla:hover{color:var(--texto)}
+.barra .yo-pastilla,.barra .salir-arriba{display:none}
+.yo-pastilla{padding:0 16px 0 6px;box-shadow:none}
+.yo-pastilla img{width:32px;height:32px;border-radius:16px}
+.cuerpo{flex:1;width:100%;max-width:1240px;margin:0 auto;display:flex;gap:32px;align-items:flex-start;padding:0 20px calc(112px + var(--abajo))}
+.lateral{display:none}
+main{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+main.entra{animation:entra .35s cubic-bezier(.22,1,.36,1)}
+@keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.dock{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--abajo));z-index:20;height:64px;padding:3.5px;border-radius:32px;border:1.5px solid transparent;
+  background:linear-gradient(#16143F,#16143F) padding-box,linear-gradient(90deg,#FF4FA3,#2EE6D6 50%,#7C5CFF) border-box;
+  box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 24px rgba(124,92,255,.18);display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.dock a{border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;font-size:11px;font-weight:700;color:var(--suave);transition:background .25s,color .25s}
+.dock a[aria-current="page"]{background:var(--boton);color:#fff;box-shadow:0 4px 16px rgba(106,72,245,.45)}
+
+@media (min-width:900px){
+  .marca span,.barra .yo-pastilla,.barra .salir-arriba{display:inline-flex}
+  .barra{padding:24px 32px}
+  .cuerpo{padding:8px 32px 64px}
+  .lateral{display:flex;flex:0 0 240px;flex-direction:column;gap:6px;padding:8px;border-radius:24px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);position:sticky;top:24px}
+  .lateral a{height:50px;padding:0 16px;border-radius:16px;display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;font-size:16px;color:var(--suave2)}
+  .lateral a:hover{background:var(--s2);color:var(--texto)}
+  .lateral a[aria-current="page"]{background:var(--boton);color:#fff;box-shadow:0 4px 16px rgba(106,72,245,.45)}
+  .dock{display:none}
+  main{max-width:920px}
+}
+
+/* ---------- piezas ---------- */
+.titulo{display:flex;flex-direction:column;gap:6px}
+.titulo h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,6vw,48px);line-height:1.05;letter-spacing:-.03em}
+.titulo p,.suave{color:var(--suave);font-size:15px;line-height:1.5}
+.rejilla{display:flex;flex-direction:column;gap:20px}
+.tarjeta{border-radius:22px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.tarjeta-cab{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tarjeta-cab h2{font-size:16px;font-weight:700;color:var(--suave2)}
+.tarjeta-cab h2 span{color:var(--suave);font-weight:600}
+h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
+.seccion-cab{font-size:18px;font-weight:800}
+.enlace{min-height:44px;display:inline-flex;align-items:center;font-weight:700;font-size:15px;color:var(--num);text-decoration:none;background:none;border:0;padding:0}
+.enlace:hover{color:var(--texto)}
+.btn{min-height:52px;padding:0 22px;border-radius:26px;border:0;font-weight:800;font-size:16px;background:var(--boton);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(106,72,245,.35);transition:transform .15s,filter .15s}
+.btn:hover{color:#fff;filter:brightness(1.08)}
+.btn:active{transform:scale(.98)}
+.btn[disabled]{opacity:.55;cursor:default;transform:none;filter:none}
+.btn.sec{background:transparent;box-shadow:inset 0 0 0 1.5px var(--linea3);color:var(--suave2);font-weight:700}
+.btn.sec:hover{color:var(--texto)}
+.btn.menta{background:transparent;box-shadow:inset 0 0 0 1.5px var(--menta);color:var(--menta)}
+.btn.rosa{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(255,79,163,.55);color:var(--rosa2)}
+.btn.peligro{background:var(--rosa);color:var(--noche);box-shadow:none}
+.btn.chico{min-height:44px;font-size:14px;padding:0 16px;border-radius:22px}
+.btn.ancho{width:100%}
+.dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.campo{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:700;color:var(--suave2)}
+.campo input{height:54px;width:100%;border-radius:16px;border:0;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea2);color:var(--texto);padding:0 16px;font-size:17px;font-weight:600}
+.campo input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--morado)}
+.campo input::placeholder{color:#8F8CC9;font-weight:500}
+.campo input.grande{height:64px;font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:10px;text-align:center}
+.campo input.codigo-tele{height:60px;font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:6px;text-transform:uppercase;text-align:center}
+.formulario{display:flex;flex-direction:column;gap:16px}
+.msg{font-size:14px;line-height:1.5;font-weight:700;display:flex;gap:8px;align-items:flex-start}
+.msg:empty{display:none}
+.msg.ok{color:var(--menta)}
+.msg.error{color:var(--rosa2)}
+.caja{border-radius:16px;padding:14px 16px;font-size:14px;line-height:1.5}
+.caja.ambar{background:rgba(255,197,61,.10);color:var(--ambar)}
+.caja.menta{background:rgba(46,230,214,.10);color:var(--menta)}
+.caja.rosa{background:rgba(255,79,163,.10);box-shadow:inset 0 0 0 1px rgba(255,79,163,.35)}
+.caja.neutra{background:var(--s2);color:var(--suave2)}
+.chip{height:28px;padding:0 12px;border-radius:14px;display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;white-space:nowrap}
+.chip::before{content:"";width:8px;height:8px;border-radius:4px;background:currentColor}
+.chip.menta{background:rgba(46,230,214,.14);color:var(--menta)}
+.chip.ambar{background:rgba(255,197,61,.14);color:var(--ambar)}
+.chip.rosa{background:rgba(255,79,163,.14);color:var(--rosa2)}
+.fecha-grande{font-family:var(--display);font-weight:800;font-size:32px;line-height:1.1;letter-spacing:-.02em}
+.barrita{height:8px;border-radius:4px;background:var(--s3);overflow:hidden}
+.barrita i{display:block;height:8px;border-radius:4px;background:var(--menta);transition:width .6s cubic-bezier(.22,1,.36,1)}
+.fila-sep{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--suave)}
+.fila-sep strong{color:var(--texto)}
+.check{width:72px;height:72px;border-radius:36px;background:rgba(46,230,214,.14);color:var(--menta);display:flex;align-items:center;justify-content:center}
+.atras{height:44px;padding:0 16px 0 10px;border-radius:22px;display:inline-flex;align-items:center;gap:6px;background:var(--s2);color:var(--suave2);text-decoration:none;font-weight:700;font-size:15px;align-self:flex-start}
+.atras:hover{color:var(--texto)}
+
+/* avatares y perfiles */
+.avatares-fila{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mini-perfil{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.mini-perfil img{width:64px;height:64px;border-radius:32px;box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--linea2)}
+.mini-perfil span{font-weight:700;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perfiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.perfil{border:0;background:none;padding:6px 0;color:var(--texto);display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}
+.perfil img,.perfil .mas{width:64px;height:64px;border-radius:32px;box-shadow:0 0 0 3px var(--noche),0 0 0 5px var(--linea2);transition:box-shadow .2s}
+.perfil[aria-pressed="true"] img{box-shadow:0 0 0 3px var(--noche),0 0 0 6px var(--menta)}
+.perfil span{font-weight:700;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.perfil .mas{box-shadow:inset 0 0 0 2px var(--linea3);display:flex;align-items:center;justify-content:center;color:var(--suave)}
+.infantil{margin-top:-4px;height:20px;padding:0 8px;border-radius:10px;display:inline-flex;align-items:center;background:rgba(255,197,61,.16);color:var(--ambar);font-weight:700;font-size:11px}
+.avatares{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:10px;justify-items:center}
+.avatares button{width:54px;height:54px;padding:0;border:0;border-radius:27px;background:none;transition:box-shadow .2s,opacity .2s;opacity:.72}
+.avatares button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--panel),0 0 0 6px var(--menta);opacity:1}
+.avatares button:hover{opacity:1}
+.avatares img{width:54px;height:54px;border-radius:27px}
+.interruptor-fila{display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:var(--s2)}
+.interruptor-fila div{flex:1;display:flex;flex-direction:column;gap:2px}
+.interruptor-fila b{font-size:16px}
+.interruptor-fila small{font-size:13px;line-height:1.4;color:var(--suave)}
+.interruptor{flex:none;width:56px;height:34px;padding:3px;border:0;border-radius:17px;background:var(--linea2);display:flex;transition:background .2s}
+.interruptor i{width:28px;height:28px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .2s cubic-bezier(.22,1,.36,1)}
+.interruptor[aria-checked="true"]{background:var(--menta)}
+.interruptor[aria-checked="true"] i{transform:translateX(22px)}
+
+/* teles */
+.tele{border-radius:20px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);padding:16px;display:flex;flex-direction:column;gap:14px}
+.tele-fila{display:flex;align-items:center;gap:12px}
+.tele-ico{flex:none;width:46px;height:46px;border-radius:14px;background:var(--s3);display:flex;align-items:center;justify-content:center;color:var(--suave2)}
+.tele-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tele-txt b{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tele-txt small{font-size:13px;color:var(--suave)}
+.tele-txt .vivo{font-size:13px;font-weight:600;color:var(--rosa2)}
+.mini-tele{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--s2)}
+.mini-tele .tele-ico{width:42px;height:42px;border-radius:12px}
+.libre{height:60px;border-radius:20px;border:1.5px dashed var(--linea3);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:var(--suave)}
+.lugares{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px}
+.lugares i{height:8px;border-radius:4px;background:var(--s3)}
+.lugares i.usado{background:var(--menta)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{height:40px;padding:0 14px;border-radius:20px;border:0;font-weight:700;font-size:14px;background:var(--s2);color:var(--suave2)}
+.chips button[aria-pressed="true"]{background:var(--texto);color:var(--noche)}
+
+/* lista */
+.perfil-tabs{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:2px 20px;scrollbar-width:none}
+.perfil-tabs::-webkit-scrollbar{display:none}
+.perfil-tabs button{flex:none;height:48px;padding:0 16px 0 6px;border-radius:24px;border:0;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;background:var(--s2);color:var(--suave2);box-shadow:inset 0 0 0 1px var(--linea2)}
+.perfil-tabs button[aria-selected="true"]{background:var(--boton);color:#fff;box-shadow:none}
+.perfil-tabs img{width:36px;height:36px;border-radius:18px}
+.seguir{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea)}
+.mini-img{flex:none;position:relative;width:104px;height:60px;border-radius:10px;overflow:hidden;background:var(--s3)}
+.mini-img img{width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(11,10,36,.6)}
+.prog i{display:block;height:4px;background:var(--rosa)}
+.seguir-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.seguir-txt b{font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seguir-txt small{font-size:13px;color:var(--suave)}
+.quitar-x{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:var(--s2);color:var(--suave2);display:flex;align-items:center;justify-content:center}
+.quitar-x:hover{color:var(--texto)}
+.posters{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 10px}
+.poster{display:flex;flex-direction:column;gap:2px;min-width:0}
+.poster-img{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:var(--s3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.poster-img img{width:100%;height:100%;object-fit:cover}
+.poster-img .sin{position:absolute;inset:0;padding:10px;display:flex;flex-direction:column;justify-content:flex-end;font-family:var(--display);font-weight:800;font-size:16px;line-height:1.05}
+.poster button{height:44px;border:0;background:none;font-weight:700;font-size:13px;color:var(--num);display:flex;align-items:center;justify-content:center;gap:4px}
+.poster small{font-size:12px;color:var(--suave);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fila-scroll{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
+.fila-scroll::-webkit-scrollbar{display:none}
+.tarjetita{flex:none;width:172px;display:flex;flex-direction:column;gap:8px}
+.tarjetita .mini-img{width:172px;height:98px;border-radius:14px}
+.tarjetita small{font-size:13px;line-height:1.35;color:var(--suave)}
+@media (min-width:900px){.fila-scroll{margin:0;padding:0 0 4px}.perfil-tabs{margin:0;padding:2px 0}}
+
+/* planes */
+.planes{display:flex;flex-direction:column;gap:10px}
+.plan{min-height:66px;padding:12px 16px;border-radius:18px;border:0;text-align:left;display:flex;align-items:center;gap:14px;color:var(--texto);background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);transition:background .2s,box-shadow .2s}
+.plan[aria-checked="true"]{background:var(--s4);box-shadow:inset 0 0 0 2px var(--morado)}
+.plan .radio{flex:none;width:24px;height:24px;border-radius:12px;border:2px solid var(--linea3);display:flex;align-items:center;justify-content:center}
+.plan[aria-checked="true"] .radio{border-color:var(--morado)}
+.plan[aria-checked="true"] .radio::after{content:"";width:12px;height:12px;border-radius:6px;background:var(--morado)}
+.plan span{display:flex;flex-direction:column;gap:2px}
+.plan b{font-weight:800;font-size:18px}
+.plan small{font-size:14px;color:var(--suave)}
+
+/* ayuda */
+.pestanas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--s2);box-shadow:inset 0 0 0 1px var(--linea2);max-width:420px}
+.pestanas button{height:44px;border-radius:10px;border:0;font-weight:800;font-size:15px;background:transparent;color:var(--suave2);transition:background .2s,color .2s}
+.pestanas button[aria-selected="true"]{background:var(--texto);color:var(--noche)}
+.pasos{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.pasos li{display:flex;gap:12px;padding:14px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea)}
+.pasos .n{flex:none;width:30px;height:30px;border-radius:15px;background:var(--s3);color:var(--num);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.pasos div{display:flex;flex-direction:column;gap:3px}
+.pasos b{font-size:15px}
+.pasos small{font-size:14px;line-height:1.45;color:var(--suave)}
+.codigo-dl{border-radius:18px;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea3);padding:18px;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.codigo-dl span{font-size:14px;font-weight:700;color:var(--suave2)}
+.codigo-dl b{font-family:var(--display);font-weight:800;font-size:46px;letter-spacing:.04em;line-height:1.1}
+.pregunta{padding:14px 16px;border-radius:16px;background:var(--panel);display:flex;flex-direction:column;gap:4px}
+.pregunta b{font-size:15px}
+.pregunta span{font-size:14px;line-height:1.45;color:var(--suave)}
+.datos{padding:8px 20px 18px;gap:0}
+.dato{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;box-shadow:inset 0 -1px 0 var(--linea)}
+.dato:last-of-type{box-shadow:none}
+.dato span{font-size:14px;color:var(--suave)}
+.dato b{font-size:16px;text-align:right;overflow-wrap:anywhere}
+.lista-enlaces{padding:6px 8px;gap:0}
+.lista-enlaces a{min-height:56px;padding:0 12px;border-radius:16px;display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--texto);font-weight:700;font-size:16px}
+.lista-enlaces a:hover{background:var(--s2)}
+.lista-enlaces a+a{box-shadow:inset 0 1px 0 var(--linea)}
+.lista-enlaces a span{flex:1}
+
+/* entrar */
+.entrar{min-height:100vh;max-width:440px;margin:0 auto;padding:28px 24px calc(32px + var(--abajo));display:flex;flex-direction:column;gap:24px}
+.entrar main{flex:1;justify-content:center;gap:28px}
+.entrar .pie{text-align:center;font-size:14px;color:var(--suave)}
+.cargando{min-height:100vh;display:flex;align-items:center;justify-content:center}
+.cargando svg{animation:late 1.2s ease-in-out infinite}
+@keyframes late{50%{transform:scale(.9);opacity:.6}}
+.aviso{position:fixed;left:50%;bottom:calc(92px + var(--abajo));transform:translateX(-50%);z-index:30;max-width:calc(100% - 32px);padding:12px 18px;border-radius:16px;background:var(--s2);box-shadow:0 12px 32px rgba(0,0,0,.5),inset 0 0 0 1px var(--linea3);font-weight:700;font-size:14px;display:flex;gap:8px;align-items:center;animation:sube .3s cubic-bezier(.22,1,.36,1)}
+.aviso.ok{color:var(--menta)}
+.aviso.error{color:var(--rosa2)}
+@keyframes sube{from{opacity:0;transform:translate(-50%,10px)}}
+@media (min-width:900px){.aviso{bottom:32px}}
+@media (min-width:900px){.rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="cargando"><svg width="56" height="56" viewBox="0 0 110 110" aria-label="Cargando" role="img" style="isolation:isolate"><path d="M24 22V88L74 55Z" fill="#FF4FA3" stroke="#FF4FA3" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M36 22V88L86 55Z" fill="#2EE6D6" stroke="#2EE6D6" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M48 22V88L98 55Z" fill="#7C5CFF" stroke="#7C5CFF" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/></svg></div></div>
+<div id="avisos" aria-live="polite"></div>
+<script>
+"use strict";
+// FitoTV · Mi cuenta (lo sirve el portal en /cuenta). Habla con /cuenta/api/*.
+
+const DIA = 86400000;
+const ZONA = "America/Mexico_City";
+const AVATAR_NOMBRE = { nina: "Niña con trenzas y moños", nino: "Niño con sudadera roja", chava: "Chava con audífonos", chavo: "Chavo con gorra", mama: "Mamá con trenzas y aretes", papa: "Papá con barba y guayabera", abuela: "Abuelita con lentes y rebozo", abuelo: "Abuelito con sombrero", perrito: "Perrito con paliacate", gatito: "Gatito con cascabel", ajolote: "Ajolote", xolo: "Xoloitzcuintle", jaguar: "Jaguarcito" };
+const DOWNLOADER = "7628079";
+
+const E = {
+  yo: null,
+  perfilSel: null, nuevoPerfil: null, confirmarBorrar: false,
+  listaPerfil: null, listas: {},
+  teleModo: null, teleId: null,
+  renovarSel: null, renovarEnviado: false, renovarWhats: true,
+  claveAbierta: false,
+  olvide: { paso: 1, usuario: "", whatsapp: "", sin: false, ventana: false, fitotv: "", espera: 0 },
+  ayudaTab: 0,
+};
+
+// ---------------------------------------------------------------- utilidades
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const avatar = (k) => `/cuenta/avatar/${encodeURIComponent(k)}.webp`;
+const primerNombre = (n) => String(n || "").trim().split(/\s+/)[0] || "";
+const fmt = (o) => new Intl.DateTimeFormat("es-MX", { timeZone: ZONA, ...o });
+const fechaLarga = (ms) => fmt({ day: "numeric", month: "long", year: "numeric" }).format(ms);
+const anioDe = (ms) => fmt({ year: "numeric" }).format(ms);
+const fechaCorta = (ms) => anioDe(ms) === anioDe(Date.now()) ? fmt({ day: "numeric", month: "long" }).format(ms) : fechaLarga(ms);
+const hora = (ms) => fmt({ hour: "numeric", minute: "2-digit" }).format(ms);
+function hace(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 2) return "hace un momento";
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} ${h === 1 ? "hora" : "horas"}`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ayer" : `hace ${d} días`;
+}
+const wa = (num, texto) => num ? `https://wa.me/${num}${texto ? `?text=${encodeURIComponent(texto)}` : ""}` : "";
+
+const ICO = {
+  inicio: '<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/>',
+  perfiles: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M15.5 5a3.5 3.5 0 0 1 0 7"/><path d="M18 14.6c1.8.8 3 2.6 3.5 5.4"/>',
+  teles: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
+  lista: '<path d="M6.5 3.5h11v17l-5.5-3.8-5.5 3.8z"/>',
+  cuenta: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  ayuda: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.9.8c0 1.7-2.5 2.1-2.5 3.8"/><path d="M12 17.3v.01"/>',
+  atras: '<path d="M15 5l-7 7 7 7"/>',
+  sig: '<path d="M9 5l7 7-7 7"/>',
+  renovar: '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4.5h-4.5"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  mas: '<path d="M12 5v14M5 12h14"/>',
+  wa: '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01" stroke-width="3"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+};
+const ico = (n, t = 20, g = 2) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
+const LOGO = (t = 30) => `<svg width="${t}" height="${t}" viewBox="0 0 110 110" aria-hidden="true" style="isolation:isolate"><path d="M24 22V88L74 55Z" fill="#FF4FA3" stroke="#FF4FA3" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M36 22V88L86 55Z" fill="#2EE6D6" stroke="#2EE6D6" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M48 22V88L98 55Z" fill="#7C5CFF" stroke="#7C5CFF" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/></svg>`;
+
+async function api(ruta, metodo = "GET", datos) {
+  let r;
+  try {
+    r = await fetch(`/cuenta/api/${ruta}`, {
+      method: metodo, credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-fitotv": "1" },
+      body: datos ? JSON.stringify(datos) : undefined,
+    });
+  } catch {
+    throw new Error("No hay conexión. Revisa tu internet y vuelve a intentar.");
+  }
+  let j = {};
+  try { j = await r.json(); } catch {}
+  if (r.status === 401 && !["entrar", "olvide/revisar", "olvide/cambiar", "clave"].includes(ruta)) {
+    E.yo = null;
+    if (!location.hash.startsWith("#/olvide")) location.hash = "#/entrar";
+    pintar();
+    throw new Error(j.error || "Tu sesión se cerró. Vuelve a entrar.");
+  }
+  if (!r.ok) {
+    const e = new Error(j.error || "Algo falló. Vuelve a intentar.");
+    e.status = r.status;
+    throw e;
+  }
+  return j;
+}
+
+let avisoT = 0;
+function aviso(texto, tipo = "ok") {
+  const c = $("#avisos");
+  c.innerHTML = `<div class="aviso ${tipo}" role="status">${tipo === "ok" ? ico("check", 18, 2.4) : ""}${esc(texto)}</div>`;
+  clearTimeout(avisoT);
+  avisoT = setTimeout(() => { c.innerHTML = ""; }, 3800);
+}
+function mensaje(el, texto, tipo = "error") {
+  if (!el) return;
+  el.className = `msg ${tipo}`;
+  el.textContent = texto || "";
+}
+async function ocupado(boton, fn) {
+  if (boton.disabled) return;
+  const antes = boton.innerHTML;
+  boton.disabled = true;
+  try { return await fn(); } finally { if (boton.isConnected) { boton.disabled = false; boton.innerHTML = antes; } }
+}
+
+// ---------------------------------------------------------------- armazón
+
+const SECCIONES = [
+  ["#/", "inicio", "Inicio"], ["#/perfiles", "perfiles", "Perfiles"], ["#/teles", "teles", "Teles"], ["#/lista", "lista", "Mi lista"], ["#/cuenta", "cuenta", "Cuenta"],
+];
+function seccionDe(ruta) {
+  if (ruta === "#/renovar") return "#/";
+  if (ruta === "#/ayuda") return "#/cuenta";
+  return ruta;
+}
+function armazon(ruta, contenido) {
+  const sel = seccionDe(ruta);
+  const nav = (cls) => SECCIONES.map(([h, i, t]) => `<a href="${h}"${h === sel ? ' aria-current="page"' : ""}>${ico(i)}${t}</a>`).join("");
+  const p0 = E.yo.perfiles[0];
+  return `<div class="marco">
+  <header class="barra">
+    <a class="marca" href="#/">${LOGO()}<b>FitoTV</b><span>· Mi cuenta</span></a>
+    <div class="barra-der">
+      <a class="pastilla" href="#/ayuda">${ico("ayuda", 18)}Ayuda</a>
+      <span class="pastilla yo-pastilla">${p0 ? `<img src="${avatar(p0.avatar)}" alt="">` : ""}${esc(E.yo.usuario.usuario)}</span>
+      <button type="button" class="enlace salir-arriba" data-salir>Salir</button>
+    </div>
+  </header>
+  <div class="cuerpo">
+    <nav class="lateral" aria-label="Secciones de Mi cuenta">${nav()}</nav>
+    <main id="vista">${contenido}</main>
+  </div>
+  <nav class="dock" aria-label="Secciones de Mi cuenta">${nav()}</nav>
+</div>`;
+}
+
+// ---------------------------------------------------------------- entrar y olvidé
+
+function vistaEntrar() {
+  return `<div class="entrar">
+  <header class="marca">${LOGO()}<b>FitoTV</b></header>
+  <main>
+    <div class="titulo"><h1>Mi cuenta</h1><p>Entra con el mismo usuario y contraseña de tu tele.</p></div>
+    <form class="formulario" id="fEntrar" novalidate>
+      <label class="campo">Usuario<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu.usuario" required></label>
+      <label class="campo">Contraseña<input name="clave" type="password" autocomplete="current-password" placeholder="••••••••" required></label>
+      <p class="msg" id="mEntrar" role="alert"></p>
+      <button class="btn ancho" type="submit">Entrar</button>
+      <a class="enlace" href="#/olvide" style="align-self:center">¿Olvidaste tu contraseña?</a>
+    </form>
+  </main>
+  <p class="pie">¿Aún no tienes cuenta? Pídesela a Fito.</p>
+</div>`;
+}
+function montarEntrar() {
+  const f = $("#fEntrar");
+  f.usuario.focus();
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const b = f.querySelector("button[type=submit]");
+    ocupado(b, async () => {
+      mensaje($("#mEntrar"), "");
+      if (!f.usuario.value.trim() || !f.clave.value) return mensaje($("#mEntrar"), "Escribe tu usuario y tu contraseña.");
+      try {
+        await api("entrar", "POST", { usuario: f.usuario.value.trim(), clave: f.clave.value });
+        await cargarYo();
+        location.hash = "#/";
+        pintar();
+      } catch (e) { mensaje($("#mEntrar"), e.message); }
+    });
+  });
+}
+
+function vistaOlvide() {
+  const o = E.olvide;
+  const cab = `<header class="barra" style="padding:0;max-width:none"><a class="atras" href="#/entrar">${ico("atras", 18, 2.2)}Entrar</a>${o.paso < 4 ? `<span class="suave" style="font-weight:700;font-size:14px">Paso ${o.paso} de 3</span>` : ""}</header>`;
+  let cuerpo = "";
+  if (o.paso === 1) {
+    cuerpo = `<div class="titulo"><h1>¿Olvidaste tu contraseña?</h1><p>Escribe tu usuario y te mandamos un código por WhatsApp desde el número de FitoTV.</p></div>
+    <form class="formulario" id="fOlvide" novalidate>
+      <label class="campo">Usuario<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu.usuario" value="${esc(o.usuario)}"></label>
+      <p class="msg" id="mOlvide" role="alert"></p>
+      ${o.ventana ? `<div class="caja ambar">Para mandarte el código, primero mándale un WhatsApp a FitoTV (lo que sea, por ejemplo «Olvidé mi contraseña»). Luego regresa aquí y vuelve a pedir el código.</div>
+        ${o.fitotv ? `<a class="btn menta ancho" href="${wa(o.fitotv, "Olvidé mi contraseña")}" target="_blank" rel="noopener">${ico("wa")}Abrir WhatsApp</a>` : ""}` : ""}
+      ${o.sin ? `<div class="caja ambar">Tu cuenta no tiene WhatsApp registrado. Escríbele a Fito y te la restablece.</div>` : ""}
+      <button class="btn ancho" type="submit">Mandarme el código</button>
+    </form>
+    ${o.sin || o.ventana ? "" : `<p class="suave">¿Ya no tienes ese WhatsApp? Escríbele a Fito y te la restablece.</p>`}`;
+  } else if (o.paso === 2) {
+    cuerpo = `<span class="check" style="border-radius:20px;width:64px;height:64px">${ico("wa", 32)}</span>
+    <div class="titulo"><h1>Revisa tu WhatsApp</h1><p>Te mandamos un código de 6 números al <strong style="color:var(--texto)">${esc(o.whatsapp)}</strong>. Llega desde FitoTV.</p></div>
+    <form class="formulario" id="fCodigo" novalidate>
+      <label class="campo">Código<input class="grande" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
+      <p class="msg" id="mCodigo" role="alert"></p>
+      <button class="btn ancho" type="submit">Seguir</button>
+    </form>
+    <p class="suave" id="otroCodigo"></p>`;
+  } else if (o.paso === 3) {
+    cuerpo = `<div class="titulo"><h1>Pon tu nueva contraseña</h1><p>Es la misma para tu tele y para Mi cuenta. Mínimo 6 letras o números.</p></div>
+    <form class="formulario" id="fNueva" novalidate>
+      <label class="campo">Nueva contraseña<input name="nueva" type="password" autocomplete="new-password" placeholder="••••••••"></label>
+      <label class="campo">Repítela<input name="repite" type="password" autocomplete="new-password" placeholder="••••••••"></label>
+      <p class="msg" id="mNueva" role="alert"></p>
+      <button class="btn ancho" type="submit">Guardar contraseña</button>
+    </form>`;
+  } else {
+    cuerpo = `<span class="check">${ico("check", 36, 2.4)}</span>
+    <div class="titulo"><h1>Listo</h1><p>Ya puedes entrar con tu nueva contraseña. Tus teles siguen conectadas.</p></div>
+    <a class="btn ancho" href="#/">Ir a Mi cuenta</a>`;
+  }
+  return `<div class="entrar">${cab}<main style="justify-content:flex-start;gap:22px">${cuerpo}</main></div>`;
+}
+let esperaT = 0;
+function montarOlvide() {
+  const o = E.olvide;
+  const pedir = async (boton, msgEl) => {
+    await ocupado(boton, async () => {
+      mensaje(msgEl, "");
+      if (!o.usuario) return mensaje(msgEl, "Escribe tu usuario.");
+      try {
+        const r = await api("olvide", "POST", { usuario: o.usuario });
+        o.sin = !!r.sinWhatsApp;
+        o.ventana = !!r.ventana;
+        o.fitotv = r.fitotv || o.fitotv;
+        if (r.ok) { o.whatsapp = r.whatsapp; o.paso = 2; o.espera = Date.now() + 60000; }
+        pintar();
+      } catch (e) { mensaje(msgEl, e.message); }
+    });
+  };
+  if (o.paso === 1) {
+    const f = $("#fOlvide");
+    f.usuario.focus();
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      o.usuario = f.usuario.value.trim().toLowerCase();
+      pedir(f.querySelector("button[type=submit]"), $("#mOlvide"));
+    });
+  }
+  if (o.paso === 2) {
+    const f = $("#fCodigo");
+    f.codigo.focus();
+    f.codigo.addEventListener("input", () => { f.codigo.value = f.codigo.value.replace(/\D/g, "").slice(0, 6); });
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      ocupado(f.querySelector("button[type=submit]"), async () => {
+        const codigo = f.codigo.value.replace(/\D/g, "");
+        if (codigo.length !== 6) return mensaje($("#mCodigo"), "Escribe los 6 números del código.");
+        try {
+          await api("olvide/revisar", "POST", { usuario: o.usuario, codigo });
+          o.codigo = codigo; o.paso = 3; pintar();
+        } catch (e) { mensaje($("#mCodigo"), e.message); }
+      });
+    });
+    const otro = () => {
+      const el = $("#otroCodigo");
+      if (!el) return clearInterval(esperaT);
+      const s = Math.ceil((o.espera - Date.now()) / 1000);
+      if (s > 0) { el.textContent = `¿No te llegó? Puedes pedir otro en 0:${String(s).padStart(2, "0")}.`; return; }
+      clearInterval(esperaT);
+      el.innerHTML = `¿No te llegó? <button type="button" class="enlace" id="bOtro" style="display:inline-flex">Mandarme otro código</button>`;
+      $("#bOtro").addEventListener("click", (ev) => pedir(ev.currentTarget, $("#mCodigo")));
+    };
+    clearInterval(esperaT);
+    otro();
+    esperaT = setInterval(otro, 1000);
+  }
+  if (o.paso === 3) {
+    const f = $("#fNueva");
+    f.nueva.focus();
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      ocupado(f.querySelector("button[type=submit]"), async () => {
+        if (f.nueva.value.length < 6) return mensaje($("#mNueva"), "Necesita al menos 6 letras o números.");
+        if (f.nueva.value !== f.repite.value) return mensaje($("#mNueva"), "Las dos contraseñas no son iguales.");
+        try {
+          await api("olvide/cambiar", "POST", { usuario: o.usuario, codigo: o.codigo, nueva: f.nueva.value });
+          o.paso = 4; o.codigo = "";
+          await cargarYo().catch(() => {});
+          pintar();
+        } catch (e) {
+          mensaje($("#mNueva"), e.message);
+          if (e.status === 410 || e.status === 429) { o.paso = 1; setTimeout(pintar, 1800); }
+        }
+      });
+    });
+  }
+}
+
+// ---------------------------------------------------------------- inicio
+
+function estadoAcceso() {
+  const a = E.yo.acceso;
+  const ahora = Date.now();
+  if (a.pausado) return { chip: ["ambar", "En pausa"], linea: "Tu acceso", grande: "En pausa", nota: "Tu acceso quedó en pausa. Cualquier duda, con Fito.", boton: "Renovar" };
+  if (a.ilimitado) return { chip: ["menta", "Activa"], linea: "Tu acceso", grande: "Sin fecha de vencimiento", nota: "", boton: null };
+  if (a.prueba && a.ok) return a.hasta
+    ? { chip: ["ambar", "Prueba"], linea: "Tu prueba termina a las", grande: hora(a.hasta), nota: "Si te gustó, elige tu plan y Fito te escribe.", boton: "Quiero mi cuenta" }
+    : { chip: ["ambar", "Prueba"], linea: "Tu prueba", grande: "Empieza al entrar en tu tele", nota: "Tienes una hora desde que entres.", boton: "Quiero mi cuenta" };
+  if (a.motivo === "prueba_terminada") return { chip: ["rosa", "Prueba terminada"], linea: "Tu prueba", grande: "Ya terminó", nota: "Si te gustó, elige tu plan y Fito te escribe.", boton: "Quiero mi cuenta" };
+  if (!a.ok) return { chip: ["rosa", "Vencida"], linea: "Venció el", grande: a.hasta ? fechaCorta(a.hasta) : "—", barra: 0, quedan: "Ya no está activa", nota: "", boton: "Renovar" };
+  const dias = Math.max(0, Math.ceil((a.hasta - ahora) / DIA));
+  const quedan = dias <= 1 ? (fechaCorta(a.hasta) === fechaCorta(ahora) ? "Vence hoy" : "Vence mañana") : `Te quedan <strong>${dias} días</strong>`;
+  return {
+    chip: dias <= 7 ? ["ambar", "Vence pronto"] : ["menta", "Activa"],
+    linea: "Vence el", grande: fechaCorta(a.hasta), barra: Math.min(100, Math.round((dias / 31) * 100)), color: dias <= 7 ? "var(--ambar)" : "var(--menta)",
+    quedan, nota: E.yo.usuario.whatsapp ? "7 días antes de que venza te avisamos por WhatsApp." : "", boton: "Renovar",
+  };
+}
+function tarjetaAcceso() {
+  const s = estadoAcceso();
+  const r = E.yo.renovacion;
+  return `<section class="tarjeta" aria-labelledby="tAcceso">
+    <div class="tarjeta-cab"><h2 id="tAcceso">Tu acceso</h2><span class="chip ${s.chip[0]}">${s.chip[1]}</span></div>
+    <div style="display:flex;flex-direction:column;gap:2px"><span class="suave" style="font-size:14px">${s.linea}</span><span class="fecha-grande">${esc(s.grande)}</span></div>
+    ${s.barra !== undefined ? `<div style="display:flex;flex-direction:column;gap:8px"><div class="barrita"><i style="width:${s.barra}%;background:${s.color || "var(--rosa)"}"></i></div><div class="fila-sep"><span>${s.quedan}</span></div></div>` : ""}
+    ${r ? `<div class="caja menta" style="display:flex;flex-direction:column;gap:6px"><b>Pediste ${esc(r.nombre)} el ${fechaCorta(r.pedida)}.</b><span style="color:var(--suave2)">Fito te escribe por WhatsApp para el pago. En cuanto lo confirme, tu nueva fecha aparece aquí.</span><a class="enlace" href="#/renovar">Cambiar lo que pedí</a></div>`
+      : s.boton ? `<a class="btn" href="#/renovar">${ico("renovar", 18, 2.2)}${s.boton}</a>` : ""}
+    ${s.nota ? `<p class="suave" style="font-size:14px">${s.nota}</p>` : ""}
+  </section>`;
+}
+function vistaInicio() {
+  const y = E.yo;
+  const pp = y.perfiles;
+  const tt = y.teles;
+  const p0 = E.listaPerfil && pp.find((p) => p.id === E.listaPerfil) || pp[0];
+  const l = p0 && E.listas[p0.id];
+  const seguir = l ? l.seguir.slice(0, 8) : [];
+  return `<div class="titulo"><h1>Hola, ${esc(primerNombre(y.usuario.nombre))}</h1><p>Todo lo que cambies aquí se ve en tus teles.</p></div>
+  ${y.usuario.cambiarClave ? `<a class="caja ambar" href="#/cuenta" style="text-decoration:none;font-weight:700">Estás usando la contraseña que te mandaron. Toca aquí para poner una tuya.</a>` : ""}
+  <div class="rejilla">
+    ${tarjetaAcceso()}
+    <section class="tarjeta" aria-labelledby="tTeles">
+      <div class="tarjeta-cab"><h2 id="tTeles">Teles <span>· ${tt.length} de ${y.maxTeles} ${y.maxTeles === 1 ? "lugar" : "lugares"}</span></h2><a class="enlace" href="#/teles">Ver teles</a></div>
+      ${tt.length ? tt.slice(0, 3).map((t) => `<div class="mini-tele"><span class="tele-ico">${ico("teles", 22)}</span><div class="tele-txt"><b style="font-size:16px">${esc(t.nombre)}</b>${t.viendo ? `<span class="vivo">Viendo ahora: ${esc(t.viendo)}</span>` : `<small>Última vez ${hace(t.vista)}</small>`}</div></div>`).join("")
+        : `<p class="suave">Todavía no hay teles conectadas. <a href="#/ayuda">Cómo instalar FitoTV</a></p>`}
+    </section>
+    <section class="tarjeta" aria-labelledby="tPerfiles">
+      <div class="tarjeta-cab"><h2 id="tPerfiles">Perfiles <span>· ${pp.length} de ${y.maxPerfiles}</span></h2><a class="enlace" href="#/perfiles">Administrar</a></div>
+      ${pp.length ? `<div class="avatares-fila">${pp.slice(0, 4).map((p) => `<div class="mini-perfil"><img src="${avatar(p.avatar)}" alt=""><span>${esc(p.nombre)}</span></div>`).join("")}</div>${pp.length > 4 ? `<p class="suave" style="font-size:14px">y ${pp.length - 4} más</p>` : ""}`
+        : `<p class="suave">Aún no hay perfiles. <a href="#/perfiles">Crea el primero</a></p>`}
+    </section>
+    ${seguir.length ? `<section class="tarjeta" aria-labelledby="tSeguir">
+      <div class="tarjeta-cab"><h2 id="tSeguir">Seguir viendo <span>· ${esc(p0.nombre)}</span></h2><a class="enlace" href="#/lista">Ver todo</a></div>
+      <div class="fila-scroll">${seguir.map((s) => `<div class="tarjetita"><div class="mini-img">${s.horizontal || s.imagen ? `<img src="${esc(s.horizontal || s.imagen)}" alt="" loading="lazy">` : ""}<div class="prog"><i style="width:${s.progreso}%"></i></div></div><b style="font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>`).join("")}</div>
+    </section>` : ""}
+  </div>`;
+}
+function montarInicio() {
+  const pp = E.yo.perfiles;
+  const p0 = E.listaPerfil && pp.find((p) => p.id === E.listaPerfil) || pp[0];
+  if (p0 && !E.listas[p0.id]) cargarLista(p0.id).then(() => { if (ruta() === "#/") pintar(); }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- renovar
+
+function vistaRenovar() {
+  const y = E.yo;
+  if (y.acceso.ilimitado) return `<a class="atras" href="#/">${ico("atras", 18, 2.2)}Inicio</a><div class="titulo"><h1>Renovar</h1><p>Tu acceso no tiene fecha de vencimiento: no necesitas renovar.</p></div>`;
+  const pend = y.renovacion;
+  if (E.renovarSel == null) E.renovarSel = pend ? Math.max(0, y.planes.findIndex((p) => p.id === pend.plan)) : 0;
+  const plan = y.planes[E.renovarSel];
+  if (E.renovarEnviado) {
+    return `<a class="atras" href="#/">${ico("atras", 18, 2.2)}Inicio</a>
+    <span class="check">${ico("check", 36, 2.4)}</span>
+    <div class="titulo"><h1>Listo, ya le avisamos a Fito</h1><p>${E.renovarWhats ? "Te escribe por WhatsApp desde el número de FitoTV para el pago. En cuanto lo confirme, tu nueva fecha aparece aquí y en tu tele." : "Como tu cuenta no tiene WhatsApp registrado, escríbele a Fito para el pago."}</p></div>
+    <div class="tarjeta" style="gap:4px"><span class="suave" style="font-size:14px">Lo que pediste</span><b style="font-size:18px">${esc(plan.nombre)} · hasta el ${fechaLarga(plan.hasta)}</b></div>
+    <div style="display:flex;flex-direction:column;gap:8px;max-width:440px">
+      <a class="btn" href="#/">Volver a Mi cuenta</a>
+      <button type="button" class="enlace" data-cambiar style="align-self:center">Cambiar lo que pedí</button>
+    </div>`;
+  }
+  const a = y.acceso;
+  const prueba = a.prueba || a.motivo === "prueba_terminada";
+  const desdeHoy = !a.ok || a.prueba;
+  return `<a class="atras" href="#/">${ico("atras", 18, 2.2)}Inicio</a>
+  <div class="titulo"><h1>${prueba ? "Elige tu plan" : "Renovar"}</h1><p>${desdeHoy ? "Elige cuánto tiempo quieres. Empieza a contar desde que Fito lo confirme." : "Elige cuánto tiempo quieres. El tiempo nuevo se suma a lo que te queda."}</p></div>
+  ${pend ? `<div class="caja menta">Ya pediste ${esc(pend.nombre)}. Si eliges otro, le avisamos a Fito del cambio.</div>` : ""}
+  <div class="planes" role="radiogroup" aria-label="Planes" style="max-width:560px">
+    ${y.planes.map((p, i) => `<button type="button" class="plan" role="radio" aria-checked="${i === E.renovarSel}" data-plan="${i}"><span class="radio"></span><span><b>${esc(p.nombre)}</b><small>Hasta el ${fechaLarga(p.hasta)}</small></span></button>`).join("")}
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;max-width:560px">
+    <p class="msg" id="mRenovar" role="alert"></p>
+    <button type="button" class="btn" id="bRenovar">${pend && pend.plan === plan.id ? "Ya lo pediste" : `Pedir renovación de ${esc(plan.nombre)}`}</button>
+    <p class="suave" style="text-align:center;font-size:14px">Aquí no se cobra nada: Fito te escribe por WhatsApp para el pago.</p>
+  </div>`;
+}
+function montarRenovar() {
+  $$("[data-plan]").forEach((b) => b.addEventListener("click", () => { E.renovarSel = Number(b.dataset.plan); pintar(); $(`[data-plan="${E.renovarSel}"]`)?.focus(); }));
+  $("[data-cambiar]")?.addEventListener("click", () => { E.renovarEnviado = false; pintar(); });
+  const b = $("#bRenovar");
+  if (!b) return;
+  const plan = E.yo.planes[E.renovarSel];
+  if (E.yo.renovacion && E.yo.renovacion.plan === plan.id) b.disabled = true;
+  b.addEventListener("click", () => ocupado(b, async () => {
+    try {
+      const r = await api("renovar", "POST", { plan: plan.id });
+      E.yo.renovacion = r.renovacion;
+      E.renovarWhats = r.whatsapp !== false;
+      E.renovarEnviado = true;
+      pintar();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) { mensaje($("#mRenovar"), e.message); }
+  }));
+}
+
+// ---------------------------------------------------------------- perfiles
+
+function vistaPerfiles() {
+  const y = E.yo;
+  const pp = y.perfiles;
+  if (!E.nuevoPerfil && !pp.find((p) => p.id === E.perfilSel)) E.perfilSel = pp[0]?.id || null;
+  if (!pp.length && !E.nuevoPerfil) E.nuevoPerfil = { nombre: "", avatar: y.avatares[0], infantil: false };
+  const actual = E.nuevoPerfil || pp.find((p) => p.id === E.perfilSel);
+  const puede = pp.length < y.maxPerfiles;
+  return `<div class="titulo"><h1>Perfiles</h1><p>${pp.length} de ${y.maxPerfiles} perfiles. Toca uno para cambiarlo; se actualiza solo en tus teles.</p></div>
+  <div class="perfiles" role="group" aria-label="Tus perfiles">
+    ${pp.map((p) => `<button type="button" class="perfil" data-perfil="${esc(p.id)}" aria-pressed="${!E.nuevoPerfil && p.id === E.perfilSel}"><img src="${avatar(p.avatar)}" alt=""><span>${esc(p.nombre)}</span>${p.infantil ? '<span class="infantil">Infantil</span>' : ""}</button>`).join("")}
+    ${puede ? `<button type="button" class="perfil" data-nuevo aria-pressed="${!!E.nuevoPerfil}"><span class="mas">${ico("mas", 26)}</span><span>Agregar</span></button>` : ""}
+  </div>
+  ${!puede ? `<p class="suave" style="font-size:14px">Ya tienes los ${y.maxPerfiles} perfiles. Para agregar otro, borra uno.</p>` : ""}
+  ${actual ? `<section class="tarjeta" aria-labelledby="tEditar" style="max-width:560px">
+    <h2 class="grande" id="tEditar">${E.nuevoPerfil ? "Nuevo perfil" : `Editar a ${esc(actual.nombre)}`}</h2>
+    <label class="campo">Nombre<input id="iNombre" maxlength="20" autocomplete="off" value="${esc(actual.nombre)}" placeholder="Ej. Abue"></label>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <span class="campo" id="lAvatar">Avatar</span>
+      <div class="avatares" role="radiogroup" aria-labelledby="lAvatar">
+        ${y.avatares.map((k) => `<button type="button" role="radio" aria-checked="${k === actual.avatar}" aria-pressed="${k === actual.avatar}" aria-label="${esc(AVATAR_NOMBRE[k] || k)}" data-avatar="${k}"><img src="${avatar(k)}" alt=""></button>`).join("")}
+      </div>
+    </div>
+    <div class="interruptor-fila"><div><b id="lInf">Perfil infantil</b><small>Solo muestra canales, películas y series para niños.</small></div><button type="button" class="interruptor" role="switch" aria-checked="${!!actual.infantil}" aria-labelledby="lInf" id="bInf"><i></i></button></div>
+    <p class="msg" id="mPerfil" role="alert"></p>
+    <button type="button" class="btn" id="bGuardar">${E.nuevoPerfil ? "Crear perfil" : "Guardar"}</button>
+    ${E.nuevoPerfil ? (pp.length ? `<button type="button" class="enlace" data-cancelar-nuevo style="align-self:center">Cancelar</button>` : "")
+      : pp.length > 1 ? (E.confirmarBorrar
+        ? `<div class="caja rosa" style="display:flex;flex-direction:column;gap:12px"><p><strong>¿Borrar a ${esc(actual.nombre)}?</strong> Se borra su lista y lo que iba viendo. No se puede deshacer.</p><div class="dos"><button type="button" class="btn sec chico" data-no-borrar>Cancelar</button><button type="button" class="btn peligro chico" id="bBorrar">Sí, borrar</button></div></div>`
+        : `<button type="button" class="enlace" data-pedir-borrar style="align-self:center;color:var(--rosa2)">Borrar perfil</button>`) : ""}
+  </section>` : ""}`;
+}
+function montarPerfiles() {
+  const y = E.yo;
+  const editando = () => E.nuevoPerfil || y.perfiles.find((p) => p.id === E.perfilSel);
+  $$("[data-perfil]").forEach((b) => b.addEventListener("click", () => { E.nuevoPerfil = null; E.perfilSel = b.dataset.perfil; E.confirmarBorrar = false; pintar(); }));
+  $("[data-nuevo]")?.addEventListener("click", () => { E.nuevoPerfil = { nombre: "", avatar: y.avatares[Math.min(y.perfiles.length + 2, y.avatares.length - 1)], infantil: false }; E.confirmarBorrar = false; pintar(); $("#iNombre")?.focus(); });
+  $("[data-cancelar-nuevo]")?.addEventListener("click", () => { E.nuevoPerfil = null; pintar(); });
+  // Avatar e infantil se ven al momento; se guardan con «Guardar».
+  const borrador = E.borrador || (E.borrador = {});
+  const a = editando();
+  if (!a) return;
+  const clave = E.nuevoPerfil ? "nuevo" : a.id;
+  const d = borrador[clave] || (borrador[clave] = { avatar: a.avatar, infantil: !!a.infantil, nombre: a.nombre });
+  const iN = $("#iNombre");
+  iN.value = d.nombre;
+  const refrescar = () => {
+    $$("[data-avatar]").forEach((b) => { const on = b.dataset.avatar === d.avatar; b.setAttribute("aria-checked", on); b.setAttribute("aria-pressed", on); });
+    $("#bInf").setAttribute("aria-checked", d.infantil);
+  };
+  refrescar();
+  iN.addEventListener("input", () => { d.nombre = iN.value; });
+  $$("[data-avatar]").forEach((b) => b.addEventListener("click", () => { d.avatar = b.dataset.avatar; refrescar(); }));
+  $("#bInf").addEventListener("click", () => { d.infantil = !d.infantil; refrescar(); });
+  $("[data-pedir-borrar]")?.addEventListener("click", () => { E.confirmarBorrar = true; pintar(); $("#bBorrar")?.focus(); });
+  $("[data-no-borrar]")?.addEventListener("click", () => { E.confirmarBorrar = false; pintar(); });
+  $("#bBorrar")?.addEventListener("click", (ev) => ocupado(ev.currentTarget, async () => {
+    try {
+      const r = await api(`perfiles/${encodeURIComponent(a.id)}`, "DELETE");
+      const nombre = a.nombre;
+      y.perfiles = r.perfiles; E.confirmarBorrar = false; delete borrador[clave]; delete E.listas[a.id];
+      E.perfilSel = y.perfiles[0]?.id || null;
+      pintar(); aviso(`Se borró ${nombre}.`);
+    } catch (e) { mensaje($("#mPerfil"), e.message); }
+  }));
+  $("#bGuardar").addEventListener("click", (ev) => ocupado(ev.currentTarget, async () => {
+    const nombre = d.nombre.trim();
+    if (!nombre) return mensaje($("#mPerfil"), "Escribe un nombre para el perfil.");
+    try {
+      if (E.nuevoPerfil) {
+        const r = await api("perfiles", "POST", { nombre, avatar: d.avatar, infantil: d.infantil });
+        y.perfiles = r.perfiles; E.perfilSel = r.id; E.nuevoPerfil = null; delete borrador.nuevo;
+        pintar(); aviso("Perfil creado. Ya aparece en tus teles.");
+      } else {
+        const r = await api(`perfiles/${encodeURIComponent(a.id)}`, "PATCH", { nombre, avatar: d.avatar, infantil: d.infantil });
+        y.perfiles = r.perfiles; delete borrador[clave];
+        pintar(); aviso("Guardado. Ya cambió en tus teles.");
+      }
+    } catch (e) { mensaje($("#mPerfil"), e.message); }
+  }));
+}
+
+// ---------------------------------------------------------------- teles
+
+const NOMBRES_TELE = ["Sala", "Recámara", "Cocina", "Cuarto de los niños", "Estudio"];
+function vistaTeles() {
+  const y = E.yo;
+  const tt = y.teles;
+  const libres = Math.max(0, y.maxTeles - tt.length);
+  return `<div class="titulo"><h1>Teles</h1><p>Tienes ${y.maxTeles} ${y.maxTeles === 1 ? "lugar" : "lugares"}. Cada tele ocupa uno, aunque cambies de perfil o de canal.</p></div>
+  <div style="display:flex;flex-direction:column;gap:8px;max-width:560px">
+    <div class="lugares" style="--n:${Math.max(1, y.maxTeles)}">${Array.from({ length: y.maxTeles }, (_, i) => `<i class="${i < tt.length ? "usado" : ""}"></i>`).join("")}</div>
+    <span class="suave" style="font-size:14px"><strong style="color:var(--texto)">${tt.length} de ${y.maxTeles}</strong> ${y.maxTeles === 1 ? "lugar" : "lugares"} en uso</span>
+  </div>
+  <div class="rejilla">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      ${tt.map((t) => {
+        const renombrar = E.teleId === t.id && E.teleModo === "nombre";
+        const cerrar = E.teleId === t.id && E.teleModo === "cerrar";
+        return `<div class="tele" data-tele="${esc(t.id)}">
+          <div class="tele-fila"><span class="tele-ico">${ico("teles", 24)}</span><div class="tele-txt"><b>${esc(t.nombre)}</b>${t.modelo ? `<small>${esc(t.modelo)}</small>` : ""}${t.viendo ? `<span class="vivo">Viendo ahora: ${esc(t.viendo)}</span>` : `<small>Última vez ${hace(t.vista)}</small>`}</div></div>
+          ${renombrar ? `<div class="formulario" style="gap:12px">
+              <span class="campo">¿Dónde está esta tele?</span>
+              <div class="chips">${NOMBRES_TELE.map((n) => `<button type="button" data-nombre="${esc(n)}" aria-pressed="${n === t.nombre}">${esc(n)}</button>`).join("")}</div>
+              <label class="campo">U otro nombre<input data-otro maxlength="40" placeholder="Ej. Cuarto de Beto" value="${NOMBRES_TELE.includes(t.nombre) ? "" : esc(t.nombre)}"></label>
+              <p class="msg" data-msg role="alert"></p>
+              <div class="dos"><button type="button" class="btn sec chico" data-cancelar>Cancelar</button><button type="button" class="btn chico" data-guardar>Listo</button></div>
+            </div>`
+          : cerrar ? `<div class="caja rosa" style="display:flex;flex-direction:column;gap:12px"><p><strong>¿Cerrar la sesión en ${esc(t.nombre)}?</strong> Para volver a entrar ahí, pones tu usuario y contraseña o la conectas con código.</p><p class="msg" data-msg role="alert"></p><div class="dos"><button type="button" class="btn sec chico" data-cancelar>Cancelar</button><button type="button" class="btn peligro chico" data-si-cerrar>Sí, cerrar</button></div></div>`
+          : `<div class="dos"><button type="button" class="btn sec chico" data-renombrar>Cambiar nombre</button><button type="button" class="btn rosa chico" data-cerrar>Cerrar sesión</button></div>`}
+        </div>`;
+      }).join("")}
+      ${Array.from({ length: libres }, () => '<div class="libre">Lugar libre</div>').join("")}
+    </div>
+    <section class="tarjeta" aria-labelledby="tConectar">
+      <h2 class="grande" id="tConectar">Conectar una tele</h2>
+      <p class="suave" style="font-size:14px">En tu tele abre FitoTV y elige <strong style="color:var(--texto)">Entra con tu celular</strong>. Escribe aquí el código que sale abajo del QR y la tele entra sola, sin teclear tu contraseña con el control.</p>
+      ${libres > 0 || tt.some((t) => Date.now() - t.vista > 60 * DIA) ? `<form class="formulario" id="fConectar" novalidate style="gap:12px">
+        <label class="campo">Código de la tele<input class="codigo-tele" name="codigo" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-123"></label>
+        <p class="msg" id="mConectar" role="alert"></p>
+        <button type="submit" class="btn">Conectar</button>
+      </form>` : `<p class="caja ambar">Ya usas tus ${y.maxTeles} lugares. Cierra la sesión en una tele para conectar otra.</p>`}
+    </section>
+  </div>`;
+}
+function montarTeles() {
+  const y = E.yo;
+  $$("[data-tele]").forEach((card) => {
+    const id = card.dataset.tele;
+    const t = y.teles.find((x) => x.id === id);
+    const msg = card.querySelector("[data-msg]");
+    card.querySelector("[data-renombrar]")?.addEventListener("click", () => { E.teleId = id; E.teleModo = "nombre"; pintar(); });
+    card.querySelector("[data-cerrar]")?.addEventListener("click", () => { E.teleId = id; E.teleModo = "cerrar"; pintar(); });
+    card.querySelector("[data-cancelar]")?.addEventListener("click", () => { E.teleId = null; E.teleModo = null; pintar(); });
+    const guardarNombre = (nombre, boton) => ocupado(boton, async () => {
+      if (!nombre.trim()) return mensaje(msg, "Escribe un nombre para la tele.");
+      try {
+        const r = await api(`teles/${encodeURIComponent(id)}`, "PATCH", { nombre: nombre.trim() });
+        y.teles = r.teles; E.teleId = null; E.teleModo = null;
+        pintar(); aviso(`Listo, ahora se llama ${nombre.trim()}.`);
+      } catch (e) { mensaje(msg, e.message); }
+    });
+    card.querySelectorAll("[data-nombre]").forEach((b) => b.addEventListener("click", () => guardarNombre(b.dataset.nombre, b)));
+    card.querySelector("[data-guardar]")?.addEventListener("click", (ev) => guardarNombre(card.querySelector("[data-otro]").value || t.nombre, ev.currentTarget));
+    card.querySelector("[data-otro]")?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") card.querySelector("[data-guardar]").click(); });
+    card.querySelector("[data-si-cerrar]")?.addEventListener("click", (ev) => ocupado(ev.currentTarget, async () => {
+      try {
+        const r = await api(`teles/${encodeURIComponent(id)}`, "DELETE");
+        y.teles = r.teles; E.teleId = null; E.teleModo = null;
+        pintar(); aviso(`Se cerró la sesión en ${t.nombre}. Ya tienes un lugar libre.`);
+      } catch (e) { mensaje(msg, e.message); }
+    }));
+  });
+  const f = $("#fConectar");
+  if (!f) return;
+  f.codigo.addEventListener("input", () => {
+    const c = f.codigo.value.replace(/[^a-z0-9]/gi, "").toUpperCase().slice(0, 6);
+    f.codigo.value = c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c;
+  });
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    ocupado(f.querySelector("button[type=submit]"), async () => {
+      const codigo = f.codigo.value.replace(/[^a-z0-9]/gi, "");
+      if (codigo.length !== 6) return mensaje($("#mConectar"), "Escribe las 6 letras y números que aparecen en la tele.");
+      try {
+        const r = await api("conectar", "POST", { codigo });
+        y.teles = r.teles; E.teleId = r.nueva; E.teleModo = r.nueva ? "nombre" : null;
+        pintar(); aviso("Listo, tu tele ya entró. Ponle nombre para reconocerla.");
+      } catch (e) { mensaje($("#mConectar"), e.message); }
+    });
+  });
+}
+
+// ---------------------------------------------------------------- mi lista
+
+async function cargarLista(id) {
+  E.listas[id] = await api(`perfiles/${encodeURIComponent(id)}/lista`);
+  return E.listas[id];
+}
+function vistaLista() {
+  const pp = E.yo.perfiles;
+  if (!pp.length) return `<div class="titulo"><h1>Mi lista</h1><p>Primero crea un perfil en <a href="#/perfiles">Perfiles</a>.</p></div>`;
+  if (!pp.find((p) => p.id === E.listaPerfil)) E.listaPerfil = pp[0].id;
+  const l = E.listas[E.listaPerfil];
+  const vacio = (t) => `<p class="caja neutra">${t}</p>`;
+  return `<div class="titulo"><h1>Mi lista</h1><p>Lo que guarda y va viendo cada perfil. Si quitas algo aquí, también se quita en la tele.</p></div>
+  <div class="perfil-tabs" role="tablist" aria-label="Perfil">
+    ${pp.map((p) => `<button type="button" role="tab" aria-selected="${p.id === E.listaPerfil}" data-lp="${esc(p.id)}"><img src="${avatar(p.avatar)}" alt="">${esc(p.nombre)}</button>`).join("")}
+  </div>
+  ${!l ? `<p class="suave">Cargando…</p>` : `
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 class="seccion-cab">Seguir viendo</h2>
+    ${l.seguir.length ? `<div style="display:flex;flex-direction:column;gap:10px;max-width:640px">${l.seguir.map((s) => `<div class="seguir">
+      <div class="mini-img">${s.horizontal || s.imagen ? `<img src="${esc(s.horizontal || s.imagen)}" alt="" loading="lazy">` : ""}<div class="prog"><i style="width:${s.progreso}%"></i></div></div>
+      <div class="seguir-txt"><b>${esc(s.titulo)}</b><small>${esc(s.tipo)} · quedan ${esc(s.quedan)}</small></div>
+      <button type="button" class="quitar-x" data-quitar="${esc(s.clave)}" aria-label="Quitar ${esc(s.titulo)} de Seguir viendo">${ico("x", 18, 2.2)}</button>
+    </div>`).join("")}</div>` : vacio("Nada a medias por ahora.")}
+  </section>
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2 class="seccion-cab">Guardado en Mi lista</h2>
+    ${l.miLista.length ? `<div class="posters">${l.miLista.map((m) => `<div class="poster">
+      <div class="poster-img">${m.imagen ? `<img src="${esc(m.imagen)}" alt="" loading="lazy">` : `<span class="sin">${esc(m.titulo)}</span>`}</div>
+      <small>${esc(m.titulo)}</small>
+      <button type="button" data-quitar="${esc(m.clave)}" aria-label="Quitar ${esc(m.titulo)} de Mi lista">${ico("x", 14, 2.4)}Quitar</button>
+    </div>`).join("")}</div>` : vacio("Aquí aparece lo que guardes en tu tele.")}
+  </section>`}`;
+}
+function montarLista() {
+  $$("[data-lp]").forEach((b) => b.addEventListener("click", () => {
+    E.listaPerfil = b.dataset.lp;
+    pintar();
+    if (!E.listas[E.listaPerfil]) cargarLista(E.listaPerfil).then(() => ruta() === "#/lista" && pintar()).catch((e) => aviso(e.message, "error"));
+  }));
+  if (E.listaPerfil && !E.listas[E.listaPerfil]) {
+    cargarLista(E.listaPerfil).then(() => ruta() === "#/lista" && pintar()).catch((e) => aviso(e.message, "error"));
+  }
+  $$("[data-quitar]").forEach((b) => b.addEventListener("click", () => ocupado(b, async () => {
+    const id = E.listaPerfil;
+    const clave = b.dataset.quitar;
+    try {
+      await api(`perfiles/${encodeURIComponent(id)}/quitar`, "POST", { clave });
+      const l = E.listas[id];
+      l.seguir = l.seguir.filter((x) => x.clave !== clave);
+      l.miLista = l.miLista.filter((x) => x.clave !== clave);
+      pintar(); aviso("Quitado. En la tele también se quita.");
+    } catch (e) { aviso(e.message, "error"); }
+  })));
+}
+
+// ---------------------------------------------------------------- cuenta y ayuda
+
+function vistaCuenta() {
+  const y = E.yo;
+  const temporal = y.usuario.cambiarClave;
+  const abierta = E.claveAbierta || temporal;
+  return `<div class="titulo"><h1>Cuenta</h1></div>
+  <div class="rejilla">
+    <section class="tarjeta datos" aria-label="Tus datos">
+      <div class="dato"><span>Nombre</span><b>${esc(y.usuario.nombre)}</b></div>
+      <div class="dato"><span>Usuario</span><b>${esc(y.usuario.usuario)}</b></div>
+      <div class="dato"><span>WhatsApp</span><b>${esc(y.usuario.whatsapp || "Sin registrar")}</b></div>
+      <p class="suave" style="font-size:13px;margin-top:4px">${y.usuario.whatsapp ? "Aquí te llegan tus avisos y tus códigos desde FitoTV. Para cambiar el número, escríbele a Fito." : "Para recibir tus avisos y poder recuperar tu contraseña, pídele a Fito que registre tu WhatsApp."}</p>
+    </section>
+    <section class="tarjeta" aria-labelledby="tClave">
+      <div style="display:flex;flex-direction:column;gap:4px"><h2 class="grande" id="tClave">Contraseña</h2><p class="suave" style="font-size:14px">Es la misma para tu tele y para Mi cuenta.</p></div>
+      ${temporal ? `<p class="caja ambar">Estás usando la contraseña que te mandaron. Pon una tuya.</p>` : ""}
+      ${abierta ? `<form class="formulario" id="fClave" novalidate style="gap:14px">
+        ${temporal ? "" : `<label class="campo">Contraseña de ahora<input name="actual" type="password" autocomplete="current-password" placeholder="••••••••"></label>`}
+        <label class="campo">Nueva contraseña<input name="nueva" type="password" autocomplete="new-password" placeholder="Mínimo 6 letras o números"></label>
+        <label class="campo">Repítela<input name="repite" type="password" autocomplete="new-password" placeholder="••••••••"></label>
+        <p class="msg" id="mClave" role="alert"></p>
+        <button type="submit" class="btn">Guardar contraseña</button>
+      </form>
+      ${temporal ? "" : `<a class="enlace" href="#/olvide" data-olvide>¿No te acuerdas de la de ahora?</a>`}`
+      : `<button type="button" class="btn sec" id="bAbrirClave">Cambiar contraseña</button>`}
+    </section>
+    <section class="tarjeta lista-enlaces" aria-label="Ayuda">
+      <a href="#/ayuda">${ico("ayuda", 22)}<span>Ayuda e instalación</span>${ico("sig", 18, 2.2)}</a>
+      ${y.fitotv ? `<a href="${wa(y.fitotv)}" target="_blank" rel="noopener"><i style="color:var(--menta);display:flex;flex:none">${ico("wa", 22)}</i><span>Escribirle a Fito por WhatsApp</span>${ico("sig", 18, 2.2)}</a>` : ""}
+    </section>
+    <button type="button" class="btn sec" data-salir style="align-self:stretch">Salir de Mi cuenta</button>
+  </div>`;
+}
+function montarCuenta() {
+  $("#bAbrirClave")?.addEventListener("click", () => { E.claveAbierta = true; pintar(); $("#fClave [name=actual]")?.focus(); });
+  $("[data-olvide]")?.addEventListener("click", () => { E.olvide = { ...E.olvide, paso: 1, usuario: E.yo.usuario.usuario, sin: false, ventana: false }; });
+  const f = $("#fClave");
+  if (!f) return;
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    ocupado(f.querySelector("button[type=submit]"), async () => {
+      if (f.nueva.value.length < 6) return mensaje($("#mClave"), "La nueva necesita al menos 6 letras o números.");
+      if (f.nueva.value !== f.repite.value) return mensaje($("#mClave"), "Las dos contraseñas nuevas no son iguales.");
+      try {
+        await api("clave", "POST", { actual: f.actual ? f.actual.value : "", nueva: f.nueva.value });
+        E.claveAbierta = false; E.yo.usuario.cambiarClave = false;
+        pintar(); aviso("Listo. Desde ahora entras con la nueva; tus teles siguen conectadas.");
+      } catch (e) { mensaje($("#mClave"), e.message); }
+    });
+  });
+}
+
+const INSTALAR = (() => {
+  const codigo = { t: "Escribe el código", d: `Abre Downloader, teclea ${DOWNLOADER} con el control y elige Instalar.` };
+  const entrar = { t: "Entra con tu cuenta", d: "Abre FitoTV y elige Entra con tu celular (luego escribe aquí el código en Teles) o escribe tu usuario y contraseña." };
+  return [
+    { n: "Fire TV", pasos: [
+      { t: "Instala Downloader", d: "En tu Fire TV busca Downloader con la lupa e instálalo." },
+      { t: "Activa las opciones de desarrollador", d: "Configuración → Mi Fire TV → Acerca de. Presiona OK unas 7 veces sobre el nombre de tu Fire TV." },
+      { t: "Deja que Downloader instale apps", d: "Regresa a Opciones para desarrolladores → Instalar apps desconocidas y activa Downloader." },
+      codigo, entrar] },
+    { n: "Google TV", pasos: [
+      { t: "Instala Downloader", d: "Busca Downloader en la Play Store de tu tele e instálalo." },
+      { t: "Activa el modo de desarrollador", d: "Configuración → Sistema → Acerca de. Presiona OK unas 7 veces sobre «Compilación del SO de Android TV»." },
+      { t: "Deja que Downloader instale apps", d: "Configuración → Apps → Seguridad y restricciones → Fuentes desconocidas, y activa Downloader." },
+      codigo, entrar] },
+  ];
+})();
+function vistaAyuda() {
+  const y = E.yo;
+  const tab = INSTALAR[E.ayudaTab];
+  return `<a class="atras" href="#/cuenta">${ico("atras", 18, 2.2)}Cuenta</a>
+  <div class="titulo"><h1>Ayuda</h1><p>Para instalar FitoTV en otra tele o resolver una duda.</p></div>
+  <section style="display:flex;flex-direction:column;gap:14px;max-width:640px">
+    <h2 class="seccion-cab">Instalar en otra tele</h2>
+    <div class="pestanas" role="tablist" aria-label="Tipo de tele">${INSTALAR.map((t, i) => `<button type="button" role="tab" aria-selected="${i === E.ayudaTab}" data-tab="${i}">${t.n}</button>`).join("")}</div>
+    <ol class="pasos">${tab.pasos.map((p, i) => `<li><span class="n">${i + 1}</span><div><b>${esc(p.t)}</b><small>${esc(p.d).replace(/Downloader/g, "<b>Downloader</b>")}</small></div></li>`).join("")}</ol>
+    <div class="codigo-dl"><span>En Downloader, teclea</span><b>${DOWNLOADER}</b></div>
+  </section>
+  <div class="rejilla">
+    <section class="tarjeta" aria-labelledby="tAtoraste">
+      <h2 class="grande" id="tAtoraste">¿Te atoraste?</h2>
+      <p class="suave" style="font-size:14px">Escríbele a Fito por WhatsApp y te ayuda. Te contesta desde el número de FitoTV.</p>
+      ${y.fitotv ? `<a class="btn menta" href="${wa(y.fitotv)}" target="_blank" rel="noopener">${ico("wa")}Escribirle a Fito</a>` : ""}
+    </section>
+    <section style="display:flex;flex-direction:column;gap:10px">
+      <h2 class="seccion-cab">Preguntas rápidas</h2>
+      <div class="pregunta"><b>¿En cuántas teles puedo ver?</b><span>En ${y.maxTeles} al mismo tiempo. En Teles ves cuáles están conectadas y puedes cerrar la que ya no uses.</span></div>
+      <div class="pregunta"><b>¿Cuántos perfiles puedo tener?</b><span>Hasta ${y.maxPerfiles}, cada uno con su avatar, su lista y lo que va viendo.</span></div>
+      <div class="pregunta"><b>¿Cómo renuevo?</b><span>En Inicio toca Renovar y elige cuánto tiempo. Fito te escribe por WhatsApp para el pago.</span></div>
+    </section>
+  </div>`;
+}
+function montarAyuda() {
+  $$("[data-tab]").forEach((b) => b.addEventListener("click", () => { E.ayudaTab = Number(b.dataset.tab); pintar(); $(`[data-tab="${E.ayudaTab}"]`)?.focus(); }));
+}
+
+// ---------------------------------------------------------------- ruteo
+
+const VISTAS = {
+  "#/": [vistaInicio, montarInicio, "Mi cuenta"],
+  "#/renovar": [vistaRenovar, montarRenovar, "Renovar"],
+  "#/perfiles": [vistaPerfiles, montarPerfiles, "Perfiles"],
+  "#/teles": [vistaTeles, montarTeles, "Teles"],
+  "#/lista": [vistaLista, montarLista, "Mi lista"],
+  "#/cuenta": [vistaCuenta, montarCuenta, "Cuenta"],
+  "#/ayuda": [vistaAyuda, montarAyuda, "Ayuda"],
+};
+function ruta() {
+  const h = location.hash || "#/";
+  return h === "#" ? "#/" : h;
+}
+let rutaAntes = "";
+function pintar() {
+  const r = ruta();
+  const app = $("#app");
+  if (r !== rutaAntes) {
+    // Al cambiar de sección, se cierra lo que estaba a medias.
+    E.teleModo = null; E.teleId = null; E.confirmarBorrar = false; E.claveAbierta = false; E.renovarEnviado = false; E.renovarSel = null; E.nuevoPerfil = null; E.borrador = {};
+    if (r === "#/olvide" && rutaAntes !== "#/olvide" && E.olvide.paso === 4) E.olvide.paso = 1;
+  }
+  const cambio = r !== rutaAntes;
+  rutaAntes = r;
+  if (r === "#/olvide") {
+    document.title = "Recuperar contraseña · FitoTV";
+    app.innerHTML = vistaOlvide();
+    if (cambio) $("main", app)?.classList.add("entra");
+    montarOlvide();
+  } else if (!E.yo || r === "#/entrar") {
+    if (E.yo && r === "#/entrar") { location.replace("#/"); return; }
+    document.title = "Entrar · Mi cuenta · FitoTV";
+    app.innerHTML = vistaEntrar();
+    if (cambio) $("main", app)?.classList.add("entra");
+    montarEntrar();
+  } else {
+    const v = VISTAS[r] || VISTAS["#/"];
+    document.title = `${v[2]} · FitoTV`;
+    app.innerHTML = armazon(r, v[0]());
+    if (cambio) $("#vista").classList.add("entra");
+    $$("[data-salir]").forEach((b) => b.addEventListener("click", salir));
+    v[1]();
+  }
+  if (cambio) window.scrollTo(0, 0);
+}
+async function salir() {
+  try { await api("salir", "POST"); } catch {}
+  E.yo = null; E.listas = {};
+  location.hash = "#/entrar";
+  pintar();
+}
+async function cargarYo() {
+  E.yo = await api("yo");
+  return E.yo;
+}
+window.addEventListener("hashchange", pintar);
+// Al volver a la pestaña, se ve lo nuevo (por si Fito ya renovó o una tele cambió algo).
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !E.yo) return;
+  cargarYo().then(() => { if (!document.querySelector("input:focus")) pintar(); }).catch(() => {});
+});
+(async () => {
+  try { await cargarYo(); } catch {}
+  pintar();
+})();
+</script>
+</body>
+</html>
