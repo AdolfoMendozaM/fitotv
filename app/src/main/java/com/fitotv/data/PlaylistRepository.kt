@@ -291,20 +291,11 @@ internal fun sinIdsRepetidos(p: Playlist?, list: List<Channel>): List<Channel> {
     return r
 }
 
-private val GENERICAS = setOf("canal", "channel", "tv", "television", "tele", "the", "los", "las", "del", "network", "plus", "live", "vivo")
-
 internal fun quitarIdsRepetidos(list: List<Channel>): List<Channel> {
     val porId = list.filter { it.kind == ContentKind.LIVE && it.tvgId.isNotBlank() }.groupBy { it.tvgId.lowercase() }
     val malos = HashSet<String>()
     for ((id, chs) in porId) {
-        if (chs.size < 2) continue
-        val nombres = chs.map { EpgNames.key(it.name) }.filter { it.isNotEmpty() }.distinct()
-        if (nombres.size < 2) continue
-        // Las palabras que tienen todos (sin las de relleno): si no queda ninguna, no son el mismo canal.
-        val palabras = nombres.map { n -> n.split(' ').filter { it.length >= 3 && it !in GENERICAS }.toSet() }
-        // Si a alguno no le queda ninguna palabra («Canal 5»), no se puede saber: se deja.
-        if (palabras.any { it.isEmpty() }) continue
-        if (palabras.reduce { a, b -> a intersect b }.isEmpty()) malos.add(id)
+        if (chs.size >= 2 && EpgNames.sinNadaEnComun(chs.map { it.name })) malos.add(id)
     }
     if (malos.isEmpty()) return list
     return list.map { if (it.kind == ContentKind.LIVE && it.tvgId.lowercase() in malos) it.copy(tvgId = "") else it }

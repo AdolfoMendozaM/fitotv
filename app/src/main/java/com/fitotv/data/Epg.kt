@@ -194,7 +194,10 @@ class EpgRepository(private val store: Store) {
         }
 
         val url = if (providerGuide) guideUrl(p) else ""
-        if (url.isNotBlank()) use(Source("guía del proveedor", url, null))
+        if (url.isNotBlank()) {
+            use(Source("guía del proveedor", url, null))
+            dudosasDelProveedor(map, used, wants, pending)
+        }
         // Estas dos se leen siempre: aunque ya no falte guía, de aquí salen las otras señales de
         // cada canal para "Corregir guía".
         use(Source("guía FitoTV", FITO_GUIDE, null, FITO_GUIDE_CDN), force = true)
@@ -263,6 +266,41 @@ class EpgRepository(private val store: Store) {
         store.saveEpg("${p.id}.alt", encodeAlts(keep))
         altCache[p.id] = keep
         true
+    }
+
+    /**
+     * Si la guía del proveedor le da exactamente los mismos programas a varios canales que no son el mismo
+     * («First Take» y «NBA Today» de ESPN en Telemundo, Univision, Caracol, Concert Channel…), esa guía no se
+     * usa en ellos: vuelven a quedar pendientes y se buscan por su nombre en las demás guías. Lo que eligió
+     * alguien en «Corregir guía» se respeta.
+     */
+    private fun dudosasDelProveedor(
+        map: HashMap<String, List<Programme>>,
+        used: HashMap<String, String>,
+        wants: Map<String, Want>,
+        pending: LinkedHashMap<String, Want>,
+    ) {
+        val now = System.currentTimeMillis()
+        val porHuella = HashMap<String, MutableList<String>>()
+        for ((st, progs) in map) {
+            val huella = progs.asSequence().filter { it.stop > now }.take(3).joinToString("|") { "${it.start}:${it.title}" }
+            if (huella.isNotEmpty()) porHuella.getOrPut(huella) { ArrayList(2) }.add(st)
+        }
+        var quitados = 0
+        for (stores in porHuella.values) {
+            if (stores.size < 2) continue
+            val ws = stores.mapNotNull { wants[it] }
+            if (!EpgNames.sinNadaEnComun(ws.map { it.ch.name })) continue
+            for (w in ws) {
+                if (w.pref != null) continue
+                map.remove(w.store)
+                used.remove(w.store)
+                w.resolved = false
+                pending[w.store] = w
+                quitados++
+            }
+        }
+        if (quitados > 0) Log.i("FitoEPG", "guía del proveedor: $quitados canales tenían la guía de otro canal; se buscan por su nombre")
     }
 
     /** El código con que se busca la guía preparada de una lista (el mismo que usa guias_listas.py). */

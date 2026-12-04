@@ -30,6 +30,20 @@ object EpgNames {
     }
 
     /** Clave con la que se guarda en la guía lo que viene de una guía pública. */
+    private val genericas = setOf("canal", "channel", "tv", "television", "tele", "the", "los", "las", "del", "network", "plus", "live", "vivo")
+
+    /**
+     * Si estos nombres de canal no tienen ninguna palabra en común (sin las de relleno): no son el mismo canal
+     * («Telemundo Chicago», «Univision», «Concert Channel»). Si a alguno no le queda ninguna palabra («Canal 5»),
+     * no se puede saber y se toma como que sí son el mismo.
+     */
+    fun sinNadaEnComun(nombres: List<String>): Boolean {
+        val palabras = nombres.map { key(it) }.filter { it.isNotEmpty() }.distinct()
+            .map { n -> n.split(' ').filter { it.length >= 3 && it !in genericas }.toSet() }
+        if (palabras.size < 2 || palabras.any { it.isEmpty() }) return false
+        return palabras.reduce { a, b -> a intersect b }.isEmpty()
+    }
+
     fun mapKey(name: String): String {
         val k = key(name)
         return if (k.isEmpty()) "" else "n:$k"

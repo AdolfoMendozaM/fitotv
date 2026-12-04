@@ -29,4 +29,12 @@ class IdsRepetidosTest {
         )
         assertEquals(l.map { it.tvgId }, quitarIdsRepetidos(l).map { it.tvgId })
     }
+
+    @Test
+    fun losDeFitoConFirstTake() {
+        assertEquals(true, EpgNames.sinNadaEnComun(listOf("Telemundo Chicago", "Univision", "Caracol TV", "Concert Channel")))
+        assertEquals(true, EpgNames.sinNadaEnComun(listOf("Telemundo Chicago", "Telemundo Miami", "Univision")))
+        assertEquals(false, EpgNames.sinNadaEnComun(listOf("Telemundo Chicago", "Telemundo Miami")))
+        assertEquals(false, EpgNames.sinNadaEnComun(listOf("Canal 5", "Canal 5 HD")))
+    }
 }
