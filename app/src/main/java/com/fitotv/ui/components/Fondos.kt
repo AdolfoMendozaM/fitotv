@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.draw.drawWithCache
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -144,24 +145,34 @@ fun Nieve(modifier: Modifier = Modifier) {
             capa(3, 9, 4f, 6.5f, 0.22f, 12f, 4f, suave = true, color = Color(0xFFE8E4FF)),
         )
     }
-    Canvas(modifier.fillMaxSize().graphicsLayer()) {
-        // El reloj de la animación solo pide el siguiente cuadro; la posición sale de la hora del
-        // aparato, así que al volver de una película la nieve sigue donde iba (no vuelve a empezar).
-        reloj.value
-        val t = (android.os.SystemClock.uptimeMillis() % 120_000L) / 1000f
-        val k = size.width / 1280f
-        for (c in capas) {
-            val baja = (t / c.vuelta % 1f) * 720f
-            val mece = 10f * sin(t / c.meneo * 2 * PI).toFloat()
-            for (p in c.copos) {
-                val y = (p.y + baja) % 720f
-                val centro = Offset((p.x + mece) * k, y * k)
-                if (c.suave) drawCircle(
-                    Brush.radialGradient(0f to c.color.copy(alpha = p.alfa), 1f to Color.Transparent, center = centro, radius = p.r * 1.8f * k),
-                    p.r * 1.8f * k, centro,
-                )
-                else drawCircle(c.color, p.r * k, centro, alpha = p.alfa)
+    // Los degradados de los copos grandes se arman una vez (no en cada cuadro): menos basura que
+    // recoger y la tele no se detiene a limpiar mientras te mueves.
+    androidx.compose.foundation.layout.Spacer(
+        modifier.fillMaxSize().graphicsLayer().drawWithCache {
+            val k = size.width / 1280f
+            val brochas = capas.map { c ->
+                if (!c.suave) emptyList()
+                else c.copos.map { p ->
+                    Brush.radialGradient(0f to c.color.copy(alpha = p.alfa), 1f to Color.Transparent, center = Offset.Zero, radius = p.r * 1.8f * k)
+                }
+            }
+            onDrawBehind {
+                // El reloj de la animación solo pide el siguiente cuadro; la posición sale de la hora del
+                // aparato, así que al volver de una película la nieve sigue donde iba (no vuelve a empezar).
+                reloj.value
+                val t = (android.os.SystemClock.uptimeMillis() % 120_000L) / 1000f
+                capas.forEachIndexed { ci, c ->
+                    val baja = (t / c.vuelta % 1f) * 720f
+                    val mece = 10f * sin(t / c.meneo * 2 * PI).toFloat()
+                    c.copos.forEachIndexed { pi, p ->
+                        val y = (p.y + baja) % 720f
+                        val cx = (p.x + mece) * k
+                        val cy = y * k
+                        if (c.suave) translate(cx, cy) { drawCircle(brochas[ci][pi], p.r * 1.8f * k, Offset.Zero) }
+                        else drawCircle(c.color, p.r * k, Offset(cx, cy), alpha = p.alfa)
+                    }
+                }
             }
         }
-    }
+    )
 }

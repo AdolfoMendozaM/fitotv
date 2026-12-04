@@ -87,8 +87,21 @@ fun rememberRowFocus(): RowFocus = remember { RowFocus() }
 class RowPin(val state: androidx.compose.foundation.lazy.LazyListState, private val scope: kotlinx.coroutines.CoroutineScope, private val motion: Boolean) {
     private var job: kotlinx.coroutines.Job? = null
 
+    /** La última portada elegida en la fila (por ella se entra al bajar o subir) y si la fila tiene el foco. */
+    var ultima by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    var activa by mutableStateOf(false)
+        private set
+
+    /** La portada [index] perdió el foco (si era la elegida, la fila ya no lo tiene). */
+    fun solto(index: Int) {
+        if (index == ultima) activa = false
+    }
+
     fun focus(index: Int) {
         if (index < 0) return
+        ultima = index
+        activa = true
         job?.cancel()
         job = scope.launch {
             val from = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.offset ?: 0
@@ -354,6 +367,12 @@ fun OpeningPoster(
     val rowPin = LocalRowPin.current
     val motion = LocalMotion.current
     var focused by remember { mutableStateOf(false) }
+    // La portada abierta (foto, logo y datos) se arma antes de llegar a ella, con la tele quieta: la de
+    // entrada de cada fila y, en la fila donde estás, las de junto. Así al moverte solo corre la animación
+    // (armarla en ese momento era lo que la trababa). Ya armada se queda armada mientras se vea la fila.
+    val preparadaEstado = remember { mutableStateOf(false) }
+    if (rowPin != null && pin >= 0 && !preparadaEstado.value) PrepararPortada(rowPin, pin, preparadaEstado)
+    val preparada by preparadaEstado
     // Lo que se anima al abrirse (el ancho, las transparencias) se lee al medir y al dibujar, no al
     // armar la portada: así no se vuelve a armar completa en cada cuadro y moverse va más fluido.
     val openState = animateFloatAsState(
@@ -362,7 +381,6 @@ fun OpeningPoster(
         label = "abrir",
     )
     val abierta by remember { derivedStateOf { openState.value > 0f } }
-    val cerrada by remember { derivedStateOf { openState.value < 1f } }
     val openW = height * (16f / 9f)
     val ancho: () -> Dp = { lerp(width, openW, openState.value) }
     // Cada portada solo se vuelve a armar cuando cambian SUS datos (no cada vez que llega algo de otra).
@@ -432,7 +450,7 @@ fun OpeningPoster(
             focusRequester = fr,
             onFocusChange = {
                 focused = it
-                if (it) rowPin?.focus(pin)
+                if (it) rowPin?.focus(pin) else rowPin?.solto(pin)
             },
             modifier = modifier.anchoAnimado(ancho).height(height),
             radius = corner,
@@ -440,7 +458,7 @@ fun OpeningPoster(
             bg = if (see) Color.Transparent else Fc.S2,
             focusedBg = if (see) Color.Transparent else Fc.S3,
         ) {
-            if (abierta) {
+            if (abierta || preparada) {
                 Box(Modifier.fillMaxSize().graphicsLayer { val o = openState.value; alpha = 1f - (1f - o) * (1f - o) }) {
                     val url = det?.previewUrl.orEmpty()
                     // Con una cuenta con límite de pantallas el fragmento no se abre solo (los tráilers sí: son de YouTube).
@@ -490,10 +508,8 @@ fun OpeningPoster(
                     }
                 }
             }
-            // La portada vertical se desvanece mientras se abre.
-            if (cerrada) {
-                PosterArt(ch, Modifier.size(width, height).graphicsLayer { alpha = 1f - openState.value }, fontSize = 30f)
-            }
+            // La portada vertical se desvanece mientras se abre (se queda armada: al cerrarse no se vuelve a armar).
+            PosterArt(ch, Modifier.size(width, height).graphicsLayer { alpha = 1f - openState.value }, fontSize = 30f)
             if (progress > 0f) {
                 Box(
                     Modifier
@@ -512,6 +528,31 @@ fun OpeningPoster(
         if (caption != null) {
             Gap(h = 3.dp)
             T(caption, size = 13.sp, color = if (focused) Fc.Muted2 else Fc.Dim)
+        }
+    }
+}
+
+/**
+ * Decide cuándo armar de antemano la portada [pin] de la fila: la de entrada a los 0.7 s, la de la
+ * derecha a los 0.45 s y la de la izquierda al segundo (con la tele quieta). Va aparte para que, al
+ * moverte, solo se revise esto y no se vuelva a armar la portada completa.
+ */
+@Composable
+private fun PrepararPortada(rowPin: RowPin, pin: Int, preparada: androidx.compose.runtime.MutableState<Boolean>) {
+    val turno by remember(rowPin, pin) {
+        derivedStateOf {
+            when {
+                pin == rowPin.ultima -> 700L
+                rowPin.activa && pin == rowPin.ultima + 1 -> 450L
+                rowPin.activa && pin == rowPin.ultima - 1 -> 1_000L
+                else -> 0L
+            }
+        }
+    }
+    LaunchedEffect(turno) {
+        if (turno > 0) {
+            delay(turno)
+            preparada.value = true
         }
     }
 }
@@ -566,7 +607,7 @@ fun ContinueCard(
             focusRequester = fr,
             onFocusChange = {
                 focused = it
-                if (it) rowPin?.focus(pin)
+                if (it) rowPin?.focus(pin) else rowPin?.solto(pin)
             },
             modifier = modifier.size(width, h),
             radius = 14.dp,
