@@ -56,6 +56,7 @@ import com.fitotv.ui.components.motionMs
 import com.fitotv.ui.rememberEntryFocus
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
+import kotlinx.coroutines.launch
 
 /** Un renglón de la línea de tiempo: el título del día o un canal visto. */
 private sealed interface Line {
@@ -85,6 +86,14 @@ fun RecentsScreen(vm: AppViewModel) {
     val ef = rememberEntryFocus(vm, "recents", history.size)
     var focused by remember { mutableStateOf<Pair<Channel, RecentItem>?>(null) }
     val shown = focused?.takeIf { f -> history.any { it.first.id == f.first.id } } ?: history.firstOrNull()
+    /** El canal cuya vista previa encendiste con OK (Fuente Autorizada): como en TV, el primer OK lo pone aquí y el segundo, en grande. */
+    var previaDe by remember { mutableStateOf<String?>(null) }
+    // Mientras la vista previa está encendida ocupa una pantalla de la cuenta; al apagarla (o salir) se suelta.
+    androidx.compose.runtime.DisposableEffect(previaDe) {
+        val habia = previaDe
+        onDispose { if (habia != null) vm.terminarReproduccion() }
+    }
+    val cierre = androidx.compose.runtime.rememberCoroutineScope()
 
     val lines = remember(history, now / 3_600_000L) {
         val out = ArrayList<Line>()
@@ -135,10 +144,19 @@ fun RecentsScreen(vm: AppViewModel) {
                                 TimelineEntry(
                                     vm, l, now,
                                     fr = ef.of("c:" + l.ch.id, isFirst),
-                                    onFocus = { focused = l.ch to l.r },
+                                    onFocus = {
+                                        // Te moviste a otro canal: la vista previa encendida se suelta.
+                                        if (l.ch.id != previaDe) previaDe = null
+                                        focused = l.ch to l.r
+                                    },
                                     onClick = {
-                                        vm.markReturn("recents", "c:" + l.ch.id)
-                                        vm.play(l.ch, zap)
+                                        if (com.fitotv.player.Conexiones.limitada(l.ch.url) && previaDe != l.ch.id) {
+                                            focused = l.ch to l.r
+                                            cierre.launch { if (vm.ocuparParaPrevia(l.ch)) previaDe = l.ch.id }
+                                        } else {
+                                            vm.markReturn("recents", "c:" + l.ch.id)
+                                            vm.play(l.ch, zap)
+                                        }
                                     },
                                     selected = shown?.first?.id == l.ch.id,
                                 )
@@ -147,7 +165,7 @@ fun RecentsScreen(vm: AppViewModel) {
                     }
                 }
             }
-            Side(vm, shown, now, onPlay = { ch -> vm.play(ch, zap) })
+            Side(vm, shown, now, onPlay = { ch -> vm.play(ch, zap) }, previaEncendida = previaDe != null && previaDe == shown?.first?.id)
         }
     }
 }
@@ -208,7 +226,7 @@ private fun TimelineEntry(
 
 /** A la derecha: el canal enfocado en vivo, lo que pasa y los botones. */
 @Composable
-private fun Side(vm: AppViewModel, shown: Pair<Channel, RecentItem>?, now: Long, onPlay: (Channel) -> Unit) {
+private fun Side(vm: AppViewModel, shown: Pair<Channel, RecentItem>?, now: Long, onPlay: (Channel) -> Unit, previaEncendida: Boolean = false) {
     Column(Modifier.width(400.dp).padding(top = 6.dp)) {
         Box(
             Modifier
@@ -218,7 +236,7 @@ private fun Side(vm: AppViewModel, shown: Pair<Channel, RecentItem>?, now: Long,
                 .background(Fc.S3)
                 .border(1.dp, Fc.Line2, RoundedCornerShape(20.dp))
         ) {
-            LivePreview(shown?.first, Modifier.fillMaxSize())
+            LivePreview(shown?.first, Modifier.fillMaxSize(), encendida = previaEncendida)
         }
         Gap(h = 16.dp)
         val ch = shown?.first ?: return@Column

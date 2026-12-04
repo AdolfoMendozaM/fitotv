@@ -195,6 +195,7 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     }
     GroupsPanel(vm, list, visible = panel, onClose = {
         panel = false
+        vm.ultimaTeclaCodigo = 0
         // El foco regresa a «Grupos» (fijo a la izquierda): se pide de nuevo un momento después,
         // cuando el panel ya soltó el foco, para que no caiga en el menú ni en las listas de arriba.
         if (vm.selectedGroup != grupoAlAbrir) return@GroupsPanel   // eligió otro grupo: el foco va a su primer canal
@@ -209,7 +210,16 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
     GuideFixPanel(vm, fixing, now, onClose = {
         fixing = null
         vm.guideFixClosed()
+        // El Atrás que cerró el panel ya se usó: que el menú lateral no lo tome como si lo hubieras pedido.
+        vm.ultimaTeclaCodigo = 0
+        // El foco regresa a «Corregir» cuando el panel ya lo soltó (si no, caía en el menú lateral).
         runCatching { fixFr.requestFocus() }
+        cierre.launch {
+            repeat(3) {
+                delay(80)
+                runCatching { fixFr.requestFocus() }
+            }
+        }
     })
 }
 
