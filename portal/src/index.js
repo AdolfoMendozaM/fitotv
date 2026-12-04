@@ -652,7 +652,7 @@ async function admin(req, env, url, ip) {
         contenido: externas[u.id] || null,
       });
     });
-    return json({ usuarios: out, listas, whatsapp: waListo(env), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
+    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenidaSola: waListo(env) && (await aprobada(env, "bienvenida")), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
   }
 
   if (p === "/admin/api/usuarios" && m === "POST") {

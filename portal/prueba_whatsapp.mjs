@@ -182,6 +182,19 @@ if (process.argv.includes("--meta")) {
   r = await req("/admin/api/mensajes/525512345678");
   ok(r.data.mensajes.find((x) => x.direccion === "sale").estado === "leido", "Meta avisa que Ana lo leyó");
 
+  // WhatsApp rechaza un texto: te avisa
+  r = await req("/admin/api/inicio");
+  ok(r.data.bienvenidaSola === true, "con la bienvenida aprobada, «se manda sola» al crear usuarios");
+  await fetch(`http://localhost:${META}/__plantillas`, { method: "POST", body: JSON.stringify({ fitotv_bienvenida: "REJECTED" }) });
+  r = await req("/admin/api/whatsapp?revisar=1");
+  ok(r.data.plantillas.find((p) => p.tipo === "bienvenida").estado === "REJECTED", "Avisos la marca como rechazada");
+  m = await mandados();
+  ok(m.some((x) => x.type === "text" && x.to === "525599990000" && x.text.body.startsWith("WhatsApp no aprobó el texto de FitoTV: «bienvenida»")), "te llega a tu WhatsApp que la rechazó");
+  await req("/admin/api/whatsapp?revisar=1");
+  ok((await mandados()).filter((x) => x.type === "text" && x.text?.body.startsWith("WhatsApp no aprobó")).length === 1, "solo una vez");
+  r = await req("/admin/api/inicio");
+  ok(r.data.bienvenidaSola === false, "y al crear usuarios te dice que la mandes tú");
+
   // Tu resumen de los que vencen
   sql(`UPDATE usuarios SET vence = ${Date.now() + 7 * 864e5 - 3600_000} WHERE id = '${ana}'`);
   sql(`UPDATE ajustes SET valor = '0' WHERE clave = 'wa_fito_ultimo'`);

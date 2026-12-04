@@ -701,7 +701,8 @@ async function vistaNuevo() {
     const acc = st.acceso === "prueba" ? "Tienes una hora de prueba desde que entres" : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
     $("#msg").textContent = `Hola ${n}, ya tienes FitoTV. Entra en tu tele con tu usuario ${f.usuario.value || "…"} y la contraseña ${f.clave.value}. ${acc}. Guarda este número como FitoTV para recibir tus avisos.`;
     $("#msgnota").textContent = !f.avisos.checked || !f.telefono.value.trim() ? "Sin WhatsApp o sin permiso: no se manda nada; pásale tú los datos."
-      : datos.whatsapp ? "Se manda solo desde la cuenta FitoTV al crear el usuario."
+      : datos.bienvenidaSola ? "Se manda solo desde la cuenta FitoTV al crear el usuario."
+      : datos.whatsapp ? "WhatsApp todavía no aprueba este texto: después de crearlo te dejo un botón para mandarlo desde tu WhatsApp."
       : "WhatsApp todavía no está conectado: después de crearlo te dejo un botón para mandarlo desde tu WhatsApp.";
     if (f.externa?.checked) $("#msgnota").textContent += " Igual que hoy: solo su usuario y contraseña de FitoTV; los de la fuente no se mandan.";
   };

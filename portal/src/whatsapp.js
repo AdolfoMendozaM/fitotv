@@ -145,10 +145,26 @@ async function estadoPlantillas(env, { fresco = false } = {}) {
     }
     await guardar(env, "wa_plantillas", JSON.stringify(nuevo));
     await guardar(env, "wa_plantillas_hora", Date.now());
+    // Si WhatsApp acaba de rechazar alguno, te avisa a tu WhatsApp (y en Avisos queda el motivo).
+    const rechazados = Object.keys(nuevo).filter((k) => nuevo[k].estado === "REJECTED" && guardado[k]?.estado !== "REJECTED");
+    if (rechazados.length) await avisarRechazo(env, rechazados.map((k) => `«${k.replace(/^fitotv_/, "").replace(/_/g, " ")}»`));
     return nuevo;
   } catch (e) {
     console.error("plantillas:", e.message);
     return guardado;
+  }
+}
+
+/** Te avisa a tu WhatsApp que WhatsApp no aprobó un texto. Gratis si le escribiste a FitoTV en las últimas 24 h;
+ *  si no, queda en Avisos del portal (y Meta también te avisa en tu cuenta). */
+async function avisarRechazo(env, nombres) {
+  try {
+    const fito = await leer(env, "wa_fito");
+    if (!fito || Date.now() - Number((await leer(env, "wa_fito_ultimo")) || 0) >= VENTANA) return;
+    const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}` : nombres[0];
+    await mandarTexto(env, fito, `WhatsApp no aprobó ${nombres.length > 1 ? "estos textos" : "el texto"} de FitoTV: ${lista}. Mientras, ese aviso te queda en el portal con el botón para mandarlo tú. El motivo está en Avisos.`);
+  } catch (e) {
+    console.error("rechazo:", e.message);
   }
 }
 
