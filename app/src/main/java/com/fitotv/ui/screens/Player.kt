@@ -275,6 +275,24 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         infoKey += 1
     }
 
+    /**
+     * ▲ ▼ en un canal: consulta el canal de arriba o de abajo SIN cambiar la señal (no se abre nada, no ocupa
+     * otra pantalla de la cuenta). La info muestra el consultado; OK cambia a él y Atrás (o esperar) regresa.
+     */
+    var consulta by remember { mutableStateOf<Channel?>(null) }
+    fun consultar(delta: Int) {
+        val ch = current ?: return
+        val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
+        if (pool.size < 2) return
+        val base = consulta ?: ch
+        val idx = pool.indexOfFirst { it.id == base.id }.takeIf { it >= 0 }
+            ?: pool.indexOfFirst { it.name == base.name }.coerceAtLeast(0)
+        val otro = pool[(idx + delta + pool.size) % pool.size]
+        consulta = otro.takeIf { it.id != ch.id }
+        consulta?.let { vm.wantEpg(it) }
+        vm.sounds.play(Sfx.TICK)
+    }
+
     fun zapBy(delta: Int) {
         val ch = current ?: return
         val pool = zap.ifEmpty { vm.channelsOf(vm.selectedGroup) }
@@ -719,8 +737,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             delay(6_000)
             showInfo = false
         }
-        if (!showInfo) { fila = 1; sel = if (isVod) 1 else 0 }
+        if (!showInfo) { fila = 1; sel = if (isVod) 1 else 0; consulta = null }
     }
+    // Cambiaste de canal (con OK, CH± o un número): ya no hay nada consultado.
+    LaunchedEffect(current?.id) { consulta = null }
     LaunchedEffect(salto) {
         if (salto != 0) {
             delay(1_300)
@@ -889,6 +909,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 // Lo quitaste sin que se vieran los créditos: todavía no empezaban. La próxima vez, más tarde.
                 if (creditosVistos != current?.id && restante in 1..600_000) vm.aprenderCreditos(serieClave, (restante - 10_000).coerceAtLeast(15_000))
             }
+            consulta != null -> consulta = null
             showInfo && !isVod -> showInfo = false
             showInfo && isVod && playing -> showInfo = false
             else -> exit()
@@ -969,6 +990,20 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                                 cuentaSig = -1
                             }
                         }
+                        true
+                    }
+                    // Consultando otro canal: OK cambia a él; ◀ ▶ regresan a la info de tu canal; ▲ ▼ siguen consultando.
+                    !isVod && consulta != null && (ok || code == AndroidKey.KEYCODE_DPAD_LEFT || code == AndroidKey.KEYCODE_DPAD_RIGHT) -> {
+                        if (ok) consulta?.let { snapshot(); current = it }
+                        consulta = null
+                        if (!ok) infoKey += 1
+                        true
+                    }
+                    // ▲ el canal de arriba, ▼ el de abajo: solo se consulta (la info lo muestra); OK cambia.
+                    !isVod && error == null && (code == AndroidKey.KEYCODE_DPAD_UP || code == AndroidKey.KEYCODE_DPAD_DOWN) -> {
+                        consultar(if (code == AndroidKey.KEYCODE_DPAD_UP) -1 else 1)
+                        showInfo = true
+                        infoKey += 1
                         true
                     }
                     // Canal con los controles a la vista: ◀ ▶ eligen botón y OK lo usa.
@@ -1181,7 +1216,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         ) {
             if (ch != null) {
                 if (isVod) OsdVod(vm, ch, position, duration, playing, botonesVod, fila, sel, salto, ahora)
-                else OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora)
+                else OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta)
             }
         }
         if (episodiosAbierto) PanelEpisodios(vm, episodiosLista, current?.id, selEp)

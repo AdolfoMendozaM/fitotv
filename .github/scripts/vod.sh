@@ -82,7 +82,7 @@ adb wait-for-device
 adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c
-launch() { adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" >/dev/null; }
+launch() { adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" --ez sinRecorrido true >/dev/null; }
 launch
 
 # ---------------------------------------------------------------- entrar

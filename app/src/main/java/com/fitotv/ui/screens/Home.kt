@@ -198,6 +198,13 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             runCatching { heroFr.requestFocus() }
         }
     }
+    // La primera vez en esta tele (con cuenta): el recorrido de la app, cuando Inicio ya se acomodó.
+    LaunchedEffect(Unit) {
+        if (vm.lanzamiento && !d.settings.recorridoVisto) {
+            delay(1_800)
+            if (vm.screen is Screen.Home && !vm.data.value.settings.recorridoVisto) vm.go(Screen.Recorrido)
+        }
+    }
     // Recién elegiste perfil: todo entra en cascada (menú, Novedades y filas).
     val motion = com.fitotv.ui.components.LocalMotion.current
     val entrada = remember { Animatable(if (motion && vm.entradaInicio) 0f else 1f) }

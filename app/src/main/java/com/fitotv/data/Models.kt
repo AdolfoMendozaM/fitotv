@@ -213,6 +213,8 @@ data class Settings(
     val subLang: String = "",
     /** Animaciones de la interfaz (se pueden apagar en teles lentas). */
     val animations: Boolean = true,
+    /** Ya vio el recorrido de la app en esta tele (sale solo una vez, al entrar a Inicio). */
+    val recorridoVisto: Boolean = false,
 )
 
 @Serializable

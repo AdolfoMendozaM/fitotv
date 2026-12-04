@@ -57,6 +57,10 @@ open class MainActivity : ComponentActivity() {
         if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("guias")?.let { com.fitotv.data.EpgRepository.readyOverride = it }
         // Pruebas de la versión de lanzamiento: el servidor de FitoTV corriendo en la compu.
         if (com.fitotv.BuildConfig.DEBUG) intent?.getStringExtra("portal")?.let { (application as FitoApp).container.account.baseOverride = it }
+        // Pruebas en el emulador: sin el recorrido de la app (taparía Inicio y se comería las teclas).
+        if (com.fitotv.BuildConfig.DEBUG && intent?.getBooleanExtra("sinRecorrido", false) == true) {
+            (application as FitoApp).container.store.update { it.copy(settings = it.settings.copy(recorridoVisto = true)) }
+        }
         // Pruebas en el emulador: reproducir todos los canales de la primera lista y anotar cuáles se ven.
         if (com.fitotv.BuildConfig.DEBUG && intent?.getBooleanExtra("revisar", false) == true) {
             val c = (application as FitoApp).container

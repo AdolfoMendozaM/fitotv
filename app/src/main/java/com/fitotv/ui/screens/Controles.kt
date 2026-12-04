@@ -136,8 +136,19 @@ private fun Barra(fraccion: Float, modifier: Modifier = Modifier, elegida: Boole
  * avance, los botones (◀ ▶ para elegir, OK para usar) y lo que sigue.
  */
 @Composable
-fun OsdVivo(vm: AppViewModel, ch: Channel, lista: String, botones: List<BotonOsd>, sel: Int, favorito: Boolean, ahora: Long) {
-    val (now, next) = vm.epgFor(ch)
+fun OsdVivo(
+    vm: AppViewModel,
+    ch: Channel,
+    lista: String,
+    botones: List<BotonOsd>,
+    sel: Int,
+    favorito: Boolean,
+    ahora: Long,
+    /** Con ▲ ▼: el canal que se consulta (la señal sigue en [ch] hasta OK). */
+    consulta: Channel? = null,
+) {
+    val visto = consulta ?: ch
+    val (now, next) = vm.epgFor(visto)
     Box(Modifier.fillMaxSize()) {
         Sombras()
         Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 56.dp, top = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -149,17 +160,26 @@ fun OsdVivo(vm: AppViewModel, ch: Channel, lista: String, botones: List<BotonOsd
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White))
                 T("EN VIVO", size = 13.sp, weight = FontWeight.Bold)
             }
-            T(listOf(lista, ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 15.sp, color = Fc.Muted2)
+            T(listOf(lista, visto.group).filter { it.isNotBlank() }.joinToString(" · "), size = 15.sp, color = Fc.Muted2)
             Box(Modifier.weight(1f))
             T(hhmm(ahora), size = 18.sp, weight = FontWeight.Bold)
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 56.dp, end = 56.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                ChannelLogo(ch.name, ch.logo, width = 84.dp, height = 50.dp, corner = 12.dp, fontSize = 15f)
-                if (ch.num > 0) T(ch.num.toString(), size = 30.sp, display = true, color = Fc.Num)
+                // ▲ ▼: con ellos se consultan los canales de arriba y de abajo (OK cambia).
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlechaCanal(arriba = true)
+                    FlechaCanal(arriba = false)
+                }
+                ChannelLogo(visto.name, visto.logo, width = 84.dp, height = 50.dp, corner = 12.dp, fontSize = 15f)
+                if (visto.num > 0) T(visto.num.toString(), size = 30.sp, display = true, color = Fc.Num)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    T(now?.title ?: ch.name, size = 34.sp, display = true, letterSpacing = (-0.5).sp)
-                    T(if (now != null) ch.name else "En vivo", size = 15.sp, color = Fc.Muted2)
+                    T(now?.title ?: visto.name, size = 34.sp, display = true, letterSpacing = (-0.5).sp)
+                    T(if (now != null) visto.name else "En vivo", size = 15.sp, color = Fc.Muted2)
+                }
+                if (consulta != null) {
+                    Box(Modifier.weight(1f))
+                    T("CONSULTANDO", size = 13.sp, weight = FontWeight.Bold, color = Fc.Menta, letterSpacing = 1.2.sp)
                 }
             }
             if (now != null) {
@@ -170,8 +190,15 @@ fun OsdVivo(vm: AppViewModel, ch: Channel, lista: String, botones: List<BotonOsd
                     T("· " + minutesLeft(now, ahora), size = 14.sp, color = Fc.Muted)
                 }
             }
-            Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                botones.forEachIndexed { i, b ->
+            Row(Modifier.padding(top = 4.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (consulta != null) {
+                    // Consultando: en lugar de los botones, cómo cambiar o regresar.
+                    Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Claro).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                        T("OK", size = 13.sp, weight = FontWeight.Bold, color = Fc.Noche)
+                    }
+                    T("cambiar a este canal", size = 16.sp, weight = FontWeight.SemiBold)
+                    T("· Atrás regresa a ${ch.name}", size = 15.sp, color = Fc.Muted)
+                } else botones.forEachIndexed { i, b ->
                     if (b == BotonOsd.FAVORITO) BotonPill(b, i == sel, if (favorito) "En favoritos" else "Favorito", iconoLleno = favorito, colorIcono = if (favorito) Color(0xFFFF4FA3) else null)
                     else BotonPill(b, i == sel)
                 }
@@ -184,6 +211,14 @@ fun OsdVivo(vm: AppViewModel, ch: Channel, lista: String, botones: List<BotonOsd
                 }
             }
         }
+    }
+}
+
+/** ▲ o ▼ en un círculo: dice que con esas flechas se consultan otros canales. */
+@Composable
+private fun FlechaCanal(arriba: Boolean) {
+    Box(Modifier.size(26.dp).clip(CircleShape).background(Vidrio), contentAlignment = Alignment.Center) {
+        Ico(if (arriba) "M6 15l6-6 6 6" else "M6 9l6 6 6-6", 16.dp, Claro, stroke = 2.6f)
     }
 }
 

@@ -105,6 +105,8 @@ fun Root(vm: AppViewModel) {
                 is Screen.Series -> com.fitotv.ui.screens.DetailScreen(vm, s.showId)
                 is Screen.Movie -> com.fitotv.ui.screens.DetailScreen(vm, s.movieId)
                 Screen.Settings -> SettingsScreen(vm)
+                Screen.Recorrido -> com.fitotv.ui.screens.RecorridoScreen(vm)
+                Screen.Atajos -> com.fitotv.ui.screens.AtajosScreen(vm)
                 is Screen.Player -> PlayerScreen(vm, s)
             }
             }

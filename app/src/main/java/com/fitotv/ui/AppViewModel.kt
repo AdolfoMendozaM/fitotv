@@ -61,6 +61,10 @@ sealed interface Screen {
     /** La pantalla de una película (con la película misma de fondo). */
     data class Movie(val movieId: String) : Screen
     data object Settings : Screen
+    /** El recorrido de la app (sale una vez al entrar a Inicio por primera vez; se vuelve a ver en Ajustes). */
+    data object Recorrido : Screen
+    /** Ajustes → Atajos del control. */
+    data object Atajos : Screen
     data class Player(val channelId: String, val zap: List<String>, val resumeMs: Long = 0) : Screen
 }
 
@@ -1592,6 +1596,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun finishTutorial() {
         store.update { it.copy(settings = it.settings.copy(tutorialVisto = true)) }
         replaceAll(afterAccount())
+    }
+
+    /** Terminó (o saltó) el recorrido de la app: no vuelve a salir solo en esta tele. */
+    fun terminarRecorrido() {
+        store.update { it.copy(settings = it.settings.copy(recorridoVisto = true)) }
+        if (screen is Screen.Recorrido) back()
     }
 
     fun setAnimations(on: Boolean) {

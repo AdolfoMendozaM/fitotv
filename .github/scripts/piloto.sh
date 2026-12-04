@@ -52,7 +52,7 @@ adb wait-for-device
 adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c
-adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" >/dev/null
+adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" --ez sinRecorrido true >/dev/null
 wait_text "Inicia sesión" 40; sleep 4
 type_in "ana.robles"; key KEYCODE_DPAD_DOWN; type_in "mora-tigre-421"; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
 wait_text "Pon una contraseña tuya" 30; sleep 1
