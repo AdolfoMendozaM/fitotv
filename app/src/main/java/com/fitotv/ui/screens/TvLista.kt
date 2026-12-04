@@ -205,7 +205,8 @@ private fun FilaLista(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
-            com.fitotv.ui.components.LogoBlancoCanal(ch.name, ch.logo, Modifier.fillMaxWidth().height(if (foco) 38.dp else 40.dp))
+            // Siempre del mismo tamaño: si cambiara al enfocar, el logo se volvería a pedir y a pintar de blanco en cada movimiento.
+            com.fitotv.ui.components.LogoBlancoCanal(ch.name, ch.logo, Modifier.fillMaxWidth().height(40.dp))
             if (foco) T("${ch.num}", size = 13.sp, display = true, color = Fc.Num)
         }
         FocusBox(
