@@ -198,6 +198,25 @@ if screen_has "La vieron 3 de tu familia esta semana"; then note "OK: al moverte
 key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_RIGHT; sleep 3; shot X06-peliculas-top10-4
 key KEYCODE_DPAD_DOWN; sleep 3; shot X07-peliculas-abajo
 key KEYCODE_DPAD_UP; sleep 3; shot X08-peliculas-regresa-al-top
+# Al regresar al Top 10 desde abajo, el bloque de arriba (logo y datos) se ve completo, en el mismo lugar que
+# antes de bajar: si la lista se quedó recorrida, el logo sale cortado y la sección brinca (video de Fito, 5 dic).
+python3 - "$OUT/X06-peliculas-top10-4.png" "$OUT/X08-peliculas-regresa-al-top.png" <<'PY' | tee -a "$F"
+import sys, subprocess
+import numpy as np
+def perfil(p):
+    # La franja izquierda (logo, datos y la fila), sin la foto grande de la derecha.
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", p, "-vf", "crop=iw*0.30:ih*0.75:iw*0.08:0,scale=96:270,format=gray",
+                          "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.uint8).reshape(270, 96).astype(np.float32).mean(axis=1)
+a, b = perfil(sys.argv[1]), perfil(sys.argv[2])
+h = len(a); mejor, err = 0, 1e9
+for s in range(-40, 41):
+    e = np.abs(a[s:] - b[:h - s]).mean() if s >= 0 else np.abs(a[:h + s] - b[-s:]).mean()
+    if e < err: mejor, err = s, e
+px = round(mejor * 0.75 * 720 / 270)   # en pixeles de una tele de 720 de alto
+if abs(px) <= 4: print(f"OK: al regresar al Top 10 el bloque de arriba queda en su lugar ({px:+d} px)")
+else: print(f"FALTA: al regresar al Top 10 la lista quedó recorrida {px:+d} px (el logo se corta)")
+PY
 # Categorías: ▲ desde el Top 10 llega al botón junto al título; OK abre el panel por la derecha; Atrás lo cierra.
 key KEYCODE_DPAD_UP; sleep 1; shot X08b-boton-categorias
 key KEYCODE_DPAD_CENTER; sleep 1.5; shot X08c-panel-categorias
