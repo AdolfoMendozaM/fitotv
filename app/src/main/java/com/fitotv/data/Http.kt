@@ -38,6 +38,11 @@ object Http {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    /** La señal en vivo: si se queda callada 10 s sin cortar, se da por caída y se vuelve a pedir (VivoSinCortes). */
+    val videoVivo: OkHttpClient = video.newBuilder()
+        .readTimeout(10, TimeUnit.SECONDS)
+        .build()
+
     /** Abre una dirección y entrega el contenido, descomprimiendo si viene en .gz. */
     fun <T> open(url: String, block: (InputStream) -> T): T {
         val request = Request.Builder().url(url).build()

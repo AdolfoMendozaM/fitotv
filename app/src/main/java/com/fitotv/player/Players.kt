@@ -101,7 +101,18 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         }
     }
 
-    private val dataSource = OkHttpDataSource.Factory(Http.video).setUserAgent(Http.USER_AGENT)
+    private val okNormal = OkHttpDataSource.Factory(Http.video).setUserAgent(Http.USER_AGENT)
+    // La señal en vivo: si se queda callada 10 s sin cortar, se reconecta (antes se esperaban 20).
+    private val okVivo = OkHttpDataSource.Factory(Http.videoVivo).setUserAgent(Http.USER_AGENT)
+
+    /** La dirección del canal en vivo por .ts que se está abriendo (la que se reconecta sin repetir). */
+    @Volatile
+    private var urlVivo: String? = null
+
+    // Si el proveedor corta un canal en vivo, se vuelve a pedir por dentro y se sigue sin repetir (VivoSinCortes).
+    private val dataSource = androidx.media3.datasource.DataSource.Factory {
+        VivoSinCortes(okNormal.createDataSource(), okVivo.createDataSource(), { it.toString() == urlVivo }) { datos.empalmes++ }
+    }
 
     val exo: ExoPlayer
     private val selector: DefaultTrackSelector
@@ -429,7 +440,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val pide = exo.videoFormat?.bitrate?.takeIf { it > 0 }?.let { " · la señal pide ${mb(it.toLong())} Mb/s" } ?: ""
         val llega = if (datos.velocidad > 0) "llega a ${mb(datos.velocidad)} Mb/s" else "velocidad sin medir"
         val colchon = "%.1f".format(java.util.Locale.US, exo.totalBufferedDuration / 1000.0)
-        return "Red: $llega$pide · colchón $colchon s · se paró a cargar ${datos.trabadas} veces (${datos.msTrabado / 1000} s) · reconexiones ${datos.reconexiones}"
+        return "Red: $llega$pide · colchón $colchon s · se paró a cargar ${datos.trabadas} veces (${datos.msTrabado / 1000} s) · reconexiones ${datos.reconexiones} · cortes sin repetir ${datos.empalmes}"
     }
 
     fun datosDelVideo(): String {
@@ -533,15 +544,19 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val url = if (otraDireccion) otraExtension(original) ?: original else original
         val b = MediaItem.Builder().setUri(url)
         val path = url.substringBefore('?').lowercase()
-        when {
-            mimeForzado != null -> b.setMimeType(mimeForzado)
-            path.endsWith(".m3u8") || path.endsWith(".m3u") || path.contains("/hls/") -> b.setMimeType(MimeTypes.APPLICATION_M3U8)
-            path.endsWith(".ts") -> b.setMimeType(MimeTypes.VIDEO_MP2T)
+        val mime = when {
+            mimeForzado != null -> mimeForzado
+            path.endsWith(".m3u8") || path.endsWith(".m3u") || path.contains("/hls/") -> MimeTypes.APPLICATION_M3U8
+            path.endsWith(".ts") -> MimeTypes.VIDEO_MP2T
             // Canales de Xtream sin extensión (".../usuario/clave/12345"): son MPEG-TS. Decirlo ahorra
             // que el reproductor tenga que adivinar el formato antes de empezar.
             ch.kind == com.fitotv.data.ContentKind.LIVE && path.substringAfterLast('/').let { it.isNotEmpty() && it.all { c -> c.isDigit() } } ->
-                b.setMimeType(MimeTypes.VIDEO_MP2T)
+                MimeTypes.VIDEO_MP2T
+            else -> null
         }
+        if (mime != null) b.setMimeType(mime)
+        // Solo la señal en vivo continua (no HLS, no películas) se reconecta por dentro sin repetir.
+        urlVivo = if (ch.kind == com.fitotv.data.ContentKind.LIVE && mime != MimeTypes.APPLICATION_M3U8) url else null
         return b.build()
     }
 }
@@ -656,11 +671,12 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
     @Volatile var msTrabado = 0L
     @Volatile var velocidad = 0L
     @Volatile var reconexiones = 0
+    @Volatile var empalmes = 0
     private var yaSeVio = false
     private var trabadoDesde = 0L
 
     override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-        trabadas = 0; msTrabado = 0L; reconexiones = 0; yaSeVio = false; trabadoDesde = 0L
+        trabadas = 0; msTrabado = 0L; reconexiones = 0; empalmes = 0; yaSeVio = false; trabadoDesde = 0L
     }
 
     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
