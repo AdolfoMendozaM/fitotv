@@ -60,6 +60,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.ContentKind
 import com.fitotv.player.FitoPlayer
 import com.fitotv.player.VideoSurface
@@ -866,7 +867,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             BotonOsd.FAVORITO -> current?.let { c ->
                 vm.toggleFavorite(c.id)
                 vm.toast = com.fitotv.ui.Toast(
-                    if (vm.isFavorite(c.id)) "Agregaste ${c.name} a Favoritos" else "Quitaste ${c.name} de Favoritos",
+                    if (vm.isFavorite(c.id)) "Agregaste ${c.nombreVisible} a Favoritos" else "Quitaste ${c.nombreVisible} de Favoritos",
                     if (vm.isFavorite(c.id)) "Lo encuentras en el grupo Favoritos." else "Ya no sale en el grupo Favoritos.",
                 )
                 bumpInfo()
@@ -1378,10 +1379,10 @@ private fun LimitScreen(ch: Channel?, listName: String, selected: Int, viendoEn:
                         T(ch.num.toString(), size = 26.sp, display = true)
                     }
                 } else {
-                    ChannelLogo(ch.name, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 14f)
+                    ChannelLogo(ch.nombreVisible, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 14f)
                 }
                 Column {
-                    T(ch.name, size = 22.sp, weight = FontWeight.Bold)
+                    T(ch.nombreVisible, size = 22.sp, weight = FontWeight.Bold)
                     if (listName.isNotBlank()) T(listName, size = 15.sp, color = Fc.Muted)
                 }
             }
@@ -1574,9 +1575,9 @@ private fun LiveBanner(vm: AppViewModel, ch: Channel, avatar: String?, profileNa
                 Row(verticalAlignment = Alignment.Bottom) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         if (ch.num > 0) T(ch.num.toString(), size = 60.sp, display = true, color = Fc.Num)
-                        ChannelLogo(ch.name, ch.logo, width = 104.dp, height = 60.dp, corner = 14.dp, fontSize = 18f)
+                        ChannelLogo(ch.nombreVisible, ch.logo, width = 104.dp, height = 60.dp, corner = 14.dp, fontSize = 18f)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            T(ch.name, size = 18.sp, color = Fc.Muted2)
+                            T(ch.nombreVisible, size = 18.sp, color = Fc.Muted2)
                             T(now?.title ?: "En vivo", size = 36.sp, display = true, letterSpacing = (-0.5).sp)
                             if (now != null) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1630,7 +1631,7 @@ private fun VodBanner(ch: Channel, position: Long, duration: Long, playing: Bool
                 T(ch.group, size = 16.sp, color = Fc.Muted2)
             }
             Gap(h = 10.dp)
-            T(ch.name, size = 40.sp, display = true, letterSpacing = (-0.5).sp)
+            T(ch.nombreVisible, size = 40.sp, display = true, letterSpacing = (-0.5).sp)
             Gap(h = 18.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Ico(if (playing) Icons.PAUSE else Icons.PLAY, 28.dp, Color.White, fill = true)
@@ -1961,11 +1962,11 @@ private fun FilaLateral(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ChannelLogo(ch.name, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
+            ChannelLogo(ch.nombreVisible, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
             if (ch.num > 0) T(ch.num.toString(), size = 18.sp, display = true, color = if (f) Color.White else Fc.Num)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    T(ch.name, size = 16.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    T(ch.nombreVisible, size = 16.sp, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                     if (anterior) {
                         Box(
                             Modifier

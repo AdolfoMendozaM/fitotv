@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitotv.data.AppData
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.Playlist
 import com.fitotv.data.Programme
 import com.fitotv.player.LivePreview
@@ -289,14 +290,16 @@ private fun TvHero(
                     },
                     label = "canal",
                 ) { _ ->
+                    // Canal de evento sin guía: arriba la hora, en grande el partido.
+                    val evento = if (cur == null) com.fitotv.data.EventosEnNombre.de(ch) else null
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (ch.num > 0) T(ch.num.toString(), size = 28.sp, display = true, color = Fc.Num)
-                            ChannelLogo(ch.name, ch.logo, width = 56.dp, height = 34.dp, corner = 9.dp, fontSize = 11f)
-                            T(ch.name, size = 18.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
+                            ChannelLogo(ch.nombreVisible, ch.logo, width = 56.dp, height = 34.dp, corner = 9.dp, fontSize = 11f)
+                            T(evento?.cuando(now) ?: ch.nombreVisible, size = 18.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
                         }
                         Gap(h = 6.dp)
-                        T(cur?.title ?: "En vivo", size = 36.sp, display = true, letterSpacing = (-0.5).sp)
+                        T(cur?.title ?: evento?.titulo ?: "En vivo", size = 36.sp, display = true, letterSpacing = (-0.5).sp)
                         Gap(h = 6.dp)
                         if (cur != null) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -312,7 +315,14 @@ private fun TvHero(
                             // Sin programa a esta hora pero con guía más tarde: no se dice que no trae guía.
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(Fc.Menta))
-                                T(if (next != null) "Sin programa en la guía a esta hora" else "Este canal no trae guía", size = 15.sp, color = Fc.Muted)
+                                T(
+                                    when {
+                                        evento != null -> if (evento.fase(now) == com.fitotv.data.EventoEnNombre.Fase.ANTES) "Todavía no empieza" else "En vivo"
+                                        next != null -> "Sin programa en la guía a esta hora"
+                                        else -> "Este canal no trae guía"
+                                    },
+                                    size = 15.sp, color = Fc.Muted,
+                                )
                             }
                             if (next != null) {
                                 Gap(h = 4.dp)
@@ -352,7 +362,7 @@ private fun TvHero(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3D5A)))
-                    T("En pantalla · ${previa.name}", size = 12.5.sp, weight = FontWeight.Bold, maxLines = 1)
+                    T("En pantalla · ${previa.nombreVisible}", size = 12.5.sp, weight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
@@ -548,16 +558,16 @@ fun LiveRow(
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             T(if (ch.num > 0) ch.num.toString() else "", size = 21.sp, display = true, color = if (f) Color(0xFFECE8FF) else Fc.Num, modifier = Modifier.width(44.dp))
-            ChannelLogo(ch.name, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
+            ChannelLogo(ch.nombreVisible, ch.logo, width = 58.dp, height = 38.dp, corner = 10.dp, fontSize = 12f)
             Row(Modifier.width(nameWidth), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                T(ch.name, size = 16.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
+                T(ch.nombreVisible, size = 16.sp, weight = FontWeight.Bold, modifier = Modifier.weight(1f, fill = false))
                 if (favorite) Ico(Icons.STAR, 14.dp, Fc.Menta, fill = true)
             }
             if (cur == null) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(Fc.Menta))
                     T("En vivo", size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
-                    T("Este canal no trae guía", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
+                    T(com.fitotv.data.EventosEnNombre.de(ch)?.cuando() ?: "Este canal no trae guía", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
                 }
             } else {
                 Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -800,7 +810,7 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                 .focusGroup()
                 .padding(start = 40.dp, end = 36.dp, top = 40.dp, bottom = 60.dp),
         ) {
-            T("Guía de ${c.name}", size = 30.sp, display = true)
+            T("Guía de ${c.nombreVisible}", size = 30.sp, display = true)
             Gap(h = 4.dp)
             T("Elige la que coincida con lo que ves en el video de la derecha", size = 15.sp, color = Fc.Muted, maxLines = 2)
             Gap(h = 18.dp)

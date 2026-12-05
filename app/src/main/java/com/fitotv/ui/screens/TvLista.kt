@@ -53,6 +53,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitotv.data.Channel
+import com.fitotv.data.EventoEnNombre
+import com.fitotv.data.EventosEnNombre
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.Programme
 import com.fitotv.ui.AppViewModel
 import com.fitotv.ui.components.FocusBox
@@ -207,7 +210,7 @@ private fun FilaLista(
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             // Siempre del mismo tamaño: si cambiara al enfocar, el logo se volvería a pedir y a pintar de blanco en cada movimiento.
-            com.fitotv.ui.components.LogoBlancoCanal(ch.name, ch.logo, Modifier.fillMaxWidth().height(40.dp))
+            com.fitotv.ui.components.LogoBlancoCanal(ch.nombreVisible, ch.logo, Modifier.fillMaxWidth().height(40.dp))
             if (foco) T("${ch.num}", size = 13.sp, display = true, color = Fc.Num)
         }
         FocusBox(
@@ -243,15 +246,29 @@ private fun FilaLista(
                     if (!f) T("${ch.num}", size = 17.sp, display = true, color = Fc.Num, modifier = Modifier.width(44.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (f) 5.dp else 3.dp)) {
                         if (ahora == null) {
+                            // Canales de evento (Agenda Sports…): sin guía, pero el partido y su hora vienen en el nombre.
+                            val evento = EventosEnNombre.de(ch)
+                            val antes = evento?.fase(now) == EventoEnNombre.Fase.ANTES
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(
-                                    Modifier.height(22.dp).clip(RoundedCornerShape(11.dp)).background(if (f) Color(0x33FFFFFF) else ROJO_VIVO.copy(alpha = 0.18f)).padding(horizontal = 9.dp),
+                                    Modifier.height(22.dp).clip(RoundedCornerShape(11.dp))
+                                        .background(if (f) Color(0x33FFFFFF) else if (antes) Fc.S3 else ROJO_VIVO.copy(alpha = 0.18f)).padding(horizontal = 9.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    PuntoVivo(6.dp, f && motion, quieto)
-                                    T("EN VIVO", size = 11.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Color(0xFFFF8FA0))
+                                    if (antes) T(evento!!.hora().orEmpty(), size = 11.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Fc.Muted2)
+                                    else {
+                                        PuntoVivo(6.dp, f && motion, quieto)
+                                        T("EN VIVO", size = 11.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Color(0xFFFF8FA0))
+                                    }
                                 }
-                                T("Este canal no trae guía · ábrelo para ver qué pasa", size = 15.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Muted2, maxLines = 1)
+                                if (evento != null) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        T(evento.titulo, size = if (f) 19.sp else 16.sp, weight = FontWeight.ExtraBold, display = f, maxLines = 1)
+                                        evento.cuando(now)?.let { T(it, size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1) }
+                                    }
+                                } else {
+                                    T("Este canal no trae guía · ábrelo para ver qué pasa", size = 15.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Muted2, maxLines = 1)
+                                }
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

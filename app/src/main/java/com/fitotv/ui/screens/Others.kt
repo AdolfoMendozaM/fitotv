@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitotv.BuildConfig
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.ContentKind
 import com.fitotv.data.ListKind
 import com.fitotv.data.Playlist
@@ -747,7 +748,7 @@ private fun PosterCard(ch: Channel, progress: Float, fr: androidx.compose.ui.foc
                 }
             }
         }
-        T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1, color = Fc.Muted2)
+        T(ch.nombreVisible, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 1, color = Fc.Muted2)
     }
 }
 

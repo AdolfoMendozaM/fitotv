@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.ContentKind
 import com.fitotv.data.EpgRepository
 import com.fitotv.data.Programme
@@ -312,7 +313,7 @@ fun RecentChannelCard(
                     .padding(start = 10.dp, end = 10.dp, bottom = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                T(ch.name, size = 15.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
+                T(ch.nombreVisible, size = 15.sp, weight = FontWeight.SemiBold, align = TextAlign.Center)
                 if (now != null) T(now.title, size = 12.sp, color = Fc.Muted, align = TextAlign.Center)
             }
         }
@@ -374,7 +375,7 @@ fun ChannelCard(
                     .height(56.dp),
             )
             T(
-                if (showGroup && ch.kind != ContentKind.LIVE) "${ch.name} · ${typeLabel(ch.kind)}" else ch.name,
+                if (showGroup && ch.kind != ContentKind.LIVE) "${ch.name} · ${typeLabel(ch.kind)}" else ch.nombreVisible,
                 size = 15.sp,
                 weight = FontWeight.SemiBold,
                 align = TextAlign.Center,

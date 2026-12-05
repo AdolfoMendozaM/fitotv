@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.Programme
 import com.fitotv.player.LivePreview
 import com.fitotv.ui.AppViewModel
@@ -107,8 +108,8 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (focusedCh.num > 0) T(focusedCh.num.toString(), size = 30.sp, display = true, color = Fc.Num)
-                    ChannelLogo(focusedCh.name, focusedCh.logo, width = 64.dp, height = 38.dp, corner = 9.dp, fontSize = 12f)
-                    T(focusedCh.name, size = 18.sp, weight = FontWeight.SemiBold)
+                    ChannelLogo(focusedCh.nombreVisible, focusedCh.logo, width = 64.dp, height = 38.dp, corner = 9.dp, fontSize = 12f)
+                    T(focusedCh.nombreVisible, size = 18.sp, weight = FontWeight.SemiBold)
                 }
                 Gap(h = 12.dp)
                 val p = focusedProg
@@ -279,8 +280,8 @@ private fun GuideRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             T(if (ch.num > 0) ch.num.toString() else "", size = 22.sp, display = true, color = Fc.Num, modifier = Modifier.width(40.dp))
-            ChannelLogo(ch.name, ch.logo, width = 60.dp, height = 36.dp, corner = 8.dp, fontSize = 11f)
-            T(ch.name, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.weight(1f))
+            ChannelLogo(ch.nombreVisible, ch.logo, width = 60.dp, height = 36.dp, corner = 8.dp, fontSize = 11f)
+            T(ch.nombreVisible, size = 14.sp, weight = FontWeight.SemiBold, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.weight(1f))
         }
         Box(
             Modifier

@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.sp
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.ContentKind
 import com.fitotv.ui.AppViewModel
 import com.fitotv.ui.components.ChannelLogo
@@ -214,9 +215,9 @@ fun OsdVivo(
                             Box(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Fc.Noche).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
                                 T("OK", size = 12.sp, weight = FontWeight.ExtraBold, color = Claro)
                             }
-                            T("Cambiar a ${consulta.name}", size = 15.sp, weight = FontWeight.ExtraBold, color = Fc.Noche, maxLines = 1)
+                            T("Cambiar a ${consulta.nombreVisible}", size = 15.sp, weight = FontWeight.ExtraBold, color = Fc.Noche, maxLines = 1)
                         }
-                        T("Atrás: seguir en ${ch.name}", size = 13.sp, color = Fc.Muted, maxLines = 1)
+                        T("Atrás: seguir en ${ch.nombreVisible}", size = 13.sp, color = Fc.Muted, maxLines = 1)
                     }
                 } else BotonesE2(botones, sel, favorito)
             }
@@ -229,11 +230,14 @@ fun OsdVivo(
 private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: Boolean) {
     val (now, next) = vm.epgFor(c)
     Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        ChannelLogo(c.name, c.logo, width = 92.dp, height = 60.dp, corner = 12.dp, fontSize = 15f)
+        ChannelLogo(c.nombreVisible, c.logo, width = 92.dp, height = 60.dp, corner = 12.dp, fontSize = 15f)
         if (c.num > 0) T(c.num.toString(), size = 30.sp, display = true, color = Fc.Num)
+        // Canal de evento sin guía (Agenda Sports…): el partido y su hora vienen en el nombre.
+        val evento = if (now == null) com.fitotv.data.EventosEnNombre.de(c) else null
+        val cuandoEvento = evento?.cuando(ahora)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                T(now?.title ?: c.name, size = 26.sp, display = true, letterSpacing = (-0.3).sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                T(now?.title ?: c.nombreVisible, size = 26.sp, display = true, letterSpacing = (-0.3).sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 androidx.compose.animation.AnimatedVisibility(
                     visible = consultando,
                     enter = androidx.compose.animation.scaleIn(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.6f) + androidx.compose.animation.fadeIn(tween(200)),
@@ -244,7 +248,14 @@ private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: B
                     }
                 }
             }
-            T(if (now != null) "${c.name} · ${minutesLeft(now, ahora).replaceFirstChar { it.uppercase() }}" else "${c.name} · En vivo", size = 14.sp, color = Fc.Muted2, maxLines = 1)
+            T(
+                when {
+                    now != null -> "${c.nombreVisible} · ${minutesLeft(now, ahora).replaceFirstChar { it.uppercase() }}"
+                    cuandoEvento != null -> cuandoEvento + if (evento?.fase(ahora) == com.fitotv.data.EventoEnNombre.Fase.ANTES) "" else " · En vivo"
+                    else -> "${c.nombreVisible} · En vivo"
+                },
+                size = 14.sp, color = Fc.Muted2, maxLines = 1,
+            )
         }
         if (now != null) {
             // La barra se llena al aparecer.
@@ -272,7 +283,7 @@ private fun Vecino(arriba: Boolean, c: Channel, enPantalla: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FlechaCanal(arriba)
         if (c.num > 0) T(c.num.toString(), size = 14.sp, weight = FontWeight.ExtraBold)
-        T(c.name, size = 14.sp, color = Fc.Muted2, maxLines = 1, modifier = Modifier.widthIn(max = 180.dp))
+        T(c.nombreVisible, size = 14.sp, color = Fc.Muted2, maxLines = 1, modifier = Modifier.widthIn(max = 180.dp))
         if (enPantalla) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(Rojo))
             T("en pantalla", size = 13.sp, color = Fc.Muted)

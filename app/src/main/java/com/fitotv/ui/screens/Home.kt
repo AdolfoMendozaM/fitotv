@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.fitotv.data.AppData
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.Channel
 import com.fitotv.data.ContentKind
 import com.fitotv.data.Playlist
@@ -464,12 +465,13 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ChannelLogo(ch.name, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 15f)
+            ChannelLogo(ch.nombreVisible, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 15f)
             // El canal, lo que pasa, su avance con lo que le falta y lo que sigue.
             val tenue = if (f) Color(0xFFECE8FF) else Fc.Muted
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                T(ch.name, size = 12.sp, color = tenue)
-                T(cur?.title ?: "En vivo", size = 16.sp, weight = FontWeight.Bold)
+                val evento = if (cur == null) com.fitotv.data.EventosEnNombre.de(ch) else null
+                T(evento?.cuando(now) ?: ch.nombreVisible, size = 12.sp, color = tenue)
+                T(cur?.title ?: evento?.titulo ?: "En vivo", size = 16.sp, weight = FontWeight.Bold)
                 if (cur != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ProgressBar(progressOf(cur, now), 110.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
@@ -584,7 +586,7 @@ private fun RecentTile(
                     .padding(bottom = if (big) 90.dp else 52.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                ChannelLogo(ch.name, ch.logo, width = if (big) 160.dp else 72.dp, height = if (big) 96.dp else 44.dp, corner = 12.dp, fontSize = if (big) 26f else 13f)
+                ChannelLogo(ch.nombreVisible, ch.logo, width = if (big) 160.dp else 72.dp, height = if (big) 96.dp else 44.dp, corner = 12.dp, fontSize = if (big) 26f else 13f)
             }
         }
         Box(
@@ -620,8 +622,8 @@ private fun RecentTile(
             verticalArrangement = Arrangement.spacedBy(if (big) 6.dp else 4.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (big) 10.dp else 8.dp)) {
-                ChannelLogo(ch.name, ch.logo, width = if (big) 48.dp else 34.dp, height = if (big) 30.dp else 22.dp, corner = if (big) 8.dp else 6.dp, fontSize = if (big) 11f else 9f)
-                T(if (big && ch.num > 0) "${ch.num} · ${ch.name}" else ch.name, size = if (big) 16.sp else 13.sp, weight = FontWeight.Bold)
+                ChannelLogo(ch.nombreVisible, ch.logo, width = if (big) 48.dp else 34.dp, height = if (big) 30.dp else 22.dp, corner = if (big) 8.dp else 6.dp, fontSize = if (big) 11f else 9f)
+                T(if (big && ch.num > 0) "${ch.num} · ${ch.nombreVisible}" else ch.nombreVisible, size = if (big) 16.sp else 13.sp, weight = FontWeight.Bold)
             }
             if (cur != null) {
                 T(cur.title, size = if (big) 36.sp else 18.sp, display = true, letterSpacing = if (big) (-0.4).sp else 0.sp)

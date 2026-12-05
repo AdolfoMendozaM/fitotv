@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fitotv.data.Channel
+import com.fitotv.data.nombreVisible
 import com.fitotv.data.RecentItem
 import com.fitotv.player.LivePreview
 import com.fitotv.ui.AppViewModel
@@ -210,8 +211,8 @@ private fun TimelineEntry(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                ChannelLogo(l.ch.name, l.ch.logo, width = 54.dp, height = 36.dp, corner = 9.dp, fontSize = 12f)
-                T(l.ch.name, size = 16.sp, weight = FontWeight.Bold, modifier = Modifier.width(170.dp))
+                ChannelLogo(l.ch.nombreVisible, l.ch.logo, width = 54.dp, height = 36.dp, corner = 9.dp, fontSize = 12f)
+                T(l.ch.nombreVisible, size = 16.sp, weight = FontWeight.Bold, modifier = Modifier.width(170.dp))
                 if (cur != null) {
                     ProgressBar(progressOf(cur, now), 60.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
                     T("Ahora: ${cur.title}", size = 14.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted, modifier = Modifier.weight(1f))
@@ -251,10 +252,10 @@ private fun Side(vm: AppViewModel, shown: Pair<Channel, RecentItem>?, now: Long,
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (ch.num > 0) T(ch.num.toString(), size = 24.sp, display = true, color = Fc.Num)
-                    ChannelLogo(ch.name, ch.logo, width = 52.dp, height = 32.dp, corner = 8.dp, fontSize = 11f)
-                    T(ch.name, size = 17.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
+                    ChannelLogo(ch.nombreVisible, ch.logo, width = 52.dp, height = 32.dp, corner = 8.dp, fontSize = 11f)
+                    T(com.fitotv.data.EventosEnNombre.de(ch)?.takeIf { cur == null }?.cuando() ?: ch.nombreVisible, size = 17.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
                 }
-                T(cur?.title ?: "En vivo", size = 30.sp, display = true, maxLines = 2, lineHeight = 33.sp)
+                T(cur?.title ?: com.fitotv.data.EventosEnNombre.de(ch)?.titulo ?: "En vivo", size = 30.sp, display = true, maxLines = 2, lineHeight = 33.sp)
                 if (cur != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 14.sp, color = Fc.Muted2)
