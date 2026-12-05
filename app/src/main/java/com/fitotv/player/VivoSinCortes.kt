@@ -64,11 +64,11 @@ internal class VivoSinCortes(
         colaLlena = 0
         colaPos = 0
         host = dataSpec.uri.host.orEmpty()
-        val quiereVivo = dataSpec.position == 0L && dataSpec.length == C.LENGTH_UNSET && esVivo(dataSpec.uri)
+        val quiereVivo = dataSpec.position == 0L && dataSpec.length == C.LENGTH_UNSET.toLong() && esVivo(dataSpec.uri)
         upstream = if (quiereVivo) paraVivo else normal
         val n = upstream.open(dataSpec)
         // Una señal en vivo no dice cuánto mide; si lo dice, es un archivo y se lee como siempre.
-        vivo = quiereVivo && n == C.LENGTH_UNSET && (fallos[host] ?: 0) < 2
+        vivo = quiereVivo && n == C.LENGTH_UNSET.toLong() && (fallos[host] ?: 0) < 2
         return n
     }
 

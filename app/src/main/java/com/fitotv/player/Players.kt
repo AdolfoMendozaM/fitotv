@@ -510,8 +510,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         }
         val headers = HashMap<String, String>()
         if (channel.referrer.isNotBlank()) headers["Referer"] = channel.referrer
-        dataSource.setDefaultRequestProperties(headers)
-        dataSource.setUserAgent(channel.userAgent.ifBlank { Http.USER_AGENT })
+        for (f in listOf(okNormal, okVivo)) {
+            f.setDefaultRequestProperties(headers)
+            f.setUserAgent(channel.userAgent.ifBlank { Http.USER_AGENT })
+        }
         exo.stop()
         ponerMedia(channel, startMs.coerceAtLeast(0))
         exo.playWhenReady = true
