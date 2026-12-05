@@ -54,7 +54,7 @@ object EventosEnNombre {
 
     // 06:30, 6:30, 20h30, 8:00 PM, 8:00 p. m.  (sin espacios entre hora y minutos: «6: 06:30» no es «6:06»).
     private val horaMin = Regex(
-        """(?<![\d:/.])([01]?\d|2[0-3])[:h]([0-5]\d)(?![\d:])(?:\s*(a\.?\s?m\.?|p\.?\s?m\.?)(?![a-z]))?""",
+        """(?<![\d:/.])([01]?\d|2[0-3])[h:]([0-5]\d)(?![\d:])(?:\s*(a\.?\s?m\.?|p\.?\s?m\.?)(?![a-z]))?""",
         RegexOption.IGNORE_CASE,
     )
     // 8PM, 8 pm, 11 a. m.
@@ -63,13 +63,14 @@ object EventosEnNombre {
         """^\s*\(?\s*(ET|EST|EDT|CT|CST|CDT|MT|MST|PT|PST|PDT|UK|GMT|BST|CET|CEST|ESP|CDMX|MEX|MX|ARG|COL)\b\s*\)?""",
         RegexOption.IGNORE_CASE,
     )
-    private val indice = Regex("""\s*(?:#\s*)?\d{1,3}\s*[:.)|\-–]?\s*""")
-    private val separadorJunto = Regex("""\s*[:\-–—]?\s*\|\s*[:\-–—]?\s*""")
+    // Ojo: en Android una clase de caracteres que empieza con dos puntos se lee como clase POSIX y truena; por eso «:» nunca va primero.
+    private val indice = Regex("""\s*(?:#\s*)?\d{1,3}\s*[.):|\-–]?\s*""")
+    private val separadorJunto = Regex("""\s*[\-–—:]?\s*\|\s*[\-–—:]?\s*""")
     private val fecha = Regex("""(?<![\d:])\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?(?![\d:])""")
     private val separadoresRepetidos = Regex("""(\s*[|•·]\s*){2,}""")
     private val parentesisVacios = Regex("""[(\[][\s|•·:\-–—]*[)\]]""")
     private val versus = Regex("""\b(vs\.?|v|x|contra)\b""", RegexOption.IGNORE_CASE)
-    private val sepAntes = Regex("""[|\-–—@(\[:]\s*$""")
+    private val sepAntes = Regex("""[|\-–—@(:\[]\s*$""")
     private val sepDespues = Regex("""^\s*[|\-–—@)\]:]""")
     private val orillas = Regex("""^[\s|:\-–—·•@,/]+|[\s|:\-–—·•@,/(\[]+$""")
 

@@ -59,4 +59,12 @@ class EventoEnNombreTest {
         val vivo = peli.copy(id = "v", kind = ContentKind.LIVE)
         assertEquals("Algo vs Otro", vivo.nombreVisible)
     }
+
+    @Test
+    fun ningunaClaseEmpiezaConDosPuntos() {
+        // En Android (ICU) «[:» abre «[:alpha:]» y el patrón truena al abrir la pantalla; en la compu no se nota.
+        val fuente = java.io.File("src/main/java/com/fitotv/data/EventoEnNombre.kt").readText()
+        val malos = Regex("""(?<!\\)\[:""").findAll(fuente).map { m -> fuente.substring(m.range.first, (m.range.first + 12).coerceAtMost(fuente.length)) }.toList()
+        assertEquals(emptyList<String>(), malos)
+    }
 }
