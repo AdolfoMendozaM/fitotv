@@ -3,6 +3,12 @@ package com.fitotv.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.launch
+import com.fitotv.ui.components.motionMs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -309,6 +315,14 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
     }
     val key = "catalog-${s.kind}"
     val ef = rememberEntryFocus(vm, key, s.kind)
+    // Las categorías ya no van en fila encima de la foto: un botón junto al título abre el panel de la derecha.
+    var panelCat by remember { mutableStateOf(false) }
+    val botonCatFr = remember { androidx.compose.ui.focus.FocusRequester() }
+    val alcance = androidx.compose.runtime.rememberCoroutineScope()
+    fun cerrarCategorias(alBoton: Boolean) {
+        panelCat = false
+        if (alBoton) alcance.launch { kotlinx.coroutines.delay(120); runCatching { botonCatFr.requestFocus() } }
+    }
 
     fun open(ch: Channel, itemKey: String) {
         vm.markReturn(key, itemKey)
@@ -351,19 +365,11 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 .fillMaxSize()
                 .padding(start = 52.dp, top = 36.dp)
         ) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 T(title, size = 40.sp, display = true, letterSpacing = (-0.5).sp)
-                T("${all.size} en ${vm.activeList(d)?.name ?: "tu lista"}", size = 16.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 6.dp))
+                if (cats.isNotEmpty()) BotonCategorias(cat ?: "Todo", botonCatFr) { panelCat = true }
             }
-            Gap(h = 14.dp)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(start = 4.dp, top = 8.dp, end = 56.dp, bottom = 8.dp),
-            ) {
-                item(key = "inicio") { CatChip("Todo", cat == null) { pick(null) } }
-                items(cats, key = { it }) { c -> CatChip(c, cat == c) { pick(c) } }
-            }
-            Gap(h = 10.dp)
+            Gap(h = 12.dp)
             val selected = cat
             if (selected == null) {
                 val cf = rememberColumnaFocus()
@@ -457,6 +463,153 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 }
             }
         }
+        PanelCategorias(
+            visible = panelCat, titulo = title, total = all.size, cats = cats,
+            cuenta = { c -> catalog.byCat[c]?.size ?: 0 }, actual = cat,
+            onPick = { c ->
+                pick(c)
+                // Al elegir una categoría el foco baja a sus portadas; con «Todo», regresa al botón.
+                cerrarCategorias(alBoton = c == null)
+            },
+            onClose = { cerrarCategorias(alBoton = true) },
+        )
+    }
+}
+
+/** Junto al título: la categoría que ves y, al apretarlo, el panel con todas (entra por la derecha). */
+@Composable
+private fun BotonCategorias(actual: String, fr: androidx.compose.ui.focus.FocusRequester, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = Modifier.height(32.dp),
+        shape = RoundedCornerShape(16.dp),
+        radius = 16.dp,
+        bg = Color(0x8C0B0A24),
+        focusedBg = Color.White,
+    ) { f ->
+        Row(
+            Modifier
+                .height(32.dp)
+                .then(if (f) Modifier else Modifier.border(1.5.dp, Fc.Line3, RoundedCornerShape(16.dp)))
+                .padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Ico(Icons.GRID, 13.dp, if (f) Fc.Noche else Fc.Text)
+            T(actual, size = 13.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Noche else Fc.Text, maxLines = 1)
+            T("· categorías", size = 13.5.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFF4A4580) else Fc.Muted)
+            Ico(Icons.CHEVRON_DOWN, 13.dp, if (f) Fc.Noche else Fc.Text)
+        }
+    }
+}
+
+/**
+ * Las categorías de Películas o Series: entran por la derecha (como el panel de Grupos en TV). La que ves
+ * dice «Viendo»; OK elige y Atrás cierra.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.PanelCategorias(
+    visible: Boolean,
+    titulo: String,
+    total: Int,
+    cats: List<String>,
+    cuenta: (String) -> Int,
+    actual: String?,
+    onPick: (String?) -> Unit,
+    onClose: () -> Unit,
+) {
+    androidx.activity.compose.BackHandler(enabled = visible) { onClose() }
+    val entra = motionMs(340)
+    val sale = motionMs(240)
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.matchParentSize(),
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(motionMs(260))),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(motionMs(200))),
+    ) {
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x2608123C), 0.45f to Color(0x9908123C), 1f to Color(0xF208123C))))
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        enter = androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(entra, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it } +
+            androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(motionMs(200))),
+        exit = androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(sale, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it } +
+            androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(motionMs(200))),
+    ) {
+        val opciones = remember(cats) { listOf<String?>(null) + cats }
+        val inicio = opciones.indexOf(actual).coerceAtLeast(0)
+        val primero = remember { androidx.compose.ui.focus.FocusRequester() }
+        val estado = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (inicio - 3).coerceAtLeast(0))
+        LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(60)
+            runCatching { primero.requestFocus() }
+        }
+        Column(
+            Modifier
+                .width(520.dp)
+                .fillMaxHeight()
+                .focusProperties { exit = { androidx.compose.ui.focus.FocusRequester.Cancel } }
+                .focusGroup()
+                .padding(start = 24.dp, end = 48.dp, top = 40.dp, bottom = 30.dp),
+        ) {
+            T("Categorías", size = 32.sp, display = true)
+            Gap(h = 2.dp)
+            T("$titulo · $total títulos", size = 14.sp, color = Fc.Muted)
+            Gap(h = 18.dp)
+            LazyColumn(
+                state = estado,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(6.dp),
+            ) {
+                itemsIndexed(opciones, key = { _, c -> c ?: "\u0000todo" }) { i, c ->
+                    val viendo = c == actual
+                    FocusBox(
+                        onClick = { onPick(c) },
+                        focusRequester = if (i == inicio) primero else null,
+                        modifier = Modifier.fillMaxWidth().height(60.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        radius = 14.dp,
+                        bg = Fc.S2,
+                        focusedBg = Fc.Azul,
+                    ) { f ->
+                        Row(
+                            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            T(c ?: "Todo", size = 17.sp, weight = if (f) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+                            if (viendo) {
+                                Row(
+                                    Modifier
+                                        .height(22.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(if (f) Color(0x38FFFFFF) else Fc.MentaSoft)
+                                        .padding(horizontal = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(Modifier.size(6.dp).clip(CircleShape).background(if (f) Color.White else Fc.Menta))
+                                    T("Viendo", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Fc.Menta)
+                                }
+                            }
+                            T("${if (c == null) total else cuenta(c)}", size = 14.sp, weight = FontWeight.Bold, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
+                        }
+                    }
+                }
+            }
+            Gap(h = 12.dp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.fitotv.ui.components.Keycap(label = "OK")
+                T("Elegir", size = 15.sp, color = Fc.Muted2)
+                Box(Modifier.width(14.dp))
+                com.fitotv.ui.components.Keycap(label = "Atrás")
+                T("Cerrar", size = 15.sp, color = Fc.Muted2)
+            }
+        }
     }
 }
 
@@ -504,22 +657,6 @@ private fun SeeAllCard(count: Int, pin: Int, onClick: () -> Unit) {
                 T("Ver todo", size = 15.sp, weight = FontWeight.SemiBold)
                 T("$count títulos", size = 13.sp, color = Fc.Muted)
             }
-        }
-    }
-}
-
-@Composable
-private fun CatChip(name: String, selected: Boolean, onClick: () -> Unit) {
-    FocusBox(
-        onClick = onClick,
-        modifier = Modifier.height(44.dp),
-        shape = RoundedCornerShape(12.dp),
-        radius = 12.dp,
-        bg = if (selected) Color.White else Fc.S2,
-        focusedBg = if (selected) Color.White else Fc.S3,
-    ) {
-        Box(Modifier.height(44.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            T(name, size = 16.sp, weight = FontWeight.Bold, color = if (selected) Fc.Noche else Fc.Muted2)
         }
     }
 }
@@ -763,7 +900,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     Ico(Icons.REFRESH, 24.dp, Fc.Muted2)
                 }
             }
-            SettingRow("Recorrido de la app", "Dónde está cada cosa y lo que no se ve a simple vista, en 12 pasos", onClick = { vm.go(Screen.Recorrido) }) {
+            SettingRow("Recorrido de la app", "Dónde está cada cosa y lo que no se ve a simple vista, en 13 pasos", onClick = { vm.go(Screen.Recorrido) }) {
                 Ico(Icons.INFO, 24.dp, Fc.Muted2)
             }
             SettingRow("Atajos del control", "Todo lo que hace cada botón, en TV, en los canales y en películas", onClick = { vm.go(Screen.Atajos) }) {

@@ -84,12 +84,14 @@ private const val P_PELI = 4
 private const val P_AJUSTES = 5
 private const val P_INICIO_ABAJO = 6
 private const val P_LATERAL = 7
+private const val P_CATALOGO = 8
 
 private val pasos = listOf(
     Paso("El menú", "Con ◀ desde la orilla se abre: Inicio, TV, Recientes, Películas, Series y Buscar. Tu avatar, hasta arriba, cambia de perfil. ▶ te regresa a donde estabas.", P_INICIO, listOf(10, 18, 68, 500, 20), listOf(110, 250, 500)),
     Paso("Tus listas", "Arriba cambias entre las listas que te dejó Fito. Se quedan fijas aunque bajes.", P_INICIO, listOf(450, 12, 384, 58, 29), listOf(500, 96, 500)),
     Paso("Novedades", "◀ ▶ pasa de una a otra; en la primera, ◀ abre el menú. En un evento que no empieza, OK te avisa cuando empiece (otro OK lo quita).", P_INICIO, listOf(92, 74, 1144, 232, 28), listOf(600, 330, 580)),
     Paso("Top 10", "Lo más visto por tu familia esta semana y, para completar, lo que es tendencia. Está en Inicio, Películas y Series; en Películas y Series, arriba te dice por qué está en el Top.", P_INICIO, listOf(92, 434, 1144, 272, 22), listOf(620, 92, 560)),
+    Paso("Películas y Series", "Junto al título, el botón «Todo · categorías» abre todas las categorías por la derecha: OK elige una y Atrás cierra. Con ▲ desde el Top 10 llegas a él.", P_CATALOGO, listOf(282, 46, 196, 40, 20), listOf(560, 130, 600)),
     Paso("Las portadas", "Detente sobre una: se abre a lo ancho y a los 2 segundos empieza su avance. OK abre su ficha.", P_INICIO_ABAJO, listOf(92, 330, 440, 300, 20), listOf(640, 120, 540)),
     Paso("La ficha", "Reproducir (o Continuar), Desde el inicio y Mi lista: lo que guardes sale en Inicio para verlo después.", P_FICHA, listOf(92, 424, 660, 72, 28), listOf(660, 500, 560)),
     Paso("Grupos y Favoritos", "Desde la guía, ▲ sube a Grupos y Favoritos. Con la ★ de arriba guardas el canal en Favoritos.", P_TV, listOf(92, 270, 760, 58, 16), listOf(600, 420, 560)),
@@ -138,6 +140,7 @@ fun RecorridoScreen(vm: AppViewModel) {
                     P_TV -> DibujoTv()
                     P_CANAL -> DibujoCanal()
                     P_LATERAL -> DibujoLateral()
+                    P_CATALOGO -> DibujoCatalogo()
                     P_PELI -> DibujoPelicula()
                     else -> DibujoAjustes()
                 }
@@ -305,6 +308,43 @@ private fun DibujoInicio() {
                     NumeroTop(i + 1, 196.dp)
                     PortadaDibujo(t, c, 130, 196, e)
                 }
+            }
+        }
+    }
+}
+
+/** Películas: el título con el botón de categorías, la foto del que tienes enfrente y el Top 10. */
+@Composable
+private fun DibujoCatalogo() {
+    Box(Modifier.fillMaxSize()) {
+        // La foto (inventada) arriba a la derecha, que se desvanece hacia la izquierda y hacia abajo.
+        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.verticalGradient(listOf(Color(0xFF1B2A5C), Color(0xFFC2547A), Color(0xFFF7C27A)))))
+        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.horizontalGradient(0f to Fc.Noche, 0.3f to Color(0xD10B0A24), 0.65f to Color(0x260B0A24), 1f to Color(0x000B0A24))))
+        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.verticalGradient(0.4f to Color(0x000B0A24), 0.62f to Color(0xB30B0A24), 0.82f to Fc.Noche)))
+        Riel()
+        Row(Modifier.offset(104.dp, 40.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            T("Películas", size = 40.sp, display = true)
+            Row(
+                Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x8C0B0A24)).border(1.5.dp, Fc.Line3, RoundedCornerShape(16.dp)).padding(horizontal = 11.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Ico(Icons.GRID, 13.dp, Fc.Text)
+                T("Todo", size = 13.5.sp, weight = FontWeight.ExtraBold)
+                T("· categorías", size = 13.5.sp, weight = FontWeight.SemiBold, color = Fc.Muted)
+                Ico(Icons.CHEVRON_DOWN, 13.dp, Fc.Text)
+            }
+        }
+        Column(Modifier.offset(104.dp, 112.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            T("Marea alta", size = 40.sp, display = true, color = Color(0xFFF2C14E))
+            T("2026 · Drama · 1 h 52 min", size = 14.sp, color = Fc.Muted2)
+            Box(Modifier.clip(RoundedCornerShape(15.dp)).background(Fc.MentaSoft).padding(horizontal = 12.dp, vertical = 5.dp)) {
+                T("La vieron 4 de tu familia esta semana", size = 13.sp, weight = FontWeight.ExtraBold, color = Fc.Menta)
+            }
+        }
+        T("Top 10 en FitoTV", size = 21.sp, display = true, modifier = Modifier.offset(104.dp, 300.dp))
+        Row(Modifier.offset(104.dp, 340.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom) {
+            TOP_DIBUJO.forEachIndexed { i, (t, c, e) ->
+                Row(verticalAlignment = Alignment.Bottom) { NumeroTop(i + 1, 196.dp); PortadaDibujo(t, c, 130, 196, e) }
             }
         }
     }

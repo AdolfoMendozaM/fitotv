@@ -198,6 +198,13 @@ if screen_has "La vieron 3 de tu familia esta semana"; then note "OK: al moverte
 key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_RIGHT; sleep 3; shot X06-peliculas-top10-4
 key KEYCODE_DPAD_DOWN; sleep 3; shot X07-peliculas-abajo
 key KEYCODE_DPAD_UP; sleep 3; shot X08-peliculas-regresa-al-top
+# Categorías: ▲ desde el Top 10 llega al botón junto al título; OK abre el panel por la derecha; Atrás lo cierra.
+key KEYCODE_DPAD_UP; sleep 1; shot X08b-boton-categorias
+key KEYCODE_DPAD_CENTER; sleep 1.5; shot X08c-panel-categorias
+if screen_has "Categorías"; then note "OK: el botón abre el panel de categorías"; else note "FALTA: no se abrió el panel de categorías"; fi
+key KEYCODE_BACK; sleep 1.2
+if screen_has "Elegir"; then note "FALTA: Atrás no cerró el panel de categorías"; else note "OK: Atrás cierra el panel de categorías"; fi
+key KEYCODE_DPAD_DOWN; sleep 1
 
 # ---------------------------------------------------------------- Series
 menu 5; sleep 4; shot X09-series-top10
