@@ -217,6 +217,11 @@ px = round(mejor * 0.75 * 720 / 270)   # en pixeles de una tele de 720 de alto
 if abs(px) <= 4: print(f"OK: al regresar al Top 10 el bloque de arriba queda en su lugar ({px:+d} px)")
 else: print(f"FALTA: al regresar al Top 10 la lista quedó recorrida {px:+d} px (el logo se corta)")
 PY
+# Las capturas de Películas van en el registro para revisar el acomodo (logo completo, portada completa).
+for c in X04-peliculas-top10 X06-peliculas-top10-4 X08-peliculas-regresa-al-top; do
+  ffmpeg -hide_banner -loglevel error -y -i "$OUT/$c.png" -vf scale=960:-1 -q:v 5 "/tmp/$c.jpg" && {
+    echo "IMG-INICIO $c"; base64 -w 0 "/tmp/$c.jpg"; echo; echo "IMG-FIN $c"; }
+done
 # Categorías: ▲ desde el Top 10 llega al botón junto al título; OK abre el panel por la derecha; Atrás lo cierra.
 key KEYCODE_DPAD_UP; sleep 1; shot X08b-boton-categorias
 key KEYCODE_DPAD_CENTER; sleep 1.5; shot X08c-panel-categorias
