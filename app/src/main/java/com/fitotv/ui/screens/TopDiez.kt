@@ -222,14 +222,18 @@ fun ArribaTop10(vm: AppViewModel, p: TopDiez.Puesto, serie: Boolean, modifier: M
         vm.quiereExtras(ch, urgente = true)
         vm.wantDetails(ch)
     }
+    // Alto fijo: con logo, con el nombre mientras llega el logo o con cualquier línea de datos mide lo mismo,
+    // así la fila del Top 10 no brinca al cambiar de título (Fito, 5 dic 2026).
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val logo = extra?.logo
-        if (!logo.isNullOrBlank()) {
-            LogoOTitulo(ch, logo, Modifier.height(70.dp).width(380.dp), 34f, Alignment.CenterStart)
-        } else {
-            T(ch.name, size = 38.sp, display = true, maxLines = 1, letterSpacing = (-0.6).sp)
+        Box(Modifier.height(70.dp).width(380.dp), contentAlignment = Alignment.CenterStart) {
+            if (!logo.isNullOrBlank()) {
+                LogoOTitulo(ch, logo, Modifier.fillMaxSize(), 34f, Alignment.CenterStart)
+            } else {
+                T(ch.name, size = 38.sp, display = true, maxLines = 1, letterSpacing = (-0.6).sp)
+            }
         }
-        MetaLine(ch, det, extra?.imdb.orEmpty())
+        Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) { MetaLine(ch, det, extra?.imdb.orEmpty()) }
         val familia = p.titulo.deLaFamilia
         val color = if (familia) Fc.Menta else Color(0xFFFFD27A)
         Row(

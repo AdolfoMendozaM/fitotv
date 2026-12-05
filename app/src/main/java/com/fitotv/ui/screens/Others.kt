@@ -5,6 +5,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
@@ -295,6 +297,7 @@ fun GroupsScreen(vm: AppViewModel) {
  * con lo que dejaste a medias, lo más nuevo y una fila por categoría. Al elegir una categoría
  * se ve completa en cuadrícula.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
     val d by vm.data.collectAsState()
@@ -388,7 +391,18 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         val first = isFirst()
                         fila(cf, "top10") {
                             val rf = rememberRowFocus()
-                            Column {
+                            // Al entrar a la fila se enseña el bloque completo (logo y datos de arriba), no solo
+                            // la portada: antes la lista se recorría lo justo y el logo quedaba cortado.
+                            val verTodo = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                            var dentro by remember { mutableStateOf(false) }
+                            Column(
+                                Modifier
+                                    .bringIntoViewRequester(verTodo)
+                                    .onFocusChanged { f ->
+                                        if (f.hasFocus && !dentro) alcance.launch { verTodo.bringIntoView() }
+                                        dentro = f.hasFocus
+                                    }
+                            ) {
                                 if (arribaPuesto != null) ArribaTop10(vm, arribaPuesto, serie = s.kind == ContentKind.SERIES, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
                                 Gap(h = 22.dp)
                                 FilaTop10(
