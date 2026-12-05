@@ -1,1 +1,2 @@
-• Agenda Sports: arriba los partidos que van en vivo, luego los que siguen por hora y al final los que ya pasaron («Fue a las 6:30»).
+• Canales en vivo: si el proveedor corta la señal, FitoTV la vuelve a pedir sin pararse y sigue justo donde iba, sin repetir segundos.
+• Si la señal se queda callada, FitoTV se da cuenta a los 10 segundos (antes 20) y la vuelve a pedir.
