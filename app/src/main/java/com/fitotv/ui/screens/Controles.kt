@@ -251,7 +251,7 @@ private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: B
             T(
                 when {
                     now != null -> "${c.nombreVisible} · ${minutesLeft(now, ahora).replaceFirstChar { it.uppercase() }}"
-                    cuandoEvento != null -> cuandoEvento + if (evento?.fase(ahora) == com.fitotv.data.EventoEnNombre.Fase.ANTES) "" else " · En vivo"
+                    cuandoEvento != null -> cuandoEvento + if (evento?.fase(ahora) == com.fitotv.data.EventoEnNombre.Fase.AHORA) " · En vivo" else ""
                     else -> "${c.nombreVisible} · En vivo"
                 },
                 size = 14.sp, color = Fc.Muted2, maxLines = 1,

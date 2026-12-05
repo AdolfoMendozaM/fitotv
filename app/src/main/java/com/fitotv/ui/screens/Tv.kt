@@ -317,7 +317,11 @@ private fun TvHero(
                                 Box(Modifier.size(8.dp).clip(CircleShape).background(Fc.Menta))
                                 T(
                                     when {
-                                        evento != null -> if (evento.fase(now) == com.fitotv.data.EventoEnNombre.Fase.ANTES) "Todavía no empieza" else "En vivo"
+                                        evento != null -> when (evento.fase(now)) {
+                                            com.fitotv.data.EventoEnNombre.Fase.ANTES -> "Todavía no empieza"
+                                            com.fitotv.data.EventoEnNombre.Fase.DESPUES -> "Ya terminó"
+                                            else -> "En vivo"
+                                        }
                                         next != null -> "Sin programa en la guía a esta hora"
                                         else -> "Este canal no trae guía"
                                     },

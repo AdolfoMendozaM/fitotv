@@ -248,7 +248,9 @@ private fun FilaLista(
                         if (ahora == null) {
                             // Canales de evento (Agenda Sports…): sin guía, pero el partido y su hora vienen en el nombre.
                             val evento = EventosEnNombre.de(ch)
-                            val antes = evento?.fase(now) == EventoEnNombre.Fase.ANTES
+                            // Si todavía no empieza o ya pasó, la pastilla dice la hora en lugar de «EN VIVO».
+                            val fase = evento?.fase(now)
+                            val antes = fase == EventoEnNombre.Fase.ANTES || fase == EventoEnNombre.Fase.DESPUES
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(
                                     Modifier.height(22.dp).clip(RoundedCornerShape(11.dp))

@@ -46,9 +46,26 @@ class EventoEnNombreTest {
         val e = EventoEnNombre("Chelsea vs Liverpool", 6 * 60 + 30)
         assertEquals("Desde las 6:30", e.cuando(a(7, 9), mx))
         assertEquals("Empieza a las 6:30", e.cuando(a(6, 0), mx))
-        assertEquals("A las 6:30", e.cuando(a(18, 0), mx))
+        assertEquals("Fue a las 6:30", e.cuando(a(18, 0), mx))
         assertEquals("Empieza a la 1:00", EventoEnNombre("Monza vs Como", 60).cuando(a(0, 15), mx))
         assertEquals("Empieza a las 0:30", EventoEnNombre("Final", 30).cuando(a(23, 0), mx))
+    }
+
+    @Test
+    fun elGrupoSeAcomodaPorLoQueVaEnVivo() {
+        fun ch(n: Int, nombre: String) = Channel(id = "c$n", num = n, name = nombre, url = "http://x/$n", kind = ContentKind.LIVE)
+        val grupo = listOf(
+            ch(1, "5: 06:30 | Bolton vs Blackburn"),
+            ch(2, "6: 06:30 | Chelsea vs Liverpool"),
+            ch(3, "ESPN"),
+            ch(4, "20: 18:30 | Monza vs Como"),
+            ch(5, "18: 15:00 | Betis vs Sevilla"),
+            ch(6, "19: 16:00 | Racing vs Deportivo"),
+        )
+        // A las 15:32: en vivo el de las 15:00, luego los que siguen por hora, el canal normal y al final los de la mañana.
+        val ahora = a(15, 32)
+        val orden = grupo.sortedWith(compareBy({ EventosEnNombre.lugar(it, ahora, mx).first }, { EventosEnNombre.lugar(it, ahora, mx).second }, { it.num }))
+        assertEquals(listOf(5, 6, 4, 3, 1, 2), orden.map { it.num })
     }
 
     @Test

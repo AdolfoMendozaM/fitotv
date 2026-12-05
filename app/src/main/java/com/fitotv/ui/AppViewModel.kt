@@ -98,6 +98,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Abre una sección del menú lateral: siempre queda Inicio debajo para regresar. */
     fun openTab(s: Screen) {
+        reacomodarEventos()
         stack.clear()
         stack.add(Screen.Home)
         if (s != Screen.Home) stack.add(s)
@@ -1191,6 +1192,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectGroup(name: String) {
+        reacomodarEventos()
         selectedGroup = name
         val list = activeList() ?: return
         updateProfileData { it.copy(lastGroup = it.lastGroup + (list.id to name)) }
@@ -1206,12 +1208,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!com.fitotv.data.FuenteCuenta.esFuente(activeList())) return base
         val clave = group ?: ""
         ordenFuente[clave]?.let { return it }
-        return ordenarGrupo(base).also { ordenFuente[clave] = it; ordenConGuia = ordenConGuia || guiaCompleta() }
+        return ordenarGrupo(base).also {
+            ordenFuente[clave] = it
+            ordenConGuia = ordenConGuia || guiaCompleta()
+            if (it.any { c -> com.fitotv.data.EventosEnNombre.de(c) != null }) ordenEventos[clave] = System.currentTimeMillis()
+        }
     }
 
     /** Orden ya calculado de cada grupo (no se mueve mientras recorres; se rehace al cambiar la lista o la guía). */
     private val ordenFuente = HashMap<String, List<Channel>>()
     private var ordenConGuia = false
+
+    /** Grupos con canales de evento y cuándo se acomodaron: al entrar otra vez se reacomodan si ya pasó un rato. */
+    private val ordenEventos = HashMap<String, Long>()
+
+    /**
+     * Los partidos van cambiando de «en vivo» a «ya pasó»: al entrar a TV o cambiar de grupo, los grupos con
+     * canales de evento acomodados hace más de 10 min se vuelven a acomodar (nunca mientras los recorres).
+     */
+    private fun reacomodarEventos() {
+        val ahora = System.currentTimeMillis()
+        ordenEventos.entries.removeAll { (clave, cuando) ->
+            (ahora - cuando > 10 * 60_000L).also { viejo -> if (viejo) ordenFuente.remove(clave) }
+        }
+    }
 
     /**
      * Cómo se acomoda cada grupo de la Fuente: primero los que traen guía y al final los que no. En cada
@@ -1225,12 +1245,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val completa = guiaCompleta()
         fun conGuia(c: Channel) = com.fitotv.data.EpgRepository.programmesOf(epg, c)?.isNotEmpty() == true || (!completa && c.tvgId.isNotBlank())
         // Cada nombre se limpia una sola vez (no en cada comparación): con miles de canales eso trababa la entrada a TV.
-        class Orden(val c: Channel, val guia: Int, val demanda: Int, val conocido: Int, val nombre: String)
+        // Canales de evento (Agenda Sports…): primero los que van en vivo, luego los que siguen por hora y al
+        // final los que ya pasaron (ver EventosEnNombre.lugar); los demás canales quedan en medio, como siempre.
+        val ahora = System.currentTimeMillis()
+        class Orden(val c: Channel, val guia: Int, val lugar: Int, val faltan: Int, val demanda: Int, val conocido: Int, val nombre: String)
         return base.map { c ->
             val k = claveOrden(c)
-            Orden(c, if (conGuia(c)) 0 else 1, k.demanda, k.conocido, k.nombre)
+            val (lugar, faltan) = com.fitotv.data.EventosEnNombre.lugar(c, ahora)
+            Orden(c, if (conGuia(c)) 0 else 1, lugar, faltan, k.demanda, k.conocido, k.nombre)
         }.sortedWith(
-            compareBy<Orden>({ it.guia }, { it.demanda }, { it.conocido })
+            compareBy<Orden>({ it.guia }, { it.lugar }, { it.faltan }, { it.demanda }, { it.conocido })
                 .thenComparator { a, b -> com.fitotv.data.Conocidos.natural.compare(a.nombre, b.nombre) }
                 .thenBy { it.c.num }
         ).map { it.c }

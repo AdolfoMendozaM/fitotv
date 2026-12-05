@@ -14,13 +14,19 @@ data class EventoEnNombre(val titulo: String, val minuto: Int?) {
 
     enum class Fase { ANTES, AHORA, DESPUES }
 
-    /** Si ya empezó (hasta 4 h después de su hora), si todavía no o si ya fue hace rato. */
-    fun fase(ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): Fase? {
+    /** Minutos que faltan para su hora (negativo si ya pasó), tomando la más cercana: de -12 h a +12 h. */
+    fun faltan(ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): Int? {
         val m = minuto ?: return null
         val t = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }
         var d = m - (t.get(Calendar.HOUR_OF_DAY) * 60 + t.get(Calendar.MINUTE))
         if (d > 720) d -= 1440
         if (d <= -720) d += 1440
+        return d
+    }
+
+    /** Si ya empezó (hasta 4 h después de su hora, para no cortar los largos), si todavía no o si ya pasó. */
+    fun fase(ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): Fase? {
+        val d = faltan(ahoraMs, zona) ?: return null
         return when {
             d > 0 -> Fase.ANTES
             d > -240 -> Fase.AHORA
@@ -31,14 +37,14 @@ data class EventoEnNombre(val titulo: String, val minuto: Int?) {
     /** «6:30» (sin cero adelante, como se dice). */
     fun hora(): String? = minuto?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" }
 
-    /** «Desde las 6:30», «Empieza a las 8:00», «A la 1:00»… o null si el nombre no trae hora. */
+    /** «Desde las 6:30», «Empieza a las 8:00», «Fue a la 1:00»… o null si el nombre no trae hora. */
     fun cuando(ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): String? {
         val h = hora() ?: return null
         val las = if (minuto!! / 60 == 1) "la" else "las"
         return when (fase(ahoraMs, zona)) {
             Fase.ANTES -> "Empieza a $las $h"
             Fase.AHORA -> "Desde $las $h"
-            else -> "A $las $h"
+            else -> "Fue a $las $h"
         }
     }
 }
@@ -47,6 +53,20 @@ object EventosEnNombre {
 
     private val NADA = EventoEnNombre("", null)
     private val vistos = ConcurrentHashMap<String, EventoEnNombre>()
+
+    /**
+     * Para acomodar un grupo: primero los que van en vivo, luego los que siguen (por hora), luego los canales
+     * normales y al final los que ya pasaron. Devuelve (lugar, minutos que faltan) para ordenar.
+     */
+    fun lugar(ch: Channel, ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): Pair<Int, Int> {
+        val e = de(ch) ?: return 2 to 0
+        val d = e.faltan(ahoraMs, zona) ?: return 2 to 0
+        return when (e.fase(ahoraMs, zona)) {
+            EventoEnNombre.Fase.AHORA -> 0 to d
+            EventoEnNombre.Fase.ANTES -> 1 to d
+            else -> 3 to d
+        }
+    }
 
     /** El evento del nombre de un canal en vivo, o null si es un canal normal. Se recuerda por nombre. */
     fun de(ch: Channel): EventoEnNombre? =
