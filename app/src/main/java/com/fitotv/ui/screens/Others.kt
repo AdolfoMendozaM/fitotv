@@ -6,7 +6,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
@@ -338,6 +337,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
     var enfrente by remember(s.kind) { mutableStateOf<com.fitotv.data.TopDiez.Puesto?>(null) }
     val arribaPuesto = enfrente?.takeIf { e -> top.any { it.ch.id == e.ch.id } } ?: top.firstOrNull()
     val colState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val enTop = remember { booleanArrayOf(false) }
     val conFondo by remember { derivedStateOf { colState.firstVisibleItemIndex == 0 } }
     val fondoAlfa by androidx.compose.animation.core.animateFloatAsState(if (conFondo && cat == null) 1f else 0f, androidx.compose.animation.core.tween(400), label = "fondoTop")
     LaunchedEffect(Unit) { vm.cargarTop10() }
@@ -379,6 +379,22 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
             val selected = cat
             if (selected == null) {
                 val cf = rememberColumnaFocus()
+                // En la tele, enfocar una portada sube la lista hasta dejarla a un tercio de la pantalla; en el Top 10
+                // eso escondía la parte de arriba del logo y, como lo de arriba no siempre medía lo mismo, la sección
+                // brincaba al moverte. Mientras estés en el Top 10 la lista se queda hasta arriba (si la portada cabe).
+                val baseVista = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+                val vistaColumna = remember(baseVista, colState) {
+                    object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+                        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                            if (enTop[0] && colState.firstVisibleItemIndex == 0) {
+                                val recorrido = colState.firstVisibleItemScrollOffset.toFloat()
+                                if (offset + recorrido + size <= containerSize) return -recorrido
+                            }
+                            return baseVista.calculateScrollDistance(offset, size, containerSize)
+                        }
+                    }
+                }
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides vistaColumna) {
                 LazyColumn(
                     modifier = Modifier.columnaEntry(cf),
                     state = colState,
@@ -391,18 +407,8 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         val first = isFirst()
                         fila(cf, "top10") {
                             val rf = rememberRowFocus()
-                            // Al entrar a la fila se enseña el bloque completo (logo y datos de arriba), no solo
-                            // la portada: antes la lista se recorría lo justo y el logo quedaba cortado.
-                            val verTodo = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                            var dentro by remember { mutableStateOf(false) }
-                            Column(
-                                Modifier
-                                    .bringIntoViewRequester(verTodo)
-                                    .onFocusChanged { f ->
-                                        if (f.hasFocus && !dentro) alcance.launch { verTodo.bringIntoView() }
-                                        dentro = f.hasFocus
-                                    }
-                            ) {
+                            // Mientras el foco esté aquí, la lista no se recorre (ver vistaColumna).
+                            Column(Modifier.onFocusChanged { f -> enTop[0] = f.hasFocus }) {
                                 if (arribaPuesto != null) ArribaTop10(vm, arribaPuesto, serie = s.kind == ContentKind.SERIES, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
                                 Gap(h = 22.dp)
                                 FilaTop10(
@@ -451,6 +457,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                             }
                         }
                     }
+                }
                 }
             } else {
                 val shown = catalog.byCat[selected].orEmpty()
