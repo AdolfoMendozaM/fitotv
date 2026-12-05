@@ -27,7 +27,7 @@ for i in 0 1 2 3; do
   ffmpeg -y -loglevel error -f lavfi -i "gradients=s=1280x720:c0=$a:c1=$b:x0=900:y0=100:x1=200:y1=700" -frames:v 1 "$FALSO_MEDIA/fondo$i.jpg" || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 "$FALSO_MEDIA/fondo$i.jpg"
   ffmpeg -y -loglevel error -f lavfi -i "gradients=s=400x600:c0=$a:c1=$b" -frames:v 1 "$FALSO_MEDIA/portada$i.jpg" || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=400x600" -frames:v 1 "$FALSO_MEDIA/portada$i.jpg"
 done
-FALSO_EVENTOS=1 nohup python3 .github/scripts/xtream_falso.py 8766 300 200 40 >/dev/null 2>&1 &
+FALSO_PARTIDOS=1 nohup python3 .github/scripts/xtream_falso.py 8766 300 200 40 >/dev/null 2>&1 &
 sleep 2
 adb install -r "$APK" >/dev/null && echo "instalada"
 # En la rama de «guía» las capturas salen grandes (para el instructivo).
