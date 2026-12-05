@@ -1,0 +1,37 @@
+Servidor: 200
+Película Marea Alta: {"id":"aa4f49a6-2e6a-48f1-ad8f-f6ac0a9dde62"}
+Película La Última Función: {"id":"d26c4c1b-dc39-48d0-915b-a3c334c4e31b"}
+Película Noches de Puerto: {"id":"87e23fa8-340b-43c5-8a9a-3877d01b4609"}
+Película Vuelo Nocturno: {"id":"c29390d1-a79e-4256-8c24-a1499570a379"}
+Película Tres Veranos: {"id":"f8942572-0671-44ed-845b-4b2004ae9b69"}
+Película Casa del Lago: {"id":"e7ba676d-dfd9-4a82-8777-55f8b020fb44"}
+Película El Faro del Norte: {"id":"3fc61ca2-ac62-47f9-a320-196074db5014"}
+Serie Ruta al Sur: {"serie_id":"16c2a55c-66d9-4e5a-8d94-6af19326a823","resultados":[{"id":"1d2b3d5a-d56c-449e-97aa-13e28ca4ae75"}]}
+Serie Cuentos de la Nube: {"serie_id":"3b9843f9-cb9c-403c-af35-9036f12cbe34","resultados":[{"id":"c8897815-f911-4a4b-b2b9-72c05e0bfea9"}]}
+Serie Mesa de Análisis: {"serie_id":"629e589a-e719-4470-b39f-c20e488bb923","resultados":[{"id":"a263c211-019d-4b13-965d-7813d1beda6b"}]}
+Serie Barrio Bravo: {"serie_id":"d30a4472-f0dc-4dcd-86c3-fbf2c3086b97","resultados":[{"id":"b9538808-dcea-4c6f-a02e-c7c1caa5dbb0"}]}
+Otra cuenta: {"id":"452d8117-0c72-4409-aa80-84c57b0135bf","usuario":"beto.familia","clave":"b
+Top del portal: {"dia":20792,"calculado":1796479657577,"peliculas":[{"t":"vuelo nocturno","o":"","anio":"2026","tmdb":0,"origen":"familia","perfiles":4},{"t":"la ultima funcion","o":"","anio":"2025","tmdb":0,"origen":"familia","perfiles":3},{"t":"marea alta","o":"","anio":"2026","tmdb":0,"origen":"familia","perfiles":3},{"t":"noches de puerto","o":"","anio":"2025","tmdb":0,"origen":"familia","perfiles":2},{"t":"tres veranos","o":"","anio":"2025","tmdb":0,"origen":"familia","perfiles":2}],"series":[{"t":"mesa de analisis","o":"","anio":"2026","tmdb":0,"origen":"familia","perfiles":3},{"t":"barrio bravo","o":"","anio":"2025","tmdb":0,"origen":"familia","perfiles":2},{"t":"ruta al sur","o":"","anio":"2026","tmdb":0,"origen":"familia","perfiles":2}]}
+OK: el portal arma el Top con lo que vio la familia (en orden)
+OK: lo que vio un solo perfil no entra
+En pantalla: 'Inicia sesión' (2 s)
+En pantalla: 'Pon una contraseña tuya' (1 s)
+En pantalla: 'Tus canales ya están aquí' (1 s)
+NO apareció: 'Hola, Ana'
+Inicio (Top 10): TV de prueba|14:09|Viste hace poco|Aquí van a aparecer los canales que veas|Con lo que están pasando ahora, para regresar con un solo botón.|Ver canales|Top 10 películas en FitoTV|Lo más visto por tu familia y tendencias|VN|Recién agregada|HD|ÚF|HD|MA|Recién agregada|4K|NP|Películas recién añadidas|
+OK: Inicio trae «Top 10 películas en FitoTV»
+OK: Inicio trae «Top 10 series en FitoTV»
+Películas: Películas|Todo|· categorías|Vuelo Nocturno|2026|||1 h 47 min|||Acción|La vieron 4 de tu familia esta semana|Top 10 en FitoTV|Lo más visto por tu familia esta semana y, para completar, lo que es tendencia|VN|Recién agregada|HD|ÚF|HD|MA|Recién agregada|4K|NP|Lo más nuevo|MA|Recién agregada|4K|NP|VN|Recién agregada|HD|TV|CL|FN|HD|ÚF|HD|
+OK: arriba dice por qué está en el Top (Vuelo Nocturno, 4 perfiles)
+Películas, el 2: Películas|Todo|· categorías|La Última Función|2025|||1 h 38 min|||Suspenso|La vieron 3 de tu familia esta semana|Top 10 en FitoTV|Lo más visto por tu familia esta semana y, para completar, lo que es tendencia|ÚF|HD|MA|Recién agregada|4K|NP|TV|Lo más nuevo|MA|Recién agregada|4K|NP|VN|Recién agregada|HD|TV|CL|FN|HD|ÚF|HD|
+OK: al moverte cambia lo de arriba (el 2, 3 perfiles)
+OK: al moverte por el Top 10 la lista no se recorre (+0 px)
+OK: al regresar al Top 10 desde abajo la lista no se recorre (+0 px)
+OK: el botón abre el panel de categorías
+OK: Atrás cierra el panel de categorías
+Series: Series|Todo|· categorías|Mesa de Análisis|2026|||1 temporada|||Drama|La ven 3 de tu familia esta semana|Top 10 en FitoTV|Lo más visto por tu familia esta semana y, para completar, lo que es tendencia|MA|BB|RA|Lo más nuevo|RA|CN|MA|BB|
+OK: Series trae su Top (Mesa de Análisis, 3 perfiles)
+Ficha desde el Top: Películas · Comedia|Tres Veranos|2025|||1 h 29 min|||Comedia|Sinopsis de Tres Veranos, cargada desde el portal de FitoTV.|Reproducir|Mi lista|
+Lo que avisó la tele para el Top: peli:tres veranos:
+OK: ver un rato una película le avisa al portal (cuenta para el Top)
+Registro: 12-05 14:07:37.833  1060  3087 W GCM     : Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.fitotv.familia.dev flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }|12-05 14:07:37.899   471   609 I ActivityManager: Force stopping com.fitotv.familia.dev appid=10076 user=0: clear data|12-05 14:07:37.901   471   509 I ActivityManager: Force stopping com.fitotv.familia.dev appid=10076 user=-1: clearApplicationUserData|12-05 14:07:38.019   471   510 I ActivityManager: Start proc 3423:com.fitotv.familia.dev/u0a76 for pre-top-activity {com.fitotv.familia.dev/com.fitotv.MainActivity}|12-05 14:07:42.230   471   509 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.fitotv.familia.dev flg=0x4000010 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver|
