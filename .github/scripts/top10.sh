@@ -137,7 +137,8 @@ for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent KEYCODE_DPAD_DOWN; ec
 wait $REC
 adb pull /sdcard/brinco.mp4 "$OUT/brinco.mp4" >/dev/null 2>&1 && echo "grabación lista"
 pip install -q numpy >/dev/null 2>&1 || pip install -q --break-system-packages numpy >/dev/null 2>&1
-ffmpeg -loglevel error -y -i "$OUT/brinco.mp4" -vf "fps=30,crop=iw*0.85:ih:iw*0.15:0,scale=160:90,format=gray" -f rawvideo -pix_fmt gray /tmp/brinco.gray
+medir_brinco() {
+ffmpeg -loglevel error -y -i "$1" -vf "fps=30,crop=iw*0.85:ih:iw*0.15:0,scale=160:90,format=gray" -f rawvideo -pix_fmt gray /tmp/brinco.gray
 python3 - <<'PY'
 import numpy as np
 w, h = 160, 90
@@ -165,14 +166,27 @@ while i < len(mov):
             quietos = quietos + 1 if mov[k] == 0 else 0
             k += 1
         tramo = mov[i:k]
-        grupos.append((i / 30, sum(tramo), len([x for x in tramo if x]) / 30))
+        grupos.append((i / 30, sum(tramo), len([x for x in tramo if x]) / 30, tramo))
         i = k
     else:
         i += 1
 print(f"BRINCO cuadros={n}")
-for t, total, dur in grupos:
-    print(f"BRINCO movimiento a los {t:5.2f} s: {total:+5d} px en {dur:.2f} s")
+for t, total, dur, tramo in grupos:
+    print(f"BRINCO movimiento a los {t:5.2f} s: {total:+5d} px en {dur:.2f} s  [{' '.join(str(x) if x else '.' for x in tramo)}]")
 PY
+}
+medir_brinco "$OUT/brinco.mp4"
+# Ahora subiendo despacio desde abajo (2.6 s en cada fila: se alcanzan a abrir las portadas), como en el video.
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do key KEYCODE_DPAD_DOWN; done; sleep 3
+adb shell rm -f /sdcard/brinco2.mp4
+adb shell screenrecord --time-limit 26 --size 640x360 /sdcard/brinco2.mp4 &
+REC=$!
+sleep 1.5
+for i in 1 2 3 4 5 6 7 8 9; do adb shell input keyevent KEYCODE_DPAD_UP; echo "tecla ▲ $i"; sleep 2.6; done
+wait $REC
+adb pull /sdcard/brinco2.mp4 "$OUT/brinco2.mp4" >/dev/null 2>&1 && echo "grabación 2 lista"
+echo "BRINCO --- subiendo ---"
+medir_brinco "$OUT/brinco2.mp4"
 
 # ---------------------------------------------------------------- Películas: arriba el Top con su foto
 menu 4; sleep 4; shot X04-peliculas-top10
