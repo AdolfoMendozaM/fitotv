@@ -1,4 +1,2 @@
-• Películas y Series: las categorías están en un botón junto al título y la foto se ve completa.
-• En TV, la vista previa sigue en el cuadro mientras recorres la guía.
-• Más fluida al pasar por el Top 10.
-• Pantalla más limpia: sin nieve de fondo.
+• Partidos de Agenda Sports: la guía, la parte de arriba de TV y la tarjeta del canal dicen qué partido es y a qué hora empieza.
+• Películas y Series: el Top 10 ya no brinca y el logo de arriba se ve completo.
