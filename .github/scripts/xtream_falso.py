@@ -448,13 +448,25 @@ class H(BaseHTTPRequestHandler):
                            f'"epg_channel_id":"","added":"1700000000","category_id":"{ci + 1}","tv_archive":0}}')
             yield "]"
             return
+        # FALSO_EVENTOS: los canales 2 a 4 son «de evento» como los de Agenda Sports (sin guía, el partido en el nombre).
+        eventos = {}
+        if os.environ.get("FALSO_EVENTOS"):
+            from datetime import datetime, timedelta
+            ahora = datetime.now()
+            eventos = {
+                2: f"5: {ahora - timedelta(minutes=40):%H:%M} | Chelsea vs Liverpool",
+                3: f"6: {ahora + timedelta(minutes=90):%H:%M} | Racing vs Deportivo",
+                4: "Liga MX | 19:00 | América vs Chivas",
+            }
         yield "["
         for i in range(1, LIVE + 1):
             cat = (i % len(LIVE_CATS)) + 1
             sep = "," if i > 1 else ""
             logo = f"{base}/img/logo{i % 3}.png" if os.environ.get("FALSO_LOGOS") and i % 4 else ""
-            yield (f'{sep}{{"num":{i},"name":"Canal {i} HD","stream_type":"live","stream_id":{i},"stream_icon":"{logo}",'
-                   f'"epg_channel_id":"canal{i}","added":"1700000000","category_id":"{cat}","tv_archive":0}}')
+            nombre = eventos.get(i, f"Canal {i} HD")
+            guia = "" if i in eventos else f"canal{i}"
+            yield (f'{sep}{{"num":{i},"name":"{nombre}","stream_type":"live","stream_id":{i},"stream_icon":"{logo}",'
+                   f'"epg_channel_id":"{guia}","added":"1700000000","category_id":"{cat}","tv_archive":0}}')
         yield "]"
 
     def vod_items(self, base=""):

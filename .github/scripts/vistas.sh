@@ -27,7 +27,7 @@ for i in 0 1 2 3; do
   ffmpeg -y -loglevel error -f lavfi -i "gradients=s=1280x720:c0=$a:c1=$b:x0=900:y0=100:x1=200:y1=700" -frames:v 1 "$FALSO_MEDIA/fondo$i.jpg" || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=1280x720" -frames:v 1 "$FALSO_MEDIA/fondo$i.jpg"
   ffmpeg -y -loglevel error -f lavfi -i "gradients=s=400x600:c0=$a:c1=$b" -frames:v 1 "$FALSO_MEDIA/portada$i.jpg" || ffmpeg -y -loglevel error -f lavfi -i "testsrc2=size=400x600" -frames:v 1 "$FALSO_MEDIA/portada$i.jpg"
 done
-nohup python3 .github/scripts/xtream_falso.py 8766 300 200 40 >/dev/null 2>&1 &
+FALSO_EVENTOS=1 nohup python3 .github/scripts/xtream_falso.py 8766 300 200 40 >/dev/null 2>&1 &
 sleep 2
 adb install -r "$APK" >/dev/null && echo "instalada"
 # En la rama de «guía» las capturas salen grandes (para el instructivo).
@@ -76,7 +76,9 @@ for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
 for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
 sleep 5; shot V08-tv
-key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
+# Los canales 2 a 4 son de evento (Agenda Sports): en la guía y en la tarjeta va el partido con su hora.
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; sleep 1.2; shot V08b-tv-evento
+key KEYCODE_DPAD_CENTER
 sleep 3.5; shot V09-canal-controles
 key KEYCODE_DPAD_RIGHT; sleep 0.6; shot V10-canal-boton
 # La Guía desde el canal (botón Guía) y recorrerla: no se debe cerrar la app.
