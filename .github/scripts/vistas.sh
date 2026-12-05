@@ -172,6 +172,20 @@ key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; sleep 0.5
 key KEYCODE_BACK; sleep 1.2; shot V23k-corregir-cerrado
 if hay_texto "Correr la hora"; then echo "FALTA: Atrás no cerró «Corregir guía»"; else echo "OK: Atrás cierra «Corregir guía»"; fi
 key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 2
+# TV: la vista previa sigue en el cuadro aunque bajes por la guía (cambia hasta que le das OK a otro canal).
+for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_LEFT; done
+for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; sleep 5
+for g in 1 2 3 4 5; do
+  key KEYCODE_DPAD_UP; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 2; key KEYCODE_DPAD_DOWN; sleep 1
+  key KEYCODE_DPAD_CENTER; sleep 4; key KEYCODE_DPAD_DOWN; sleep 1.5
+  if hay_texto "En pantalla ·"; then break; fi
+done
+shot V24-previa-sigue-al-bajar
+if hay_texto "En pantalla ·"; then echo "OK: la vista previa sigue en el cuadro al bajar por la guía"; else echo "FALTA: no se vio que la vista previa siguiera al bajar"; fi
+key KEYCODE_DPAD_CENTER; sleep 4; shot V24b-previa-cambia-con-ok
+if hay_texto "En pantalla ·"; then echo "FALTA: con OK la vista previa no cambió al canal nuevo"; else echo "OK: con OK la vista previa cambia al canal nuevo"; fi
+key KEYCODE_BACK; sleep 2
 adb logcat -d > "$OUT/logcat-vistas.txt"
 grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat-vistas.txt" | head -60
 pkill -f xtream_falso.py || true

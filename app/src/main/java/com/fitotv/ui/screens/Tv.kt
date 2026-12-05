@@ -173,7 +173,9 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
         Gap(h = 14.dp)
         TvHero(
             vm, shown, list, now, onPlay = { play(it) }, fixFr = fixFr, onFix = { fixing = it },
-            previaEncendida = previaDe != null && previaDe == shown?.id,
+            // El cuadro sigue con el canal que encendiste con OK aunque bajes por la guía (no ocupa otra pantalla:
+            // es la misma conexión); cambia hasta que le das OK a otro canal.
+            previa = previaDe?.let { id -> channels.firstOrNull { it.id == id } ?: vm.channel(id) },
             // De los datos que se vigilan: la estrella cambia en cuanto la picas (antes hasta volver a abrir el canal).
             favorito = shown != null && shown.id in favorites,
         )
@@ -199,17 +201,20 @@ private fun BoxScope.TvContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 vm, channels, now, listState, groupFr,
                 focoDe = { ch, primero -> ef.of("r:" + ch.id, primero) },
                 enPantalla = previaDe,
-                onFoco = {
-                    // Te moviste a otro canal: la vista previa encendida se suelta.
-                    if (it.id != previaDe) previaDe = null
-                    hero = it
-                },
+                onFoco = { hero = it },
                 onVer = { ch ->
                     // Fuente Autorizada (cuenta con límite): el primer OK lo pone en el cuadro de arriba;
                     // el segundo lo abre en grande con esa misma conexión.
                     if (com.fitotv.player.Conexiones.limitada(ch.url) && previaDe != ch.id) {
                         hero = ch
-                        cierre.launch { if (vm.ocuparParaPrevia(ch)) previaDe = ch.id }
+                        // Si ya había otra en el cuadro, primero se suelta (su lugar en la cuenta) y luego se pide la nueva:
+                        // así nunca hay dos al mismo tiempo ni se queda la nueva sin avisar que sigue viéndose.
+                        val habia = previaDe != null
+                        previaDe = null
+                        cierre.launch {
+                            if (habia) { androidx.compose.runtime.withFrameNanos { }; kotlinx.coroutines.delay(150) }
+                            if (vm.ocuparParaPrevia(ch)) previaDe = ch.id
+                        }
                     } else play(ch)
                 },
             )
@@ -255,7 +260,8 @@ private fun TvHero(
     onPlay: (Channel) -> Unit,
     fixFr: FocusRequester,
     onFix: (Channel) -> Unit,
-    previaEncendida: Boolean = false,
+    /** El canal que está en el cuadro de arriba (lo encendiste con OK); sigue ahí aunque te muevas por la guía. */
+    previa: Channel? = null,
     favorito: Boolean = false,
 ) {
     Row(
@@ -331,7 +337,24 @@ private fun TvHero(
                 .background(Fc.S3)
                 .border(1.dp, Fc.Line2, RoundedCornerShape(20.dp))
         ) {
-            LivePreview(ch, Modifier.fillMaxSize(), encendida = previaEncendida)
+            LivePreview(previa ?: ch, Modifier.fillMaxSize(), encendida = previa != null)
+            // Si estás parado en otro canal, abajo del cuadro dice cuál se está viendo.
+            if (previa != null && previa.id != ch?.id) {
+                Row(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(10.dp)
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xCC0B0A24))
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3D5A)))
+                    T("En pantalla · ${previa.name}", size = 12.5.sp, weight = FontWeight.Bold, maxLines = 1)
+                }
+            }
         }
     }
 }

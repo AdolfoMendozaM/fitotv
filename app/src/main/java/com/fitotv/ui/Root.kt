@@ -46,8 +46,7 @@ fun Root(vm: AppViewModel) {
         // Cada pantalla guarda su desplazamiento: al regresar de un canal o una película queda igual.
         val saved = rememberSaveableStateHolder()
         val motion = com.fitotv.ui.components.LocalMotion.current
-        // Nieve de temporada (diciembre a Reyes): detrás de todo, solo en las secciones principales.
-        if (com.fitotv.ui.components.esTemporadaDeNieve() && esPrincipal(vm.screen)) com.fitotv.ui.components.Nieve(quieta = vm.navegando)
+        // La nieve de temporada se quitó (Fito, 4 dic 2026): la pantalla queda más limpia y la tele no la dibuja.
         androidx.compose.animation.SharedTransitionLayout(Modifier.fillMaxSize()) {
         val compartido = this
         androidx.compose.animation.AnimatedContent(

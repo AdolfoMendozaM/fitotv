@@ -125,6 +125,54 @@ for i in 1 2 3; do
 done
 sleep 2; shot X03-inicio-top10-series
 if screen_has "Top 10 series en FitoTV"; then note "OK: Inicio trae «Top 10 series en FitoTV»"; else note "FALTA: no salió la fila Top 10 series en Inicio"; fi
+# ¿Brinca la pantalla al pasar por una fila del Top 10? Se graba Inicio bajando fila por fila y se mide,
+# cuadro por cuadro, cuánto se mueve todo hacia arriba o hacia abajo (un brinquito se ve como un segundo
+# movimiento chiquito después del normal, o uno de regreso).
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do key KEYCODE_DPAD_UP; done; sleep 3
+adb shell rm -f /sdcard/brinco.mp4
+adb shell screenrecord --time-limit 20 --size 640x360 /sdcard/brinco.mp4 &
+REC=$!
+sleep 1.5
+for i in 1 2 3 4 5 6 7 8 9 10; do adb shell input keyevent KEYCODE_DPAD_DOWN; echo "tecla ▼ $i a los $(( i * 17 / 10 )) s aprox"; sleep 1.7; done
+wait $REC
+adb pull /sdcard/brinco.mp4 "$OUT/brinco.mp4" >/dev/null 2>&1 && echo "grabación lista"
+pip install -q numpy >/dev/null 2>&1 || pip install -q --break-system-packages numpy >/dev/null 2>&1
+ffmpeg -loglevel error -y -i "$OUT/brinco.mp4" -vf "fps=30,crop=iw*0.85:ih:iw*0.15:0,scale=160:90,format=gray" -f rawvideo -pix_fmt gray /tmp/brinco.gray
+python3 - <<'PY'
+import numpy as np
+w, h = 160, 90
+d = np.fromfile('/tmp/brinco.gray', dtype=np.uint8)
+n = len(d) // (w * h)
+f = d[:n * w * h].reshape(n, h, w).astype(np.float32)
+prof = f.mean(axis=2)                      # perfil vertical de cada cuadro
+mov = []
+for i in range(1, n):
+    a, b = prof[i - 1], prof[i]
+    mejor, err = 0, 1e9
+    for s in range(-20, 21):
+        if s >= 0: e = np.abs(a[s:] - b[:h - s]).mean() if s < h else 1e9
+        else: e = np.abs(a[:h + s] - b[-s:]).mean()
+        if e < err: mejor, err = s, e
+    cambio = np.abs(a - b).mean()
+    mov.append(mejor * 8 if cambio > 0.6 else 0)   # en pixeles de la tele (720 de alto)
+# Movimientos: rachas de cuadros que se mueven, separadas por 3 o más quietos.
+grupos, i = [], 0
+while i < len(mov):
+    if mov[i] != 0:
+        j, quietos = i, 0
+        k = i
+        while k < len(mov) and quietos < 3:
+            quietos = quietos + 1 if mov[k] == 0 else 0
+            k += 1
+        tramo = mov[i:k]
+        grupos.append((i / 30, sum(tramo), len([x for x in tramo if x]) / 30))
+        i = k
+    else:
+        i += 1
+print(f"BRINCO cuadros={n}")
+for t, total, dur in grupos:
+    print(f"BRINCO movimiento a los {t:5.2f} s: {total:+5d} px en {dur:.2f} s")
+PY
 
 # ---------------------------------------------------------------- Películas: arriba el Top con su foto
 menu 4; sleep 4; shot X04-peliculas-top10
