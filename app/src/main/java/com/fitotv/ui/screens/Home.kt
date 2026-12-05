@@ -209,6 +209,11 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
     }
     // El Top 10 de hoy (como mucho una vez por hora; el portal lo calcula en la mañana).
     LaunchedEffect(Unit) { vm.cargarTop10() }
+    // Los números del Top 10 se pintan en otro hilo antes de que su fila llegue a la pantalla.
+    val densidadTop = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(topPelis.isNotEmpty() || topSeries.isNotEmpty()) {
+        if (topPelis.isNotEmpty() || topSeries.isNotEmpty()) { prepararNumerosTop(195.dp, densidadTop); prepararNumerosTop(210.dp, densidadTop) }
+    }
     // Recién elegiste perfil: todo entra en cascada (menú, Novedades y filas).
     val motion = com.fitotv.ui.components.LocalMotion.current
     val entrada = remember { Animatable(if (motion && vm.entradaInicio) 0f else 1f) }

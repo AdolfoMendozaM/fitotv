@@ -337,6 +337,8 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
     val conFondo by remember { derivedStateOf { colState.firstVisibleItemIndex == 0 } }
     val fondoAlfa by androidx.compose.animation.core.animateFloatAsState(if (conFondo && cat == null) 1f else 0f, androidx.compose.animation.core.tween(400), label = "fondoTop")
     LaunchedEffect(Unit) { vm.cargarTop10() }
+    val densidadTop = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(top.isNotEmpty()) { if (top.isNotEmpty()) prepararNumerosTop(210.dp, densidadTop) }
 
     // Si cambiaste a una lista sin películas (o series), no te deja en una pantalla vacía.
     LaunchedEffect(all.isEmpty(), vm.loading, vm.lib) {

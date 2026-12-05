@@ -60,7 +60,7 @@ private class NumeroDibujo(val trazos: List<Pair<Float, androidx.compose.ui.grap
 
 private val numeros = HashMap<Int, NumeroDibujo>()
 
-private fun dibujoDe(n: Int): NumeroDibujo = numeros.getOrPut(n) {
+private fun dibujoDe(n: Int): NumeroDibujo = synchronized(numeros) { numeros.getOrPut(n) {
     var x = 0f
     var derecha = 0f
     val trazos = n.toString().mapIndexed { i, c ->
@@ -73,6 +73,46 @@ private fun dibujoDe(n: Int): NumeroDibujo = numeros.getOrPut(n) {
         p
     }
     NumeroDibujo(trazos, derecha)
+} }
+
+/** Los números ya pintados, por número y tamaño en pixeles: cada uno se pinta una sola vez mientras la app está abierta. */
+private val pintados = java.util.concurrent.ConcurrentHashMap<Long, androidx.compose.ui.graphics.ImageBitmap>()
+
+private fun pintarNumero(n: Int, w: Int, h: Int, densidad: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.ImageBitmap =
+    pintados.getOrPut((n.toLong() shl 42) or (w.toLong() shl 21) or h.toLong()) {
+        val dibujo = dibujoDe(n)
+        val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
+        androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+            densidad, androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat()),
+        ) {
+            val s = size.height / DigitosTop.ALTO
+            val grueso = 2.4.dp.toPx() / s
+            withTransform({
+                translate(0f, size.height)
+                scale(s, -s, pivot = Offset.Zero)
+            }) {
+                synchronized(dibujo) {
+                    for ((x, p) in dibujo.trazos) translate(x, 0f) {
+                        drawPath(p, Fc.Noche)
+                        drawPath(p, contorno, style = Stroke(width = grueso, join = StrokeJoin.Round))
+                    }
+                }
+            }
+        }
+        img
+    }
+
+/**
+ * Pinta de antemano, en otro hilo, los números del 1 al 10 al alto [alto]: así, cuando la fila del Top 10 entra
+ * a la pantalla, la tele solo los copia (pintarlos ahí mismo era lo que la hacía «brincar» al pasar).
+ */
+suspend fun prepararNumerosTop(alto: Dp, densidad: androidx.compose.ui.unit.Density) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+    // Del mismo tamaño en pixeles que tendrá en pantalla (redondeado igual), para que sea la misma imagen.
+    val h = with(densidad) { alto.roundToPx() }.coerceAtLeast(1)
+    for (n in 1..10) {
+        val w = with(densidad) { anchoNumero(n, alto).roundToPx() }.coerceAtLeast(1)
+        pintarNumero(n, w, h, densidad)
+    }
 }
 
 private val contorno = Brush.linearGradient(
@@ -90,27 +130,9 @@ fun anchoNumero(n: Int, alto: Dp): Dp = alto * (dibujoDe(n).tinta / DigitosTop.A
  */
 @Composable
 fun NumeroTop(n: Int, alto: Dp, modifier: Modifier = Modifier) {
-    val dibujo = remember(n) { dibujoDe(n) }
     androidx.compose.foundation.layout.Spacer(
         modifier.size(anchoNumero(n, alto), alto).drawWithCache {
-            val w = size.width.toInt().coerceAtLeast(1)
-            val h = size.height.toInt().coerceAtLeast(1)
-            val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
-            androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
-                this, layoutDirection, androidx.compose.ui.graphics.Canvas(img), androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat()),
-            ) {
-                val s = size.height / DigitosTop.ALTO
-                val grueso = 2.4.dp.toPx() / s
-                withTransform({
-                    translate(0f, size.height)
-                    scale(s, -s, pivot = Offset.Zero)
-                }) {
-                    for ((x, p) in dibujo.trazos) translate(x, 0f) {
-                        drawPath(p, Fc.Noche)
-                        drawPath(p, contorno, style = Stroke(width = grueso, join = StrokeJoin.Round))
-                    }
-                }
-            }
+            val img = pintarNumero(n, size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1), this)
             onDrawBehind { drawImage(img) }
         }
     )
