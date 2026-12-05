@@ -76,6 +76,7 @@ hilo_fin() { # tiempo del hilo principal (armar y medir la pantalla), sin contar
   python3 - "$1" <<'PY' | tee -a "$M"
 import sys
 filas = {}
+todos = {}
 cab = None
 for l in open("/tmp/fs.txt", errors="ignore"):
     l = l.strip()
@@ -86,6 +87,7 @@ for l in open("/tmp/fs.txt", errors="ignore"):
         if len(v) < len(cab): continue
         d = dict(zip(cab, v))
         try:
+            todos[int(d["IntendedVsync"])] = d
             if int(d["Flags"]) != 0: continue
             ini = int(d["HandleInputStart"]); fin = int(d["SyncQueued"])
             filas[int(d["IntendedVsync"])] = (fin - ini) / 1e6
@@ -94,6 +96,23 @@ for l in open("/tmp/fs.txt", errors="ignore"):
 t = sorted(filas.values())
 def p(q): return t[min(len(t) - 1, int(q * len(t)))] if t else 0
 print(f"  trabajo del hilo principal por cuadro ({sys.argv[1]}): {len(t)} cuadros · mediana {p(.5):.1f} ms · 90% {p(.9):.1f} ms · 99% {p(.99):.1f} ms · más de 50 ms: {sum(1 for x in t if x > 50)} · más de 100 ms: {sum(1 for x in t if x > 100)}")
+# Los cuadros de más de 250 ms, desglosados: dónde se fue el tiempo (para saber si es la app, el dibujo o la tele).
+def ms(d, a, b):
+    try:
+        x, y = int(d[a]), int(d[b])
+        return f"{(y - x) / 1e6:.0f}" if x > 0 and y > 0 else "-"
+    except Exception:
+        return "-"
+if todos:
+    ini = min(todos)
+    for k in sorted(todos):
+        d = todos[k]
+        try:
+            total = (int(d["FrameCompleted"]) - k) / 1e6
+        except Exception:
+            continue
+        if total > 250:
+            print(f"  LENTO ({sys.argv[1]}) a los {(k - ini) / 1e9:.1f} s: {total:.0f} ms · flags {d['Flags']} · espera {ms(d, 'IntendedVsync', 'HandleInputStart')} · hilo {ms(d, 'HandleInputStart', 'SyncQueued')} · sync {ms(d, 'SyncStart', 'IssueDrawCommandsStart')} · dibujo {ms(d, 'IssueDrawCommandsStart', 'SwapBuffers')} · dequeue {int(d.get('DequeueBufferDuration', 0) or 0) / 1e6:.0f} · gpu {ms(d, 'SwapBuffers', 'GpuCompleted')}")
 PY
 }
 cuadros() { # resumen de cuadros desde el último reinicio
