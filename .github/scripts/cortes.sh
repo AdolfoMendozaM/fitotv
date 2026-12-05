@@ -54,7 +54,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 fh.seek(ini)
                 while time.time() - t < CORTE:
                     hasta = (time.time() - T0) * BPS
-                    if pos >= hasta:
+                    if hasta - pos < 188:
                         time.sleep(0.02)
                         continue
                     chunk = fh.read(int(min(65536, hasta - pos)))
