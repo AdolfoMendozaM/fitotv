@@ -3,6 +3,7 @@ package com.fitotv.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.Brush
@@ -659,6 +660,23 @@ private fun SeeAllCard(count: Int, pin: Int, onClick: () -> Unit) {
                 T("Ver todo", size = 15.sp, weight = FontWeight.SemiBold)
                 T("$count títulos", size = 13.sp, color = Fc.Muted)
             }
+        }
+    }
+}
+
+/** Las pastillas de Buscar (Todo, Canales, Películas, Series). */
+@Composable
+private fun CatChip(name: String, selected: Boolean, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        modifier = Modifier.height(44.dp),
+        shape = RoundedCornerShape(12.dp),
+        radius = 12.dp,
+        bg = if (selected) Color.White else Fc.S2,
+        focusedBg = if (selected) Color.White else Fc.S3,
+    ) {
+        Box(Modifier.height(44.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+            T(name, size = 16.sp, weight = FontWeight.Bold, color = if (selected) Fc.Noche else Fc.Muted2)
         }
     }
 }
