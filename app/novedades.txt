@@ -1,4 +1,4 @@
-• Nueva guía de TV: cada canal con lo que pasa ahora, cuánto le queda y lo que sigue.
-• Al pararte en un canal, se abre y te dice de qué trata el programa.
-• Los canales sin guía dicen «En vivo», sin espacios vacíos.
-• El recorrido de la app, al día con el Top 10 y la guía nueva.
+• Películas y Series: las categorías están en un botón junto al título y la foto se ve completa.
+• En TV, la vista previa sigue en el cuadro mientras recorres la guía.
+• Más fluida al pasar por el Top 10.
+• Pantalla más limpia: sin nieve de fondo.
