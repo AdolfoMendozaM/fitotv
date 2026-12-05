@@ -448,9 +448,9 @@ class H(BaseHTTPRequestHandler):
                            f'"epg_channel_id":"","added":"1700000000","category_id":"{ci + 1}","tv_archive":0}}')
             yield "]"
             return
-        # FALSO_EVENTOS: los canales 2 a 4 son «de evento» como los de Agenda Sports (sin guía, el partido en el nombre).
+        # FALSO_PARTIDOS: los canales 2 a 4 son «de evento» como los de Agenda Sports (sin guía, el partido en el nombre).
         eventos = {}
-        if os.environ.get("FALSO_EVENTOS"):
+        if os.environ.get("FALSO_PARTIDOS"):
             from datetime import datetime, timedelta
             ahora = datetime.now()
             eventos = {
