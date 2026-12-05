@@ -460,8 +460,7 @@ class H(BaseHTTPRequestHandler):
             }
         yield "["
         for i in range(1, LIVE + 1):
-            # Los de evento van en el primer grupo (Noticias), que es el que se ve al entrar a TV.
-            cat = 1 if i in eventos else (i % len(LIVE_CATS)) + 1
+            cat = (i % len(LIVE_CATS)) + 1
             sep = "," if i > 1 else ""
             logo = f"{base}/img/logo{i % 3}.png" if os.environ.get("FALSO_LOGOS") and i % 4 else ""
             nombre = eventos.get(i, f"Canal {i} HD")
