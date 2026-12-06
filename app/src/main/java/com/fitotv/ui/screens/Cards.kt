@@ -124,7 +124,8 @@ fun LogoOTitulo(
     tamTexto: Float,
     alineacion: Alignment = Alignment.Center,
     lineas: Int = 2,
-    blancoSiOscuro: Boolean = false,
+    // En todos lados (Fito, 6 dic 2026: el de Hechizo salía negro en Películas y en el Top 10): un logo oscuro se pone blanco.
+    blancoSiOscuro: Boolean = true,
 ) {
     if (!logo.isNullOrBlank()) {
         val context = androidx.compose.ui.platform.LocalContext.current

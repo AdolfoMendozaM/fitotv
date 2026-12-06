@@ -373,6 +373,10 @@ fun OsdVod(
     sel: Int,
     salto: Int,
     ahora: Long,
+    /** La viñeta del idioma que suena («Español latino», «Inglés»); null si no se sabe. */
+    idioma: String? = null,
+    /** La de los subtítulos («Subtítulos en español», «Subtitulada»); null si no tiene. */
+    subtitulos: String? = null,
 ) {
     val det = vm.vodDetails[ch.id]
     Box(Modifier.fillMaxSize()) {
@@ -392,6 +396,16 @@ fun OsdVod(
                     det?.rating?.takeIf { it.isNotBlank() && it != "0" }?.let { "★ $it" },
                 ).joinToString(" · ")
                 if (meta.isNotBlank()) T(meta, size = 15.sp, color = Fc.Muted2)
+                // En qué idioma está y si trae subtítulos (como la viñeta del tráiler).
+                if (idioma != null || subtitulos != null) {
+                    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOfNotNull(idioma, subtitulos).forEach { v ->
+                            Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Fc.Menta).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                                T(v, size = 13.sp, weight = FontWeight.Bold, color = Fc.Noche)
+                            }
+                        }
+                    }
+                }
             }
             T(hhmm(ahora), size = 18.sp, weight = FontWeight.Bold)
         }

@@ -1271,7 +1271,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             exit = fadeOut(tween(220)) + androidx.compose.animation.slideOutVertically(tween(260)) { it / 16 },
         ) {
             if (ch != null) {
-                if (isVod) OsdVod(vm, ch, position, duration, playing, botonesVod, fila, sel, salto, ahora)
+                if (isVod) OsdVod(
+                    vm, ch, position, duration, playing, botonesVod, fila, sel, salto, ahora,
+                    idioma = idiomaDelAudio(audioOpts.firstOrNull { it.selected }?.format, ch),
+                    subtitulos = subtitulosDe(textOpts.firstOrNull { it.selected }?.format, ch),
+                )
                 else {
                     val visto = consulta ?: ch
                     OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta, haciaAbajo = haciaAbajo,
@@ -1682,6 +1686,38 @@ private fun VodBanner(ch: Channel, position: Long, duration: Long, playing: Bool
 class TrackOption(val group: Tracks.Group, val index: Int, val format: Format, val label: String, val selected: Boolean)
 
 private val esMx = java.util.Locale("es", "MX")
+
+/**
+ * El idioma de una pista como se lee en la viñeta (Fito, 6 dic 2026): «Español latino», «Español de España»,
+ * «Español», «Inglés» u otro; null si la pista no dice su idioma.
+ */
+internal fun idiomaCorto(code: String?, label: String?): String? {
+    val l = label.orEmpty().lowercase()
+    val c = code.orEmpty().lowercase().replace('_', '-')
+    if (Regex("latino|latam|latinoam|\\blat\\b|m[eé]xico").containsMatchIn(l) || c in setOf("es-419", "es-mx", "es-us", "es-la")) return "Español latino"
+    if (Regex("castellano|espa[nñ]a|spain|\\bcast\\b").containsMatchIn(l) || c == "es-es") return "Español de España"
+    if (c == "es" || c == "spa" || c.startsWith("es-") || l.contains("español") || l.contains("spanish")) return "Español"
+    if (c == "en" || c == "eng" || c.startsWith("en-") || l.contains("english") || l.contains("inglés")) return "Inglés"
+    if (c.isBlank() || c in setOf("und", "zxx", "mul", "mis")) return null
+    val nombre = java.util.Locale.forLanguageTag(c).getDisplayLanguage(java.util.Locale("es", "MX"))
+    return nombre.takeIf { it.isNotBlank() && !it.equals(c, ignoreCase = true) }?.replaceFirstChar { it.uppercaseChar() }
+}
+
+/** El idioma del audio que suena; si la pista no lo dice, lo que diga el nombre o la categoría («LAT», «Castellano»). */
+internal fun idiomaDelAudio(f: Format?, ch: Channel): String? =
+    idiomaCorto(f?.language, f?.label) ?: idiomaPorNombre("${ch.name} ${ch.group}")
+
+internal fun idiomaPorNombre(texto: String): String? = when {
+    Regex("\\b(lat|latino|latam|audio latino)\\b", RegexOption.IGNORE_CASE).containsMatchIn(texto) -> "Español latino"
+    Regex("\\b(cast|castellano)\\b", RegexOption.IGNORE_CASE).containsMatchIn(texto) -> "Español de España"
+    else -> null
+}
+
+/** Los subtítulos: los que están prendidos («Subtítulos en inglés»), o «Subtitulada» si el nombre o la categoría lo dice. */
+internal fun subtitulosDe(f: Format?, ch: Channel): String? {
+    if (f != null) return idiomaCorto(f.language, f.label)?.let { "Subtítulos en ${it.replaceFirstChar { c -> c.lowercaseChar() }}" } ?: "Con subtítulos"
+    return if (Regex("\\b(sub|subs|subtitulad[ao]s?|vose|vos)\\b", RegexOption.IGNORE_CASE).containsMatchIn("${ch.name} ${ch.group}")) "Subtitulada" else null
+}
 
 /** Las pistas que el reproductor sabe tocar, con nombres en español ("Español", "Inglés · 5.1"). */
 fun trackOptions(tracks: Tracks, type: Int): List<TrackOption> {
