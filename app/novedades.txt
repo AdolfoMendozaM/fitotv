@@ -1,3 +1,1 @@
-• Canales más estables: las señales que traen sus separadores de cuadro (como las de España) ya no le llegan en pedazos al decodificador; se acaban los congelones de un instante.
-• Canales de Europa (50 cuadros) sin tirones: si en la tele está «Coincidir con la velocidad de fotogramas del contenido: Siempre», la tele se pone a 50 en esos canales.
-• TV: los canales que ya no traen guía se van al final; si la guía trae el partido en la descripción, sale como título.
+• Tráiler de corrido: ahora va en 720p, que no se queda cargando; si YouTube se para, sale «Cargando…» y sigue solo donde iba, sin el botón blanco.
