@@ -99,6 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Abre una sección del menú lateral: siempre queda Inicio debajo para regresar. */
     fun openTab(s: Screen) {
         reacomodarEventos()
+        refreshIfStale()
         stack.clear()
         stack.add(Screen.Home)
         if (s != Screen.Home) stack.add(s)
@@ -390,6 +391,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             screen is Screen.Player -> refreshEpgIfOld(list)
             now - list.vodUpdatedAt > FUENTE_VOD_MS -> refreshActive(quietWhenSame = true)
             now - list.updatedAt > FUENTE_VIVO_MS -> refreshActive(quietWhenSame = true, soloVivo = true)
+            // Los canales de evento: cuando acaba un partido, el proveedor le pone al canal el nombre del siguiente.
+            hayEventos() && now - list.updatedAt > FUENTE_EVENTOS_MS -> refreshActive(quietWhenSame = true, soloVivo = true)
             else -> refreshEpgIfOld(list)
         }
     }
@@ -1201,6 +1204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectGroup(name: String) {
         reacomodarEventos()
+        refreshIfStale()
         selectedGroup = name
         val list = activeList() ?: return
         updateProfileData { it.copy(lastGroup = it.lastGroup + (list.id to name)) }
@@ -1244,6 +1248,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ordenCuando.entries.removeAll { (clave, cuando) ->
             (ahora - cuando > 30 * 60_000L).also { viejo -> if (viejo) ordenFuente.remove(clave) }
         }
+    }
+
+    /** ¿La lista abierta trae canales de evento? (se calcula una vez por lista). */
+    private var eventosDe: Any? = null
+    private var eventos = false
+    private fun hayEventos(): Boolean {
+        val live = lib.live
+        if (eventosDe !== live) {
+            eventosDe = live
+            eventos = live.any { com.fitotv.data.EventosEnNombre.de(it) != null }
+        }
+        return eventos
     }
 
     /** Cuándo se acomodó cada grupo. */
@@ -2473,6 +2489,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Fuente de la cuenta: canales cada 6 horas; películas y series cada 24. */
         const val FUENTE_VIVO_MS = 1 * 3600_000L
+        /** Con canales de evento (Agenda Sports…): el proveedor les cambia el nombre al siguiente partido. */
+        const val FUENTE_EVENTOS_MS = 20 * 60_000L
         const val FUENTE_VOD_MS = 24 * 3600_000L
 
         /** Cada cuánto le dice la tele al portal que sigue viendo algo de la fuente. */

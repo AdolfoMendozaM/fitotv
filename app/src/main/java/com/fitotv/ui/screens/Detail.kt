@@ -215,6 +215,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     var menuSel by remember { mutableIntStateOf(0) }
     var subs by remember { mutableStateOf(false) }
     var traeSubs by remember { mutableStateOf(false) }
+    var tCargando by remember { mutableStateOf(false) }
     var trailerVa by remember { mutableIntStateOf(0) }
     var trailerSeVe by remember { mutableStateOf(false) }
     val trailerFr = remember { FocusRequester() }
@@ -456,6 +457,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                             tPausa = p
                         },
                         onPistas = { es -> traeSubs = es.isNotEmpty() },
+                        onCargando = { tCargando = it },
                         onShown = { v ->
                             // Ya se veía y dejó de verse: terminó.
                             if (trailerSeVe && !v) verTrailer = false
@@ -489,6 +491,22 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         ) {
                             com.fitotv.ui.components.Spinner()
                             T("Cargando tráiler…", size = 22.sp, weight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                // Si a medio tráiler YouTube se para a cargar más de medio segundo: oscuro con «Cargando…» (no su
+                // círculo chiquito sobre negro).
+                var cargandoVisible by remember { mutableStateOf(false) }
+                LaunchedEffect(tCargando, trailerSeVe) {
+                    if (!tCargando || !trailerSeVe) { cargandoVisible = false; return@LaunchedEffect }
+                    delay(600)
+                    cargandoVisible = true
+                }
+                if (cargandoVisible) {
+                    Box(Modifier.fillMaxSize().background(Color(0xCC0B0A24)), contentAlignment = Alignment.Center) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            com.fitotv.ui.components.Spinner()
+                            T("Cargando…", size = 22.sp, weight = FontWeight.SemiBold)
                         }
                     }
                 }

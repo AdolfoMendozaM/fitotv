@@ -1410,6 +1410,9 @@ object TrailerHost {
 
         /** Solo a pantalla completa: el idioma de los subtítulos en español que trae el video ("" si no trae). */
         fun pistas(espanol: String) {}
+
+        /** Solo a pantalla completa: YouTube se paró a cargar (true) o ya sigue (false). */
+        fun cargando(si: Boolean) {}
     }
 
     private const val ORIGIN = "https://adolfomendozam.github.io"
@@ -1424,8 +1427,7 @@ object TrailerHost {
         <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
         #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
         #c{position:absolute;left:-18%;top:-18%;width:136%;height:136%;pointer-events:none}
-        #c.completo{left:0;top:-13%;width:100%;height:126%}
-        #c.completo.subs{top:0;height:100%}
+
         #c iframe,#p{width:100%!important;height:100%!important;border:0}</style>
         </head><body><div id="w"><div id="c"><div id="p"></div></div></div>
         <script>
@@ -1456,7 +1458,15 @@ object TrailerHost {
         // arriba y abajo (el título, «More videos» y el logo de YouTube) queda fuera.
         var C=false,SUBS=false,PISTA=null;
         // Con subtítulos el cuadro va sin recortar: YouTube los pone hasta abajo y con el recorte quedaban fuera.
-        function clase(){document.getElementById('c').className=C?(SUBS?'completo subs':'completo'):'';}
+        // A pantalla completa el cuadro de YouTube se arma chico (480 de ancho) y se agranda a toda la tele: YouTube
+        // escoge la calidad por el tamaño del cuadro, así manda 720p (de corrido en cualquier internet) y no 1440p,
+        // que en la onn se quedaba cargando a cada rato. Va más alto que la tele (126 %) para que su título y su
+        // logo queden fuera; con subtítulos va exacto (los pone hasta abajo).
+        function clase(){var c=document.getElementById('c');
+          if(!C){c.className='';c.style.cssText='';return;}
+          var k=window.innerWidth/480,h=270*(SUBS?1:1.26);
+          c.className='completo';
+          c.style.cssText='left:0;top:'+(SUBS?0:-0.13*270*k)+'px;width:480px;height:'+h+'px;transform:scale('+k+');transform-origin:0 0';}
         function modo(c){C=c;if(!c)SUBS=false;clase();}
         // A pantalla completa, si YouTube se corta a medio tráiler (error, «terminó» antes de tiempo o se queda cargando
         // más de 8 s), se vuelve a pedir el mismo video donde iba, hasta 4 veces.
@@ -1555,6 +1565,9 @@ object TrailerHost {
         // que pone YouTube quedan fuera.
         settings.userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         webChromeClient = object : android.webkit.WebChromeClient() {
+            // Sin esto, al volver a pedir el video el WebView enseña un botón de «play» gris enorme sobre blanco.
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
                 if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && !m.message().contains("Permissions-Policy")) {
                     Log.w("FitoTrailer", m.message().take(200))
@@ -1580,6 +1593,7 @@ object TrailerHost {
             @android.webkit.JavascriptInterface
             fun estado(e: Int, seg: Float, cargado: Float) {
                 Log.i("FitoTrailer", "estado $e a los ${seg.toInt()} s (cargado ${"%.2f".format(java.util.Locale.US, cargado)})")
+                if (e in 1..3) main.post { listener?.cargando(e == 3) }
             }
 
             @android.webkit.JavascriptInterface
@@ -1619,6 +1633,7 @@ fun TrailerPreview(
     completo: Boolean = false,
     onTiempo: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
     onPistas: (String) -> Unit = {},
+    onCargando: (Boolean) -> Unit = {},
     onShown: (Boolean) -> Unit,
     onFail: (String) -> Unit,
 ) {
@@ -1638,6 +1653,8 @@ fun TrailerPreview(
             override fun tiempo(actual: Float, total: Float, pausado: Boolean) = onTiempo(actual, total, pausado)
 
             override fun pistas(espanol: String) = onPistas(espanol)
+
+            override fun cargando(si: Boolean) = onCargando(si)
 
             override fun failed(code: String) {
                 Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")
