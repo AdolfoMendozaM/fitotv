@@ -206,6 +206,15 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     var tTotal by remember { mutableStateOf(0f) }
     var tPausa by remember { mutableStateOf(false) }
     var tToque by remember { mutableIntStateOf(0) }
+    // El idioma de cada tráiler (del portal) y lo de ▲ idioma y ▼ subtítulos.
+    val idiomaDe = remember(extraT) {
+        extraT?.trailers.orEmpty().zip(extraT?.trailersIdioma.orEmpty()).filter { it.second.isNotEmpty() }.toMap()
+    }
+    var idiomasT by remember { mutableStateOf(emptyMap<String, String>()) }
+    var menuIdioma by remember { mutableStateOf(false) }
+    var menuSel by remember { mutableIntStateOf(0) }
+    var subs by remember { mutableStateOf(false) }
+    var traeSubs by remember { mutableStateOf(false) }
     var trailerVa by remember { mutableIntStateOf(0) }
     var trailerSeVe by remember { mutableStateOf(false) }
     val trailerFr = remember { FocusRequester() }
@@ -316,6 +325,10 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 if (trailers.isNotEmpty()) {
                     BigButton("Tráiler", null, Icons.CLAP, null, false, trailerFr) {
                         listaTrailer = trailers
+                        idiomasT = idiomaDe
+                        menuIdioma = false
+                        traeSubs = false
+                        subs = false
                         trailerVa = 0
                         trailerSeVe = false
                         tActual = 0f
@@ -350,7 +363,25 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 bg.exo.pause()
                 onDispose { if (sonaba && !handed) bg.exo.play() }
             }
-            androidx.activity.compose.BackHandler { verTrailer = false }
+            androidx.activity.compose.BackHandler { if (menuIdioma) menuIdioma = false else verTrailer = false }
+            // Al salir, los subtítulos se apagan (las portadas usan el mismo reproductor).
+            DisposableEffect(Unit) { onDispose { com.fitotv.player.TrailerHost.subtitulos(false) } }
+            val videoAhora = listaTrailer.getOrNull(trailerVa)
+            val idiomaAhora = videoAhora?.let { idiomasT[it] }
+            // Los idiomas que sí hay, en el orden de siempre (latino, inglés, español, España, otro).
+            val opciones = IDIOMAS_TRAILER.keys.filter { l -> listaTrailer.any { idiomasT[it] == l } }
+            fun cambiarIdioma(l: String) {
+                menuIdioma = false
+                if (l == idiomaAhora) return
+                listaTrailer = listaTrailer.filter { idiomasT[it] == l } + listaTrailer.filter { idiomasT[it] != l }
+                trailerVa = 0
+                trailerSeVe = false
+                traeSubs = false
+                tActual = 0f
+                tTotal = 0f
+                tPausa = false
+                tToque++
+            }
             val tapa = remember { FocusRequester() }
             LaunchedEffect(Unit) { runCatching { tapa.requestFocus() } }
             Box(
@@ -363,8 +394,32 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     .onPreviewKeyEvent { e ->
                         val k = e.nativeKeyEvent
                         if (k.keyCode == android.view.KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
-                        if (k.action == android.view.KeyEvent.ACTION_DOWN && trailerSeVe) {
+                        if (k.action == android.view.KeyEvent.ACTION_DOWN && menuIdioma) {
+                            // En la lista de idiomas: ▲ ▼ escogen, OK cambia; lo demás no hace nada.
                             when (k.keyCode) {
+                                android.view.KeyEvent.KEYCODE_DPAD_UP -> menuSel = (menuSel - 1).coerceAtLeast(0)
+                                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> menuSel = (menuSel + 1).coerceAtMost(opciones.size - 1)
+                                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER ->
+                                    if (k.repeatCount == 0) opciones.getOrNull(menuSel)?.let { cambiarIdioma(it) }
+                                else -> Unit
+                            }
+                            tToque++
+                        } else if (k.action == android.view.KeyEvent.ACTION_DOWN && trailerSeVe) {
+                            when (k.keyCode) {
+                                android.view.KeyEvent.KEYCODE_DPAD_UP -> {
+                                    if (opciones.size >= 2) {
+                                        menuSel = opciones.indexOf(idiomaAhora).coerceAtLeast(0)
+                                        menuIdioma = true
+                                    }
+                                    tToque++
+                                }
+                                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> {
+                                    if (traeSubs && k.repeatCount == 0) {
+                                        subs = !subs
+                                        com.fitotv.player.TrailerHost.subtitulos(subs)
+                                    }
+                                    tToque++
+                                }
                                 android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
                                 android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
                                 android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> if (k.repeatCount == 0) {
@@ -399,6 +454,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                             tTotal = t
                             tPausa = p
                         },
+                        onPistas = { es -> traeSubs = es.isNotEmpty() },
                         onShown = { v ->
                             // Ya se veía y dejó de verse: terminó.
                             if (trailerSeVe && !v) verTrailer = false
@@ -437,9 +493,9 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 }
                 // La barra de abajo: al abrir, al picar algo y mientras está en pausa; se esconde sola a los 3 s.
                 var barra by remember { mutableStateOf(true) }
-                LaunchedEffect(tToque, tPausa, trailerSeVe) {
+                LaunchedEffect(tToque, tPausa, trailerSeVe, menuIdioma) {
                     barra = true
-                    if (!tPausa) {
+                    if (!tPausa && !menuIdioma) {
                         delay(3_000)
                         barra = false
                     }
@@ -475,6 +531,31 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         }
                     }
                 }
+                // ▲ idioma: la lista arriba a la derecha, solo con los idiomas que sí hay.
+                if (menuIdioma) {
+                    Column(
+                        Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 48.dp).width(280.dp)
+                            .clip(RoundedCornerShape(16.dp)).background(Color(0xF514123A))
+                            .border(1.dp, Color(0x59C9C3FF), RoundedCornerShape(16.dp)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        T("Idioma del tráiler", size = 13.sp, color = Fc.Muted, modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 4.dp))
+                        opciones.forEachIndexed { i, l ->
+                            val sel = i == menuSel
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (sel) Fc.Text else Color.Transparent)
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                val c = if (sel) Fc.Noche else Fc.Muted2
+                                Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).border(2.dp, c, RoundedCornerShape(6.dp))
+                                    .background(if (l == idiomaAhora) c else Color.Transparent))
+                                T(IDIOMAS_TRAILER[l]?.second.orEmpty(), size = 17.sp, weight = if (sel) FontWeight.Bold else FontWeight.Normal, color = c)
+                            }
+                        }
+                    }
+                }
                 // YouTube pone su título arriba al arrancar y en pausa: una sombra lo tapa mientras se ve la barra.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = barra && trailerSeVe,
@@ -499,6 +580,11 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             T(if (tPausa) "En pausa" else "Tráiler", size = 15.sp, weight = FontWeight.Bold, color = Fc.Muted2)
                             T(item.name, size = 20.sp, weight = FontWeight.Bold, maxLines = 1)
+                            IDIOMAS_TRAILER[idiomaAhora]?.let { (corto, _) ->
+                                Box(Modifier.clip(RoundedCornerShape(7.dp)).background(Fc.Menta).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                    T(corto, size = 13.sp, weight = FontWeight.Bold, color = Fc.Noche)
+                                }
+                            }
                         }
                         if (tTotal > 0f) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -515,9 +601,19 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                             Gap(w = 10.dp)
                             com.fitotv.ui.components.Keycap("◀ ▶")
                             T("10 segundos", size = 14.sp, color = Fc.Muted2)
+                            if (opciones.size >= 2) {
+                                Gap(w = 10.dp)
+                                com.fitotv.ui.components.Keycap("▲")
+                                T("idioma", size = 14.sp, color = Fc.Muted2)
+                            }
+                            if (traeSubs) {
+                                Gap(w = 10.dp)
+                                com.fitotv.ui.components.Keycap("▼")
+                                T(if (subs) "quitar subtítulos" else "subtítulos", size = 14.sp, color = Fc.Muted2)
+                            }
                             Gap(w = 10.dp)
                             com.fitotv.ui.components.Keycap("Atrás")
-                            T("salir", size = 14.sp, color = Fc.Muted2)
+                            T(if (menuIdioma) "cerrar" else "salir", size = 14.sp, color = Fc.Muted2)
                         }
                     }
                 }
@@ -721,3 +817,12 @@ private fun EpisodeCard(ep: Channel, r: RecentItem?, width: Dp, onClick: () -> U
         else if (fraction > 0f) T(remaining(r), size = 12.5.sp, color = Fc.Dim)
     }
 }
+
+/** Los idiomas de los tráilers que manda el portal: lo corto (junto al nombre) y lo largo (en la lista de ▲ idioma). */
+internal val IDIOMAS_TRAILER = linkedMapOf(
+    "lat" to ("Latino" to "Español latino"),
+    "en" to ("Inglés" to "Inglés"),
+    "es" to ("Español" to "Español"),
+    "esp" to ("España" to "Español de España"),
+    "otro" to ("Otro" to "Otro idioma"),
+)

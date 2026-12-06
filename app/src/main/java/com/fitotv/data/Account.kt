@@ -422,6 +422,8 @@ data class ExtraTitulo(
     @SerialName("trailer_es") val trailerEs: Boolean = false,
     /** Otros tráilers del portal, en orden: si YouTube no deja ver uno fuera de su página, se pasa al siguiente. */
     val trailers: List<String> = emptyList(),
+    /** El idioma de cada uno de [trailers], en el mismo orden: lat, en, es (sin país), esp (España), otro; "" si no se sabe. */
+    @SerialName("trailers_idioma") val trailersIdioma: List<String> = emptyList(),
     /** El número del título en TMDB (para pedir su reparto) y el reparto y la dirección, si ya se pidieron. */
     val tmdb: Long = 0,
     val reparto: String = "",

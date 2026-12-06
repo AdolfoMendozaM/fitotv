@@ -1386,6 +1386,9 @@ object TrailerHost {
 
         /** Solo a pantalla completa: dónde va (segundos), cuánto dura y si está en pausa. */
         fun tiempo(actual: Float, total: Float, pausado: Boolean) {}
+
+        /** Solo a pantalla completa: el idioma de los subtítulos en español que trae el video ("" si no trae). */
+        fun pistas(espanol: String) {}
     }
 
     private const val ORIGIN = "https://adolfomendozam.github.io"
@@ -1418,14 +1421,26 @@ object TrailerHost {
         var N=false,S=3;
         // Ya empezó el tráiler cuando su tiempo pasa de donde se pidió (S). Mientras, va sin sonido: si YouTube
         // pone antes un anuncio, no se oye ni se ve, y si no arranca a tiempo la portada se queda con su foto.
-        setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>S+0.3){N=true;P.unMute();P.setVolume(100);Fito.playing();}},400);
+        setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>S+0.3){N=true;P.unMute();P.setVolume(100);Fito.playing();if(C)buscaPistas(8);}},400);
         function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
         // completo: a pantalla completa, el video entero (sin recortar) y desde el principio; si no, la portada.
         // El cuadro de YouTube va más alto que la tele: el video (16:9) queda entero a todo lo ancho y lo que sobra
         // arriba y abajo (el título, «More videos» y el logo de YouTube) queda fuera.
-        var C=false;
-        function modo(c){C=c;document.getElementById('c').className=c?'completo':'';}
-        function load(id,s){if(!R)return;N=false;S=s;P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
+        var C=false,SUBS=false,PISTA=null;
+        function modo(c){C=c;if(!c)SUBS=false;document.getElementById('c').className=c?'completo':'';}
+        function load(id,s){if(!R)return;N=false;S=s;PISTA=null;if(!C){try{P.unloadModule('captions');}catch(e){}}P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
+        // Subtítulos (solo a pantalla completa): los de español que traiga el video, de preferencia los latinos y los
+        // hechos a mano antes que los automáticos. Se carga el módulo para saber cuáles hay y se apagan si no se pidieron.
+        function apaga(){try{P.setOption('captions','track',{});}catch(e){}}
+        function rango(t){var c=t.languageCode||'';return (t.kind=='asr'?10:0)+(c=='es-419'?0:c=='es-MX'?1:c=='es'?2:c=='es-US'?3:5);}
+        function buscaPistas(n){if(!R||!C)return;
+          if(n==8){try{P.loadModule('captions');}catch(e){}apaga();}
+          var l=null;try{l=P.getOption('captions','tracklist');}catch(e){}
+          if(l&&l.length){var es=l.filter(function(t){return /^es/.test(t.languageCode||'');});es.sort(function(a,b){return rango(a)-rango(b);});
+            PISTA=es[0]||null;if(SUBS&&PISTA){try{P.setOption('captions','track',PISTA);}catch(e){}}else apaga();
+            Fito.pistas(PISTA?PISTA.languageCode:'');return;}
+          if(n>0)setTimeout(function(){buscaPistas(n-1);},700);else{apaga();Fito.pistas('');}}
+        function subs(on){SUBS=on;if(!R)return;if(on&&PISTA){try{P.loadModule('captions');P.setOption('captions','track',PISTA);}catch(e){}}else apaga();}
         function stopV(){N=true;if(R){P.mute();P.stopVideo();}}
         function pausa(){if(R)P.pauseVideo();}
         function sigue(){if(R)P.playVideo();}
@@ -1455,7 +1470,8 @@ object TrailerHost {
 
     private var pendienteCompleto = false
 
-    /** A pantalla completa: OK pausa o sigue, ◀ ▶ brincan 10 s. */
+    /** A pantalla completa: OK pausa o sigue, ◀ ▶ brincan 10 s, ▼ subtítulos en español. */
+    fun subtitulos(si: Boolean) = js("subs($si)")
     fun pausa() = js("pausa()")
     fun sigue() = js("sigue()")
     fun salta(segundos: Int) = js("salta($segundos)")
@@ -1530,6 +1546,12 @@ object TrailerHost {
 
             @android.webkit.JavascriptInterface
             fun tiempo(actual: Float, total: Float, pausado: Boolean) = main.post { listener?.tiempo(actual, total, pausado) }
+
+            @android.webkit.JavascriptInterface
+            fun pistas(espanol: String) = main.post {
+                Log.i("FitoTrailer", "subtítulos en español: ${espanol.ifEmpty { "no trae" }}")
+                listener?.pistas(espanol)
+            }
         }, "Fito")
         addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
@@ -1555,6 +1577,7 @@ fun TrailerPreview(
     cornerDp: Int = 16,
     completo: Boolean = false,
     onTiempo: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
+    onPistas: (String) -> Unit = {},
     onShown: (Boolean) -> Unit,
     onFail: (String) -> Unit,
 ) {
@@ -1572,6 +1595,8 @@ fun TrailerPreview(
             override fun ended() = onShown(false)
 
             override fun tiempo(actual: Float, total: Float, pausado: Boolean) = onTiempo(actual, total, pausado)
+
+            override fun pistas(espanol: String) = onPistas(espanol)
 
             override fun failed(code: String) {
                 Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")

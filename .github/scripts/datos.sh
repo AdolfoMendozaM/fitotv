@@ -72,7 +72,7 @@ X=http://127.0.0.1:8769
     anio=$((1990 + n % 36))
     est=$([ $((n % 2)) -eq 0 ] && echo "$HOY" || echo "2001-05-01")
     for a in $anio 2026; do
-      FILAS="$FILAS('peli:pelicula numero $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una guardafaros descubre que la luz de su faro guía a alguien más.','tt0000001','','7.4',$AHORA,'',0,'$IMG/logo_titulo.png','$( [ $((n % 3)) = 0 ] || echo "$IMG/portada$((n % 8)).jpg")','$est','',$AHORA,'13+','Drama, Misterio',''),"
+      FILAS="$FILAS('peli:pelicula numero $n:$a','$IMG/fondo$((n % 8)).jpg',$n,$AHORA,'Una guardafaros descubre que la luz de su faro guía a alguien más.','tt0000001','','7.4',$AHORA,'dQw4w9WgXcQ',1,'$IMG/logo_titulo.png','$( [ $((n % 3)) = 0 ] || echo "$IMG/portada$((n % 8)).jpg")','$est','',$AHORA,'13+','Drama, Misterio','dQw4w9WgXcQ:lat,jNQXAC9IVRw:en'),"
     done
   done
   for n in 40 39 38; do
@@ -209,5 +209,16 @@ N=$(fondos); T=$(titulos)
 if [ "$T" -gt 40 ]; then ok "la tele pidió datos de lo que fue mostrando ($T títulos en $N pedidos)"; else falta "la tele pidió pocos títulos ($T en $N pedidos)"; fi
 note "Lo que vio el portal (rutas, sin datos):"
 grep -oE "(GET|POST) /api/[a-z/]+[^ ]* [0-9]{3}" /tmp/wrangler.log | sed -E 's#/api/perfiles/[^/ ]+#/api/perfiles/…#; s#/api/catalogo/serie/[^ ]+#/api/catalogo/serie/…#; s#/api/codigo/[^ ]+#/api/codigo/…#' | sort | uniq -c | sort -rn | head -20 | tee -a "$F"
+note ""
+note "=== Tráiler: idioma y subtítulos ==="
+adb logcat -c
+key KEYCODE_DPAD_CENTER; sleep 6; shot D-T0-ficha
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 1; shot D-T0b-boton-trailer
+key KEYCODE_DPAD_CENTER; sleep 7; shot D-T1-trailer-latino
+key KEYCODE_DPAD_DOWN; sleep 4; shot D-T2-subtitulos
+key KEYCODE_DPAD_UP; sleep 1; shot D-T3-menu-idioma
+key KEYCODE_DPAD_DOWN; sleep 0.5; key KEYCODE_DPAD_CENTER; sleep 7; shot D-T4-ingles
+key KEYCODE_BACK; sleep 2; shot D-T5-atras
+note "Tráiler (registro): $(adb logcat -d -s FitoTrailer:* | grep -v "^-" | tail -10 | tr '\n' ' ')"
 note "La tele (cierres):"
 adb logcat -d | grep -E "FATAL|E AndroidRuntime" | tail -20 | tee -a "$F"
