@@ -266,8 +266,8 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
             } else {
                 T(ch.name, size = 46.sp, display = true, maxLines = 2, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
             }
-            // Lo del proveedor; mientras no llega (o si no lo trae), el año y el género de TMDB o de la lista: así
-            // nunca queda solo «Película».
+            // Igual en películas que en series (Fito, 5 dic 2026): calificación, tipo, año y género. Lo del proveedor;
+            // mientras no llega (o si no lo trae), el año y el género de TMDB o de la lista: nunca queda solo «Película».
             val ex = vm.extras[ch.id]
             val meta = listOfNotNull(
                 if (ch.kind == ContentKind.SERIES) "Serie" else "Película",
@@ -275,7 +275,6 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
                     ?: ex?.estreno?.take(4)?.takeIf { Regex("(19|20)\\d\\d").matches(it) }
                     ?: ch.anio.takeIf { Regex("(19|20)\\d\\d").matches(it) },
                 (det?.genre?.takeIf { it.isNotBlank() } ?: ex?.generos)?.split(",", "/", "|")?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() },
-                det?.durationMin?.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
             ).joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 vm.extras[ch.id]?.imdb?.takeIf { it.isNotEmpty() }?.let { ImdbNota(it, 16f) }
