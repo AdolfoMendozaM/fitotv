@@ -6,7 +6,7 @@ PKG=com.fitotv.app.dev
 APK=app/build/outputs/apk/github/debug/app-github-debug.apk
 # Fotos horizontales y portadas de prueba (para ver Novedades con su imagen)
 # Van junto a los videos de prueba (misma carpeta que usa el servidor falso).
-export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1 FALSO_LOGOS=1 FALSO_SIN_TRAILER=1; mkdir -p "$FALSO_MEDIA"
+export FALSO_MEDIA="${FALSO_MEDIA:-/tmp/sonido}" FALSO_EVENTOS=1 FALSO_LOGOS=1; mkdir -p "$FALSO_MEDIA"
 # Logos de prueba: negro sin fondo, de color con fondo blanco y blanco sin fondo (para ver los logos en blanco).
 python3 - "$FALSO_MEDIA" <<'PY'
 import struct, zlib, sys, os
@@ -104,6 +104,15 @@ for i in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_UP; done
 for i in 1 2 3 4; do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER
 sleep 5; shot V11-peliculas
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER; sleep 5; shot V12-ficha
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 0.8
+adb logcat -c
+key KEYCODE_DPAD_CENTER; sleep 20; shot V12b-trailer-20s
+sleep 30; shot V12c-trailer-50s
+sleep 15; shot V12d-trailer-65s
+sleep 20; shot V12e-trailer-85s
+echo "TRAILER-LOG: $(adb logcat -d | grep -a "FitoTrailer\|chromium" | tail -40 | cut -c1-220 | tr '\n' '~')"
+key KEYCODE_BACK; sleep 1.5
+key KEYCODE_DPAD_LEFT; key KEYCODE_DPAD_LEFT; sleep 0.5
 key KEYCODE_DPAD_CENTER; sleep 8; shot V13-pelicula-controles
 key KEYCODE_DPAD_RIGHT; sleep 0.5; shot V14-pelicula-adelanta
 key KEYCODE_DPAD_DOWN; sleep 0.6; shot V15-pelicula-botones
