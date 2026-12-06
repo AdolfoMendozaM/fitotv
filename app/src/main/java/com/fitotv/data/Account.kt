@@ -228,7 +228,7 @@ class Account(context: Context) {
      * Rotten Tomatoes): ((id, nombre, tipo), año) → por id.
      */
     /** Un título que se le pide al portal: [tipo] "peli" o "serie"; [tmdb] su número en TMDB si el proveedor lo manda. */
-    data class TituloPedido(val id: String, val nombre: String, val tipo: String, val anio: String, val tmdb: String)
+    data class TituloPedido(val id: String, val nombre: String, val tipo: String, val anio: String, val tmdb: String, val ficha: Boolean = false)
 
     suspend fun fondos(titulos: List<TituloPedido>): Fondos {
         val cuerpo = buildJsonObject {
@@ -236,6 +236,8 @@ class Account(context: Context) {
                 for (t in titulos) add(buildJsonObject {
                     put("id", t.id); put("nombre", t.nombre); put("tipo", t.tipo); put("anio", t.anio)
                     if (t.tmdb.isNotEmpty()) put("tmdb", t.tmdb)
+                    // Abierto en su ficha: si no tiene tráiler en latino, el portal lo busca en YouTube.
+                    if (t.ficha) put("ficha", true)
                 })
             })
         }

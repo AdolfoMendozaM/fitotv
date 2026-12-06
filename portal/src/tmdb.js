@@ -304,8 +304,58 @@ function listaTrailers(lista) {
 }
 /** De lo guardado («clave:idioma,clave2:idioma» o, en filas viejas, «clave,clave2») a las dos listas que lee la tele. */
 export function trailersGuardados(texto) {
-  const partes = String(texto || "").split(",").filter(Boolean);
+  // La marca de la búsqueda en YouTube («yt:…») no es un tráiler.
+  const partes = String(texto || "").split(",").filter((p) => /^[\w-]{11}(:|$)/.test(p));
   return { trailers: partes.map((p) => p.split(":")[0]), idiomas: partes.map((p) => p.split(":")[1] || "") };
+}
+
+/**
+ * Tráiler en latino buscado en YouTube (cuando TMDB no tiene): solo con la llave YOUTUBE_LLAVE y solo para el título
+ * que alguien abrió en su ficha, una vez cada 30 días (cada búsqueda gasta 100 de las 10,000 unidades diarias gratis).
+ * Se guarda junto con los tráilers: «CLAVE:lat,…,yt:cuándo:CLAVE» («yt:cuándo» si no encontró).
+ */
+const YT_MARCA = /^yt:(\d+)(?::([\w-]{11}))?$/;
+export function marcaYoutube(texto) {
+  for (const p of String(texto || "").split(",")) {
+    const m = YT_MARCA.exec(p);
+    if (m) return { cuando: Number(m[1]), key: m[2] || "" };
+  }
+  return null;
+}
+export function conLatinoDeYoutube(texto, key, cuando) {
+  const partes = String(texto || "").split(",").filter((p) => p && !YT_MARCA.test(p) && !(key && p.startsWith(`${key}:`)));
+  return [...(key ? [`${key}:lat`] : []), ...partes, `yt:${cuando}${key ? `:${key}` : ""}`].join(",");
+}
+const normYt = (s) => String(s || "").replace(/&#39;|&quot;|&amp;/g, " ").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const VACIAS_YT = new Set(["el", "la", "los", "las", "de", "del", "y", "the", "of", "a", "un", "una", "en"]);
+/** De los resultados de YouTube, el primero que sea tráiler en latino de ESE título (ni reacciones, ni España, ni otro año). */
+export function elegirLatinoYoutube(items, titulo, anio) {
+  const palabras = normYt(titulo).split(" ").filter((w) => w.length >= 2 && !VACIAS_YT.has(w));
+  if (!palabras.length) return "";
+  for (const it of items || []) {
+    const id = it?.id?.videoId;
+    if (!/^[\w-]{11}$/.test(id || "")) continue;
+    const tt = normYt(it?.snippet?.title);
+    const ws = new Set(tt.split(" "));
+    if (!palabras.every((w) => ws.has(w))) continue;
+    if (!/\b(latino|latinoamerica|latam|doblad[oa]|doblaje)\b/.test(tt)) continue;
+    if (!/\b(trailer|trailers|avance|teaser)\b/.test(tt)) continue;
+    if (/\b(castellano|espana|subtitulad[oa]|reaccion|reaccionando|review|resena|explicad[oa]|explicacion|fan|fanmade|concept|parodia|resumen|analisis|teoria|teorias)\b/.test(tt)) continue;
+    const otroAnio = (tt.match(/\b(19|20)\d\d\b/g) || []).find((a) => anio && a !== String(anio));
+    if (otroAnio) continue;
+    return id;
+  }
+  return "";
+}
+async function buscarLatinoYoutube(env, titulo, anio, tipo) {
+  const u = new URL("https://www.googleapis.com/youtube/v3/search");
+  const q = `${titulo} ${tipo === "serie" ? "serie " : ""}tráiler español latino`;
+  for (const [k, v] of Object.entries({ part: "snippet", type: "video", maxResults: "10", q, regionCode: "MX", relevanceLanguage: "es", videoEmbeddable: "true", key: env.YOUTUBE_LLAVE })) u.searchParams.set(k, v);
+  const res = await fetch(u);
+  if (!res.ok) return null;                      // cuota o red: se intenta otro día (sin guardar marca)
+  const j = await res.json().catch(() => null);
+  return j ? elegirLatinoYoutube(j.items, titulo, anio) : null;
 }
 
 /** La clasificación como en Disney+ («13+», «18+», «Todos»); "" si no se conoce. */
@@ -402,7 +452,7 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     const { t, anio } = limpiarTitulo(x?.nombre);
     const a = /^(19|20)\d\d$/.test(String(x?.anio || "")) ? String(x.anio) : anio;
     const tmdb = /^\d{1,9}$/.test(String(x?.tmdb || "")) && Number(x.tmdb) > 0 ? String(Number(x.tmdb)) : "";
-    return { id: String(x?.id || "").slice(0, 80), tipo, t, anio: a, tmdb, clave: `${tipo}:${t}:${a}`, corto: limpiarTitulo(x?.nombre).corto };
+    return { id: String(x?.id || "").slice(0, 80), tipo, t, anio: a, tmdb, clave: `${tipo}:${t}:${a}`, corto: limpiarTitulo(x?.nombre).corto, ficha: x?.ficha === true };
   }).filter((x) => x.id && x.t.length >= 2);
   if (!pedidos.length) return vacio;
   const claves = [...new Set(pedidos.map((x) => x.clave))];
@@ -459,7 +509,14 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
         if (!r.sinopsis && d.sinopsis) r.sinopsis = d.sinopsis;
         // El tráiler se vuelve a elegir cada vez que se piden los detalles (latino, luego inglés, España al final).
         if (d.trailer.key || !r.trailer) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
-        r.trailers = d.trailers.join(",");      // los demás, por si uno no se deja ver fuera de YouTube
+        // Los demás, por si uno no se deja ver fuera de YouTube. Lo que se encontró en YouTube se queda (mientras TMDB no tenga latino).
+        const yt = marcaYoutube(r.trailers);
+        r.trailers = d.trailers.join(",");
+        if (yt) {
+          const tmdbLatino = d.trailers.some((x) => x.endsWith(":lat"));
+          r.trailers = conLatinoDeYoutube(r.trailers, tmdbLatino ? "" : yt.key, yt.cuando);
+          if (yt.key && !tmdbLatino) { r.trailer = yt.key; r.trailer_es = 1; }
+        }
         if (d.imdb) r.imdb_id = d.imdb;
       }
     }
@@ -481,6 +538,27 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     nuevos.push(env.DB.prepare(`INSERT OR REPLACE INTO tmdb_fondos (clave, fondo, tmdb_id, buscado, sinopsis, imdb_id, rt, imdb_nota, calificado, trailer, trailer_es, logo, poster_limpio, estreno, ultimo, detalle, clasif, generos, trailers, reparto, direccion)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(c, r.fondo || "", r.tmdb_id, r.buscado || now, r.sinopsis || "", r.imdb_id || "", r.rt || "", r.imdb_nota || "", r.calificado ?? null, r.trailer ?? null, r.trailer_es ?? null,
       r.logo ?? null, r.poster_limpio ?? null, r.estreno ?? null, r.ultimo ?? null, r.detalle ?? null, r.clasif ?? null, r.generos ?? null, r.trailers ?? null, r.reparto ?? null, r.direccion ?? null));
+  }
+  // El título que alguien abrió en su ficha y no tiene tráiler en latino: se busca en YouTube (uno por pedido).
+  if (env.YOUTUBE_LLAVE) {
+    const tieneLatino = (g) => String(g?.trailers || "").split(",").some((p) => p.endsWith(":lat"));
+    const x = pedidos.find((p) => {
+      const g = guardados.get(p.clave);
+      if (!p.ficha || !g?.tmdb_id || tieneLatino(g)) return false;
+      const m = marcaYoutube(g.trailers);
+      return !m || m.cuando <= now - 30 * DIA;
+    });
+    if (x) {
+      const g = guardados.get(x.clave);
+      const key = await buscarLatinoYoutube(env, x.t, x.anio, x.tipo).catch(() => null);
+      console.log(`youtube latino: ${key ? "encontrado" : key === "" ? "no hay" : "falló"}`);
+      if (key !== null) {
+        g.trailers = conLatinoDeYoutube(g.trailers, key, now);
+        if (key) { g.trailer = key; g.trailer_es = 1; }
+        nuevos.push(env.DB.prepare("UPDATE tmdb_fondos SET trailers = ?, trailer = ?, trailer_es = ? WHERE clave = ?")
+          .bind(g.trailers, g.trailer ?? null, g.trailer_es ?? null, x.clave));
+      }
+    }
   }
   if (nuevos.length) await env.DB.batch(nuevos);
   const out = { fondos: {}, datos: {} };

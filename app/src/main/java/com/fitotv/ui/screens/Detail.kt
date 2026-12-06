@@ -190,7 +190,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     // Tráiler a pantalla completa (Fito, 5 dic 2026): el del portal en español latino; si no, el del proveedor
     // o los demás que encontró el portal (si YouTube no deja ver uno fuera de su página, el siguiente).
     val extraT = vm.extras[item.id]
-    LaunchedEffect(id) { if (!item.isEpisodio()) vm.quiereExtras(item, urgente = true) }
+    LaunchedEffect(id) { if (!item.isEpisodio()) vm.quiereExtras(item, urgente = true, ficha = true) }
     val trailers = remember(extraT, det?.trailer) {
         listOfNotNull(
             extraT?.trailer?.takeIf { it.isNotEmpty() && extraT.trailerEs },
@@ -324,7 +324,8 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 }
                 if (trailers.isNotEmpty()) {
                     BigButton("Tráiler", null, Icons.CLAP, null, false, trailerFr) {
-                        listaTrailer = trailers
+                        // El latino primero (Fito, 6 dic 2026), luego en el orden de siempre.
+                        listaTrailer = trailers.sortedBy { if (idiomaDe[it] == "lat") 0 else 1 }
                         idiomasT = idiomaDe
                         menuIdioma = false
                         traeSubs = false
