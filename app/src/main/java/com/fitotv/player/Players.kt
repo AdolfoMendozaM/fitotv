@@ -1466,7 +1466,11 @@ object TrailerHost {
           if(!C){c.className='';c.style.cssText='';return;}
           var k=window.innerWidth/480,h=270*(SUBS?1:1.26);
           c.className='completo';
-          c.style.cssText='left:0;top:'+(SUBS?0:-0.13*270*k)+'px;width:480px;height:'+h+'px;transform:scale('+k+');transform-origin:0 0';}
+          c.style.cssText='left:0;top:'+(SUBS?0:-0.13*270*k)+'px;width:480px;height:'+h+'px;transform:scale('+k+');transform-origin:0 0';
+          ANCHO=window.innerWidth;}
+        // El WebView pasa de una portada chica a toda la tele: al cambiar de tamaño se vuelve a acomodar.
+        var ANCHO=0;window.addEventListener('resize',function(){if(C)clase();});
+        setInterval(function(){if(C&&window.innerWidth!=ANCHO)clase();},250);
         function modo(c){C=c;if(!c)SUBS=false;clase();}
         // A pantalla completa, si YouTube se corta a medio tráiler (error, «terminó» antes de tiempo o se queda cargando
         // más de 8 s), se vuelve a pedir el mismo video donde iba, hasta 4 veces.
