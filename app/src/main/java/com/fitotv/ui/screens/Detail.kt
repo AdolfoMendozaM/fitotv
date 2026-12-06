@@ -444,15 +444,34 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         barra = false
                     }
                 }
-                // En pausa, el símbolo en medio (así se nota aunque la barra esté abajo).
-                if (tPausa && trailerSeVe) {
+                // El símbolo en medio: en pausa (❚❚), y unos 3 s al arrancar y al seguir (▶). Así además tapa el botón que
+                // YouTube pone en medio en esos momentos (se quita solo a los 3 s).
+                var centro by remember { mutableStateOf(false) }
+                LaunchedEffect(tPausa, trailerSeVe) {
+                    if (!trailerSeVe) return@LaunchedEffect
+                    centro = true
+                    if (!tPausa) {
+                        delay(3_200)
+                        centro = false
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = trailerSeVe && (tPausa || centro),
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut(),
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
                     Box(
-                        Modifier.align(Alignment.Center).size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xE60B0A24)),
+                        Modifier.size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xF20B0A24)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.width(11.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Text))
-                            Box(Modifier.width(11.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Text))
+                        if (tPausa) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(Modifier.width(11.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Text))
+                                Box(Modifier.width(11.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Text))
+                            }
+                        } else {
+                            com.fitotv.ui.components.Ico(Icons.PLAY, 44.dp, Fc.Text, fill = true, modifier = Modifier.padding(start = 5.dp))
                         }
                     }
                 }
