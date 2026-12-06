@@ -467,7 +467,8 @@ class EpgRepository(private val store: Store) {
             val desc = if (r.hasNext()) r.nextString() else ""
             while (r.hasNext()) r.skipValue()
             r.endArray()
-            out.add(Programme(start, stop, tituloLimpio(title), desc))
+            val (t, d) = conPartido(tituloLimpio(title), "", desc)
+            out.add(Programme(start, stop, t, d))
         }
         r.endArray()
         return untangle(out)
@@ -610,6 +611,7 @@ class EpgRepository(private val store: Store) {
         var stop = 0L
         var title = ""
         var desc = ""
+        var sub = ""
         var inProgramme = false
         var programmesStarted = false
         var event = parser.eventType
@@ -638,11 +640,13 @@ class EpgRepository(private val store: Store) {
                                 key = k
                                 title = ""
                                 desc = ""
+                                sub = ""
                             }
                         }
                     }
                     "title" -> if (inProgramme && title.isEmpty()) title = parser.nextText().trim()
                     "desc" -> if (inProgramme && !short && desc.isEmpty()) desc = parser.nextText().trim()
+                    "sub-title" -> if (inProgramme && sub.isEmpty()) sub = parser.nextText().trim()
                 }
                 XmlPullParser.END_TAG -> when (parser.name) {
                     "channel" -> {
@@ -652,7 +656,8 @@ class EpgRepository(private val store: Store) {
                     "programme" -> if (inProgramme) {
                         val k = key
                         if (k != null) {
-                            out.getOrPut(k) { ArrayList() }.add(Programme(start, stop, tituloLimpio(title).ifEmpty { "Sin título" }, desc.take(400)))
+                            val (t, d) = conPartido(tituloLimpio(title).ifEmpty { "Sin título" }, sub, desc)
+                            out.getOrPut(k) { ArrayList() }.add(Programme(start, stop, t, d.take(400)))
                         }
                         inProgramme = false
                         key = null
@@ -699,6 +704,36 @@ class EpgRepository(private val store: Store) {
             """\s*[\[(](?:NEW|NUEVO|NUEVA|ESTRENO|EST|N|R|REP|REPETICI[OÓ]N|HD|SD|UHD|4K|CC|AD|LIVE|EN VIVO|VIVO|DIRECTO|EN DIRECTO|STEREO|SUB|SUBT|SUBTITULADO|DOB|DOBLADO)[\])]""",
             RegexOption.IGNORE_CASE,
         )
+
+        /** Títulos de la guía que son una competencia (no un programa): «LaLiga EA Sports», «NFL», «Copa…». */
+        private val COMPETENCIA = Regex(
+            "(?i)\\b(laliga|liga|premier|serie a|bundesliga|ligue|champions|europa league|conference league|copa|cup|nfl|nba|mlb|nhl|mls|" +
+                "f[úu]tbol|football|soccer|eredivisie|primeira|libertadores|sudamericana|concacaf|uefa|fifa|partido|jornada|matchday|" +
+                "rugby|baloncesto|basketball|hockey|ncaa|college)\\b",
+        )
+        private val YA_TRAE_PARTIDO = Regex("(?i)\\bvs\\.?(\\s|$)|\\s[-–]\\s|\\sx\\s")
+        private val JORNADA = Regex("^(?i)(jornada|matchday|fecha|semana|week|j)\\s*\\d+\\s*[.:,-]?\\s*")
+        private val PARTIDO = Regex(
+            "([\\p{Lu}0-9][\\p{L}0-9.'’&\\- ]{1,34}?)\\s+(?:vs\\.?|v\\.|-|–|contra|x)\\s+([\\p{Lu}0-9][\\p{L}0-9.'’& ]{1,34}?)" +
+                "(?=\\s*(?:[.,:;(\\[|]|$|\\s[-–]\\s|\\sen\\s|\\sdesde\\s))",
+        )
+
+        /**
+         * Cuando la guía pone de título solo la competencia («LaLiga EA Sports») y el partido viene en el subtítulo
+         * o al principio de la descripción («Jornada 15: Athletic Club - Real Madrid»), el título pasa a ser el partido
+         * («Athletic Club vs. Real Madrid») y la competencia se va al principio de la descripción. Si no viene, igual.
+         */
+        fun conPartido(title: String, sub: String, desc: String): Pair<String, String> {
+            if (!COMPETENCIA.containsMatchIn(title) || YA_TRAE_PARTIDO.containsMatchIn(title)) return title to desc
+            for (t in listOf(sub, desc.lineSequence().firstOrNull().orEmpty().take(160))) {
+                val m = PARTIDO.find(t.trim().replace(JORNADA, "")) ?: continue
+                val a = m.groupValues[1].trim()
+                val b = m.groupValues[2].trim()
+                if (a.length < 3 || b.length < 3 || a.equals(b, ignoreCase = true)) continue
+                return "$a vs. $b" to listOf(title, desc).filter { it.isNotBlank() }.joinToString(" · ").take(400)
+            }
+            return title to desc
+        }
 
         fun tituloLimpio(t: String): String {
             if ('[' !in t && '(' !in t && 'ᴺ' !in t) return t

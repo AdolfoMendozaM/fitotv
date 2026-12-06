@@ -372,7 +372,8 @@ object XtreamApi {
             val o = el as? JsonObject ?: return@mapNotNull null
             val start = o.str("start_timestamp").toLongOrNull() ?: return@mapNotNull null
             val stop = o.str("stop_timestamp").toLongOrNull() ?: return@mapNotNull null
-            Programme(start * 1000, stop * 1000, EpgRepository.tituloLimpio(b64(o.str("title"))).ifEmpty { "Sin título" }, b64(o.str("description")).take(300))
+            EpgRepository.conPartido(EpgRepository.tituloLimpio(b64(o.str("title"))).ifEmpty { "Sin título" }, "", b64(o.str("description")))
+                .let { (t, d) -> Programme(start * 1000, stop * 1000, t, d.take(300)) }
         }.sortedBy { it.start }
     }
 

@@ -1220,6 +1220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             ordenFuente[clave] = it
             ordenConGuia = ordenConGuia || guiaCompleta()
             if (it.any { c -> com.fitotv.data.EventosEnNombre.de(c) != null }) ordenEventos[clave] = System.currentTimeMillis()
+            ordenCuando[clave] = System.currentTimeMillis()
         }
     }
 
@@ -1239,7 +1240,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ordenEventos.entries.removeAll { (clave, cuando) ->
             (ahora - cuando > 10 * 60_000L).also { viejo -> if (viejo) ordenFuente.remove(clave) }
         }
+        // Los demás grupos, cada media hora: la guía de algunos canales se acaba a media mañana y esos se van al final.
+        ordenCuando.entries.removeAll { (clave, cuando) ->
+            (ahora - cuando > 30 * 60_000L).also { viejo -> if (viejo) ordenFuente.remove(clave) }
+        }
     }
+
+    /** Cuándo se acomodó cada grupo. */
+    private val ordenCuando = HashMap<String, Long>()
 
     /**
      * Cómo se acomoda cada grupo de la Fuente: primero los que traen guía y al final los que no. En cada
@@ -1251,11 +1259,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // «Con guía» es que la guía trae programas para el canal. Mientras no ha llegado la guía completa
         // (la primera vez), se toma el que diga a qué guía pertenece; al llegar, el grupo se vuelve a acomodar.
         val completa = guiaCompleta()
-        fun conGuia(c: Channel) = com.fitotv.data.EpgRepository.programmesOf(epg, c)?.isNotEmpty() == true || (!completa && c.tvgId.isNotBlank())
+        val ahora = System.currentTimeMillis()
+        // Con guía = trae algo de ahora o de más tarde (lo mismo que decide «Este canal no trae guía» en la lista):
+        // un canal cuya guía ya se acabó (solo programas viejos) se va al final con los que no traen.
+        fun conGuia(c: Channel) = com.fitotv.data.EpgRepository.programmesOf(epg, c)?.any { it.stop > ahora } == true || (!completa && c.tvgId.isNotBlank())
         // Cada nombre se limpia una sola vez (no en cada comparación): con miles de canales eso trababa la entrada a TV.
         // Canales de evento (Agenda Sports…): primero los que van en vivo, luego los que siguen por hora y al
         // final los que ya pasaron (ver EventosEnNombre.lugar); los demás canales quedan en medio, como siempre.
-        val ahora = System.currentTimeMillis()
         class Orden(val c: Channel, val guia: Int, val lugar: Int, val faltan: Int, val demanda: Int, val conocido: Int, val nombre: String)
         return base.map { c ->
             val k = claveOrden(c)
