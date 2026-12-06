@@ -1,2 +1,3 @@
-• Tráiler a pantalla completa: ahora se ve entero y ajustado a la tele, desde el principio y sin los letreros de YouTube. OK lo pausa o lo sigue, ◀ ▶ brincan 10 segundos y abajo ves cuánto lleva.
-• Novedades: otra vez la foto completa a la derecha con la misma foto difuminada atrás, ahora en alta calidad (ya sin cuadritos), y los logos oscuros salen en blanco para que se lean.
+• Novedades: las películas ahora muestran lo mismo que las series (calificación de IMDb, año y género); ya no sale solo «Película».
+• Tráiler a pantalla completa: entero y ajustado a la tele; OK pausa, ◀ ▶ brincan 10 segundos.
+• Novedades con la foto en alta calidad y los logos oscuros en blanco.
