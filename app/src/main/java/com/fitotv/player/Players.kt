@@ -1400,7 +1400,7 @@ object TrailerHost {
         <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
         #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
         #c{position:absolute;left:-18%;top:-18%;width:136%;height:136%;pointer-events:none}
-        #c.completo{left:0;top:0;width:100%;height:100%}
+        #c.completo{left:0;top:-13%;width:100%;height:126%}
         #c iframe,#p{width:100%!important;height:100%!important;border:0}</style>
         </head><body><div id="w"><div id="c"><div id="p"></div></div></div>
         <script>
@@ -1421,6 +1421,8 @@ object TrailerHost {
         setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>S+0.3){N=true;P.unMute();P.setVolume(100);Fito.playing();}},400);
         function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
         // completo: a pantalla completa, el video entero (sin recortar) y desde el principio; si no, la portada.
+        // El cuadro de YouTube va más alto que la tele: el video (16:9) queda entero a todo lo ancho y lo que sobra
+        // arriba y abajo (el título, «More videos» y el logo de YouTube) queda fuera.
         var C=false;
         function modo(c){C=c;document.getElementById('c').className=c?'completo':'';}
         function load(id,s){if(!R)return;N=false;S=s;P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
@@ -1596,8 +1598,8 @@ fun TrailerPreview(
     // se quitaron (mientras, sigue la foto), para que solo se vea el video.
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
-        // A pantalla completa se ve desde que arranca (con sonido): esperar dejaba la foto con el audio andando.
-        if (!completo) delay(3_800)
+        // A pantalla completa casi al arrancar: menos de 1 s, lo que dura el botón que YouTube pone en medio al empezar.
+        delay(if (completo) 900 else 3_800)
         if (!isFailed) onShown(true)
     }
     AndroidView(

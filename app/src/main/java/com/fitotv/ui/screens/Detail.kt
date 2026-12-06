@@ -447,7 +447,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 // En pausa, el símbolo en medio (así se nota aunque la barra esté abajo).
                 if (tPausa && trailerSeVe) {
                     Box(
-                        Modifier.align(Alignment.Center).size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xB30B0A24)),
+                        Modifier.align(Alignment.Center).size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xE60B0A24)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
