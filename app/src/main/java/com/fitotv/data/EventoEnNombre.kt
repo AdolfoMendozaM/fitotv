@@ -14,13 +14,17 @@ data class EventoEnNombre(val titulo: String, val minuto: Int?) {
 
     enum class Fase { ANTES, AHORA, DESPUES }
 
-    /** Minutos que faltan para su hora (negativo si ya pasó), tomando la más cercana: de -12 h a +12 h. */
+    /**
+     * Minutos que faltan para su hora (negativo si ya pasó). La agenda es la del día: lo de hoy más temprano
+     * ya pasó (a las 18:37, el de las 6:30 fue en la mañana, no mañana temprano). Solo lo de pasada la
+     * medianoche cuenta como de esta noche si faltan 6 h o menos (a las 22:00, el de la 1:00 todavía no
+     * empieza); y pasada la medianoche, lo de anoche (más de 18 h «adelante») ya fue.
+     */
     fun faltan(ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): Int? {
         val m = minuto ?: return null
         val t = Calendar.getInstance(zona).apply { timeInMillis = ahoraMs }
         var d = m - (t.get(Calendar.HOUR_OF_DAY) * 60 + t.get(Calendar.MINUTE))
-        if (d > 720) d -= 1440
-        if (d <= -720) d += 1440
+        if (d < 0 && d + 1440 <= 360) d += 1440 else if (d > 1080) d -= 1440
         return d
     }
 

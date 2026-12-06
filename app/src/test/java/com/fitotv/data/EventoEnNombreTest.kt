@@ -47,6 +47,14 @@ class EventoEnNombreTest {
         assertEquals("Desde las 6:30", e.cuando(a(7, 9), mx))
         assertEquals("Empieza a las 6:30", e.cuando(a(6, 0), mx))
         assertEquals("Fue a las 6:30", e.cuando(a(18, 0), mx))
+        // A las 18:37 el de las 6:30 ya fue (en la tele de Fito decía «Empieza a las 6:30», 5 dic).
+        assertEquals("Fue a las 6:30", e.cuando(a(18, 37), mx))
+        assertEquals(EventoEnNombre.Fase.DESPUES, e.fase(a(23, 50), mx))
+        // A las 22:00, el de la 1:00 es de esta noche; a las 18:37 todavía no se sabe (se toma como de hoy en la madrugada).
+        assertEquals("Empieza a la 1:00", EventoEnNombre("Japón vs Corea", 60).cuando(a(22, 0), mx))
+        assertEquals("Fue a la 1:00", EventoEnNombre("Japón vs Corea", 60).cuando(a(18, 37), mx))
+        // Pasada la medianoche, el de las 23:00 de anoche va en vivo.
+        assertEquals("Desde las 23:00", EventoEnNombre("Final", 23 * 60).cuando(a(0, 30), mx))
         assertEquals("Empieza a la 1:00", EventoEnNombre("Monza vs Como", 60).cuando(a(0, 15), mx))
         assertEquals("Empieza a las 0:30", EventoEnNombre("Final", 30).cuando(a(23, 0), mx))
     }
