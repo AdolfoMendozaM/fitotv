@@ -1414,8 +1414,8 @@ object TrailerHost {
             playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,origin:'$ORIGIN'},
             events:{
               onReady:function(){R=true;Fito.ready();},
-              onStateChange:function(e){if(e.data==0)Fito.ended();},
-              onError:function(e){Fito.failed(String(e.data));}
+              onStateChange:function(e){if(C)Fito.estado(e.data,P.getCurrentTime()||0,P.getVideoLoadedFraction()||0);if(e.data==0)Fito.ended();},
+              onError:function(e){if(C)Fito.estado(-9,P.getCurrentTime()||0,Number(e.data)||0);Fito.failed(String(e.data));}
             }});
         }
         var N=false,S=3;
@@ -1540,6 +1540,12 @@ object TrailerHost {
 
             @android.webkit.JavascriptInterface
             fun ended() = main.post { listener?.ended() }
+
+            /** A pantalla completa: cada cambio de YouTube (1 andando, 2 pausa, 3 cargando, 0 terminó, -9 error) al registro. */
+            @android.webkit.JavascriptInterface
+            fun estado(e: Int, seg: Float, cargado: Float) {
+                Log.i("FitoTrailer", "estado $e a los ${seg.toInt()} s (cargado ${"%.2f".format(java.util.Locale.US, cargado)})")
+            }
 
             @android.webkit.JavascriptInterface
             fun failed(code: String) = main.post { listener?.failed(code) }
