@@ -15,7 +15,12 @@ PKG=com.fitotv.familia.dev
 F="$OUT/datos.txt"
 : > "$F"
 note() { echo "$*" | tee -a "$F"; }
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"
+  # Las del tráiler también van en el registro (los archivos de la prueba no se pueden bajar desde la sesión).
+  case "$1" in D-T*) ffmpeg -hide_banner -loglevel error -y -i "$OUT/$1.png" -vf scale=640:-1 -q:v 7 "/tmp/$1.jpg" && {
+    echo "IMG-INICIO $1"; base64 -w 0 "/tmp/$1.jpg"; echo; echo "IMG-FIN $1"; } ;; esac
+}
 key() { adb shell input keyevent "$@"; sleep 0.9; }
 texts() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' | tr '\n' '|'; echo; }
 screen_has() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "$1"; }
@@ -219,6 +224,7 @@ key KEYCODE_DPAD_DOWN; sleep 4; shot D-T2-subtitulos
 key KEYCODE_DPAD_UP; sleep 1; shot D-T3-menu-idioma
 key KEYCODE_DPAD_DOWN; sleep 0.5; key KEYCODE_DPAD_CENTER; sleep 7; shot D-T4-ingles
 key KEYCODE_BACK; sleep 2; shot D-T5-atras
-note "Tráiler (registro): $(adb logcat -d -s FitoTrailer:* | grep -v "^-" | tail -10 | tr '\n' ' ')"
+note "Tráiler (registro): $(adb logcat -d | grep -a "FitoTrailer" | tail -10 | cut -c1-200 | tr '\n' ' ')"
+note "Tráiler (textos): $(texts | cut -c1-300)"
 note "La tele (cierres):"
 adb logcat -d | grep -E "FATAL|E AndroidRuntime" | tail -20 | tee -a "$F"
