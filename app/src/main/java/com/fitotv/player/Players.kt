@@ -164,8 +164,26 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
                     DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS
             )
             .setConstantBitrateSeekingEnabled(true)
+        // Cada señal .ts decide al empezar si se corta por sus separadores de cuadro (AUD) o si se detectan (ver TsElegido).
+        val sinDetectar = DefaultExtractorsFactory()
+            .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES)
+            .setConstantBitrateSeekingEnabled(true)
+        fun elegidos(lista: Array<androidx.media3.extractor.Extractor>) = lista.map { e ->
+            if (e is androidx.media3.extractor.ts.TsExtractor) {
+                TsElegido(
+                    detectando = { e },
+                    porAud = { sinDetectar.createExtractors().first { it is androidx.media3.extractor.ts.TsExtractor } },
+                    alElegir = { aud -> datos.cortes = if (aud) "cuadros por AUD" else "cuadros detectados" },
+                )
+            } else e
+        }.toTypedArray()
+        val porSenal = object : androidx.media3.extractor.ExtractorsFactory {
+            override fun createExtractors() = elegidos(extractors.createExtractors())
+            override fun createExtractors(uri: android.net.Uri, responseHeaders: Map<String, List<String>>) =
+                elegidos(extractors.createExtractors(uri, responseHeaders))
+        }
         // Si el proveedor dice que la cuenta ya no tiene lugar, no se insiste por dentro: un solo intento.
-        val sources = DefaultMediaSourceFactory(dataSource, extractors)
+        val sources = DefaultMediaSourceFactory(dataSource, porSenal)
             .setLoadErrorHandlingPolicy(LimitPolicy { playingUrl })
         // Cuadros cortados solo por los separadores (AUD) que trae la señal: con FLAG_DETECT_ACCESS_UNITS y
         // una señal que trae AUD, Media3 manda al decodificador pedazos sin imagen (solo encabezados) y el
@@ -449,7 +467,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
             "recibidos ${c.queuedInputBufferCount} · mostrados ${c.renderedOutputBufferCount} · tirados ${c.droppedBufferCount} · saltados ${c.skippedOutputBufferCount} · arranques ${c.decoderInitCount}"
         return listOf(
             "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
-            "Video: ${datos.video}",
+            "Video: ${datos.video}${datos.cortes.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()}",
             "Decodificador de video: ${datos.videoDecoder} ($modoVideo)",
             "Cuadros: $cuadros",
             "Sonido: ${datos.audio} · ${datos.audioDecoder}",
@@ -674,6 +692,9 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
     @Volatile var velocidad = 0L
     @Volatile var reconexiones = 0
     @Volatile var empalmes = 0
+
+    /** Cómo se cortan los cuadros de la señal .ts («cuadros por AUD» o «cuadros detectados»). */
+    @Volatile var cortes = ""
     private var yaSeVio = false
     private var trabadoDesde = 0L
 

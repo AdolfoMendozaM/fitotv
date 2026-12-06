@@ -146,6 +146,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     /** «Corregir guía» abierto desde el canal en grande (el video queda a la derecha para comparar). */
     var corrigiendo by remember { mutableStateOf<Channel?>(null) }
     var playerView by remember { mutableStateOf<androidx.media3.ui.PlayerView?>(null) }
+    // La tele a la velocidad del canal (50 cuadros en los de Europa), si en la tele está «Siempre» (ver AjusteCuadros).
+    LaunchedEffect(current?.id, playerView) {
+        playerView?.let { com.fitotv.player.AjusteCuadros.seguir(context, player, it) }
+    }
     var attempts by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     /** Canal al que ya se le buscó su dirección nueva (una vez por canal). */
