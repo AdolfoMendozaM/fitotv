@@ -198,15 +198,37 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
     val fondo = vm.fondosTmdb[ch.id]?.takeIf { it.isNotBlank() && it !in vm.imagenesMalas } ?: vm.fondoDe(ch)
     // En teles de más de 1400 puntos de ancho, la foto original de TMDB (la de 1280 se veía borrosa estirada).
     val anchoPx = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    val context = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().background(Fc.S2)) {
-        // Opción A (Fito, 5 dic 2026): la foto a todo lo ancho, recortada un poco arriba del centro, y oscurecida
-        // del lado del texto. Antes iba a la derecha con la misma foto estirada y difuminada atrás («repetida»).
+        // El diseño de antes (Fito, 5 dic 2026: «como estaba pero con imágenes de alta calidad»): atrás la misma foto
+        // difuminada y oscurecida, y enfrente la foto completa (sin recortar) a la derecha. El difuminado ya es de verdad
+        // (antes era la foto en 48×27 estirada y se veía de cuadritos) y la de enfrente es la grande de TMDB.
+        if (fondo != null) {
+            AsyncImage(
+                model = remember(fondo) {
+                    coil.request.ImageRequest.Builder(context).data(vm.tamTmdb(fondo, 300)).size(192, 108)
+                        .transformations(Difuminar).build()
+                },
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Color(0x8C0B0A24)))
+        }
         AsyncImage(
             model = fondo?.let { if (anchoPx > 1400f) it else vm.tamTmdb(it) },
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = androidx.compose.ui.BiasAlignment(0f, -0.3f),
-            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .aspectRatio(16f / 9f)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.3f to Color.Black), blendMode = BlendMode.DstIn)
+                },
             onSuccess = { r ->
                 // Si la «horizontal» resultó vertical, esa foto no sirve para Novedades.
                 val d = r.result.drawable
@@ -236,7 +258,7 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
             ) { T(etiqueta, size = 13.sp, weight = FontWeight.Bold, color = Fc.Noche) }
             val logo = vm.extras[ch.id]?.logo
             if (!logo.isNullOrBlank()) {
-                com.fitotv.ui.screens.LogoOTitulo(ch, logo, Modifier.height(104.dp).fillMaxWidth(0.92f), 46f, Alignment.CenterStart)
+                com.fitotv.ui.screens.LogoOTitulo(ch, logo, Modifier.height(104.dp).fillMaxWidth(0.92f), 46f, Alignment.CenterStart, blancoSiOscuro = true)
             } else {
                 T(ch.name, size = 46.sp, display = true, maxLines = 2, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
             }
@@ -359,4 +381,52 @@ fun TarjetaEvento(e: com.fitotv.data.Evento, ahora: Long, avisando: Boolean, foc
         }
         T("${e.canal.name} · $detalle", size = 13.sp, color = Color(0xFFAEB0E6))
     }
+}
+
+/**
+ * Difuminado suave de verdad para el fondo de Novedades: la foto en 192×108 con tres pasadas de promedio
+ * (casi como un desenfoque gaussiano). Ya difuminada, al estirarla a toda la tele no se ven cuadritos.
+ */
+private object Difuminar : coil.transform.Transformation {
+    override val cacheKey = "difuminar-192x108-r6"
+
+    override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
+        val w = 192
+        val h = 108
+        val chica = android.graphics.Bitmap.createScaledBitmap(input, w, h, true)
+        val px = IntArray(w * h)
+        chica.getPixels(px, 0, w, 0, 0, w, h)
+        repeat(3) { promediar(px, w, h, 6) }
+        val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        out.setPixels(px, 0, w, 0, 0, w, h)
+        if (chica !== input) chica.recycle()
+        return out
+    }
+}
+
+/** Promedio de cada punto con sus vecinos a [r] puntos, primero a lo ancho y luego a lo alto (las orillas se repiten). */
+internal fun promediar(px: IntArray, w: Int, h: Int, r: Int) {
+    val tmp = IntArray(px.size)
+    fun pasada(src: IntArray, dst: IntArray, largo: Int, lineas: Int, paso: Int, salto: Int) {
+        val n = 2 * r + 1
+        for (l in 0 until lineas) {
+            val base = l * salto
+            var sa = 0; var sr = 0; var sg = 0; var sb = 0
+            for (k in -r..r) {
+                val c = src[base + k.coerceIn(0, largo - 1) * paso]
+                sa += c ushr 24; sr += (c shr 16) and 255; sg += (c shr 8) and 255; sb += c and 255
+            }
+            for (i in 0 until largo) {
+                dst[base + i * paso] = ((sa / n) shl 24) or ((sr / n) shl 16) or ((sg / n) shl 8) or (sb / n)
+                val sale = src[base + (i - r).coerceIn(0, largo - 1) * paso]
+                val entra = src[base + (i + r + 1).coerceIn(0, largo - 1) * paso]
+                sa += (entra ushr 24) - (sale ushr 24)
+                sr += ((entra shr 16) and 255) - ((sale shr 16) and 255)
+                sg += ((entra shr 8) and 255) - ((sale shr 8) and 255)
+                sb += (entra and 255) - (sale and 255)
+            }
+        }
+    }
+    pasada(px, tmp, w, h, 1, w)
+    pasada(tmp, px, h, w, w, 1)
 }
