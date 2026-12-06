@@ -120,8 +120,8 @@ if screen_has "Recién agregado"; then note "OK: las portadas traen «Recién ag
 if screen_has '"4K"\|"HD"'; then note "OK: las portadas traen su sello de calidad"; else note "FALTA: no salió el sello HD/4K"; fi
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 4; shot V03-ficha-pelicula
 note "Ficha: $(texts)"
-# Mi lista en la película: el último botón; el mismo botón la quita.
-for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
+# Mi lista en la película: el botón después de Reproducir (luego va «Tráiler» si tiene); el mismo botón la quita.
+key KEYCODE_DPAD_RIGHT
 key KEYCODE_DPAD_CENTER; sleep 1; shot V03b-pelicula-en-mi-lista
 note "Película a Mi lista: $(texts)"
 if screen_has "En Mi lista"; then note "OK: la película quedó en Mi lista"; else note "FALTA: la película no cambió a «En Mi lista»"; fi
@@ -129,7 +129,16 @@ sleep 3; key KEYCODE_DPAD_CENTER; sleep 1; shot V03c-pelicula-quitada
 note "Película quitada: $(texts)"
 if screen_has "Se quitó de la lista"; then note "OK: el mismo botón la quita"; else note "FALTA: no se quitó con el mismo botón"; fi
 sleep 3; key KEYCODE_DPAD_CENTER; sleep 3
-for i in 1 2 3; do key KEYCODE_DPAD_LEFT; done
+# Tráiler (Fito, 5 dic 2026): el botón después de Mi lista abre el tráiler a pantalla completa; Atrás regresa.
+if screen_has '"Tráiler"'; then
+  key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 2; shot V03d-trailer
+  if screen_has "Cargando tráiler" || screen_has "para salir del tráiler"; then note "OK: «Tráiler» abre el tráiler a pantalla completa"; else note "FALTA: «Tráiler» no abrió el tráiler"; fi
+  key KEYCODE_BACK; sleep 2; shot V03e-trailer-atras
+  if screen_has '"Mi lista"\|"En Mi lista"' && ! screen_has "para salir del tráiler"; then note "OK: Atrás regresa a la ficha"; else note "FALTA: Atrás no regresó a la ficha"; fi
+else
+  note "Esta película de prueba no trae tráiler (no sale el botón)"
+fi
+for i in 1 2 3 4; do key KEYCODE_DPAD_LEFT; done
 key KEYCODE_DPAD_CENTER; sleep 12; shot V04-reproduciendo
 note "Reproduciendo: $(texts)"
 key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
@@ -141,8 +150,8 @@ if screen_has "Nuevo episodio"; then note "OK: Barrio Norte trae «Nuevo episodi
 key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; sleep 5; shot V06-ficha-serie
 note "Ficha serie: $(texts)"
 
-# ---------------------------------------------------------------- Mi lista: el último botón de la ficha
-for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done
+# ---------------------------------------------------------------- Mi lista: el botón después de «Ver»
+key KEYCODE_DPAD_RIGHT
 key KEYCODE_DPAD_CENTER; sleep 1; shot V06b-serie-en-mi-lista
 note "Serie a Mi lista: $(texts)"
 if screen_has "En Mi lista"; then note "OK: la serie quedó en Mi lista"; else note "FALTA: la serie no cambió a «En Mi lista»"; fi
