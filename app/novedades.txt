@@ -1,2 +1,3 @@
 • Canales en vivo: si el proveedor corta la señal, FitoTV la vuelve a pedir sin pararse y sigue justo donde iba, sin repetir segundos.
 • Si la señal se queda callada, FitoTV se da cuenta a los 10 segundos (antes 20) y la vuelve a pedir.
+• Dentro de un canal, OK presionado un rato enseña los datos de la señal (para controles sin ⏩).

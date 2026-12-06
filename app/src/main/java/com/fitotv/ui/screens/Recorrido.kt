@@ -639,7 +639,6 @@ private val atajos = listOf(
         listOf("CH±", "0–9") to "Cambian de canal directo",
         listOf("◀") to "Dentro del canal: la guía de lado y Recientes",
         listOf("▶") to "Dentro del canal: idioma y subtítulos",
-        listOf("OK") to "Presionado un rato en el canal: datos de la señal",
     ),
     "Películas y series" to listOf(
         listOf("OK") to "Muestra los controles; otra vez, pausa",
