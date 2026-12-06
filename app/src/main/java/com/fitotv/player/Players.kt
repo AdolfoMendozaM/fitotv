@@ -1404,6 +1404,7 @@ object TrailerHost {
         #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
         #c{position:absolute;left:-18%;top:-18%;width:136%;height:136%;pointer-events:none}
         #c.completo{left:0;top:-13%;width:100%;height:126%}
+        #c.completo.subs{top:0;height:100%}
         #c iframe,#p{width:100%!important;height:100%!important;border:0}</style>
         </head><body><div id="w"><div id="c"><div id="p"></div></div></div>
         <script>
@@ -1433,7 +1434,9 @@ object TrailerHost {
         // El cuadro de YouTube va más alto que la tele: el video (16:9) queda entero a todo lo ancho y lo que sobra
         // arriba y abajo (el título, «More videos» y el logo de YouTube) queda fuera.
         var C=false,SUBS=false,PISTA=null;
-        function modo(c){C=c;if(!c)SUBS=false;document.getElementById('c').className=c?'completo':'';}
+        // Con subtítulos el cuadro va sin recortar: YouTube los pone hasta abajo y con el recorte quedaban fuera.
+        function clase(){document.getElementById('c').className=C?(SUBS?'completo subs':'completo'):'';}
+        function modo(c){C=c;if(!c)SUBS=false;clase();}
         // A pantalla completa, si YouTube se corta a medio tráiler (error, «terminó» antes de tiempo o se queda cargando
         // más de 8 s), se vuelve a pedir el mismo video donde iba, hasta 4 veces.
         var VID='',ULT=0,REI=0,CARGA=0;
@@ -1450,7 +1453,7 @@ object TrailerHost {
             PISTA=es[0]||null;if(SUBS&&PISTA){try{P.setOption('captions','track',PISTA);}catch(e){}}else apaga();
             Fito.pistas(PISTA?PISTA.languageCode:'');return;}
           if(n>0)setTimeout(function(){buscaPistas(n-1);},700);else{apaga();Fito.pistas('');}}
-        function subs(on){SUBS=on;if(!R)return;if(on&&PISTA){try{P.loadModule('captions');P.setOption('captions','track',PISTA);}catch(e){}}else apaga();}
+        function subs(on){SUBS=on;clase();if(!R)return;if(on&&PISTA){try{P.loadModule('captions');P.setOption('captions','track',PISTA);}catch(e){}}else apaga();}
         function stopV(){N=true;if(R){P.mute();P.stopVideo();}}
         function pausa(){if(R)P.pauseVideo();}
         function sigue(){if(R)P.playVideo();}
