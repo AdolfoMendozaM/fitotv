@@ -1,1 +1,3 @@
-• Agenda Sports: los partidos de la mañana ya salen como «Fue a las 6:30» y bajan al final (antes decía «Empieza a las 6:30» en la tarde).
+• Novedades: la foto va a todo lo ancho y, cuando hay, es la de TMDB (más nítida); ya no se ve repetida atrás.
+• Películas y series: botón «Tráiler» en la ficha, a pantalla completa (Atrás para salir).
+• Tráilers y logos de preferencia en español latino; si no hay, en inglés; el de España al final.

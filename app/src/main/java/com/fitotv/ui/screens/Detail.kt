@@ -31,6 +31,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -181,6 +185,29 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     // El aviso de «Mi lista» (arriba a la derecha, unos segundos).
     var aviso by remember { mutableStateOf("") }
     var avisoN by remember { mutableIntStateOf(0) }
+
+    // Tráiler a pantalla completa (Fito, 5 dic 2026): el del portal en español latino; si no, el del proveedor
+    // o los demás que encontró el portal (si YouTube no deja ver uno fuera de su página, el siguiente).
+    val extraT = vm.extras[item.id]
+    LaunchedEffect(id) { if (!item.isEpisodio()) vm.quiereExtras(item, urgente = true) }
+    val trailers = remember(extraT, det?.trailer) {
+        listOfNotNull(
+            extraT?.trailer?.takeIf { it.isNotEmpty() && extraT.trailerEs },
+            det?.trailer?.takeIf { it.isNotEmpty() },
+            extraT?.trailer?.takeIf { it.isNotEmpty() },
+        ).plus(extraT?.trailers.orEmpty()).distinct()
+    }
+    var verTrailer by remember { mutableStateOf(false) }
+    var abrioTrailer by remember { mutableStateOf(false) }
+    var trailerVa by remember { mutableIntStateOf(0) }
+    var trailerSeVe by remember { mutableStateOf(false) }
+    val trailerFr = remember { FocusRequester() }
+    LaunchedEffect(verTrailer) {
+        if (!verTrailer && abrioTrailer) {
+            delay(60)
+            runCatching { trailerFr.requestFocus() }
+        }
+    }
     var avisoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(avisoN) {
         if (avisoN == 0) return@LaunchedEffect
@@ -279,6 +306,14 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     }
                     avisoN += 1
                 }
+                if (trailers.isNotEmpty()) {
+                    BigButton("Tráiler", null, Icons.CLAP, null, false, trailerFr) {
+                        trailerVa = 0
+                        trailerSeVe = false
+                        abrioTrailer = true
+                        verTrailer = true
+                    }
+                }
             }
         }
 
@@ -294,6 +329,78 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 if (seasons.isNotEmpty()) SeasonsRow(vm, item, info!!, byId, target) { ep -> playEpisode(ep) }
             } else {
                 MoreLikeThis(vm, item) { bg.stop() }
+            }
+        }
+
+        if (verTrailer) {
+            // La película de fondo se pausa mientras ves el tráiler (y sigue al salir).
+            DisposableEffect(Unit) {
+                val sonaba = bg.exo.isPlaying
+                bg.exo.pause()
+                onDispose { if (sonaba && !handed) bg.exo.play() }
+            }
+            androidx.activity.compose.BackHandler { verTrailer = false }
+            val tapa = remember { FocusRequester() }
+            LaunchedEffect(Unit) { runCatching { tapa.requestFocus() } }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+                    .focusRequester(tapa)
+                    .focusable()
+                    // Mientras se ve, las flechas y OK no hacen nada (no se pica otro botón atrás); Atrás sale.
+                    .onPreviewKeyEvent { e -> e.nativeKeyEvent.keyCode != android.view.KeyEvent.KEYCODE_BACK },
+            ) {
+                trailers.getOrNull(trailerVa)?.let { video ->
+                    com.fitotv.player.TrailerPreview(
+                        video,
+                        Modifier.fillMaxSize(),
+                        cornerDp = 0,
+                        onShown = { v ->
+                            // Ya se veía y dejó de verse: terminó.
+                            if (trailerSeVe && !v) verTrailer = false
+                            trailerSeVe = v
+                        },
+                        onFail = { code ->
+                            if (code == "tardó" || trailerVa + 1 >= trailers.size) {
+                                verTrailer = false
+                                aviso = "Este tráiler no se pudo ver"
+                                avisoN += 1
+                            } else {
+                                trailerVa += 1
+                            }
+                        },
+                    )
+                }
+                // Mientras arranca (YouTube enseña sus botones los primeros segundos), la foto con un aviso.
+                if (!trailerSeVe) {
+                    Box(Modifier.fillMaxSize().background(Fc.Noche)) {
+                        coil.compose.AsyncImage(
+                            model = vm.fondoAncho(item, grande = true),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Box(Modifier.fillMaxSize().background(Color(0xB30B0A24)))
+                        Row(
+                            Modifier.align(Alignment.Center),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            com.fitotv.ui.components.Spinner()
+                            T("Cargando tráiler…", size = 22.sp, weight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Row(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 28.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(Color(0x990B0A24)).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    com.fitotv.ui.components.Keycap("Atrás")
+                    T("para salir del tráiler", size = 14.sp, color = Fc.Muted2)
+                }
             }
         }
     }

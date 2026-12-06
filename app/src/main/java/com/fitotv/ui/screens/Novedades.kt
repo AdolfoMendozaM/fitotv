@@ -194,35 +194,19 @@ fun NovedadesHero(
 @Composable
 private fun Diapositiva(vm: AppViewModel, ch: Channel) {
     val det = vm.vodDetails[ch.id]
-    // La del proveedor; si no trae (o salió vertical o no carga), la de TMDB.
-    val fondo = vm.fondoDe(ch)
-    val context = androidx.compose.ui.platform.LocalContext.current
+    // De preferencia la foto de TMDB (grande y nítida); si no hay (o salió vertical o no carga), la del proveedor.
+    val fondo = vm.fondosTmdb[ch.id]?.takeIf { it.isNotBlank() && it !in vm.imagenesMalas } ?: vm.fondoDe(ch)
+    // En teles de más de 1400 puntos de ancho, la foto original de TMDB (la de 1280 se veía borrosa estirada).
+    val anchoPx = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
     Box(Modifier.fillMaxSize().background(Fc.S2)) {
-        // El fondo: la misma foto en chiquito y estirada (se ve difuminada en cualquier tele) y oscurecida.
-        if (fondo != null) {
-            AsyncImage(
-                model = remember(fondo) { coil.request.ImageRequest.Builder(context).data(vm.tamTmdb(fondo, 300)).size(48, 27).build() },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(Modifier.fillMaxSize().background(Color(0x8C0B0A24)))
-        }
-        // La foto completa (sin recortar) a la derecha, desvanecida hacia el texto.
+        // Opción A (Fito, 5 dic 2026): la foto a todo lo ancho, recortada un poco arriba del centro, y oscurecida
+        // del lado del texto. Antes iba a la derecha con la misma foto estirada y difuminada atrás («repetida»).
         AsyncImage(
-            model = fondo?.let { vm.tamTmdb(it) },
+            model = fondo?.let { if (anchoPx > 1400f) it else vm.tamTmdb(it) },
             contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .aspectRatio(16f / 9f)
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.3f to Color.Black), blendMode = BlendMode.DstIn)
-                },
+            contentScale = ContentScale.Crop,
+            alignment = androidx.compose.ui.BiasAlignment(0f, -0.3f),
+            modifier = Modifier.fillMaxSize(),
             onSuccess = { r ->
                 // Si la «horizontal» resultó vertical, esa foto no sirve para Novedades.
                 val d = r.result.drawable
