@@ -220,7 +220,8 @@ note "=== Tráiler: idioma y subtítulos ==="
 adb shell am force-stop "$PKG"; sleep 1; launch
 if wait_text "Pon una contraseña tuya" 25; then sleep 1; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; fi
 if wait_text "Tus canales ya están aquí" 10; then for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; sleep 1; done; fi
-sleep 15; shot D-T00-inicio
+# En cuanto sale Novedades, OK sobre la primera (después pasa sola a las demás).
+wait_text "más novedades" 30; shot D-T00-inicio
 adb logcat -c
 key KEYCODE_DPAD_CENTER; sleep 6; shot D-T0-ficha
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 1; shot D-T0b-boton-trailer
