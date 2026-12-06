@@ -1251,15 +1251,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** ¿La lista abierta trae canales de evento? (se calcula una vez por lista). */
-    private var eventosDe: Any? = null
-    private var eventos = false
+    private var listaConEventos: Any? = null
+    private var conCanalesDeEvento = false
     private fun hayEventos(): Boolean {
         val live = lib.live
-        if (eventosDe !== live) {
-            eventosDe = live
-            eventos = live.any { com.fitotv.data.EventosEnNombre.de(it) != null }
+        if (listaConEventos !== live) {
+            listaConEventos = live
+            conCanalesDeEvento = live.any { com.fitotv.data.EventosEnNombre.de(it) != null }
         }
-        return eventos
+        return conCanalesDeEvento
     }
 
     /** Cuándo se acomodó cada grupo. */
