@@ -1,3 +1,2 @@
-• Novedades: la foto va a todo lo ancho y, cuando hay, es la de TMDB (más nítida); ya no se ve repetida atrás.
-• Películas y series: botón «Tráiler» en la ficha, a pantalla completa (Atrás para salir).
-• Tráilers y logos de preferencia en español latino; si no hay, en inglés; el de España al final.
+• Tráiler a pantalla completa: ahora se ve entero y ajustado a la tele, desde el principio y sin los letreros de YouTube. OK lo pausa o lo sigue, ◀ ▶ brincan 10 segundos y abajo ves cuánto lleva.
+• Novedades: otra vez la foto completa a la derecha con la misma foto difuminada atrás, ahora en alta calidad (ya sin cuadritos), y los logos oscuros salen en blanco para que se lean.
