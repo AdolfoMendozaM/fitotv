@@ -11,6 +11,7 @@ const BUSQUEDAS = 6;            // títulos por pedido: hasta 5 consultas cada u
 const BUSQUEDA_MEJORADA = 1796337084941;   // 3 dic 2026, 16:31: los que no se encontraron se buscan otra vez (otros nombres, antes de los dos puntos)
 const SERIES_SIN_ANIO = 1796331600000;     // 3 dic 2026, 15:00: las series sin año se buscan otra vez (la versión más reciente)
 const TRAILERS_TEMPORADAS = 1796335970102; // 3 dic 2026, 16:12: los que no tenían tráiler se revisan otra vez (temporadas, clips)
+const IDIOMA_LATINO = 1796520600000;       // 6 dic 2026, 01:30 UTC: tráiler y logo se vuelven a elegir (latino, luego inglés, España al final)
 const IMG = "https://image.tmdb.org/t/p/original";   // la calidad original, sin recortar
 
 /**
@@ -238,27 +239,47 @@ async function datosDe(env, ruta, r) {
 
 /**
  * El tráiler de YouTube de un título de TMDB, de preferencia en español latino (México y Latinoamérica,
- * o que diga «latino» o «doblado»), luego cualquier español, España y al final inglés; los «Trailer»
- * oficiales antes que los «Teaser». { key, es } ("" si no tiene); null si TMDB no contestó.
+ * o que diga «latino» o «doblado»); si no hay, en inglés; luego el español sin país y al final el de España
+ * (Fito, 5 dic 2026). Los «Trailer» oficiales antes que los «Teaser». { key, es } ("" si no tiene).
  */
 const LATAM = new Set(["MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "PR", "US"]);
 function ordenTrailers(lista) {
   // Tráilers y avances; si no hay, un clip o la entrada de la serie (mejor eso que nada).
   const TIPO = { Trailer: 0, Teaser: 1, "Opening Credits": 3, Clip: 3, Featurette: 4 };
   const v = (lista || []).filter((x) => x.site === "YouTube" && /^[\w-]{11}$/.test(x.key || "") && x.type in TIPO);
-  const idioma = (x) => {
-    if (x.iso_639_1 !== "es") return 8;
-    const n = String(x.name || "");
-    if (/latino|latinoam|doblad|m[eé]xico/i.test(n) || LATAM.has(x.iso_3166_1)) return 0;
-    if (/castellano|espa[nñ]a/i.test(n) || x.iso_3166_1 === "ES") return 4;
-    return 2;
-  };
-  const nota = (x) => idioma(x) + TIPO[x.type] * (TIPO[x.type] > 1 ? 4 : 1) + (x.official ? 0 : 0.5);
+  const nota = (x) => idiomaTrailer(x) + TIPO[x.type] * (TIPO[x.type] > 1 ? 4 : 1) + (x.official ? 0 : 0.5);
   return v.sort((a, b) => nota(a) - nota(b));
+}
+/** 0 latino, 2 inglés, 4 español sin país, 6 España, 8 otro idioma. */
+function idiomaTrailer(x) {
+  const n = String(x.name || "");
+  if (x.iso_639_1 === "en") return 2;
+  if (x.iso_639_1 !== "es") return 8;
+  if (/castellano|espa[nñ]a/i.test(n) || x.iso_3166_1 === "ES") return 6;
+  if (/latino|latinoam|doblad|m[eé]xico/i.test(n) || LATAM.has(x.iso_3166_1)) return 0;
+  return 4;
 }
 function elegirTrailer(lista) {
   const v = ordenTrailers(lista);
-  return v[0] ? { key: v[0].key, es: v[0].iso_639_1 === "es" } : { key: "", es: false };
+  // «es» = en español de aquí (la tele lo prefiere al del proveedor); el de España no.
+  return v[0] ? { key: v[0].key, es: idiomaTrailer(v[0]) === 0 || idiomaTrailer(v[0]) === 4 } : { key: "", es: false };
+}
+
+/**
+ * El logo del título: en español latino; si no, en inglés; luego el español sin país (solo si el título se
+ * llama igual en México y en España: si no, puede ser el de España) y al final el de España o sin idioma.
+ */
+function elegirLogo(logos, titulos = {}) {
+  const mejor = (l) => [...l].sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0) || (b.width || 0) - (a.width || 0))[0];
+  const es = logos.filter((x) => x.iso_639_1 === "es");
+  const latino = es.filter((x) => LATAM.has(x.iso_3166_1));
+  const espana = es.filter((x) => x.iso_3166_1 === "ES");
+  const sinPais = es.filter((x) => !x.iso_3166_1);
+  const mx = String(titulos.mx || "").trim().toLowerCase();
+  const esp = String(titulos.es || "").trim().toLowerCase();
+  const mismoTitulo = !mx || !esp || mx === esp;
+  return mejor(latino) || (mismoTitulo && mejor(sinPais)) || mejor(logos.filter((x) => x.iso_639_1 === "en")) ||
+    mejor(sinPais) || mejor(espana) || mejor(logos.filter((x) => x.iso_639_1 == null));
 }
 /** Hasta 4 tráilers en el mismo orden (sin repetir): si YouTube no deja ver uno fuera de su página, la tele pasa al siguiente. */
 const listaTrailers = (lista) => [...new Set(ordenTrailers(lista).map((x) => x.key))].slice(0, 4);
@@ -282,7 +303,7 @@ function edad(c) {
 async function detalles(env, tipo, id) {
   const ruta = tipo === "serie" ? "tv" : "movie";
   const q = new URLSearchParams({
-    language: "es-MX", append_to_response: `images,videos,external_ids,${ruta === "tv" ? "content_ratings" : "release_dates"}`,
+    language: "es-MX", append_to_response: `images,videos,external_ids,translations,${ruta === "tv" ? "content_ratings" : "release_dates"}`,
     include_image_language: "es,en,null", include_video_language: "es,en,null",
   });
   const res = await fetch(`https://api.themoviedb.org/3/${ruta}/${id}?${q}`, {
@@ -297,7 +318,9 @@ async function detalles(env, tipo, id) {
   const fondo = mejor(sinLetras(img.backdrops));
   const poster = mejor(sinLetras(img.posters));
   const logos = (img.logos || []).filter((x) => /\.png$/i.test(x.file_path || ""));
-  const logo = mejor(logos.filter((x) => x.iso_639_1 === "es")) || mejor(logos.filter((x) => x.iso_639_1 === "en")) || mejor(logos.filter((x) => x.iso_639_1 == null));
+  // Cómo se llama en México y en España (para saber si un logo en español sin país sirve).
+  const trad = (pais) => (j.translations?.translations || []).find((x) => x.iso_639_1 === "es" && x.iso_3166_1 === pais)?.data || {};
+  const logo = elegirLogo(logos, { mx: trad("MX").title || trad("MX").name || j.title || j.name, es: trad("ES").title || trad("ES").name });
   const ult = j.last_episode_to_air;
   // Series sin tráiler propio: muchas lo tienen en su última temporada (o en la primera).
   let videos = j.videos?.results || [];
@@ -379,7 +402,8 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
     // Los recién estrenados a veces reciben su logo o su foto sin letras en TMDB días después: se revisan cada 3 días.
     const faltaArte = g?.tmdb_id && g.detalle && (!g.logo || (!g.poster_limpio && !g.fondo) || !g.trailer) &&
       (g.detalle <= now - 3 * DIA || (!g.trailer && g.detalle < TRAILERS_TEMPORADAS));
-    const detalle_ = g?.tmdb_id && (!g.detalle || g.trailer == null || g.trailers == null || g.clasif == null || (serie && g.detalle <= now - DIA) || faltaArte);
+    // Los de antes del 6 dic 2026 se piden otra vez una vez: tráiler y logo en latino, luego inglés, España al final.
+    const detalle_ = g?.tmdb_id && (!g.detalle || g.detalle < IDIOMA_LATINO || g.trailer == null || g.trailers == null || g.clasif == null || (serie && g.detalle <= now - DIA) || faltaArte);
     const calificar_ = env.OMDB_LLAVE && g?.tmdb_id && (!g.calificado || g.calificado <= now - 7 * DIA);
     if (!buscar_ && !detalle_ && !calificar_) continue;
     const prioridad = buscar_ ? 0 : !g.detalle ? 1 : detalle_ ? 2 : 3;
@@ -402,14 +426,15 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
       Object.assign(r, { fondo: b.fondo, tmdb_id: b.id, sinopsis: b.sinopsis, buscado: now });
     }
     const serie = tipo === "serie";
-    if (r.tmdb_id && (!r.detalle || r.trailer == null || r.trailers == null || r.clasif == null || (serie && r.detalle <= now - DIA) ||
+    if (r.tmdb_id && (!r.detalle || r.detalle < IDIOMA_LATINO || r.trailer == null || r.trailers == null || r.clasif == null || (serie && r.detalle <= now - DIA) ||
       ((!r.logo || (!r.poster_limpio && !r.fondo) || !r.trailer) && (r.detalle <= now - 3 * DIA || (!r.trailer && r.detalle < TRAILERS_TEMPORADAS))))) {
       const d = await detalles(env, tipo, r.tmdb_id).catch(() => null);
       if (d) {
         Object.assign(r, { logo: d.logo, poster_limpio: d.poster, estreno: d.estreno, ultimo: d.ultimo, clasif: d.clasif, generos: d.generos, detalle: now });
         if (d.fondo) r.fondo = d.fondo;              // la foto horizontal sin letras (para el logo encima)
         if (!r.sinopsis && d.sinopsis) r.sinopsis = d.sinopsis;
-        if (!r.trailer) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
+        // El tráiler se vuelve a elegir cada vez que se piden los detalles (latino, luego inglés, España al final).
+        if (d.trailer.key || !r.trailer) { r.trailer = d.trailer.key; r.trailer_es = d.trailer.es ? 1 : 0; }
         r.trailers = d.trailers.join(",");      // los demás, por si uno no se deja ver fuera de YouTube
         if (d.imdb) r.imdb_id = d.imdb;
       }
