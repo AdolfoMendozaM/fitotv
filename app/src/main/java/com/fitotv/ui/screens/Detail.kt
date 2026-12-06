@@ -444,6 +444,27 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         barra = false
                     }
                 }
+                // En pausa, el símbolo en medio (así se nota aunque la barra esté abajo).
+                if (tPausa && trailerSeVe) {
+                    Box(
+                        Modifier.align(Alignment.Center).size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xB30B0A24)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.width(11.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Text))
+                            Box(Modifier.width(11.dp).height(36.dp).clip(RoundedCornerShape(3.dp)).background(Fc.Text))
+                        }
+                    }
+                }
+                // YouTube pone su título arriba al arrancar y en pausa: una sombra lo tapa mientras se ve la barra.
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = barra && trailerSeVe,
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color(0xE60B0A24), Color.Transparent))))
+                }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = barra || !trailerSeVe,
                     enter = androidx.compose.animation.fadeIn(),

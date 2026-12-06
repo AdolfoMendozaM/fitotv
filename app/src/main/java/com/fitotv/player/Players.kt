@@ -1448,7 +1448,6 @@ object TrailerHost {
         pending = id
         pendienteCompleto = completo
         js("corner($cornerDp)")
-        js("modo($completo)")
         flush()
     }
 
@@ -1466,7 +1465,8 @@ object TrailerHost {
         pending = null
         Log.d("FitoTrailer", "al instante: $id")
         // En la portada empieza a los 3 s (después de los logos); a pantalla completa, desde el principio.
-        js("load('$id',${if (pendienteCompleto) 0 else 3})")
+        // El modo va junto con el video: si se pide antes de que cargue la página, igual queda bien.
+        js("modo($pendienteCompleto);load('$id',${if (pendienteCompleto) 0 else 3})")
     }
 
     fun stop(l: Listener) {
