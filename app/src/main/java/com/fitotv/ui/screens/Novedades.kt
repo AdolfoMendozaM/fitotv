@@ -117,6 +117,10 @@ fun NovedadesHero(
     }
     val actual = items[idx]
     val siguiente = items[(idx + 1) % items.size]
+    // Los datos del proveedor (año, género, duración) de la que se ve y de la que sigue, antes de que aparezca.
+    LaunchedEffect(actual.clave, siguiente.clave) {
+        listOf(actual, siguiente).forEach { n -> (n as? Novedad.Titulo)?.ch?.let { vm.wantDetails(it); vm.quiereExtras(it) } }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth().height(ALTO_NOVEDADES), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             FocusBox(
@@ -262,10 +266,15 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
             } else {
                 T(ch.name, size = 46.sp, display = true, maxLines = 2, lineHeight = 48.sp, letterSpacing = (-0.5).sp)
             }
+            // Lo del proveedor; mientras no llega (o si no lo trae), el año y el género de TMDB o de la lista: así
+            // nunca queda solo «Película».
+            val ex = vm.extras[ch.id]
             val meta = listOfNotNull(
                 if (ch.kind == ContentKind.SERIES) "Serie" else "Película",
-                det?.year?.takeIf { it.isNotBlank() },
-                det?.genre?.split(",", "/")?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() },
+                det?.year?.takeIf { it.isNotBlank() }
+                    ?: ex?.estreno?.take(4)?.takeIf { Regex("(19|20)\\d\\d").matches(it) }
+                    ?: ch.anio.takeIf { Regex("(19|20)\\d\\d").matches(it) },
+                (det?.genre?.takeIf { it.isNotBlank() } ?: ex?.generos)?.split(",", "/", "|")?.firstOrNull()?.trim()?.takeIf { it.isNotBlank() },
                 det?.durationMin?.takeIf { it > 0 }?.let { if (it >= 60) "${it / 60} h ${it % 60} min" else "$it min" },
             ).joinToString(" · ")
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -439,7 +439,11 @@ export async function fondosTmdb(env, titulos, now = Date.now()) {
         if (d.imdb) r.imdb_id = d.imdb;
       }
     }
-    if (env.OMDB_LLAVE && r.tmdb_id && r.detalle && (!r.calificado || r.calificado <= now - 7 * DIA)) {
+    // La calificación se revisa cada semana; un estreno de los últimos 90 días que todavía no tiene, cada día
+    // (IMDb tarda unos días en darle calificación). Los demás sin calificación siguen cada semana: cuidan la cuota de OMDb.
+    const estrenoMs = Date.parse(String(r.estreno || "").slice(0, 10));
+    const recienSinNota = !r.imdb_nota && estrenoMs > now - 90 * DIA && estrenoMs <= now;
+    if (env.OMDB_LLAVE && r.tmdb_id && r.detalle && (!r.calificado || r.calificado <= now - (recienSinNota ? 1 : 7) * DIA)) {
       const q = await calificar(env, r.imdb_id).catch(() => null);
       if (q) Object.assign(r, { rt: q.rt, imdb_nota: q.nota, calificado: now });
     }
