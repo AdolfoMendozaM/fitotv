@@ -1,3 +1,1 @@
-• Novedades: las películas ahora muestran lo mismo que las series (calificación de IMDb, año y género); ya no sale solo «Película».
-• Tráiler a pantalla completa: entero y ajustado a la tele; OK pausa, ◀ ▶ brincan 10 segundos.
-• Novedades con la foto en alta calidad y los logos oscuros en blanco.
+• Tráiler: con ▲ cambias el idioma (latino, inglés o España, los que tenga ese título) y con ▼ prendes los subtítulos en español cuando el video los trae.
