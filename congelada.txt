@@ -1,0 +1,146 @@
+total 536760
+drwxr-xr-x  2 runner runner      4096 Dec  6 17:16 .
+drwxrwxrwt 16 root   root       12288 Dec  6 17:16 ..
+-rw-r--r--  1 runner runner 102285536 Dec  6 17:16 aud.ts
+-rw-r--r--  1 runner runner       575 Dec  6 17:16 congelada.m3u
+-rw-r--r--  1 runner runner  12776104 Dec  6 17:16 corto.ts
+-rw-r--r--  1 runner runner  42682580 Dec  6 17:16 desfasada.ts
+-rw-r--r--  1 runner runner       928 Dec  6 17:16 falso.ts
+-rw-r--r--  1 runner runner       928 Dec  6 17:16 lista.m3u8
+-rw-r--r--  1 runner runner 102289484 Dec  6 17:16 normal.ts
+-rw-r--r--  1 runner runner  17095028 Dec  6 17:16 salto-a.ts
+-rw-r--r--  1 runner runner  76702684 Dec  6 17:16 salto-b.ts
+-rw-r--r--  1 runner runner  93797712 Dec  6 17:16 salto.ts
+-rw-r--r--  1 runner runner   3403364 Dec  6 17:16 seg000.ts
+-rw-r--r--  1 runner runner   3415772 Dec  6 17:16 seg001.ts
+-rw-r--r--  1 runner runner   3378924 Dec  6 17:16 seg002.ts
+-rw-r--r--  1 runner runner   3411636 Dec  6 17:16 seg003.ts
+-rw-r--r--  1 runner runner   3419156 Dec  6 17:16 seg004.ts
+-rw-r--r--  1 runner runner   3365952 Dec  6 17:16 seg005.ts
+-rw-r--r--  1 runner runner   3414080 Dec  6 17:16 seg006.ts
+-rw-r--r--  1 runner runner   3406184 Dec  6 17:16 seg007.ts
+-rw-r--r--  1 runner runner   3371968 Dec  6 17:16 seg008.ts
+-rw-r--r--  1 runner runner   3388136 Dec  6 17:16 seg009.ts
+-rw-r--r--  1 runner runner   3427992 Dec  6 17:16 seg010.ts
+-rw-r--r--  1 runner runner   3369148 Dec  6 17:16 seg011.ts
+-rw-r--r--  1 runner runner   3399228 Dec  6 17:16 seg012.ts
+-rw-r--r--  1 runner runner   3404680 Dec  6 17:16 seg013.ts
+-rw-r--r--  1 runner runner   3365576 Dec  6 17:16 seg014.ts
+-rw-r--r--  1 runner runner   3394340 Dec  6 17:16 seg015.ts
+-rw-r--r--  1 runner runner   3420660 Dec  6 17:16 seg016.ts
+-rw-r--r--  1 runner runner   3378736 Dec  6 17:16 seg017.ts
+-rw-r--r--  1 runner runner   3404304 Dec  6 17:16 seg018.ts
+-rw-r--r--  1 runner runner   3417840 Dec  6 17:16 seg019.ts
+-rw-r--r--  1 runner runner   3363696 Dec  6 17:16 seg020.ts
+-rw-r--r--  1 runner runner   3413140 Dec  6 17:16 seg021.ts
+-rw-r--r--  1 runner runner   3420848 Dec  6 17:16 seg022.ts
+-rw-r--r--  1 runner runner   3373096 Dec  6 17:16 seg023.ts
+-rw-r--r--  1 runner runner   3408440 Dec  6 17:16 seg024.ts
+-rw-r--r--  1 runner runner   3418968 Dec  6 17:16 seg025.ts
+-rw-r--r--  1 runner runner   3378736 Dec  6 17:16 seg026.ts
+-rw-r--r--  1 runner runner   3404868 Dec  6 17:16 seg027.ts
+-rw-r--r--  1 runner runner   3406560 Dec  6 17:16 seg028.ts
+-rw-r--r--  1 runner runner   3365576 Dec  6 17:16 seg029.ts
+OK   el recuadro aparece con la imagen detenida
+OK   el recuadro trae el decodificador de video
+OK   primero prueba cuadros por AUD
+OK   luego el decodificador de FitoTV
+FALTA el canal normal no enseña el recuadro
+OK   ⏩ enseña los datos del video
+OK   ⏩ otra vez lo quita
+Con AUD (de por sí): Cuadros: recibidos 120 · mostrados 46 · tirados 1 · saltados 0 · arranques 1
+FALTA el .ts que es HLS se vuelve a abrir como HLS
+FALTA y se ve
+FALTA si el proveedor corta, se vuelve a conectar solo
+FALTA y sigue viéndose
+Salto de reloj: 0 reconexiones
+OK   y no cambia de decodificador
+FALTA y sigue viéndose
+Con AUD (cuadros por AUD): Cuadros: recibidos 304 · mostrados 282 · tirados 4 · saltados 0 · arranques 1
+OK   abre directo con lo aprendido
+--- Lo que dice FitoTV del video ---
+la señal no trae AUD: se detectan los cuadros
+decodificador de video OMX.google.h264.decoder
+video video/avc avc1.42C01F · 1280×720
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=2 quietos=0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=2 quietos=1
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=2 quietos=2
+imagen detenida en Congelada desfasada
+FitoTV 1.0.0 · AOSP TV on x86 · Android 11 (API 30)
+Video: video/avc avc1.42C01F · 1280×720 · cuadros detectados
+Decodificador de video: OMX.google.h264.decoder (decodificador de la tele)
+Cuadros: recibidos 31 · mostrados 2 · tirados 0 · saltados 0 · arranques 1
+Sonido: audio/mp4a-latm · 1 canales · OMX.google.aac.decoder
+Red: llega a 63.0 Mb/s · colchón 103.8 s · se paró a cargar 0 veces (0 s) · reconexiones 0 · cortes sin repetir 0
+canal=Congelada desfasada: imagen congelada con OMX.google.h264.decoder; ahora con cuadros por AUD
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+decodificador de video OMX.google.h264.decoder
+video video/avc avc1.42C01F · 1280×720
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=1
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=2
+imagen detenida en Congelada desfasada
+FitoTV 1.0.0 · AOSP TV on x86 · Android 11 (API 30)
+Video: video/avc avc1.42C01F · 1280×720 · cuadros detectados
+Decodificador de video: OMX.google.h264.decoder (decodificador de la tele, cuadros por AUD)
+Cuadros: recibidos 19 · mostrados 1 · tirados 0 · saltados 0 · arranques 1
+Sonido: audio/mp4a-latm · 1 canales · OMX.google.aac.decoder
+Red: llega a 249.1 Mb/s · colchón 107.5 s · se paró a cargar 0 veces (0 s) · reconexiones 0 · cortes sin repetir 0
+canal=Congelada desfasada: imagen congelada con OMX.google.h264.decoder; ahora con decodificador de FitoTV
+la señal no trae AUD: se detectan los cuadros
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+vigilando Congelada desfasada: suena=false estado=2 video=false mostrados=0 quietos=0
+decodificador de video OMX.google.h264.decoder
+video video/avc avc1.42C01F · 1280×720
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=1
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=2
+imagen detenida en Congelada desfasada
+FitoTV 1.0.0 · AOSP TV on x86 · Android 11 (API 30)
+Video: video/avc avc1.42C01F · 1280×720 · cuadros detectados
+Decodificador de video: OMX.google.h264.decoder (decodificador de FitoTV)
+Cuadros: recibidos 29 · mostrados 1 · tirados 0 · saltados 0 · arranques 1
+Sonido: audio/mp4a-latm · 1 canales · OMX.google.aac.decoder
+Red: llega a 229.2 Mb/s · colchón 107.5 s · se paró a cargar 0 veces (0 s) · reconexiones 0 · cortes sin repetir 0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=1
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=2
+imagen detenida en Congelada desfasada
+FitoTV 1.0.0 · AOSP TV on x86 · Android 11 (API 30)
+Video: video/avc avc1.42C01F · 1280×720 · cuadros detectados
+Decodificador de video: OMX.google.h264.decoder (decodificador de FitoTV)
+Cuadros: recibidos 29 · mostrados 1 · tirados 0 · saltados 0 · arranques 1
+Sonido: audio/mp4a-latm · 1 canales · OMX.google.aac.decoder
+Red: llega a 229.2 Mb/s · colchón 104.5 s · se paró a cargar 0 veces (0 s) · reconexiones 0 · cortes sin repetir 0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=1
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=2
+imagen detenida en Congelada desfasada
+FitoTV 1.0.0 · AOSP TV on x86 · Android 11 (API 30)
+Video: video/avc avc1.42C01F · 1280×720 · cuadros detectados
+Decodificador de video: OMX.google.h264.decoder (decodificador de FitoTV)
+Cuadros: recibidos 29 · mostrados 1 · tirados 0 · saltados 0 · arranques 1
+Sonido: audio/mp4a-latm · 1 canales · OMX.google.aac.decoder
+Red: llega a 229.2 Mb/s · colchón 101.5 s · se paró a cargar 0 veces (0 s) · reconexiones 0 · cortes sin repetir 0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=0
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=1
+vigilando Congelada desfasada: suena=true estado=3 video=true mostrados=1 quietos=2
+imagen detenida en Congelada desfasada
+FitoTV 1.0.0 · AOSP TV on x86 · Android 11 (API 30)
+Video: video/avc avc1.42C01F · 1280×720 · cuadros detectados
+Decodificador de video: OMX.google.h264.decoder (decodificador de FitoTV)
+Cuadros: recibidos 29 · mostrados 1 · tirados 0 · saltados 0 · arranques 1
+Sonido: audio/mp4a-latm · 1 canales · OMX.google.aac.decoder
+--- Reproductor ---
+12-06 17:17:20.168  3376  3376 I ExoPlayerImpl: Init 91bed39 [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 30]
+12-06 17:20:24.791  3376  3376 I ExoPlayerImpl: Init 9ed9750 [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 30]
+12-06 17:20:38.619  6032  6032 I ExoPlayerImpl: Init c9a2833 [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 30]
+Resultado: 8 OK, 6 FALTA
