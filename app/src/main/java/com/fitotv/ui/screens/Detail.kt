@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -199,6 +200,12 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     }
     var verTrailer by remember { mutableStateOf(false) }
     var abrioTrailer by remember { mutableStateOf(false) }
+    // La lista se fija al abrir: si mientras lo ves llegan datos nuevos del portal, el tráiler no se cambia ni se corta.
+    var listaTrailer by remember { mutableStateOf(emptyList<String>()) }
+    var tActual by remember { mutableStateOf(0f) }
+    var tTotal by remember { mutableStateOf(0f) }
+    var tPausa by remember { mutableStateOf(false) }
+    var tToque by remember { mutableIntStateOf(0) }
     var trailerVa by remember { mutableIntStateOf(0) }
     var trailerSeVe by remember { mutableStateOf(false) }
     val trailerFr = remember { FocusRequester() }
@@ -308,8 +315,12 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 }
                 if (trailers.isNotEmpty()) {
                     BigButton("Tráiler", null, Icons.CLAP, null, false, trailerFr) {
+                        listaTrailer = trailers
                         trailerVa = 0
                         trailerSeVe = false
+                        tActual = 0f
+                        tTotal = 0f
+                        tPausa = false
                         abrioTrailer = true
                         verTrailer = true
                     }
@@ -348,21 +359,53 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     .background(Color.Black)
                     .focusRequester(tapa)
                     .focusable()
-                    // Mientras se ve, las flechas y OK no hacen nada (no se pica otro botón atrás); Atrás sale.
-                    .onPreviewKeyEvent { e -> e.nativeKeyEvent.keyCode != android.view.KeyEvent.KEYCODE_BACK },
+                    // OK pausa o sigue, ◀ ▶ brincan 10 s, Atrás sale; lo demás no pica nada de atrás.
+                    .onPreviewKeyEvent { e ->
+                        val k = e.nativeKeyEvent
+                        if (k.keyCode == android.view.KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
+                        if (k.action == android.view.KeyEvent.ACTION_DOWN && trailerSeVe) {
+                            when (k.keyCode) {
+                                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+                                android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
+                                android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> if (k.repeatCount == 0) {
+                                    if (tPausa) com.fitotv.player.TrailerHost.sigue() else com.fitotv.player.TrailerHost.pausa()
+                                    tPausa = !tPausa
+                                    tToque++
+                                }
+                                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                                    com.fitotv.player.TrailerHost.salta(-10)
+                                    tActual = (tActual - 10f).coerceAtLeast(0f)
+                                    tToque++
+                                }
+                                android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                                    com.fitotv.player.TrailerHost.salta(10)
+                                    tActual = (tActual + 10f).coerceAtMost(tTotal.coerceAtLeast(tActual))
+                                    tToque++
+                                }
+                                else -> tToque++
+                            }
+                        }
+                        true
+                    },
             ) {
-                trailers.getOrNull(trailerVa)?.let { video ->
+                listaTrailer.getOrNull(trailerVa)?.let { video ->
                     com.fitotv.player.TrailerPreview(
                         video,
                         Modifier.fillMaxSize(),
                         cornerDp = 0,
+                        completo = true,
+                        onTiempo = { a, t, p ->
+                            tActual = a
+                            tTotal = t
+                            tPausa = p
+                        },
                         onShown = { v ->
                             // Ya se veía y dejó de verse: terminó.
                             if (trailerSeVe && !v) verTrailer = false
                             trailerSeVe = v
                         },
                         onFail = { code ->
-                            if (code == "tardó" || trailerVa + 1 >= trailers.size) {
+                            if (code == "tardó" || trailerVa + 1 >= listaTrailer.size) {
                                 verTrailer = false
                                 aviso = "Este tráiler no se pudo ver"
                                 avisoN += 1
@@ -392,14 +435,51 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         }
                     }
                 }
-                Row(
-                    Modifier.align(Alignment.BottomEnd).padding(end = 40.dp, bottom = 28.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(Color(0x990B0A24)).padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // La barra de abajo: al abrir, al picar algo y mientras está en pausa; se esconde sola a los 3 s.
+                var barra by remember { mutableStateOf(true) }
+                LaunchedEffect(tToque, tPausa, trailerSeVe) {
+                    barra = true
+                    if (!tPausa) {
+                        delay(3_000)
+                        barra = false
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = barra || !trailerSeVe,
+                    enter = androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.fadeOut(),
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    com.fitotv.ui.components.Keycap("Atrás")
-                    T("para salir del tráiler", size = 14.sp, color = Fc.Muted2)
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE60B0A24))))
+                            .padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            T(if (tPausa) "En pausa" else "Tráiler", size = 15.sp, weight = FontWeight.Bold, color = Fc.Muted2)
+                            T(item.name, size = 20.sp, weight = FontWeight.Bold, maxLines = 1)
+                        }
+                        if (tTotal > 0f) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x40FFFFFF))) {
+                                    Box(Modifier.fillMaxWidth((tActual / tTotal).coerceIn(0f, 1f)).fillMaxHeight().background(Fc.Menta))
+                                }
+                                fun mmss(x: Float) = "%d:%02d".format(x.toInt() / 60, x.toInt() % 60)
+                                T("${mmss(tActual)} / ${mmss(tTotal)}", size = 14.sp, color = Fc.Muted2)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.fitotv.ui.components.Keycap("OK")
+                            T(if (tPausa) "seguir" else "pausa", size = 14.sp, color = Fc.Muted2)
+                            Gap(w = 10.dp)
+                            com.fitotv.ui.components.Keycap("◀ ▶")
+                            T("10 segundos", size = 14.sp, color = Fc.Muted2)
+                            Gap(w = 10.dp)
+                            com.fitotv.ui.components.Keycap("Atrás")
+                            T("salir", size = 14.sp, color = Fc.Muted2)
+                        }
+                    }
                 }
             }
         }

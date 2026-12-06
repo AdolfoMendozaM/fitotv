@@ -1383,6 +1383,9 @@ object TrailerHost {
         fun playing()
         fun ended()
         fun failed(code: String)
+
+        /** Solo a pantalla completa: dónde va (segundos), cuánto dura y si está en pausa. */
+        fun tiempo(actual: Float, total: Float, pausado: Boolean) {}
     }
 
     private const val ORIGIN = "https://adolfomendozam.github.io"
@@ -1397,6 +1400,7 @@ object TrailerHost {
         <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
         #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
         #c{position:absolute;left:-18%;top:-18%;width:136%;height:136%;pointer-events:none}
+        #c.completo{left:0;top:0;width:100%;height:100%}
         #c iframe,#p{width:100%!important;height:100%!important;border:0}</style>
         </head><body><div id="w"><div id="c"><div id="p"></div></div></div>
         <script>
@@ -1416,8 +1420,15 @@ object TrailerHost {
         // pone antes un anuncio, no se oye ni se ve, y si no arranca a tiempo la portada se queda con su foto.
         setInterval(function(){if(R&&!N&&P.getPlayerState()==1&&P.getCurrentTime()>S+0.3){N=true;P.unMute();P.setVolume(100);Fito.playing();}},400);
         function corner(px){document.getElementById('w').style.borderRadius=px+'px';}
-        function load(id){if(!R)return;N=false;P.mute();P.loadVideoById({videoId:id,startSeconds:S});}
+        // completo: a pantalla completa, el video entero (sin recortar) y desde el principio; si no, la portada.
+        var C=false;
+        function modo(c){C=c;document.getElementById('c').className=c?'completo':'';}
+        function load(id,s){if(!R)return;N=false;S=s;P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
         function stopV(){N=true;if(R){P.mute();P.stopVideo();}}
+        function pausa(){if(R)P.pauseVideo();}
+        function sigue(){if(R)P.playVideo();}
+        function salta(d){if(R)P.seekTo(Math.max(0,P.getCurrentTime()+d),true);}
+        setInterval(function(){if(C&&R&&N){Fito.tiempo(P.getCurrentTime()||0,P.getDuration()||0,P.getPlayerState()==2);}},500);
         </script></body></html>
     """.trimIndent()
 
@@ -1432,12 +1443,21 @@ object TrailerHost {
      * El video se pide ya puesto en pantalla: si se pide mientras pasa de una portada a otra (fuera
      * de la pantalla), YouTube a veces no lo arranca.
      */
-    fun play(id: String, cornerDp: Int, l: Listener) {
+    fun play(id: String, cornerDp: Int, l: Listener, completo: Boolean = false) {
         listener = l
         pending = id
+        pendienteCompleto = completo
         js("corner($cornerDp)")
+        js("modo($completo)")
         flush()
     }
+
+    private var pendienteCompleto = false
+
+    /** A pantalla completa: OK pausa o sigue, ◀ ▶ brincan 10 s. */
+    fun pausa() = js("pausa()")
+    fun sigue() = js("sigue()")
+    fun salta(segundos: Int) = js("salta($segundos)")
 
     private fun flush() {
         val w = web ?: return
@@ -1445,7 +1465,8 @@ object TrailerHost {
         if (!ready || !w.isAttachedToWindow) return
         pending = null
         Log.d("FitoTrailer", "al instante: $id")
-        js("load('$id')")
+        // En la portada empieza a los 3 s (después de los logos); a pantalla completa, desde el principio.
+        js("load('$id',${if (pendienteCompleto) 0 else 3})")
     }
 
     fun stop(l: Listener) {
@@ -1504,6 +1525,9 @@ object TrailerHost {
 
             @android.webkit.JavascriptInterface
             fun failed(code: String) = main.post { listener?.failed(code) }
+
+            @android.webkit.JavascriptInterface
+            fun tiempo(actual: Float, total: Float, pausado: Boolean) = main.post { listener?.tiempo(actual, total, pausado) }
         }, "Fito")
         addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
@@ -1523,7 +1547,15 @@ object TrailerHost {
  * puede ver fuera de YouTube o no arranca en 8 segundos (entonces se usa un fragmento de la película).
  */
 @Composable
-fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int = 16, onShown: (Boolean) -> Unit, onFail: (String) -> Unit) {
+fun TrailerPreview(
+    videoId: String,
+    modifier: Modifier = Modifier,
+    cornerDp: Int = 16,
+    completo: Boolean = false,
+    onTiempo: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
+    onShown: (Boolean) -> Unit,
+    onFail: (String) -> Unit,
+) {
     // Si cambia el video (el anterior no se pudo ver), se usa el mismo reproductor en el mismo lugar: moverlo
     // a otro cuadro con un video ya andando lo dejaba sonando pero en negro en algunas teles (Fire TV).
     var isPlaying by remember(videoId) { androidx.compose.runtime.mutableStateOf(false) }
@@ -1537,6 +1569,8 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
 
             override fun ended() = onShown(false)
 
+            override fun tiempo(actual: Float, total: Float, pausado: Boolean) = onTiempo(actual, total, pausado)
+
             override fun failed(code: String) {
                 Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")
                 if (!isFailed) {
@@ -1548,7 +1582,7 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
         }
     }
     DisposableEffect(videoId) {
-        TrailerHost.play(videoId, cornerDp, listener)
+        TrailerHost.play(videoId, cornerDp, listener, completo)
         onDispose {
             TrailerHost.stop(listener)
             onShown(false)
@@ -1562,7 +1596,8 @@ fun TrailerPreview(videoId: String, modifier: Modifier = Modifier, cornerDp: Int
     // se quitaron (mientras, sigue la foto), para que solo se vea el video.
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
-        delay(3_800)
+        // A pantalla completa se ve desde que arranca (con sonido): esperar dejaba la foto con el audio andando.
+        if (!completo) delay(3_800)
         if (!isFailed) onShown(true)
     }
     AndroidView(
