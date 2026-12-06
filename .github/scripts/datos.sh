@@ -216,6 +216,8 @@ note "Lo que vio el portal (rutas, sin datos):"
 grep -oE "(GET|POST) /api/[a-z/]+[^ ]* [0-9]{3}" /tmp/wrangler.log | sed -E 's#/api/perfiles/[^/ ]+#/api/perfiles/…#; s#/api/catalogo/serie/[^ ]+#/api/catalogo/serie/…#; s#/api/codigo/[^ ]+#/api/codigo/…#' | sort | uniq -c | sort -rn | head -20 | tee -a "$F"
 note ""
 note "=== Tráiler: idioma y subtítulos ==="
+# Desde Novedades (la primera es una película con tráilers de prueba en latino e inglés).
+adb shell am force-stop "$PKG"; sleep 1; launch; sleep 20; shot D-T00-inicio
 adb logcat -c
 key KEYCODE_DPAD_CENTER; sleep 6; shot D-T0-ficha
 key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_RIGHT; sleep 1; shot D-T0b-boton-trailer
