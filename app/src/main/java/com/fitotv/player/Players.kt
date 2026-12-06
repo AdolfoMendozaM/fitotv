@@ -1427,6 +1427,8 @@ object TrailerHost {
         <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}
         #w{position:fixed;inset:0;border-radius:16px;overflow:hidden;background:#000}
         #c{position:absolute;left:-18%;top:-18%;width:136%;height:136%;pointer-events:none}
+        #c.completo{left:0;top:-13%;width:100%;height:126%}
+        #c.completo.subs{top:0;height:100%}
 
         #c iframe,#p{width:100%!important;height:100%!important;border:0}</style>
         </head><body><div id="w"><div id="c"><div id="p"></div></div></div>
@@ -1458,19 +1460,9 @@ object TrailerHost {
         // arriba y abajo (el título, «More videos» y el logo de YouTube) queda fuera.
         var C=false,SUBS=false,PISTA=null;
         // Con subtítulos el cuadro va sin recortar: YouTube los pone hasta abajo y con el recorte quedaban fuera.
-        // A pantalla completa el cuadro de YouTube se arma chico (480 de ancho) y se agranda a toda la tele: YouTube
-        // escoge la calidad por el tamaño del cuadro, así manda 720p (de corrido en cualquier internet) y no 1440p,
-        // que en la onn se quedaba cargando a cada rato. Va más alto que la tele (126 %) para que su título y su
-        // logo queden fuera; con subtítulos va exacto (los pone hasta abajo).
-        function clase(){var c=document.getElementById('c');
-          if(!C){c.className='';c.style.cssText='';return;}
-          var k=window.innerWidth/480,h=270*(SUBS?1:1.26);
-          c.className='completo';
-          c.style.cssText='left:0;top:'+(SUBS?0:-0.13*270*k)+'px;width:480px;height:'+h+'px;transform:scale('+k+');transform-origin:0 0';
-          ANCHO=window.innerWidth;}
-        // El WebView pasa de una portada chica a toda la tele: al cambiar de tamaño se vuelve a acomodar.
-        var ANCHO=0;window.addEventListener('resize',function(){if(C)clase();});
-        setInterval(function(){if(C&&window.innerWidth!=ANCHO)clase();},250);
+        // A pantalla completa el cuadro de YouTube va del tamaño de la tele (la calidad que YouTube escoja) y más alto
+        // (126 %) para que su título y su logo queden fuera; con subtítulos va exacto (los pone hasta abajo).
+        function clase(){document.getElementById('c').className=C?(SUBS?'completo subs':'completo'):'';}
         function modo(c){C=c;if(!c)SUBS=false;clase();}
         // A pantalla completa, si YouTube se corta a medio tráiler (error, «terminó» antes de tiempo o se queda cargando
         // más de 8 s), se vuelve a pedir el mismo video donde iba, hasta 4 veces.
@@ -1494,7 +1486,7 @@ object TrailerHost {
         function sigue(){if(R)P.playVideo();}
         function salta(d){if(R)P.seekTo(Math.max(0,P.getCurrentTime()+d),true);}
         setInterval(function(){if(C&&R&&N){var t=P.getCurrentTime()||0;if(t>0)ULT=t;Fito.tiempo(t,P.getDuration()||0,P.getPlayerState()==2);
-          if(CARGA&&Date.now()-CARGA>8000)sigueDonde();}},500);
+          }},500);
         </script></body></html>
     """.trimIndent()
 
@@ -1565,9 +1557,11 @@ object TrailerHost {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
-        // El video va más grande que el cuadro (recortado): el título de arriba y la barra de abajo
-        // que pone YouTube quedan fuera.
-        settings.userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        // Con el navegador de la tele tal cual (antes se hacía pasar por Chrome de escritorio): YouTube revisa que el
+        // navegador sea quien dice ser y, si no cuadra, deja de mandar el video a los pocos segundos (en la tele de
+        // Fito el tráiler se quedaba cargando aunque el internet sobraba, 6 dic 2026). El título de arriba y la barra
+        // de abajo que pone YouTube quedan fuera porque el video va más grande que el cuadro (recortado).
+        Log.i("FitoTrailer", "navegador de la tele: ${runCatching { android.webkit.WebSettings.getDefaultUserAgent(context) }.getOrDefault("?")}")
         webChromeClient = object : android.webkit.WebChromeClient() {
             // Sin esto, al volver a pedir el video el WebView enseña un botón de «play» gris enorme sobre blanco.
             override fun getDefaultVideoPoster(): android.graphics.Bitmap = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
