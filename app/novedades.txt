@@ -1,1 +1,1 @@
-• Tráiler de corrido: ahora va en 720p, que no se queda cargando; si YouTube se para, sale «Cargando…» y sigue solo donde iba, sin el botón blanco.
+• Tráiler: la calidad como antes y de corrido; ahora usa el navegador de la tele tal cual (YouTube dejaba de mandar el video a los pocos segundos) y ya no se vuelve a pedir cuando se para a cargar.
