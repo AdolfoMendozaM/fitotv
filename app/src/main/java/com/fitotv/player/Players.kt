@@ -1414,8 +1414,14 @@ object TrailerHost {
             playerVars:{autoplay:1,controls:0,disablekb:1,fs:0,iv_load_policy:3,playsinline:1,rel:0,modestbranding:1,origin:'$ORIGIN'},
             events:{
               onReady:function(){R=true;Fito.ready();},
-              onStateChange:function(e){if(C)Fito.estado(e.data,P.getCurrentTime()||0,P.getVideoLoadedFraction()||0);if(e.data==0)Fito.ended();},
-              onError:function(e){if(C)Fito.estado(-9,P.getCurrentTime()||0,Number(e.data)||0);Fito.failed(String(e.data));}
+              onStateChange:function(e){
+                if(C){Fito.estado(e.data,P.getCurrentTime()||0,P.getVideoLoadedFraction()||0);
+                  CARGA=e.data==3?Date.now():0;
+                  if(e.data==1&&SUBS&&PISTA){try{P.setOption('captions','track',PISTA);}catch(x){}}
+                  // «Terminó» mucho antes del final: se cortó (no terminó); sigue donde iba.
+                  if(e.data==0&&N&&P.getDuration()>0&&ULT<P.getDuration()-3&&sigueDonde())return;}
+                if(e.data==0)Fito.ended();},
+              onError:function(e){if(C){Fito.estado(-9,P.getCurrentTime()||0,Number(e.data)||0);if(N&&sigueDonde())return;}Fito.failed(String(e.data));}
             }});
         }
         var N=false,S=3;
@@ -1428,7 +1434,11 @@ object TrailerHost {
         // arriba y abajo (el título, «More videos» y el logo de YouTube) queda fuera.
         var C=false,SUBS=false,PISTA=null;
         function modo(c){C=c;if(!c)SUBS=false;document.getElementById('c').className=c?'completo':'';}
-        function load(id,s){if(!R)return;N=false;S=s;PISTA=null;if(!C){try{P.unloadModule('captions');}catch(e){}}P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
+        // A pantalla completa, si YouTube se corta a medio tráiler (error, «terminó» antes de tiempo o se queda cargando
+        // más de 8 s), se vuelve a pedir el mismo video donde iba, hasta 4 veces.
+        var VID='',ULT=0,REI=0,CARGA=0;
+        function sigueDonde(){if(REI>=4)return false;REI++;CARGA=0;var t=Math.max(0,ULT-1);Fito.estado(-8,t,REI);P.loadVideoById({videoId:VID,startSeconds:t});return true;}
+        function load(id,s){if(!R)return;N=false;S=s;PISTA=null;VID=id;ULT=s;REI=0;CARGA=0;if(!C){try{P.unloadModule('captions');}catch(e){}}P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
         // Subtítulos (solo a pantalla completa): los de español que traiga el video, de preferencia los latinos y los
         // hechos a mano antes que los automáticos. Se carga el módulo para saber cuáles hay y se apagan si no se pidieron.
         function apaga(){try{P.setOption('captions','track',{});}catch(e){}}
@@ -1445,7 +1455,8 @@ object TrailerHost {
         function pausa(){if(R)P.pauseVideo();}
         function sigue(){if(R)P.playVideo();}
         function salta(d){if(R)P.seekTo(Math.max(0,P.getCurrentTime()+d),true);}
-        setInterval(function(){if(C&&R&&N){Fito.tiempo(P.getCurrentTime()||0,P.getDuration()||0,P.getPlayerState()==2);}},500);
+        setInterval(function(){if(C&&R&&N){var t=P.getCurrentTime()||0;if(t>0)ULT=t;Fito.tiempo(t,P.getDuration()||0,P.getPlayerState()==2);
+          if(CARGA&&Date.now()-CARGA>8000)sigueDonde();}},500);
         </script></body></html>
     """.trimIndent()
 
