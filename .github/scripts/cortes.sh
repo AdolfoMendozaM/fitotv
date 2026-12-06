@@ -119,10 +119,12 @@ if wait_text "Ver mis canales"; then
   sleep 12; shot K01-viendo
   sleep 30; shot K02-tras-cortes
   sleep 30; shot K03-sigue
-  key KEYCODE_MEDIA_FAST_FORWARD
+  # Como en el control de la onn (sin ⏩): OK presionado un rato enseña los datos del video.
+  adb shell input keyevent --longpress KEYCODE_DPAD_CENTER
   sleep 3; shot K04-datos
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
   adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'Red: [^"&]*' | head -1 | tee -a "$S"
+  check "$(adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'cortes sin repetir' && echo 1)" "OK presionado un rato enseña los datos (con los cortes sin repetir)"
 fi
 adb logcat -d > "$OUT/logcat-cortes.txt"
 cortes=$(grep -c "SERVIDOR corta" "$DIR/servidor.log")

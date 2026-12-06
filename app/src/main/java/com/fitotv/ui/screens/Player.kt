@@ -748,7 +748,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         }
     }
 
-    // Datos del video a pedido (⏩ o ⏪): se actualizan cada segundo durante un minuto.
+    // Datos del video a pedido (⏩ o ⏪, o OK presionado un rato): se actualizan cada segundo durante un minuto.
     LaunchedEffect(verDatos, current?.id) {
         if (!verDatos) {
             if (datosVideo?.startsWith("Datos del video") == true) datosVideo = null
@@ -1011,6 +1011,16 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     return@onPreviewKeyEvent true
                 }
                 val ok = code == AndroidKey.KEYCODE_DPAD_CENTER || code == AndroidKey.KEYCODE_ENTER || code == AndroidKey.KEYCODE_NUMPAD_ENTER
+                // OK presionado un rato en un canal: los datos del video (el control de la onn no trae ⏩ ni ⏪).
+                // Lo que se repite mientras lo sostienes no hace nada más (antes prendía y apagaba la tarjeta).
+                if (!isVod && ok && e.nativeKeyEvent.repeatCount > 0) {
+                    if (e.nativeKeyEvent.repeatCount == 1) {
+                        verDatos = !verDatos
+                        showInfo = false
+                        vm.sounds.play(Sfx.TICK)
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 when {
                     // Episodios abiertos: ◀ ▶ eligen, OK pone el episodio, ▲ cierra.
                     episodiosAbierto -> {
