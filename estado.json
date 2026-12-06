@@ -1,0 +1,117 @@
+{
+ "at": 1796564611787,
+ "listas": [
+  {
+   "codigo": "e10cb5964ba63132f94d0e66",
+   "canales": 146,
+   "en_vivo": 221,
+   "con_guia_ahora": 29,
+   "sin_guia": 117,
+   "kb": 78
+  }
+ ],
+ "fuentes": [
+  {
+   "guia": "guía FitoTV",
+   "canales": 3047,
+   "coincidencias": 489,
+   "segundos": 1
+  },
+  {
+   "guia": "guía pública",
+   "canales": 595,
+   "coincidencias": 57,
+   "segundos": 3
+  },
+  {
+   "guia": "guía mx",
+   "canales": 175,
+   "coincidencias": 23,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ar",
+   "canales": 82,
+   "coincidencias": 15,
+   "segundos": 0
+  },
+  {
+   "guia": "guía cl",
+   "canales": 90,
+   "coincidencias": 19,
+   "segundos": 0
+  },
+  {
+   "guia": "guía co",
+   "canales": 138,
+   "coincidencias": 20,
+   "segundos": 0
+  },
+  {
+   "guia": "guía pe",
+   "canales": 164,
+   "coincidencias": 6,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ec",
+   "canales": 90,
+   "coincidencias": 17,
+   "segundos": 0
+  },
+  {
+   "guia": "guía es",
+   "canales": 256,
+   "coincidencias": 9,
+   "segundos": 0
+  },
+  {
+   "guia": "guía uy",
+   "canales": 521,
+   "coincidencias": 34,
+   "segundos": 1
+  },
+  {
+   "guia": "guía cr",
+   "canales": 117,
+   "coincidencias": 22,
+   "segundos": 0
+  },
+  {
+   "guia": "guía pa",
+   "canales": 106,
+   "coincidencias": 20,
+   "segundos": 0
+  },
+  {
+   "guia": "guía do",
+   "canales": 56,
+   "coincidencias": 18,
+   "segundos": 0
+  },
+  {
+   "guia": "guía sv",
+   "canales": 476,
+   "coincidencias": 62,
+   "segundos": 0
+  },
+  {
+   "guia": "guía br",
+   "canales": 266,
+   "coincidencias": 1,
+   "segundos": 0
+  },
+  {
+   "guia": "guía nl",
+   "canales": 159,
+   "coincidencias": 5,
+   "segundos": 0
+  },
+  {
+   "guia": "guía us",
+   "canales": 738,
+   "coincidencias": 26,
+   "segundos": 3
+  }
+ ]
+}
