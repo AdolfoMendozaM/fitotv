@@ -687,11 +687,11 @@ pintarInstalar(0);
 
 /* ---------- Planes ---------- */
 const PLANES = [
-  { n: 'Mensual', dur: '1 mes', d: 'Para empezar sin compromiso.', c: '#FF4FA3', glow: 'rgba(255,79,163,.22)' },
-  { n: 'Trimestral', dur: '3 meses', d: 'Para una temporada completa.', c: '#FFC53D', glow: 'rgba(255,197,61,.18)' },
-  { n: 'Semestral', dur: '6 meses', d: 'Medio año sin pensar en renovar.', c: '#2EE6D6', glow: 'rgba(46,230,214,.18)', reco: true },
-  { n: 'Casi un año', dur: '9 meses', d: 'Para casi todo el año sin pensar en renovar.', c: '#8FB4FF', glow: 'rgba(143,180,255,.2)' },
-  { n: 'Anual', dur: '1 año', d: 'Todo el año, y te avisamos por WhatsApp antes de que venza.', c: '#B9A8FF', glow: 'rgba(124,92,255,.3)' }
+  { n: 'Esencial', dur: '1 mes', d: 'Para empezar sin compromiso.', c: '#FF4FA3', glow: 'rgba(255,79,163,.22)' },
+  { n: 'Plus', dur: '3 meses', d: 'Para una temporada completa.', c: '#FFC53D', glow: 'rgba(255,197,61,.18)' },
+  { n: 'Premium', dur: '6 meses', d: 'Medio año sin pensar en renovar.', c: '#2EE6D6', glow: 'rgba(46,230,214,.18)', reco: true },
+  { n: 'Max', dur: '9 meses', d: 'Para casi todo el año sin pensar en renovar.', c: '#8FB4FF', glow: 'rgba(143,180,255,.2)' },
+  { n: 'Elite', dur: '12 meses', d: 'Todo el año, y te avisamos por WhatsApp antes de que venza.', c: '#B9A8FF', glow: 'rgba(124,92,255,.3)' }
 ];
 const INCLUYE = ['Canales en vivo con guía de programación', 'Películas y series, con lo nuevo hasta ahora', 'Hasta 4 usuarios por cuenta', 'Hasta 3 dispositivos para ver en simultáneo', 'Google TV y Fire TV', 'Continúa donde te quedaste en cualquier dispositivo'];
 let planSel = 2;
@@ -750,12 +750,12 @@ $('#suscribirme').addEventListener('submit', (e) => {
     campo.focus();
     return;
   }
-  const plan = PLANES[planSel].dur;
+  const plan = `${PLANES[planSel].n} de ${PLANES[planSel].dur}`;
   if (CONFIG.solicitudes) {
     fetch(CONFIG.solicitudes, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ whatsapp: '52' + num, plan }) }).catch(() => {});
   }
   if (CONFIG.whatsapp) {
-    window.open('https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(`Hola, quiero mi cuenta de FitoTV (plan de ${plan}). Mi WhatsApp: ${num}`), '_blank', 'noopener');
+    window.open('https://wa.me/' + CONFIG.whatsapp + '?text=' + encodeURIComponent(`Hola, quiero mi cuenta de FitoTV, plan ${plan}. Mi WhatsApp: ${num}`), '_blank', 'noopener');
   }
   aviso.className = 'aviso ok';
   aviso.textContent = 'Listo. Te escribimos por WhatsApp con tu usuario.';
