@@ -1413,6 +1413,10 @@ object TrailerHost {
 
         /** Solo a pantalla completa: YouTube se paró a cargar (true) o ya sigue (false). */
         fun cargando(si: Boolean) {}
+
+        /** Solo a pantalla completa: YouTube dejó de mandar el tráiler en ese segundo; [siguio] si después siguió solo. */
+        fun cortado(seg: Float) {}
+        fun siguio() {}
     }
 
     private const val ORIGIN = "https://adolfomendozam.github.io"
@@ -1444,10 +1448,11 @@ object TrailerHost {
                 if(C){Fito.estado(e.data,P.getCurrentTime()||0,P.getVideoLoadedFraction()||0);
                   CARGA=e.data==3?Date.now():0;
                   if(e.data==1&&SUBS&&PISTA){try{P.setOption('captions','track',PISTA);}catch(x){}}
-                  // «Terminó» mucho antes del final: se cortó (no terminó); sigue donde iba.
-                  if(e.data==0&&N&&P.getDuration()>0&&ULT<P.getDuration()-3&&sigueDonde())return;}
+                  if(e.data==1&&AVISO){AVISO=false;Fito.siguio();}
+                  // «Terminó» mucho antes del final: YouTube lo cortó (no terminó).
+                  if(e.data==0&&N&&P.getDuration()>0&&ULT<P.getDuration()-3){corto();return;}}
                 if(e.data==0)Fito.ended();},
-              onError:function(e){if(C){Fito.estado(-9,P.getCurrentTime()||0,Number(e.data)||0);if(N&&sigueDonde())return;}Fito.failed(String(e.data));}
+              onError:function(e){if(C){Fito.estado(-9,P.getCurrentTime()||0,Number(e.data)||0);if(N){corto();return;}}Fito.failed(String(e.data));}
             }});
         }
         var N=false,S=3;
@@ -1464,11 +1469,12 @@ object TrailerHost {
         // (126 %) para que su título y su logo queden fuera; con subtítulos va exacto (los pone hasta abajo).
         function clase(){document.getElementById('c').className=C?(SUBS?'completo subs':'completo'):'';}
         function modo(c){C=c;if(!c)SUBS=false;clase();}
-        // A pantalla completa, si YouTube se corta a medio tráiler (error, «terminó» antes de tiempo o se queda cargando
-        // más de 8 s), se vuelve a pedir el mismo video donde iba, hasta 4 veces.
-        var VID='',ULT=0,REI=0,CARGA=0;
-        function sigueDonde(){if(REI>=4)return false;REI++;CARGA=0;var t=Math.max(0,ULT-1);Fito.estado(-8,t,REI);P.loadVideoById({videoId:VID,startSeconds:t});return true;}
-        function load(id,s){if(!R)return;N=false;S=s;PISTA=null;VID=id;ULT=s;REI=0;CARGA=0;if(!C){try{P.unloadModule('captions');}catch(e){}}P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
+        // A pantalla completa, si YouTube deja de mandar el tráiler a medias (error, «terminó» antes de tiempo o se
+        // queda cargando más de 6 s), se avisa con el segundo donde iba (para seguirlo en la app de YouTube). No se
+        // vuelve a pedir: si YouTube sigue solo, el aviso se quita.
+        var VID='',ULT=0,CARGA=0,AVISO=false;
+        function corto(){if(AVISO)return;AVISO=true;Fito.cortado(ULT);}
+        function load(id,s){if(!R)return;N=false;S=s;PISTA=null;VID=id;ULT=s;CARGA=0;AVISO=false;if(!C){try{P.unloadModule('captions');}catch(e){}}P.mute();P.loadVideoById({videoId:id,startSeconds:s});}
         // Subtítulos (solo a pantalla completa): los de español que traiga el video, de preferencia los latinos y los
         // hechos a mano antes que los automáticos. Se carga el módulo para saber cuáles hay y se apagan si no se pidieron.
         function apaga(){try{P.setOption('captions','track',{});}catch(e){}}
@@ -1486,7 +1492,7 @@ object TrailerHost {
         function sigue(){if(R)P.playVideo();}
         function salta(d){if(R)P.seekTo(Math.max(0,P.getCurrentTime()+d),true);}
         setInterval(function(){if(C&&R&&N){var t=P.getCurrentTime()||0;if(t>0)ULT=t;Fito.tiempo(t,P.getDuration()||0,P.getPlayerState()==2);
-          }},500);
+          if(CARGA&&Date.now()-CARGA>6000)corto();}},500);
         </script></body></html>
     """.trimIndent()
 
@@ -1557,10 +1563,10 @@ object TrailerHost {
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false
-        // Con el navegador de la tele tal cual (antes se hacía pasar por Chrome de escritorio): YouTube revisa que el
-        // navegador sea quien dice ser y, si no cuadra, deja de mandar el video a los pocos segundos (en la tele de
-        // Fito el tráiler se quedaba cargando aunque el internet sobraba, 6 dic 2026). El título de arriba y la barra
-        // de abajo que pone YouTube quedan fuera porque el video va más grande que el cuadro (recortado).
+        // Como Chrome de escritorio (como siempre): con el navegador de la tele tal cual, YouTube pone su botón de
+        // pausa en medio todo el tiempo y en la tele de Fito iba a tirones (6 dic 2026, 1.0.85). El título de arriba
+        // y la barra de abajo que pone YouTube quedan fuera porque el video va más grande que el cuadro (recortado).
+        settings.userAgentString = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         Log.i("FitoTrailer", "navegador de la tele: ${runCatching { android.webkit.WebSettings.getDefaultUserAgent(context) }.getOrDefault("?")}")
         webChromeClient = object : android.webkit.WebChromeClient() {
             // Sin esto, al volver a pedir el video el WebView enseña un botón de «play» gris enorme sobre blanco.
@@ -1586,6 +1592,15 @@ object TrailerHost {
 
             @android.webkit.JavascriptInterface
             fun ended() = main.post { listener?.ended() }
+
+            @android.webkit.JavascriptInterface
+            fun cortado(seg: Float) = main.post {
+                Log.i("FitoTrailer", "YouTube dejó de mandarlo a los ${seg.toInt()} s")
+                listener?.cortado(seg)
+            }
+
+            @android.webkit.JavascriptInterface
+            fun siguio() = main.post { listener?.siguio() }
 
             /** A pantalla completa: cada cambio de YouTube (1 andando, 2 pausa, 3 cargando, 0 terminó, -9 error) al registro. */
             @android.webkit.JavascriptInterface
@@ -1632,6 +1647,7 @@ fun TrailerPreview(
     onTiempo: (Float, Float, Boolean) -> Unit = { _, _, _ -> },
     onPistas: (String) -> Unit = {},
     onCargando: (Boolean) -> Unit = {},
+    onCortado: (Float?) -> Unit = {},
     onShown: (Boolean) -> Unit,
     onFail: (String) -> Unit,
 ) {
@@ -1653,6 +1669,10 @@ fun TrailerPreview(
             override fun pistas(espanol: String) = onPistas(espanol)
 
             override fun cargando(si: Boolean) = onCargando(si)
+
+            override fun cortado(seg: Float) = onCortado(seg)
+
+            override fun siguio() = onCortado(null)
 
             override fun failed(code: String) {
                 Log.w("FitoTrailer", "no se pudo ver $videoId (error $code)")

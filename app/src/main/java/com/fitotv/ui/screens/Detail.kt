@@ -216,6 +216,8 @@ fun DetailScreen(vm: AppViewModel, id: String) {
     var subs by remember { mutableStateOf(false) }
     var traeSubs by remember { mutableStateOf(false) }
     var tCargando by remember { mutableStateOf(false) }
+    // Dónde iba cuando YouTube dejó de mandar el tráiler (null mientras va bien).
+    var cortadoEn by remember { mutableStateOf<Float?>(null) }
     var trailerVa by remember { mutableIntStateOf(0) }
     var trailerSeVe by remember { mutableStateOf(false) }
     val trailerFr = remember { FocusRequester() }
@@ -328,6 +330,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         // El latino primero (Fito, 6 dic 2026), luego en el orden de siempre.
                         listaTrailer = trailers.sortedBy { if (idiomaDe[it] == "lat") 0 else 1 }
                         idiomasT = idiomaDe
+                        cortadoEn = null
                         menuIdioma = false
                         traeSubs = false
                         subs = false
@@ -396,7 +399,17 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     .onPreviewKeyEvent { e ->
                         val k = e.nativeKeyEvent
                         if (k.keyCode == android.view.KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
-                        if (k.action == android.view.KeyEvent.ACTION_DOWN && menuIdioma) {
+                        val cortado = cortadoEn
+                        if (k.action == android.view.KeyEvent.ACTION_DOWN && cortado != null) {
+                            // YouTube lo cortó: OK lo abre en la app de YouTube en el mismo segundo; lo demás no hace nada.
+                            if ((k.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || k.keyCode == android.view.KeyEvent.KEYCODE_ENTER) &&
+                                k.repeatCount == 0
+                            ) {
+                                listaTrailer.getOrNull(trailerVa)?.let { v ->
+                                    if (abrirEnYoutube(context, v, cortado.toInt())) verTrailer = false
+                                }
+                            }
+                        } else if (k.action == android.view.KeyEvent.ACTION_DOWN && menuIdioma) {
                             // En la lista de idiomas: ▲ ▼ escogen, OK cambia; lo demás no hace nada.
                             when (k.keyCode) {
                                 android.view.KeyEvent.KEYCODE_DPAD_UP -> menuSel = (menuSel - 1).coerceAtLeast(0)
@@ -458,6 +471,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                         },
                         onPistas = { es -> traeSubs = es.isNotEmpty() },
                         onCargando = { tCargando = it },
+                        onCortado = { cortadoEn = it },
                         onShown = { v ->
                             // Ya se veía y dejó de verse: terminó.
                             if (trailerSeVe && !v) verTrailer = false
@@ -502,11 +516,28 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     delay(600)
                     cargandoVisible = true
                 }
-                if (cargandoVisible) {
+                if (cargandoVisible && cortadoEn == null) {
                     Box(Modifier.fillMaxSize().background(Color(0xCC0B0A24)), contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             com.fitotv.ui.components.Spinner()
                             T("Cargando…", size = 22.sp, weight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                // YouTube dejó de mandar el tráiler: se ofrece terminarlo en la app de YouTube desde donde iba.
+                cortadoEn?.let { seg ->
+                    Box(Modifier.fillMaxSize().background(Color(0xEB0B0A24)), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            T("YouTube dejó de mandar el tráiler", size = 26.sp, weight = FontWeight.Bold)
+                            T("Iba en ${"%d:%02d".format(seg.toInt() / 60, seg.toInt() % 60)}", size = 17.sp, color = Fc.Muted2)
+                            Gap(h = 6.dp)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                com.fitotv.ui.components.Keycap("OK")
+                                T("verlo completo en YouTube", size = 17.sp)
+                                Gap(w = 14.dp)
+                                com.fitotv.ui.components.Keycap("Atrás")
+                                T("salir", size = 17.sp, color = Fc.Muted2)
+                            }
                         }
                     }
                 }
@@ -845,3 +876,24 @@ internal val IDIOMAS_TRAILER = linkedMapOf(
     "esp" to ("España" to "Español de España"),
     "otro" to ("Otro" to "Otro idioma"),
 )
+
+/**
+ * Abre el video en la app de YouTube de la tele (la de Google TV / Android TV, la de Fire TV o la que tenga para los
+ * enlaces de YouTube), en el segundo [seg]. Con Atrás se regresa a FitoTV. false si la tele no tiene ninguna.
+ */
+internal fun abrirEnYoutube(context: android.content.Context, id: String, seg: Int = 0): Boolean {
+    val web = android.net.Uri.parse("https://www.youtube.com/watch?v=$id" + if (seg > 0) "&t=${seg}s" else "")
+    val intentos = listOf(
+        android.content.Intent(android.content.Intent.ACTION_VIEW, web).setPackage("com.google.android.youtube.tv"),
+        android.content.Intent(android.content.Intent.ACTION_VIEW, web).setPackage("com.amazon.firetv.youtube"),
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$id")),
+        android.content.Intent(android.content.Intent.ACTION_VIEW, web).setPackage("com.google.android.youtube"),
+    )
+    for (i in intentos) {
+        if (runCatching { context.startActivity(i) }.isSuccess) {
+            android.util.Log.i("FitoTrailer", "tráiler en la app de YouTube: ${i.`package` ?: i.data?.scheme}")
+            return true
+        }
+    }
+    return false
+}
