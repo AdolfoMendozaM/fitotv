@@ -18,14 +18,14 @@ os.makedirs(OUT, exist_ok=True)
 
 # Los mismos canales (y en el mismo orden) que FALSO_MODO=presenta en xtream_falso.py.
 CANALES = [
-    ("Noticias 24", "#1E5BFF", "#FFFFFF"), ("Al Momento", "#FF5A36", "#FFFFFF"), ("Canal Ciudad", "#475467", "#FFFFFF"),
+    ("Altamar Noticias", "#1E5BFF", "#FFFFFF"), ("Brújula Informa", "#FF5A36", "#FFFFFF"), ("Voces del Día", "#475467", "#FFFFFF"),
     ("Arena Deportes", "#F5B400", "#0B1B3F"), ("Cancha Abierta", "#16A34A", "#FFFFFF"), ("Pista Motor", "#DC2626", "#FFFFFF"),
     ("Ring Total", "#101828", "#FFC53D"),
-    ("Peques TV", "#EE46BC", "#FFFFFF"), ("Mundo Ajolote", "#F48FB1", "#3A0C2A"), ("Cuentos Animados", "#F97316", "#FFFFFF"),
-    ("Cine Clásico", "#B42318", "#FFE8A3"), ("Butaca", "#7A5AF8", "#FFFFFF"), ("Cine Estreno", "#0B0A24", "#2EE6D6"),
-    ("Ritmo", "#101828", "#3DE0BE"), ("Vinilo TV", "#FFD000", "#0B1B3F"),
-    ("Novelas de Siempre", "#9D174D", "#FFFFFF"), ("Amor y Drama", "#BE185D", "#FFE4F1"),
-    ("Planeta Vivo", "#3B7A57", "#FFFFFF"), ("Ruta Viajera", "#0E7490", "#FFFFFF"), ("Cocina Viva", "#FF7A00", "#FFFFFF"),
+    ("Telepeques", "#EE46BC", "#FFFFFF"), ("Ajolotitos", "#F48FB1", "#3A0C2A"), ("Cuna de Cuentos", "#F97316", "#FFFFFF"),
+    ("Butaca", "#7A5AF8", "#FFFFFF"), ("Matiné Faro", "#B42318", "#FFE8A3"), ("Telón", "#0B0A24", "#2EE6D6"),
+    ("Vitrola TV", "#101828", "#3DE0BE"), ("Vinilo TV", "#FFD000", "#0B1B3F"),
+    ("Aurora Novelas", "#9D174D", "#FFFFFF"), ("Amorío", "#BE185D", "#FFE4F1"),
+    ("Rumbo Viajero", "#0E7490", "#FFFFFF"), ("Selva Adentro", "#3B7A57", "#FFFFFF"), ("Fogón Abierto", "#FF7A00", "#FFFFFF"),
 ]
 
 

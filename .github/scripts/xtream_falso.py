@@ -37,13 +37,14 @@ REAL_SER = ["⭐ SERIES NETFLIX", "ANIME 🔥"]
 # cómo se ve FitoTV (sin marcas de verdad). Cada canal tiene su logo (img/canalN.png) si existe.
 PRESENTA = os.environ.get("FALSO_MODO") == "presenta"
 PRES_LIVE = [
-    ("Noticias", ["Noticias 24", "Al Momento", "Canal Ciudad"]),
+    # Nombres revisados contra las guías públicas que usa la app: ninguno coincide con un canal de verdad.
+    ("Noticias", ["Altamar Noticias", "Brújula Informa", "Voces del Día"]),
     ("Deportes", ["Arena Deportes", "Cancha Abierta", "Pista Motor", "Ring Total"]),
-    ("Infantil", ["Peques TV", "Mundo Ajolote", "Cuentos Animados"]),
-    ("Cine", ["Cine Clásico", "Butaca", "Cine Estreno"]),
-    ("Música", ["Ritmo", "Vinilo TV"]),
-    ("Novelas", ["Novelas de Siempre", "Amor y Drama"]),
-    ("Documentales", ["Planeta Vivo", "Ruta Viajera", "Cocina Viva"]),
+    ("Infantil", ["Telepeques", "Ajolotitos", "Cuna de Cuentos"]),
+    ("Cine", ["Butaca", "Matiné Faro", "Telón"]),
+    ("Música", ["Vitrola TV", "Vinilo TV"]),
+    ("Novelas", ["Aurora Novelas", "Amorío"]),
+    ("Documentales", ["Rumbo Viajero", "Selva Adentro", "Fogón Abierto"]),
 ]
 PRES_PROG = {
     "Noticias": ["Primera Edición", "Noticias al Mediodía", "La Mesa del Día", "Edición Nocturna", "Reporte Especial", "El Clima"],

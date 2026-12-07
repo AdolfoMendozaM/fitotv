@@ -116,16 +116,25 @@ evento() {  # titulo canal tipo inicio_min fin_min en_novedades imagen_fila imag
   [ -n "$8" ] && curl -s -X POST -H "x-fitotv: 1" -H "cookie: $COOKIE" -H "content-type: image/jpeg" -H "x-ancho: 1920" -H "x-alto: 640" --data-binary "@$MEDIA/$8" "$B/admin/api/eventos/$id/imagen/novedades" | head -c 80; echo
 }
 evento "Final: Leones vs Halcones" "Arena Deportes" "Partido" -35 85 true ev_partido_fila.jpg ev_partido_novedades.jpg
-evento "Concierto de Fin de Año" "Ritmo" "Concierto" 120 240 true ev_concierto_fila.jpg ev_concierto_novedades.jpg
+evento "Concierto de Fin de Año" "Vitrola TV" "Concierto" 120 240 true ev_concierto_fila.jpg ev_concierto_novedades.jpg
 evento "Noche de Box: Campeonato" "Ring Total" "Pelea" 300 420 false ev_pelea_fila.jpg ""
 evento "Gran Premio de la Ciudad" "Pista Motor" "Carrera" 1380 1500 false ev_carrera_fila.jpg ""
 
 # ---------------------------------------------------------------- la tele
 adb wait-for-device
+# La hora de México (la tele de prueba viene en UTC).
+adb shell cmd alarm set-timezone America/Mexico_City >/dev/null 2>&1 || adb shell service call alarm 3 s16 America/Mexico_City >/dev/null 2>&1
 adb install -r app/build/outputs/apk/github/debug/app-github-debug.apk >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c
 launch() { adb shell am start -n "$PKG/com.fitotv.MainActivity" --es portal "http://10.0.2.2:8787" --ez sinRecorrido true >/dev/null; }
+# Si un Atrás de más sacó la app (o abrió otra), se vuelve a abrir.
+en_app() {
+  if ! adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | grep -q "$PKG"; then
+    note "La app no estaba al frente ($1): se abre otra vez"; launch; sleep 8
+    if screen_has "va a ver"; then key KEYCODE_DPAD_CENTER; sleep 8; fi
+  fi
+}
 launch
 
 # 1. Entrar con usuario y contraseña (los que manda Fito por WhatsApp)
@@ -143,75 +152,92 @@ if wait_text "Tus canales ya están aquí" 20; then
   sleep 1.5; shot A04-tutorial-1
   for i in 1 2 3 4; do key KEYCODE_DPAD_CENTER; sleep 1.2; shot "A05-tutorial-$((i + 1))"; done
 fi
-note "Después del tutorial: $(texts)"
+wait_text "va a ver" 30; sleep 3; shot B00-quien-va-a-ver-primera
+note "Perfiles: $(texts)"
 
-# 2. ¿Quién va a ver? y el avatar que vuela al menú → Inicio
-wait_text "va a ver" 30; sleep 4
+# 2. Primera pasada (sin grabar): que lleguen Novedades y eventos, y ver un canal para que haya recientes.
+key KEYCODE_DPAD_CENTER; sleep 25
+note "Inicio (primera vez): $(texts)"
+menu 2; sleep 5
+key KEYCODE_DPAD_UP; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_DOWN; sleep 2
+key KEYCODE_DPAD_CENTER; sleep 3; key KEYCODE_DPAD_CENTER; sleep 10
+key KEYCODE_BACK; sleep 3
+en_app "primera pasada"
+note "TV (primera vez): $(texts)"
+
+# 3. ¿Quién va a ver? y el avatar que vuela al menú → Inicio (grabado)
+menu 0; sleep 4
 rec r1-perfiles-inicio
 sleep 2.5; shot B01-quien-va-a-ver
-key KEYCODE_DPAD_RIGHT; sleep 1.2; key KEYCODE_DPAD_LEFT; sleep 1.2
+key KEYCODE_DPAD_RIGHT; sleep 1.3; key KEYCODE_DPAD_LEFT; sleep 1.3
 key KEYCODE_DPAD_CENTER; sleep 0.35; shot B02-avatar-vuela
-sleep 9; shot C01-inicio
-sleep 6; shot C02-inicio-novedades-pasa-sola
-key KEYCODE_DPAD_RIGHT; sleep 3; shot C03-inicio-novedades-siguiente
-key KEYCODE_DPAD_DOWN; sleep 2.5; shot C04-inicio-eventos
-key KEYCODE_DPAD_RIGHT; sleep 2; shot C05-inicio-eventos-2
-key KEYCODE_DPAD_DOWN; sleep 2.5; shot C06-inicio-fila-3
-key KEYCODE_DPAD_DOWN; sleep 2.5; shot C07-inicio-fila-4
-key KEYCODE_DPAD_DOWN; sleep 2.5; shot C08-inicio-fila-5
+sleep 4; shot C01-inicio
+sleep 5; shot C02-inicio-novedades
+key KEYCODE_DPAD_RIGHT; sleep 3.5; shot C03-inicio-novedades-siguiente
+key KEYCODE_DPAD_DOWN; sleep 3; shot C04-inicio-eventos
+key KEYCODE_DPAD_RIGHT; sleep 2.5; shot C05-inicio-eventos-2
+key KEYCODE_DPAD_DOWN; sleep 3; shot C06-inicio-fila-3
+key KEYCODE_DPAD_DOWN; sleep 3; shot C07-inicio-fila-4
+key KEYCODE_DPAD_DOWN; sleep 3; shot C08-inicio-fila-5
 fin_rec r1-perfiles-inicio
 note "Inicio: $(texts)"
 key KEYCODE_DPAD_DOWN; sleep 2; shot C09-inicio-fila-6
 key KEYCODE_DPAD_DOWN; sleep 2; shot C10-inicio-fila-7
 for i in 1 2 3 4 5 6 7 8 9 10; do key KEYCODE_DPAD_UP; done; sleep 2
+en_app "Inicio"
 
-# 3. TV: la guía, ver un canal, consultar el de abajo sin cambiar y la guía de lado
+# 4. TV: la guía, ver un canal, consultar los de abajo sin cambiar y la guía de lado (grabado)
 rec r2-tv
-for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done; sleep 1; shot D00-menu
-for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done
-key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_CENTER
-sleep 5; shot D01-tv
-key KEYCODE_DPAD_DOWN; sleep 2; shot D02-tv-guia
-key KEYCODE_DPAD_DOWN; sleep 2; shot D03-tv-guia-2
-key KEYCODE_DPAD_DOWN; sleep 2; shot D04-tv-guia-3
-key KEYCODE_DPAD_CENTER; sleep 3; shot D05-tv-ok
-if ! screen_has "Grupos"; then note "Parece que ya está el canal en grande"; else key KEYCODE_DPAD_CENTER; sleep 3; fi
-sleep 4; shot E01-canal
-key KEYCODE_DPAD_DOWN; sleep 1.5; shot E02-canal-consulta
-key KEYCODE_DPAD_DOWN; sleep 1.5; shot E03-canal-consulta-2
-key KEYCODE_BACK; sleep 1.5; shot E04-canal-regresa
-key KEYCODE_DPAD_LEFT; sleep 1.5; shot E05-guia-de-lado
-key KEYCODE_DPAD_DOWN; sleep 1; key KEYCODE_DPAD_DOWN; sleep 1; shot E06-guia-de-lado-abajo
-key KEYCODE_BACK; sleep 1.5
-key KEYCODE_DPAD_CENTER; sleep 1.5; shot E07-canal-info
-key KEYCODE_BACK; sleep 1
+menu 2; sleep 4; shot D01-tv
+key KEYCODE_DPAD_DOWN; sleep 1.5; shot D02-tv-guia
+key KEYCODE_DPAD_DOWN; sleep 1.5; shot D03-tv-guia-2
+key KEYCODE_DPAD_UP; sleep 1; key KEYCODE_DPAD_UP; sleep 1; key KEYCODE_DPAD_UP; sleep 1.5; shot D04-tv-pestanas
+key KEYCODE_DPAD_RIGHT; sleep 2; shot D05-tv-deportes
+key KEYCODE_DPAD_DOWN; sleep 2; shot D06-tv-deportes-canal
+key KEYCODE_DPAD_CENTER; sleep 3.5; shot D07-tv-vista-previa
+key KEYCODE_DPAD_CENTER; sleep 5; shot E01-canal
+key KEYCODE_DPAD_DOWN; sleep 2; shot E02-canal-consulta
+key KEYCODE_DPAD_DOWN; sleep 2; shot E03-canal-consulta-2
+key KEYCODE_DPAD_CENTER; sleep 4; shot E04-canal-cambio
+key KEYCODE_DPAD_LEFT; sleep 2; shot E05-guia-de-lado
+key KEYCODE_DPAD_DOWN; sleep 1.2; key KEYCODE_DPAD_DOWN; sleep 1.2; shot E06-guia-de-lado-abajo
+key KEYCODE_BACK; sleep 2
 fin_rec r2-tv
 note "Canal: $(texts)"
-key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
+key KEYCODE_BACK; sleep 3
+en_app "TV"
 
-# 4. Películas y series
+# 5. Películas y series (grabado)
 rec r3-peliculas
 menu 4; sleep 4; shot F01-peliculas
 key KEYCODE_DPAD_RIGHT; sleep 2.5; shot F02-peliculas-2
 key KEYCODE_DPAD_DOWN; sleep 2.5; shot F03-peliculas-abajo
-key KEYCODE_DPAD_UP; sleep 1.5
+key KEYCODE_DPAD_UP; sleep 2
 key KEYCODE_DPAD_CENTER; sleep 4; shot F04-ficha
 key KEYCODE_DPAD_CENTER; sleep 7; shot F05-pelicula
 key KEYCODE_DPAD_CENTER; sleep 1.5; shot F06-pelicula-pausa
-key KEYCODE_BACK; sleep 2; key KEYCODE_BACK; sleep 2
+fin_rec r3-peliculas
+note "Película: $(texts)"
+key KEYCODE_BACK; sleep 2
+en_app "película"
+note "Después de la película: $(texts)"
+if screen_has "Reproducir\|Continuar\|Seguir viendo"; then key KEYCODE_BACK; sleep 2; fi
+en_app "ficha"
+rec r3b-series
 menu 5; sleep 4; shot G01-series
 key KEYCODE_DPAD_CENTER; sleep 4; shot G02-serie-ficha
+fin_rec r3b-series
 key KEYCODE_BACK; sleep 2
-fin_rec r3-peliculas
-note "Series: $(texts)"
+en_app "series"
 
-# 5. Recientes y regreso a Inicio (ya con lo que viste)
-menu 3; sleep 3; shot H01-recientes
-menu 1; sleep 6; shot H02-inicio-con-recientes
-key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 2; shot H03-inicio-viste-hace-poco
-key KEYCODE_DPAD_UP; key KEYCODE_DPAD_UP; sleep 1
+# 6. Inicio otra vez (con lo que viste) y Recientes
+menu 1; sleep 5; shot H01-inicio-con-recientes
+key KEYCODE_DPAD_DOWN; sleep 2; key KEYCODE_DPAD_DOWN; sleep 2; shot H02-inicio-abajo
+for i in 1 2 3 4; do key KEYCODE_DPAD_UP; done; sleep 1
+menu 3; sleep 4; shot H03-recientes
+en_app "recientes"
 
-# 6. El perfil de los peques: solo caricaturas
+# 7. El perfil de los peques: solo canales infantiles (grabado)
 rec r4-peques
 menu 0; sleep 3; shot K01-cambiar-perfil
 for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; done; sleep 1.5; shot K02-peques-enfocado
@@ -220,9 +246,7 @@ menu 2; sleep 5; shot K04-peques-tv
 fin_rec r4-peques
 note "Peques: $(texts)"
 
-# 7. Ajustes y la pantalla de arranque
-menu 7 >/dev/null 2>&1; sleep 3; shot M01-ajustes
-note "Ajustes: $(texts)"
+# 8. La pantalla de arranque (al volver a abrir FitoTV)
 adb shell am force-stop "$PKG"; sleep 1
 rec r5-arranque 30
 launch
@@ -234,9 +258,4 @@ fin_rec r5-arranque
 # ---------------------------------------------------------------- revisión
 adb logcat -d -b crash 2>/dev/null | head -40
 [ "$(adb shell "ps -A" | grep -c fitotv)" -gt 0 ] && note "la app sigue abierta" || note "LA APP SE CERRÓ"
-# Una muestra chica de cada captura en el registro (para revisar sin bajar nada).
-for f in "$OUT"/*.png; do
-  b=$(basename "$f" .png)
-  ffmpeg -hide_banner -loglevel error -y -i "$f" -vf scale=480:-1 -q:v 7 "/tmp/$b.jpg" && { echo "IMG-INICIO $b"; base64 -w 0 "/tmp/$b.jpg"; echo; echo "IMG-FIN $b"; }
-done
 ls -la "$OUT"
