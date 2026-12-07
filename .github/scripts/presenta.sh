@@ -112,13 +112,14 @@ evento() {  # titulo canal tipo inicio_min fin_min en_novedades imagen_fila imag
   local id
   id=$(admin POST /admin/api/eventos "{\"titulo\":\"$1\",\"canal\":\"$2\",\"tipo\":\"$3\",\"inicio\":$((AHORA + $4 * MIN)),\"fin\":$((AHORA + $5 * MIN)),\"en_fila\":true,\"en_novedades\":$6}" | jsonv id)
   note "Evento $1: $id"
-  [ -n "$7" ] && curl -s -X POST -H "x-fitotv: 1" -H "cookie: $COOKIE" -H "content-type: image/jpeg" -H "x-ancho: 1280" -H "x-alto: 720" --data-binary "@$MEDIA/$7" "$B/admin/api/eventos/$id/imagen/fila" | head -c 80; echo
-  [ -n "$8" ] && curl -s -X POST -H "x-fitotv: 1" -H "cookie: $COOKIE" -H "content-type: image/jpeg" -H "x-ancho: 1920" -H "x-alto: 640" --data-binary "@$MEDIA/$8" "$B/admin/api/eventos/$id/imagen/novedades" | head -c 80; echo
+  [ -n "$7" ] && curl -s -X POST -H "x-fitotv: 1" -H "cookie: $COOKIE" -H "Host: 10.0.2.2:8787" -H "content-type: image/jpeg" -H "x-ancho: 1280" -H "x-alto: 720" --data-binary "@$MEDIA/$7" "$B/admin/api/eventos/$id/imagen/fila" | head -c 80; echo
+  [ -n "$8" ] && curl -s -X POST -H "x-fitotv: 1" -H "cookie: $COOKIE" -H "Host: 10.0.2.2:8787" -H "content-type: image/jpeg" -H "x-ancho: 1920" -H "x-alto: 640" --data-binary "@$MEDIA/$8" "$B/admin/api/eventos/$id/imagen/novedades" | head -c 80; echo
 }
 evento "Final: Leones vs Halcones" "Arena Deportes" "Partido" -35 85 true ev_partido_fila.jpg ev_partido_novedades.jpg
 evento "Concierto de Fin de Año" "Vitrola TV" "Concierto" 120 240 true ev_concierto_fila.jpg ev_concierto_novedades.jpg
 evento "Noche de Box: Campeonato" "Ring Total" "Pelea" 300 420 false ev_pelea_fila.jpg ""
 evento "Gran Premio de la Ciudad" "Pista Motor" "Carrera" 1380 1500 false ev_carrera_fila.jpg ""
+note "Imágenes de eventos: $(admin GET /admin/api/eventos | grep -o '"imagen_[a-z]*":"[^"]*"' | head -6 | tr '\n' ' ')"
 
 # ---------------------------------------------------------------- la tele
 adb wait-for-device
@@ -159,7 +160,7 @@ note "Perfiles: $(texts)"
 key KEYCODE_DPAD_CENTER; sleep 25
 note "Inicio (primera vez): $(texts)"
 menu 2; sleep 5
-key KEYCODE_DPAD_UP; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_DOWN; sleep 2
+key KEYCODE_DPAD_UP; sleep 1; for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; sleep 1; done; sleep 1; key KEYCODE_DPAD_DOWN; sleep 2
 key KEYCODE_DPAD_CENTER; sleep 3; key KEYCODE_DPAD_CENTER; sleep 10
 key KEYCODE_BACK; sleep 3
 en_app "primera pasada"
@@ -172,7 +173,8 @@ sleep 2.5; shot B01-quien-va-a-ver
 key KEYCODE_DPAD_RIGHT; sleep 1.3; key KEYCODE_DPAD_LEFT; sleep 1.3
 key KEYCODE_DPAD_CENTER; sleep 0.35; shot B02-avatar-vuela
 sleep 4; shot C01-inicio
-sleep 5; shot C02-inicio-novedades
+key KEYCODE_DPAD_UP; sleep 1.2; key KEYCODE_DPAD_UP; sleep 3; shot C02-inicio-novedades
+sleep 3; shot C02b-inicio-novedades-2
 key KEYCODE_DPAD_RIGHT; sleep 3.5; shot C03-inicio-novedades-siguiente
 key KEYCODE_DPAD_DOWN; sleep 3; shot C04-inicio-eventos
 key KEYCODE_DPAD_RIGHT; sleep 2.5; shot C05-inicio-eventos-2
@@ -192,7 +194,7 @@ menu 2; sleep 4; shot D01-tv
 key KEYCODE_DPAD_DOWN; sleep 1.5; shot D02-tv-guia
 key KEYCODE_DPAD_DOWN; sleep 1.5; shot D03-tv-guia-2
 key KEYCODE_DPAD_UP; sleep 1; key KEYCODE_DPAD_UP; sleep 1; key KEYCODE_DPAD_UP; sleep 1.5; shot D04-tv-pestanas
-key KEYCODE_DPAD_RIGHT; sleep 2; shot D05-tv-deportes
+for i in 1 2 3; do key KEYCODE_DPAD_RIGHT; sleep 1; done; sleep 1.5; shot D05-tv-deportes
 key KEYCODE_DPAD_DOWN; sleep 2; shot D06-tv-deportes-canal
 key KEYCODE_DPAD_CENTER; sleep 3.5; shot D07-tv-vista-previa
 key KEYCODE_DPAD_CENTER; sleep 5; shot E01-canal
