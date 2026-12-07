@@ -147,6 +147,12 @@ ALIASES = {
     "chilevision": "chv", "chv": "chilevision", "discovery": "discovery channel", "discovery channel": "discovery",
     "cnn espanol": "cnn en espanol", "cnn en espanol": "cnn espanol", "investigation discovery": "id",
     "nu9ve": "canal 9", "e": "e entertainment",
+    # (nombres de la Fuente que las guías escriben de otra forma)
+    "telehit plus": "telehit musica plus", "bein sports espanol": "bein sport espanol",
+    "bein sports n": "bein sport espanol", "bein espanol": "bein sport espanol",
+    "discovery h h": "discovery home health", "discovery velocity": "discovery turbo",
+    "az clic": "clic", "azteca clic": "clic", "starz action": "starz encore action",
+    "m+ originales": "originales por m+",
 }
 
 _key2 = {}
@@ -190,6 +196,10 @@ def variants(name):
         na = no_article(k2)
         if na != k2:
             out.append((na, 2))
+        # sin «de», «la»… en medio («Canal 4 Guadalajara» = «Canal 4 de Guadalajara»)
+        sa = " ".join(w for w in k2.split(" ") if w not in ARTICLES)
+        if sa and sa != k2 and sa != na and has_letter(sa.split(" ")):
+            out.append((sa, 2))
         if k2 in ALIASES:
             out.append((ALIASES[k2], 3))
     seen, res = set(), []
@@ -324,7 +334,34 @@ def url_key(u):
     return "h:" + hashlib.sha256((base + sep + q).encode("utf-8")).hexdigest()[:20]
 
 CATEGORY = re.compile(r"^\s*([^|│┃»]{2,24}?)\s*[|│┃»]+\s*(?=\S)")
-CODE_TAG = re.compile(r"^\s*[\[(]?([A-Za-z0-9]{1,6})[\])]?\s*[:\-–]\s*(?=\S)")
+CODE_TAG = re.compile(r"^\s*[\[(]?([A-Za-z0-9+]{1,6})[\])]?\s*[:\-–]\s*(?=\S)")
+
+# País de los canales «de fuera» de la Fuente, por su etiqueta («FR:», «CA:», «US:») o su grupo («Por Pais: Francia»).
+# (EE. UU. y Canadá no: comparten casi todos sus canales con las guías de EE. UU.)
+PAIS_ESTRICTO = {"fr": "fr", "francia": "fr", "france": "fr", "br": "br", "brasil": "br", "brazil": "br",
+                 "uk": "uk", "it": "it", "italia": "it", "pt": "pt", "portugal": "pt", "de": "de",
+                 "alemania": "de", "af": "fr"}
+COMPATIBLES = {}
+
+def pais_estricto(nombre, grupo):
+    for w in re.findall(r"[A-Za-z]+", grupo):
+        f = fold(w)
+        if f in PAIS_ESTRICTO and (len(f) > 2 or w == w.upper()):
+            return PAIS_ESTRICTO[f]
+    for _ in range(3):
+        m = CODE_TAG.match(nombre)
+        if not m:
+            break
+        for t in re.split(r"[+]", m.group(1)):
+            if fold(t) in PAIS_ESTRICTO and t == t.upper():
+                return PAIS_ESTRICTO[fold(t)]
+        nombre = nombre[m.end():]
+    return None
+
+def solo_pais(s):
+    """«AR», «| PE», «MX»: lo que queda no es un nombre de canal."""
+    k = SPLIT.sub(" ", fold(s)).strip()
+    return not k or k in COUNTRIES or (len(k) <= 2 and k.isalpha())
 
 def clean_names(chans):
     """Lo principal de ChannelNames.kt: sin letras disfrazadas ni la categoría o etiqueta repetida al inicio."""
@@ -337,10 +374,22 @@ def clean_names(chans):
                 counts[(rx.pattern, fold(m.group(1)).strip())] += 1
     out = []
     for n in plain:
-        for rx in (CATEGORY, CODE_TAG):
-            m = rx.match(n)
-            if m and counts[(rx.pattern, fold(m.group(1)).strip())] >= 3 and n[m.end():].strip():
-                n = n[m.end():].strip()
+        # (varias etiquetas seguidas: «SP: CA: Sportsnet 360», «US: US: News 12»)
+        for vuelta in range(3):
+            antes = n
+            for rx in (CATEGORY, CODE_TAG):
+                m = rx.match(n)
+                resto = n[m.end():].strip() if m else ""
+                if not m or not resto or solo_pais(resto):
+                    continue
+                tag = fold(m.group(1)).strip()
+                if vuelta == 0 and counts[(rx.pattern, tag)] >= 3:
+                    n = resto
+                elif vuelta > 0 and rx is CODE_TAG and all(t in COUNTRIES or t in PAIS_ESTRICTO or t in ("sp", "ca") for t in tag.split("+")):
+                    # después de la primera etiqueta, solo se quitan las de país («SP: CA:», «US: US:»), no «CBS:»
+                    n = resto
+            if n == antes:
+                break
         out.append(n)
     return out
 
@@ -392,8 +441,12 @@ def parse_time(s):
 ICONOS = {}
 
 class Want:
-    def __init__(self, k, name, tvg, country):
+    def __init__(self, k, name, tvg, country, estricto=None):
         self.k, self.name, self.tvg, self.country = k, name, tvg, country
+        # Canales de otro país (Francia, Canadá, EE. UU.…) en la Fuente: por nombre solo valen las guías
+        # de ese país; un «Golf Channel» de Francia no es el de Latinoamérica.
+        self.estricto = estricto
+        self.forzar = None  # («Corregir guía») la guía y el id que se eligieron en la tele: siempre se buscan
         self.cands = []  # (score, order, src_url, id, name, country, progs)
 
 def match_source(path, wants, src_url, guide_country, order):
@@ -403,6 +456,8 @@ def match_source(path, wants, src_url, guide_country, order):
         if w.tvg:
             by_id[w.tvg.lower()].append(w)
             by_id["~" + norm_id(w.tvg)].append(w)
+        if w.forzar and w.forzar[0] == src_url:
+            by_id[w.forzar[1].lower()].append(w)
         for k, loose in variants(w.name):
             by_name[k].append((w, loose))
     offers = defaultdict(dict)  # want -> id -> score
@@ -434,6 +489,8 @@ def match_source(path, wants, src_url, guide_country, order):
                 for k, loose_g in variants(n):
                     guide_keys.setdefault(k, gid)
                     for w, loose_c in by_name.get(k, ()):
+                        if w.estricto and country not in COMPATIBLES.get(w.estricto, {w.estricto}):
+                            continue
                         score = 500 - 40 * max(loose_g, loose_c)
                         if w.country and country and country != "latam":
                             score += 60 if w.country == country else -80
@@ -447,7 +504,7 @@ def match_source(path, wants, src_url, guide_country, order):
             for word in k.split(" "):
                 by_word[word].append(k)
         for w in wants:
-            if offers.get(w):
+            if offers.get(w) or (w.estricto and guide_country not in COMPATIBLES.get(w.estricto, {w.estricto})):
                 continue
             k = key2(w.name)
             if len(k.replace(" ", "")) < 4:
@@ -679,13 +736,37 @@ def main():
     fuentes_roku = []
     for fu in del_portal_fuentes:
         chans = canales_de_fuente(fu.get("texto", ""))
+        limpios = clean_names(chans)
+        # Por cada id: qué nombres lo traen. Vale para el nombre que más lo trae (y los que se escriben igual);
+        # los demás canales con ese id se buscan por su nombre.
+        nombres_del_id = defaultdict(lambda: defaultdict(int))
+        def nombre_corto(clean):
+            return (key2(clean) or key(clean)).replace(" ", "")
+        for c, clean in zip(chans, limpios):
+            if c["tvg"]:
+                nombres_del_id[c["tvg"].lower()][nombre_corto(clean)] += 1
+        def id_que_vale(c, clean):
+            if not c["tvg"]:
+                return ""
+            cuenta = nombres_del_id[c["tvg"].lower()]
+            mayor = max(cuenta.values())
+            if cuenta[nombre_corto(clean)] == mayor and list(cuenta.values()).count(mayor) == 1:
+                return c["tvg"]
+            return ""
         keys = []
-        for c, clean in zip(chans, clean_names(chans)):
+        for c, clean in zip(chans, limpios):
             k = "s:" + c["sid"]
             country = country_of(c["tvg"], c["name"], c["group"])
-            wk = ("i:" + c["tvg"].lower() if c["tvg"] else "n:" + clean) + "|" + (country or "")
+            tvg = id_que_vale(c, clean)
+            est = pais_estricto(c["name"], c["group"])
+            clave = c["tvg"].lower() if c["tvg"] else ("n:" + key(clean) if key(clean) else "")
+            fx = correcciones.get(clave) if clave else None
+            alt = fx["alt"] if fx and "|" in fx["alt"] and not fx["alt"].startswith("proveedor|") else ""
+            wk = ("i:" + tvg.lower() if tvg else "n:" + clean) + "|" + (country or "") + ("|" + est if est else "") + ("|fx:" + alt if alt else "")
             if wk not in wants:
-                wants[wk] = Want(k, clean, c["tvg"], country)
+                wants[wk] = Want(k, clean, tvg, country, est)
+                if alt:
+                    wants[wk].forzar = tuple(alt.rsplit("|", 1))
             keys.append((k, wk))
         fuentes_roku.append((fu["codigo"], keys, chans))
         print(f"fuente {fu['codigo']}: {len(chans)} canales en vivo (del Roku)")
