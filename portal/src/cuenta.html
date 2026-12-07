@@ -217,6 +217,7 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .plan[aria-checked="true"] .radio::after{content:"";width:12px;height:12px;border-radius:6px;background:var(--morado)}
 .plan span{display:flex;flex-direction:column;gap:2px}
 .plan b{font-weight:800;font-size:18px}
+.plan b .dur{font-style:normal;font-weight:600;color:var(--suave2)}
 .plan small{font-size:14px;color:var(--suave)}
 
 /* ayuda */
@@ -672,11 +673,11 @@ function vistaRenovar() {
   <div class="titulo"><h1>${prueba ? "Elige tu plan" : "Renovar"}</h1><p>${desdeHoy ? "Elige cuánto tiempo quieres. Empieza a contar desde que Fito lo confirme." : "Elige cuánto tiempo quieres. El tiempo nuevo se suma a lo que te queda."}</p></div>
   ${pend ? `<div class="caja menta">Ya pediste ${esc(pend.nombre)}. Si eliges otro, le avisamos a Fito del cambio.</div>` : ""}
   <div class="planes" role="radiogroup" aria-label="Planes" style="max-width:560px">
-    ${y.planes.map((p, i) => `<button type="button" class="plan" role="radio" aria-checked="${i === E.renovarSel}" data-plan="${i}"><span class="radio"></span><span><b>${esc(p.nombre)}</b><small>Hasta el ${fechaLarga(p.hasta)}</small></span></button>`).join("")}
+    ${y.planes.map((p, i) => `<button type="button" class="plan" role="radio" aria-checked="${i === E.renovarSel}" data-plan="${i}"><span class="radio"></span><span><b>${esc(p.plan || p.nombre)}${p.dur ? ` <i class="dur">· ${esc(p.dur)}</i>` : ""}</b><small>Hasta el ${fechaLarga(p.hasta)}</small></span></button>`).join("")}
   </div>
   <div style="display:flex;flex-direction:column;gap:12px;max-width:560px">
     <p class="msg" id="mRenovar" role="alert"></p>
-    <button type="button" class="btn" id="bRenovar">${pend && pend.plan === plan.id ? "Ya lo pediste" : `Pedir renovación de ${esc(plan.nombre)}`}</button>
+    <button type="button" class="btn" id="bRenovar">${pend && pend.plan === plan.id ? "Ya lo pediste" : `Pedir ${esc(plan.plan || plan.nombre)}${plan.dur ? ` · ${esc(plan.dur)}` : ""}`}</button>
     <p class="suave" style="text-align:center;font-size:14px">Aquí no se cobra nada: Fito te escribe por WhatsApp para el pago.</p>
   </div>`;
 }

@@ -192,7 +192,7 @@ ok(r.status === 200 && r.data.renovacion.plan === "3m" && r.data.whatsapp, "pide
 await espera(300);
 let m = (await mandados()).slice(antes);
 const aviso = m.find((x) => x.type === "template" && x.template.name === "fitotv_para_fito");
-ok(aviso && aviso.to === "525599990000" && /Pidió renovar desde Mi cuenta: 3 meses/.test(aviso.template.components[0].parameters[1].text), "te llega a tu WhatsApp (tu ventana estaba cerrada: con el aviso «Mensaje para ti»)");
+ok(aviso && aviso.to === "525599990000" && /Pidió renovar desde Mi cuenta: Plus de 3 meses/.test(aviso.template.components[0].parameters[1].text), "te llega a tu WhatsApp (tu ventana estaba cerrada: con el aviso «Mensaje para ti»)");
 r = await req(fito, `/admin/api/mensajes/525512345678`);
 ok(r.data.mensajes.some((x) => x.via === "cuenta" && x.texto.includes("3 meses")) && r.data.gratisHasta === null, "queda en «Mensajes» y no cuenta como ventana de 24 h");
 // Tú lo deslizas y contestas: como Ana no ha escrito por WhatsApp, le llega como aviso (y hasta que se apruebe, te avisa que no se pudo).
@@ -210,7 +210,7 @@ ok(m.some((x) => x.type === "template" && x.template.name === "fitotv_respuesta"
 r = await req(ana, "/cuenta/api/renovar", "POST", { plan: "3m" });
 ok(r.status === 200 && (await mandados()).length === m.length + antes, "pedir lo mismo otra vez no te vuelve a escribir");
 r = await req(ana, "/cuenta/api/yo");
-ok(r.data.renovacion && r.data.renovacion.nombre === "3 meses", "en Mi cuenta se ve lo que pidió");
+ok(r.data.renovacion && r.data.renovacion.nombre === "Plus de 3 meses", "en Mi cuenta se ve lo que pidió");
 await req(fito, `/admin/api/usuarios/${anaId}/acceso`, "POST", { suma: "3m" });
 r = await req(ana, "/cuenta/api/yo");
 ok(r.data.renovacion === null && r.data.acceso.hasta > Date.now() + 110 * 86400e3, "cuando le renuevas, ya no sale pendiente y ve su nueva fecha");
