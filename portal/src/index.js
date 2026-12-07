@@ -18,6 +18,7 @@ import { guiasTele, guiasAdmin } from "./correcciones.js";
 import PRIVACIDAD from "./privacidad.html";
 import { cuentaPortal } from "./cuenta.js";
 import { topVisto, top10Tele, top10EnTareas, top10Admin } from "./top10.js";
+import { canalesDeFuente, fuentesParaGuias } from "./fuente_guia.js";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
@@ -523,6 +524,11 @@ async function api(req, env, url, ip) {
   if (p === "/api/fuente/estado" && m === "POST") {
     if (!(await fuentesActivas(env))) return json({ ok: true });
     return estadoDesdeTele(req, env, u, now, { json, body });
+  }
+  // La lista de canales de la Fuente (solo nombres e ids de guía), para armar su guía del Roku en GitHub.
+  if (p === "/api/fuente/canales" && m === "POST") {
+    if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
+    return canalesDeFuente(req, env, u, now, { json, err, alGuardar: () => dispararGuias(env, now) });
   }
 
   // «Corregir guía» para todas las teles: lo que corrigieron los demás y lo que corrige esta.
@@ -1089,6 +1095,7 @@ export default {
       if (url.pathname.startsWith("/api/")) return await api(req, env, url, ip);
       if (url.pathname.startsWith("/admin/api/")) return await admin(req, env, url, ip);
       if (url.pathname === "/guias/listas.txt") return await listasParaGuias(req, env);
+      if (url.pathname === "/guias/fuentes.json") return await fuentesParaGuias(req, env, { json, err, igual });
       if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
       if (url.pathname === "/guias/canales" && req.method === "POST") return await canalesDesdeGuias(req, env);
       if (url.pathname === "/whatsapp") return await webhookWhatsApp(req, env, url, { json, igual, AVISOS });

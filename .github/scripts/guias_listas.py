@@ -12,6 +12,12 @@ archivo chiquito por lista con:
 La tele busca su archivo por el código de su lista (sha256 de la dirección) y, si no lo hay,
 arma la guía ella misma como antes.
 
+Además, la guía de la Fuente para el Roku: el Roku le manda al portal la lista de canales de su Fuente
+(solo números, grupos, ids de guía y nombres) y aquí se le pide al portal (/guias/fuentes.json). Se
+empareja con las mismas guías públicas, se le aplica lo de «Corregir guía» y se deja en
+fuente-<código>/g<grupo>.json, un archivo por grupo: el Roku baja solo el del grupo que estás viendo.
+Aquí nunca se entra al proveedor.
+
 Las reglas para reconocer cada canal son las mismas de la app (EpgNames.kt / Epg.kt).
 
 Uso: guias_listas.py <carpeta de salida>
@@ -622,7 +628,8 @@ def main():
     urls = list(dict.fromkeys(u.strip() for u in os.environ.get("GUIA_LISTAS", "").splitlines() if u.strip().startswith("http")))
     os.makedirs(OUT, exist_ok=True)
     estado = {"at": int(NOW * 1000), "listas": [], "fuentes": []}
-    if not urls:
+    del_portal_fuentes, correcciones = fuentes_del_portal()
+    if not urls and not del_portal_fuentes:
         print("No hay listas en GUIA_LISTAS")
         json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
         return
@@ -667,6 +674,21 @@ def main():
             provider.append(epg)
         # (Nunca se escriben las direcciones: el registro de GitHub es público.)
         print(f"lista {code}: {len(chans)} canales en vivo" + (", con guía propia" if epg else ""))
+
+    # Las Fuentes de los Roku: sus canales se buscan junto con los de las listas.
+    fuentes_roku = []
+    for fu in del_portal_fuentes:
+        chans = canales_de_fuente(fu.get("texto", ""))
+        keys = []
+        for c, clean in zip(chans, clean_names(chans)):
+            k = "s:" + c["sid"]
+            country = country_of(c["tvg"], c["name"], c["group"])
+            wk = ("i:" + c["tvg"].lower() if c["tvg"] else "n:" + clean) + "|" + (country or "")
+            if wk not in wants:
+                wants[wk] = Want(k, clean, c["tvg"], country)
+            keys.append((k, wk))
+        fuentes_roku.append((fu["codigo"], keys, chans))
+        print(f"fuente {fu['codigo']}: {len(chans)} canales en vivo (del Roku)")
 
     sources = [("guía del proveedor", p, None) for p in provider]
     sources += [("guía FitoTV", FITO_GUIDE, None), ("guía pública", PUBLIC_GUIDE, None)]
@@ -758,9 +780,110 @@ def main():
                                  "sin_guia": sum(1 for l in lines if l.startswith("SIN GUÍA")),
                                  "kb": round(os.path.getsize(os.path.join(OUT, code + ".json.gz")) / 1024)})
         print(f"lista {code}: {ok} de {len(lines)} con guía ahora; {len(data) // 1024} KB → {os.path.getsize(os.path.join(OUT, code + '.json.gz')) // 1024} KB")
+    estado["fuentes_roku"] = [guia_para_roku(codigo, keys, chans, wants, correcciones) for codigo, keys, chans in fuentes_roku]
     json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
     avisar_portal(estado)
     avisar_canales(del_portal_canales)
+
+
+def fuentes_del_portal():
+    """Las listas de canales que mandaron los Roku (y lo de «Corregir guía»), con el token de las guías."""
+    dest, tok = os.environ.get("PORTAL_ESTADO", ""), os.environ.get("PORTAL_TOKEN", "")
+    if not dest or not tok:
+        return [], {}
+    try:
+        req = urllib.request.Request(dest.rsplit("/", 1)[0] + "/fuentes.json",
+                                     headers={"Authorization": "Bearer " + tok, "User-Agent": "FitoTV-guias"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            d = json.loads(r.read().decode())
+    except Exception as e:
+        print("no se pudieron pedir las fuentes al portal:", type(e).__name__)
+        return [], {}
+    corr = {}
+    for c in d.get("correcciones") or []:
+        if c.get("clave"):
+            corr[str(c["clave"])] = {"alt": str(c.get("alt") or ""), "correr": int(c.get("correr") or 0)}
+    fuentes = [f for f in (d.get("fuentes") or []) if re.fullmatch(r"[0-9a-f]{16}", str(f.get("codigo", "")))]
+    return fuentes, corr
+
+
+def canales_de_fuente(texto):
+    """«FITOTV-FUENTE 1», «#g<TAB>id<TAB>grupo» y «stream<TAB>grupo<TAB>id de guía<TAB>nombre»."""
+    lineas = texto.split("\n")
+    if not lineas or lineas[0].strip() != "FITOTV-FUENTE 1":
+        return []
+    grupos, out, vistos = {}, [], set()
+    for l in lineas[1:]:
+        if not l.strip():
+            continue
+        p = l.split("\t")
+        if p[0] == "#g" and len(p) >= 3:
+            grupos[p[1]] = p[2].strip()
+            continue
+        if len(p) < 4 or not p[0].isdigit() or not p[1].isdigit() or p[0] in vistos:
+            continue
+        vistos.add(p[0])
+        out.append({"sid": p[0], "cat": p[1], "group": grupos.get(p[1], ""), "tvg": p[2].strip()[:120],
+                    "name": "\t".join(p[3:]).strip()[:160] or "Canal", "url": "", "logo": ""})
+    return out
+
+
+ROKU_HASTA = 30 * 3600   # el Roku se queda con 30 horas por si GitHub se tarda en volver a armar
+ROKU_DESC = 4 * 3600     # descripción solo de lo que empieza en las próximas 4 horas (para que pese poco)
+
+
+def guia_para_roku(codigo, keys, chans, wants, corr):
+    """Un archivo por grupo: {"v":1,"at":ms,"c":{stream:[[inicio,fin,título,descripción],...]}}.
+    Con «Corregir guía» en «del proveedor» va {"p":1,"m":minutos}: el Roku usa la del proveedor."""
+    carpeta = os.path.join(OUT, "fuente-" + codigo)
+    os.makedirs(carpeta, exist_ok=True)
+    por_grupo = defaultdict(dict)
+    con, sin, corregidos = 0, 0, 0
+    for (k, wk), c, clean in zip(keys, chans, clean_names(chans)):
+        w = wants[wk]
+        # la misma clave que «Corregir guía» en la tele (Epg.storeKey: id de guía o "n:" + nombre normalizado)
+        clave = c["tvg"].lower() if c["tvg"] else ("n:" + key(clean) if key(clean) else "")
+        fx = corr.get(clave) if clave else None
+        correr = fx["correr"] if fx else 0
+        if fx and fx["alt"].startswith("proveedor|"):
+            por_grupo[c["cat"]][c["sid"]] = {"p": 1, "m": correr}
+            corregidos += 1
+            continue
+        progs = None
+        if fx and fx["alt"] and "|" in fx["alt"]:
+            url, gid = fx["alt"].rsplit("|", 1)
+            elegida = next((x for x in w.cands if x[2] == url and x[3] == gid), None)
+            if elegida is not None:
+                progs = elegida[6]
+                corregidos += 1
+        if progs is None and w.best is not None:
+            progs = w.best[6]
+        if not progs:
+            sin += 1
+            if correr:
+                por_grupo[c["cat"]][c["sid"]] = {"p": 1, "m": correr}
+            continue
+        d = correr * 60
+        ent = []
+        for p in sorted(progs, key=lambda x: x[0]):
+            ini, fin = p[0] + d, p[1] + d
+            if fin <= NOW - 3600 or ini >= NOW + ROKU_HASTA:
+                continue
+            ent.append([ini, fin, p[2], (p[3] or "")[:160] if ini < NOW + ROKU_DESC else ""])
+        if ent:
+            por_grupo[c["cat"]][c["sid"]] = ent
+            con += 1
+        else:
+            sin += 1
+    total = 0
+    for cat, canales in por_grupo.items():
+        data = json.dumps({"v": 1, "at": int(NOW * 1000), "c": canales}, ensure_ascii=False, separators=(",", ":")).encode()
+        with open(os.path.join(carpeta, "g" + cat + ".json"), "wb") as f:
+            f.write(data)
+        total += len(data)
+    # (Sin nombres de canales: el registro de GitHub es público.)
+    print(f"fuente {codigo}: {con} de {con + sin} canales con guía; {len(por_grupo)} grupos; {total // 1024} KB; {corregidos} con «Corregir guía»")
+    return {"codigo": codigo, "canales": con + sin, "con_guia": con, "grupos": len(por_grupo), "kb": total // 1024}
 
 
 def logos_por_nombre(lists):
