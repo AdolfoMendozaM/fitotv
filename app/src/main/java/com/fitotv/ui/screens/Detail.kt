@@ -328,7 +328,14 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 if (trailers.isNotEmpty()) {
                     BigButton("Tráiler", null, Icons.CLAP, null, false, trailerFr) {
                         // El latino primero (Fito, 6 dic 2026), luego en el orden de siempre.
-                        listaTrailer = trailers.sortedBy { if (idiomaDe[it] == "lat") 0 else 1 }
+                        val orden = trailers.sortedBy { if (idiomaDe[it] == "lat") 0 else 1 }
+                        // Se abre en la app de YouTube de la tele (Fito, 6 dic 2026: dentro de FitoTV, YouTube deja de
+                        // mandar el video a medias en su tele). Si la tele no tiene la app, el de FitoTV como respaldo.
+                        if (abrirEnYoutube(context, orden.first())) {
+                            abrioTrailer = true
+                            return@BigButton
+                        }
+                        listaTrailer = orden
                         idiomasT = idiomaDe
                         cortadoEn = null
                         menuIdioma = false
