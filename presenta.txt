@@ -1,0 +1,47 @@
+Portal: 200
+Lista: {"ok":true}
+Perfil Beto: {"ok":true}
+Perfil Abue: {"ok":true}
+Perfil Peques: {"ok":true}
+Película Marea Alta: {"id":"f50363d4-f159-4b2f-979d-d1e0eb13058f"}
+Película Vuelo Nocturno: {"id":"8a632842-aa06-4726-9e93-f1bad948907a"}
+Película La Última Función: {"id":"25162e8c-b85a-46a2-84df-41efac6dff59"}
+Película Noches de Puerto: {"id":"7a5fd7ea-38b8-4b58-9707-48d60eaeb1fc"}
+Película Tres Veranos: {"id":"dd094eb7-e7fb-4e18-a012-308ea4813f9c"}
+Película Casa del Lago: {"id":"bdb13d57-cfe1-4c5b-84da-ff9768551b78"}
+Película El Faro del Norte: {"id":"ce0e2094-d027-4bf7-a09e-776d4d94bc85"}
+Película Luces de Neón: {"id":"d480b6a7-c6ff-4ca7-aebe-4e6c840eed59"}
+Serie Ruta al Sur: {"serie_id":"1e8d4405-0e7b-44c4-aea3-bc027bd374c1","resultados":[{"id":"a95cb3e6-01db-41b7-be08-0c79
+Serie Cuentos de la Nube: {"serie_id":"806c4580-247a-45cd-b9d7-9bb51a65a469","resultados":[{"id":"b90eace2-077c-4e86-abe9-93bb
+Serie Mesa de Análisis: {"serie_id":"699fd912-8ebb-463a-a243-f4f036beeaa8","resultados":[{"id":"a90dc4f7-ae7d-4388-8577-76dd
+Serie Barrio Bravo: {"serie_id":"c2cf64d2-7cfb-488e-995f-08bac0f94bc7","resultados":[{"id":"abe3490b-a176-4812-a735-ba67
+Evento Final: Leones vs Halcones: 7bd6c1d4-2924-42ce-8b1d-7db6d4ec93d9
+Evento Concierto de Fin de Año: a26d496a-3523-4d51-b166-424af1c96a25
+Evento Noche de Box: Campeonato: 4bf4cb67-75b9-4eff-818b-9606d9c0c725
+Evento Gran Premio de la Ciudad: fe461ad1-704b-4c04-9b8d-97b14aa887bb
+Imágenes de eventos: "imagen_fila":"http://10.0.2.2:8787/img/7bd6c1d4-2924-42ce-8b1d-7db6d4ec93d9/fila?v=1796680195725" "imagen_novedades":"http://10.0.2.2:8787/img/7bd6c1d4-2924-42ce-8b1d-7db6d4ec93d9/novedades?v=1796680195742" "imagen_fila":"http://10.0.2.2:8787/img/a26d496a-3523-4d51-b166-424af1c96a25/fila?v=1796680195783" "imagen_novedades":"http://10.0.2.2:8787/img/a26d496a-3523-4d51-b166-424af1c96a25/novedades?v=1796680195799" "imagen_fila":"http://10.0.2.2:8787/img/4bf4cb67-75b9-4eff-818b-9606d9c0c725/fila?v=1796680195840" "imagen_novedades":"" 
+En pantalla: 'Inicia sesión' (2 s)
+En pantalla: 'Pon una contraseña tuya' (1 s)
+En pantalla: 'Tus canales ya están aquí' (1 s)
+En pantalla: 'va a ver' (1 s)
+Perfiles: FitoTV|¿Quién va a ver?|Ana|Beto|Abue|Peques|Solo infantil|Administrar perfiles|
+Inicio (primera vez): Canales|15:50|Viste hace poco|Aquí van a aparecer los canales que veas|Con lo que están pasando ahora, para regresar con un solo botón.|Ver canales|Top 10 películas en FitoTV|Lo más visto por tu familia y tendencias|VN|Recién agregada|HD|MA|Recién agregada|4K|ÚF|HD|TV|Películas recién añadidas|Recién agregada|4K|Recién agregada|HD|Recién agregada|HD|
+TV (primera vez): Canales|15:52|1|Altamar Noticias|La Mesa del Día|Ahora, 15:30 a 16:00|quedan 7 min|Después, Edición Nocturna a las 16:00|Ver ahora|Corregir guía|OK|para verlo aquí · otra vez OK en grande|Grupos|Favoritos|Noticias|Deportes|Infantil|Cine|Música|Novelas|Documentales|CANAL|AHORA · 15:52|LO QUE SIGUE|1|La Mesa del Día|15:30 a 16:00 · quedan 7 min|Guía de prueba|16:00|DESPUÉS|Edición Nocturna|2|Edición Nocturna|15:30 a 16:00 · quedan 7 min|16:00|DESPUÉS|Reporte Especial|3|Reporte Especial|15:30 a 16:00 · quedan 7 min|16:00|DESPUÉS|El Clima|
+grabando r1-perfiles-inicio
+video r1-perfiles-inicio listo (3.8M)
+Inicio: Canales|15:53|VN|MA|ÚF|TV|Películas recién añadidas|Recién agregada|Marea Alta|2026|||1 h 52 min|||Drama|Una historia inventada para enseñar cómo se ve FitoTV: así se ve la ficha de cada película.|Marea Alta|Añadida hoy|LN|Recién agregada|HD|Luces de Neón|Añadida hoy|VN|Recién agregada|HD|Vuelo Nocturno|Añadida hoy|NP|Noches de Puerto|Añadida hoy|TV|Tres Veranos|Añadida hoy|Casa del Lago|Añadida hoy|Top 10 series en FitoTV|Lo más visto por tu familia y tendencias|
+grabando r2-tv
+video r2-tv listo (20M)
+Canal: 
+grabando r3-peliculas
+video r3-peliculas listo (7.2M)
+Película: 
+Después de la película: Películas · Estrenos|Marea Alta|2026|||1 h 52 min|||Drama|Una historia inventada para enseñar cómo se ve FitoTV: así se ve la ficha de cada película.|Continuar viendo|Quedan 2 min|Desde el inicio|Mi lista|Más de Estrenos|LN|Recién agregada|HD|
+grabando r3b-series
+video r3b-series listo (1.2M)
+grabando r4-peques
+video r4-peques listo (4.9M)
+Peques: Canales|16:01|8|Telepeques|Los Exploradores|Ahora, 16:00 a 16:30|quedan 28 min|Después, Canta Conmigo a las 16:30|Ver ahora|Corregir guía|OK|para verlo aquí · otra vez OK en grande|Grupos|Favoritos|Infantil|CANAL|AHORA · 16:01|LO QUE SIGUE|8|Los Exploradores|16:00 a 16:30 · quedan 28 min|Guía de prueba|16:30|DESPUÉS|Canta Conmigo|9|Canta Conmigo|16:00 a 16:30 · quedan 28 min|16:30|DESPUÉS|Las Aventuras de Lola|10|Las Aventuras de Lola|16:00 a 16:30 · quedan 28 min|16:30|DESPUÉS|Ajolotes al Rescate|
+grabando r5-arranque
+video r5-arranque listo (700K)
+la app sigue abierta
