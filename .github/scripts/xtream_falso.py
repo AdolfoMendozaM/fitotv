@@ -33,6 +33,33 @@ REAL_LIVE = [
 ]
 REAL_VOD = ["🎬 ACCIÓN", "⭐ TERROR ⭐", "ESTRENOS 2026 🔥", "COMEDIA"]
 REAL_SER = ["⭐ SERIES NETFLIX", "ANIME 🔥"]
+# Modo "presenta" (FALSO_MODO=presenta): canales con nombres y programas inventados, para enseñar
+# cómo se ve FitoTV (sin marcas de verdad). Cada canal tiene su logo (img/canalN.png) si existe.
+PRESENTA = os.environ.get("FALSO_MODO") == "presenta"
+PRES_LIVE = [
+    ("Noticias", ["Noticias 24", "Al Momento", "Canal Ciudad"]),
+    ("Deportes", ["Arena Deportes", "Cancha Abierta", "Pista Motor", "Ring Total"]),
+    ("Infantil", ["Peques TV", "Mundo Ajolote", "Cuentos Animados"]),
+    ("Cine", ["Cine Clásico", "Butaca", "Cine Estreno"]),
+    ("Música", ["Ritmo", "Vinilo TV"]),
+    ("Novelas", ["Novelas de Siempre", "Amor y Drama"]),
+    ("Documentales", ["Planeta Vivo", "Ruta Viajera", "Cocina Viva"]),
+]
+PRES_PROG = {
+    "Noticias": ["Primera Edición", "Noticias al Mediodía", "La Mesa del Día", "Edición Nocturna", "Reporte Especial", "El Clima"],
+    "Deportes": ["Previa del Partido", "Futbol en Vivo", "Resumen de la Jornada", "Lucha Estelar", "Motores", "Análisis Deportivo"],
+    "Infantil": ["Las Aventuras de Lola", "Ajolotes al Rescate", "Cuentos para Dormir", "Taller de Colores", "Los Exploradores", "Canta Conmigo"],
+    "Cine": ["Función de Tarde", "Noche de Estreno", "Clásicos del Cine", "Cine de Aventuras", "Doble Función", "Cine en Familia"],
+    "Música": ["Éxitos de Hoy", "En Concierto", "Lo Más Pedido", "Sesión Acústica", "Noche de Baile", "Top Semanal"],
+    "Novelas": ["Corazón de Fuego", "La Herencia", "Amores de Barrio", "Destinos Cruzados", "Secretos de Familia", "Volver a Empezar"],
+    "Documentales": ["Selvas de México", "Mares Profundos", "Sabores del Sur", "Pueblos Mágicos", "Volcanes", "Grandes Ciudades"],
+}
+PRES_CANALES = [(g, n) for g, ns in PRES_LIVE for n in ns]
+def pres_programa(c, k):
+    """Título del programa k (en medias horas o en horas) del canal c (1..N)."""
+    g = PRES_CANALES[(c - 1) % len(PRES_CANALES)][0]
+    lst = PRES_PROG[g]
+    return lst[(k + c) % len(lst)]
 
 if REAL:
     LIVE = sum(len(c[1]) for c in REAL_LIVE)
@@ -42,6 +69,9 @@ if REAL:
 LIVE_CATS = ["Noticias", "Deportes", "Infantil", "Cine", "Música", "México", "Documentales", "Novelas"] + [f"Grupo {i}" for i in range(1, 293)]
 VOD_CATS = [f"Películas {g}" for g in ["Acción", "Comedia", "Terror", "Drama", "Animadas", "Estrenos 2026"]] + [f"Cine {i}" for i in range(1, 195)]
 SER_CATS = [f"Series {g}" for g in ["Paramount", "Acción", "Policiales", "Comedia", "Anime", "Novelas"]] + [f"Series {i}" for i in range(1, 95)]
+if PRESENTA:
+    LIVE = len(PRES_CANALES)
+    LIVE_CATS = [g for g, _ in PRES_LIVE]
 if REAL:
     LIVE_CATS = [c[0] for c in REAL_LIVE]
     VOD_CATS = REAL_VOD
@@ -202,7 +232,8 @@ class H(BaseHTTPRequestHandler):
                 items = []
                 for k in range(6):
                     t0 = base_t + (k - 1) * 1800
-                    title = base64.b64encode(f"Programa {k + 1} del canal {sid}".encode()).decode()
+                    nombre_p = pres_programa(sid, (t0 // 1800)) if PRESENTA else f"Programa {k + 1} del canal {sid}"
+                    title = base64.b64encode(nombre_p.encode()).decode()
                     desc = base64.b64encode("Guía de prueba".encode()).decode()
                     items.append(f'{{"title":"{title}","description":"{desc}","start_timestamp":"{t0}","stop_timestamp":"{t0 + 1800}"}}')
                 self.start()
@@ -225,7 +256,7 @@ class H(BaseHTTPRequestHandler):
                         eventos[(c, now.tm_hour + dh)] = t
             for c in range(1, 200):
                 for h in range(24):
-                    titulo = eventos.get((c, h), f"Programa {h} del canal {c}")
+                    titulo = eventos.get((c, h), pres_programa(c, h) if PRESENTA else f"Programa {h} del canal {c}")
                     parts.append(f'<programme start="{day}{h:02d}0000 +0000" stop="{day}{h:02d}5900 +0000" channel="canal{c}">'
                                  f'<title>{titulo}</title><desc>Descripción</desc></programme>')
             if os.environ.get("FALSO_EVENTOS") == "1":
@@ -288,6 +319,15 @@ class H(BaseHTTPRequestHandler):
     def media(self, path):
         """Videos de prueba: los canales tocan un .ts y las películas y episodios un .mkv con dos idiomas y subtítulos."""
         name = "pista.mkv" if path.startswith(("/movie/", "/series/")) else "aac.ts"
+        if PRESENTA and name == "aac.ts":
+            # Cada grupo con su propio video (vivo_Deportes.ts, vivo_Música.ts…), para que al cambiar se note.
+            try:
+                n = int(os.path.basename(path).split(".")[0])
+                g = PRES_CANALES[(n - 1) % len(PRES_CANALES)][0]
+                if os.path.exists(os.path.join(MEDIA, f"vivo_{g}.ts")):
+                    name = f"vivo_{g}.ts"
+            except ValueError:
+                pass
         f = os.path.join(MEDIA, name)
         # Un recorrido puede «romper» los canales en vivo un rato (para probar qué pasa cuando no abren).
         roto = name == "aac.ts" and os.path.exists(os.path.join(MEDIA, "canales-rotos"))
@@ -464,6 +504,10 @@ class H(BaseHTTPRequestHandler):
             sep = "," if i > 1 else ""
             logo = f"{base}/img/logo{i % 3}.png" if os.environ.get("FALSO_LOGOS") and i % 4 else ""
             nombre = eventos.get(i, f"Canal {i} HD")
+            if PRESENTA:
+                g, nombre = PRES_CANALES[i - 1]
+                cat = LIVE_CATS.index(g) + 1
+                logo = f"{base}/img/canal{i}.png" if os.path.exists(os.path.join(MEDIA, f"canal{i}.png")) else ""
             guia = "" if i in eventos else f"canal{i}"
             yield (f'{sep}{{"num":{i},"name":"{nombre}","stream_type":"live","stream_id":{i},"stream_icon":"{logo}",'
                    f'"epg_channel_id":"{guia}","added":"1700000000","category_id":"{cat}","tv_archive":0}}')
@@ -501,6 +545,11 @@ class H(BaseHTTPRequestHandler):
             return
         for i in range(1, LIVE + 1):
             g = LIVE_CATS[i % len(LIVE_CATS)]
+            if PRESENTA:
+                g, n = PRES_CANALES[i - 1]
+                logo = f' tvg-logo="{base}/img/canal{i}.png"' if os.path.exists(os.path.join(MEDIA, f"canal{i}.png")) else ""
+                yield f'#EXTINF:-1 tvg-id="canal{i}" tvg-name="{n}"{logo} group-title="{g}",{n}\n{base}/live/{user}/{pw}/{i}.ts\n'
+                continue
             yield f'#EXTINF:-1 tvg-id="canal{i}" tvg-name="Canal {i} HD" group-title="{g}",Canal {i} HD\n{base}/u/p/{i}.ts\n'
         for i in range(1, VOD + 1):
             g = VOD_CATS[i % len(VOD_CATS)]
