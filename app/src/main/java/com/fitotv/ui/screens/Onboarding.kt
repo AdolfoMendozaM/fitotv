@@ -560,12 +560,12 @@ fun ProfilesScreen(vm: AppViewModel) {
             Row(Modifier.cascada(0.15f), horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
                 ordered.forEach { p ->
                     val isFirst = p.id == focusId
-                    val lists = d.playlists.count { it.profileId == p.id }
                     ProfileBubble(
                         id = p.id,
                         avatar = p.avatar,
                         name = p.name,
-                        sub = if (p.kids) "Solo infantil" else if (lists == 1) "1 lista" else "$lists listas",
+                        // Abajo del nombre solo «Solo infantil» (Fito quitó el «N listas», dic 2026).
+                        sub = if (p.kids) "Solo infantil" else null,
                         subAccent = p.kids,
                         editing = manage,
                         focusRequester = if (isFirst) firstFr else null,
@@ -613,7 +613,7 @@ private fun ProfileBubble(
     id: String,
     avatar: String,
     name: String,
-    sub: String,
+    sub: String?,
     subAccent: Boolean,
     editing: Boolean,
     focusRequester: androidx.compose.ui.focus.FocusRequester?,
@@ -640,7 +640,7 @@ private fun ProfileBubble(
         }
         Gap(h = 14.dp)
         T(name, size = 22.sp, weight = if (focused) FontWeight.Bold else FontWeight.Medium, color = if (focused) Color.White else Fc.Muted2)
-        T(sub, size = 15.sp, color = if (subAccent) Fc.Menta else Fc.Muted)
+        if (sub != null) T(sub, size = 15.sp, color = if (subAccent) Fc.Menta else Fc.Muted)
     }
 }
 
