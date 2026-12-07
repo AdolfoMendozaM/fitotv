@@ -913,12 +913,65 @@ ROKU_HASTA = 30 * 3600   # el Roku se queda con 30 horas por si GitHub se tarda 
 ROKU_DESC = 4 * 3600     # descripción solo de lo que empieza en las próximas 4 horas (para que pese poco)
 
 
+PAISES = {"mx": "México", "pe": "Perú", "cl": "Chile", "ar": "Argentina", "co": "Colombia", "ec": "Ecuador",
+          "ve": "Venezuela", "us": "Estados Unidos", "es": "España", "uy": "Uruguay", "py": "Paraguay",
+          "bo": "Bolivia", "cr": "Costa Rica", "gt": "Guatemala", "hn": "Honduras", "sv": "El Salvador",
+          "pa": "Panamá", "do": "República Dominicana", "pr": "Puerto Rico", "ni": "Nicaragua", "br": "Brasil",
+          "ca": "Canadá", "uk": "Reino Unido", "gb": "Reino Unido", "nl": "Países Bajos", "latam": "Latinoamérica"}
+ROKU_ALT_HASTA = 14 * 3600   # lo que se ve de cada señal en «Corregir guía» (para compararla y usarla al momento)
+ROKU_ALT_MAX = 10
+
+
+# Señales con la hora corrida que la guía no trae: «Las Estrellas -2», «Antena 3 +1» (salen 2 h o 1 h después)
+# y las «West» de EE. UU. (3 h después que las del Este). Si la guía elegida ya es esa señal, no se corre.
+CORRIDA = re.compile(r"(?<![\w.])[+-]\s?([1-3])(?:\s?h(?:rs?|oras?)?)?(?![\w.])", re.I)
+OESTE = re.compile(r"\b(west|pacific|pac[ií]fico|oeste)\b", re.I)
+
+
+def corrimiento_por_nombre(nombre, guia):
+    m = CORRIDA.search(nombre)
+    if m and not CORRIDA.search(guia) and not re.search(r"\bhoras?\b", guia, re.I):
+        return 60 * int(m.group(1))
+    if re.search(r"\bwest\b", nombre, re.I) and not OESTE.search(guia):
+        return 180
+    return 0
+
+
+def alternativas(w, usada):
+    """Las señales del canal en las guías, como en «Corregir guía» de la tele: «Señal de Colombia»
+    (o el nombre en la guía si no se sabe el país) y lo que pasa en cada una. Las que traen exactamente la
+    misma programación se muestran una vez. Regresa (lista, índice de la que se usa o -1)."""
+    vistas, elegidas = set(), []
+    for c in w.cands:
+        progs = sorted((p for p in c[6] if p[1] > NOW - 2 * 3600 and p[0] < NOW + ROKU_ALT_HASTA), key=lambda p: p[0])
+        firma = tuple((p[0], p[2]) for p in progs[:8])
+        if not progs or firma in vistas:
+            continue
+        vistas.add(firma)
+        elegidas.append((c, progs))
+        if len(elegidas) >= ROKU_ALT_MAX:
+            break
+    if usada is not None and all(not (c[2] == usada[2] and c[3] == usada[3]) for c, _ in elegidas):
+        progs = sorted((p for p in usada[6] if p[1] > NOW - 2 * 3600 and p[0] < NOW + ROKU_ALT_HASTA), key=lambda p: p[0])
+        if progs:
+            elegidas.insert(0, (usada, progs))
+    base = [("Señal de " + PAISES[c[5]]) if c[5] in PAISES else c[4] for c, _ in elegidas]
+    etiquetas = [f"{l} · {c[4]}" if base.count(l) > 1 and l != c[4] else l for l, (c, _) in zip(base, elegidas)]
+    lista, idx = [], -1
+    for i, ((c, progs), et) in enumerate(zip(elegidas, etiquetas)):
+        if usada is not None and c[2] == usada[2] and c[3] == usada[3]:
+            idx = i
+        lista.append([c[2] + "|" + c[3], et[:60], [[p[0], p[1], p[2]] for p in progs]])
+    return lista, idx
+
+
 def guia_para_roku(codigo, keys, chans, wants, corr):
     """Un archivo por grupo: {"v":1,"at":ms,"c":{stream:[[inicio,fin,título,descripción],...]}}.
     Con «Corregir guía» en «del proveedor» va {"p":1,"m":minutos}: el Roku usa la del proveedor."""
     carpeta = os.path.join(OUT, "fuente-" + codigo)
     os.makedirs(carpeta, exist_ok=True)
     por_grupo = defaultdict(dict)
+    alts_grupo = defaultdict(dict)
     con, sin, corregidos = 0, 0, 0
     for (k, wk), c, clean in zip(keys, chans, clean_names(chans)):
         w = wants[wk]
@@ -926,19 +979,30 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
         clave = c["tvg"].lower() if c["tvg"] else ("n:" + key(clean) if key(clean) else "")
         fx = corr.get(clave) if clave else None
         correr = fx["correr"] if fx else 0
+        # «Corregir guía» en el Roku: la clave, lo elegido y las señales con lo que pasa en cada una
+        def anotar_alternativas(usada):
+            lista, idx = alternativas(w, usada)
+            if clave and (lista or fx):
+                alts_grupo[c["cat"]][c["sid"]] = {"k": clave, "f": (fx or {}).get("alt", ""), "m": correr, "u": idx, "a": lista}
         if fx and fx["alt"].startswith("proveedor|"):
             por_grupo[c["cat"]][c["sid"]] = {"p": 1, "m": correr}
+            anotar_alternativas(None)
             corregidos += 1
             continue
         progs = None
+        usada = None
         if fx and fx["alt"] and "|" in fx["alt"]:
             url, gid = fx["alt"].rsplit("|", 1)
             elegida = next((x for x in w.cands if x[2] == url and x[3] == gid), None)
             if elegida is not None:
                 progs = elegida[6]
+                usada = elegida
                 corregidos += 1
         if progs is None and w.best is not None:
             progs = w.best[6]
+            usada = w.best
+            correr = corrimiento_por_nombre(c["name"], w.best[4])
+        anotar_alternativas(usada)
         if not progs:
             sin += 1
             if correr:
@@ -962,8 +1026,19 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
         with open(os.path.join(carpeta, "g" + cat + ".json"), "wb") as f:
             f.write(data)
         total += len(data)
+    # Uno por canal (el Roku solo baja el del canal que vas a corregir): fuente-<código>/a/<stream>.json
+    alt_kb = 0
+    os.makedirs(os.path.join(carpeta, "a"), exist_ok=True)
+    for cat, canales in alts_grupo.items():
+        for sid, d in canales.items():
+            d = dict(d, v=1, at=int(NOW * 1000))
+            data = json.dumps(d, ensure_ascii=False, separators=(",", ":")).encode()
+            with open(os.path.join(carpeta, "a", sid + ".json"), "wb") as f:
+                f.write(data)
+            alt_kb += len(data)
+    alt_kb //= 1024
     # (Sin nombres de canales: el registro de GitHub es público.)
-    print(f"fuente {codigo}: {con} de {con + sin} canales con guía; {len(por_grupo)} grupos; {total // 1024} KB; {corregidos} con «Corregir guía»")
+    print(f"fuente {codigo}: {con} de {con + sin} canales con guía; {len(por_grupo)} grupos; {total // 1024} KB; {corregidos} con «Corregir guía»; señales para corregir: {alt_kb} KB")
     return {"codigo": codigo, "canales": con + sin, "con_guia": con, "grupos": len(por_grupo), "kb": total // 1024}
 
 
