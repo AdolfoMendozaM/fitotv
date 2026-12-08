@@ -1496,6 +1496,9 @@ object TrailerHost {
         </script></body></html>
     """.trimIndent()
 
+    /** ¿YouTube ya terminó de cargar? */
+    val listo: Boolean get() = ready
+
     /** Que YouTube ya esté cargado para cuando se abra la primera portada. */
     fun warm(ctx: Context) {
         obtain(ctx)
@@ -1691,8 +1694,10 @@ fun TrailerPreview(
             onShown(false)
         }
     }
+    // (la primera vez YouTube todavía se está cargando: se le da más tiempo antes de pasar al fragmento)
+    val primera = remember { !TrailerHost.listo }
     LaunchedEffect(videoId) {
-        delay(9_000)
+        delay(if (primera) 16_000 else 9_000)
         if (!isPlaying && !isFailed) listener.failed("tardó")
     }
     // YouTube pone sus botones encima al arrancar: el tráiler (que empieza a los 3 s, después de los logos) se deja ver cuando ya

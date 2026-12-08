@@ -392,14 +392,12 @@ fun OpeningPoster(
     var portrait by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        // YouTube cargado desde antes, y los datos de las primeras portadas pedidos de una vez.
+        // Los datos de las primeras portadas pedidos de una vez.
         delay(1_200)
         if (early) vm.wantDetails(ch)
         // Foto horizontal, descripción, calificación y tráiler del portal: se piden para todas las portadas
         // que aparecen (no solo al pasarles encima), así ya están cuando llegas a ellas.
         if (!ch.isEpisodio()) vm.quiereExtras(ch)
-        delay(1_500)
-        com.fitotv.player.TrailerHost.warm(context)
     }
     LaunchedEffect(focused) {
         if (!focused) {
@@ -410,8 +408,11 @@ fun OpeningPoster(
         vm.wantDetails(ch)
         if (!ch.isEpisodio()) vm.quiereExtras(ch, urgente = true)
         // Si solo vas pasando, no se carga nada (ni tráiler ni fragmento: es lo que más pesa en la tele);
-        // si te detienes, arranca enseguida.
+        // si te detienes, arranca enseguida. YouTube (un navegador escondido) se carga hasta la primera vez que te
+        // detienes en una portada, con la pantalla quieta: antes se cargaba a los 3 s de entrar a Inicio, mientras
+        // bajabas, y en la onn y el Fire TV trababa las primeras vueltas (Fito, 8 dic 2026).
         delay(700)
+        com.fitotv.player.TrailerHost.warm(context)
         playing = true
         next.forEach { vm.wantDetails(it) }
     }
