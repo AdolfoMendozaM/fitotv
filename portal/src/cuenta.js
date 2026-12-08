@@ -19,13 +19,14 @@ const SESION = 30 * DIA;
 const CODIGO_VENCE = 10 * MIN;
 const CATALOGO = "fitotv-catalogo";
 
+/** Los planes, con los mismos nombres que la landing. */
 const PLANES = [
-  { id: "1m", nombre: "1 mes" },
-  { id: "3m", nombre: "3 meses" },
-  { id: "6m", nombre: "6 meses" },
-  { id: "9m", nombre: "9 meses" },
-  { id: "1a", nombre: "1 año" },
-];
+  { id: "1m", plan: "Esencial", dur: "1 mes" },
+  { id: "3m", plan: "Plus", dur: "3 meses" },
+  { id: "6m", plan: "Premium", dur: "6 meses" },
+  { id: "9m", plan: "Max", dur: "9 meses" },
+  { id: "1a", plan: "Elite", dur: "12 meses" },
+].map((p) => ({ ...p, nombre: `${p.plan} de ${p.dur}` }));
 
 /** Los avatares de antes pasan al más parecido, como en la tele (y si no se conoce, la niña). */
 const ANTES = { audifonos: "chava", pelo_largo: "mama", gorra: "chavo", chongo: "abuela", coletas: "nina" };
