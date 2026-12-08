@@ -1,1 +1,1 @@
-• Inicio más fluido, sobre todo al recién entrar: el reproductor de tráilers de YouTube ya no se carga mientras bajas por las filas, solo la primera vez que te detienes en una portada (ese primer tráiler puede tardar un poquito más en empezar).
+• Nuevo en Ajustes → Acerca de FitoTV: «Medidor de fluidez». Anota en qué momento se traba la app en tu tele (qué pantalla y qué fila) para arreglarlo con datos de tu tele. No cambia nada de lo que ves.
