@@ -2,6 +2,8 @@ package com.fitotv.ui
 
 import android.os.SystemClock
 import android.view.Choreographer
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /**
  * Medidor de fluidez (Ajustes → Acerca de FitoTV → Medidor de fluidez). Mide cada cuadro del hilo de la pantalla
@@ -127,6 +129,36 @@ object Medidor : Choreographer.FrameCallback {
     private var archivoCierre: java.io.File? = null
 
     /** Si la app se cierra por un error, se anota (fecha, el error y dónde) antes de que Android la cierre. */
+    /**
+     * Pruebas que Fito prende desde la pantalla del Medidor para comparar con números (solo en esta tele, hasta que
+     * las apague; nadie más las ve): sin las vistas previas de las portadas, y con las portadas sin abrirse a lo ancho.
+     */
+    var sinVistasPrevias by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    var portadasSinAbrir by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    private var pruebas: android.content.SharedPreferences? = null
+
+    fun prepararPruebas(ctx: android.content.Context) {
+        val p = ctx.getSharedPreferences("medidor", android.content.Context.MODE_PRIVATE)
+        pruebas = p
+        sinVistasPrevias = p.getBoolean("sinVistas", false)
+        portadasSinAbrir = p.getBoolean("sinAbrir", false)
+    }
+
+    /** Prende o apaga una prueba y empieza a medir de cero (así cada foto es de una sola cosa). */
+    fun cambiarSinVistas() {
+        sinVistasPrevias = !sinVistasPrevias
+        pruebas?.edit()?.putBoolean("sinVistas", sinVistasPrevias)?.apply()
+        borrar()
+    }
+
+    fun cambiarSinAbrir() {
+        portadasSinAbrir = !portadasSinAbrir
+        pruebas?.edit()?.putBoolean("sinAbrir", portadasSinAbrir)?.apply()
+        borrar()
+    }
+
     fun prepararCierres(dir: java.io.File) {
         archivoCierre = java.io.File(dir, "ultimo_cierre.txt")
         val previo = Thread.getDefaultUncaughtExceptionHandler()

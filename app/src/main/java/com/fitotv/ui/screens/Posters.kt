@@ -379,12 +379,14 @@ fun OpeningPoster(
     // entrada de cada fila y, en la fila donde estás, las de junto. Así al moverte solo corre la animación
     // (armarla en ese momento era lo que la trababa). Ya armada se queda armada mientras se vea la fila.
     val preparadaEstado = remember { mutableStateOf(false) }
-    if (rowPin != null && pin >= 0 && !preparadaEstado.value) PrepararPortada(rowPin, pin, preparadaEstado)
+    // (con la prueba del Medidor «Portadas sin abrirse», ni se abren ni se preparan)
+    val sinAbrir = com.fitotv.ui.Medidor.portadasSinAbrir
+    if (rowPin != null && pin >= 0 && !preparadaEstado.value && !sinAbrir) PrepararPortada(rowPin, pin, preparadaEstado)
     val preparada by preparadaEstado
     // Lo que se anima al abrirse (el ancho, las transparencias) se lee al medir y al dibujar, no al
     // armar la portada: así no se vuelve a armar completa en cada cuadro y moverse va más fluido.
     val openState = animateFloatAsState(
-        if (focused) 1f else 0f,
+        if (focused && !sinAbrir) 1f else 0f,
         tween(if (motion) ABRIR_MS.toInt() else 0, easing = FastOutSlowInEasing),
         label = "abrir",
     )
@@ -423,6 +425,8 @@ fun OpeningPoster(
         // Fire TV Stick eso trababa de medio a dos segundos y medio al seguir moviéndote (Medidor, 8 dic 2026).
         // YouTube (un navegador escondido) se carga hasta la primera vez que te detienes en una portada.
         delay(2_000)
+        // (pruebas del Medidor: sin vistas previas, o con las portadas sin abrirse)
+        if (com.fitotv.ui.Medidor.sinVistasPrevias || com.fitotv.ui.Medidor.portadasSinAbrir) return@LaunchedEffect
         com.fitotv.player.TrailerHost.warm(context)
         playing = true
         next.forEach { vm.wantDetails(it) }

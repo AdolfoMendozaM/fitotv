@@ -51,7 +51,18 @@ fun MedidorScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         MedidorDatos(tic, Modifier.weight(1f))
-        PrimaryButton("Empezar a medir de cero", onClick = { Medidor.borrar(); tic++ }, height = 46.dp, focusRequester = fr)
+        // Las pruebas: cada una solo en esta tele y empieza a medir de cero al cambiarla.
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            PrimaryButton("Empezar a medir de cero", onClick = { Medidor.borrar(); tic++ }, height = 46.dp, focusRequester = fr)
+            PrimaryButton(
+                if (Medidor.sinVistasPrevias) "Prueba: sin vistas previas (prendida)" else "Prueba: sin vistas previas",
+                onClick = { Medidor.cambiarSinVistas(); tic++ }, height = 46.dp, bg = if (Medidor.sinVistasPrevias) Fc.Azul else Fc.S2,
+            )
+            PrimaryButton(
+                if (Medidor.portadasSinAbrir) "Prueba: portadas sin abrirse (prendida)" else "Prueba: portadas sin abrirse",
+                onClick = { Medidor.cambiarSinAbrir(); tic++ }, height = 46.dp, bg = if (Medidor.portadasSinAbrir) Fc.Azul else Fc.S2,
+            )
+        }
     }
 }
 
@@ -71,6 +82,11 @@ private fun MedidorDatos(@Suppress("UNUSED_PARAMETER") tic: Int, modifier: Modif
                 "${conf.screenWidthDp}×${conf.screenHeightDp} dp ×${"%.2f".format(dens)} · FitoTV ${BuildConfig.VERSION_NAME}",
             size = 15.sp, color = Fc.Muted2,
         )
+        val pruebas = listOfNotNull(
+            "sin vistas previas".takeIf { Medidor.sinVistasPrevias },
+            "portadas sin abrirse".takeIf { Medidor.portadasSinAbrir },
+        )
+        if (pruebas.isNotEmpty()) T("Prueba prendida: " + pruebas.joinToString(" y "), size = 16.sp, weight = FontWeight.Bold, color = Fc.Ambar)
         T(
             "Últimos $minutos min: ${Medidor.cuadros} cuadros · ${Medidor.trabones} trabones (50 ms o más, $pct %) · ${Medidor.tirones} tirones (34–49 ms)",
             size = 18.sp, weight = FontWeight.Bold,
