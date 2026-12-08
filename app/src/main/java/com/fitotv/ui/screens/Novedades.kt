@@ -200,8 +200,10 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
     val det = vm.vodDetails[ch.id]
     // De preferencia la foto de TMDB (grande y nítida); si no hay (o salió vertical o no carga), la del proveedor.
     val fondo = vm.fondosTmdb[ch.id]?.takeIf { it.isNotBlank() && it !in vm.imagenesMalas } ?: vm.fondoDe(ch)
-    // En teles de más de 1400 puntos de ancho, la foto original de TMDB (la de 1280 se veía borrosa estirada).
-    val anchoPx = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp.toPx() }
+    // La foto de enfrente mide lo alto de Novedades × 16/9: si en esta tele son más de 1280 puntos, la original de TMDB
+    // (la de 1280 se veía borrosa estirada); si no, la de 1280. Antes se decidía por el ancho de la pantalla y en el Fire
+    // TV Stick (foto de unos 800 puntos) se bajaba la original, de varios MB: trababa Novedades más de un segundo.
+    val anchoPx = with(androidx.compose.ui.platform.LocalDensity.current) { (ALTO_NOVEDADES * (16f / 9f)).toPx() }
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().background(Fc.S2)) {
         // El diseño de antes (Fito, 5 dic 2026: «como estaba pero con imágenes de alta calidad»): atrás la misma foto
@@ -221,7 +223,7 @@ private fun Diapositiva(vm: AppViewModel, ch: Channel) {
             Box(Modifier.fillMaxSize().background(Color(0x8C0B0A24)))
         }
         AsyncImage(
-            model = fondo?.let { if (anchoPx > 1400f) it else vm.tamTmdb(it) },
+            model = fondo?.let { if (anchoPx > 1280f) it else vm.tamTmdb(it) },
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier

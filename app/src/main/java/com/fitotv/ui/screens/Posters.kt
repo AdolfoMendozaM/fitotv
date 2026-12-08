@@ -384,6 +384,7 @@ fun OpeningPoster(
     )
     val abierta by remember { derivedStateOf { openState.value > 0f } }
     val openW = height * (16f / 9f)
+    val openWPx = with(androidx.compose.ui.platform.LocalDensity.current) { openW.roundToPx() }
     val ancho: () -> Dp = { lerp(width, openW, openState.value) }
     // Cada portada solo se vuelve a armar cuando cambian SUS datos (no cada vez que llega algo de otra).
     val det by remember(ch.id) { derivedStateOf { vm.vodDetails[ch.id] } }
@@ -412,10 +413,10 @@ fun OpeningPoster(
         vm.wantDetails(ch)
         if (!ch.isEpisodio()) vm.quiereExtras(ch, urgente = true)
         // Si solo vas pasando, no se carga nada (ni tráiler ni fragmento: es lo que más pesa en la tele);
-        // si te detienes, arranca enseguida. YouTube (un navegador escondido) se carga hasta la primera vez que te
-        // detienes en una portada, con la pantalla quieta: antes se cargaba a los 3 s de entrar a Inicio, mientras
-        // bajabas, y en la onn y el Fire TV trababa las primeras vueltas (Fito, 8 dic 2026).
-        delay(700)
+        // si te detienes 2 s, arranca. Antes era a los 0.7 s: con solo leer una portada ya arrancaba el video, y en el
+        // Fire TV Stick eso trababa de medio a dos segundos y medio al seguir moviéndote (Medidor, 8 dic 2026).
+        // YouTube (un navegador escondido) se carga hasta la primera vez que te detienes en una portada.
+        delay(2_000)
         com.fitotv.player.TrailerHost.warm(context)
         playing = true
         next.forEach { vm.wantDetails(it) }
@@ -477,7 +478,7 @@ fun OpeningPoster(
                         VodPreview(url, ch.name, highlightStart(det, ch.isShow), Modifier.fillMaxSize(), muted = false) { shown = it }
                     }
                     WideArt(
-                        vm.fondoAncho(ch),
+                        vm.fondoAncho(ch, anchoPx = openWPx),
                         ch.name,
                         Modifier.fillMaxSize().graphicsLayer { alpha = photoOut },
                         onPortrait = {
@@ -602,7 +603,8 @@ fun ContinueCard(
     val ref = serie ?: ch
     LaunchedEffect(ref.id) { if (!ref.isEpisodio()) vm.quiereExtras(ref) }
     val logo by remember(ref.id) { derivedStateOf { vm.extras[ref.id]?.logo?.takeIf { it.isNotBlank() } } }
-    val foto by remember(ref.id, ch.id) { derivedStateOf { if (logo != null) vm.fondoAncho(ref) else vm.fondoAncho(ch) } }
+    val anchoPx = with(androidx.compose.ui.platform.LocalDensity.current) { width.roundToPx() }
+    val foto by remember(ref.id, ch.id, anchoPx) { derivedStateOf { if (logo != null) vm.fondoAncho(ref, anchoPx = anchoPx) else vm.fondoAncho(ch, anchoPx = anchoPx) } }
     val det by remember(ch.id) { derivedStateOf { vm.vodDetails[ch.id] } }
     val h = width * (9f / 16f)
     var focused by remember { mutableStateOf(false) }

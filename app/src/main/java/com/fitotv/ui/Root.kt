@@ -149,7 +149,15 @@ fun nombreMedidor(s: Screen): String = when (s) {
     is Screen.Player -> "Reproductor"
     Screen.Settings -> "Ajustes"
     Screen.Search -> "Buscar"
-    else -> s.javaClass.simpleName
+    Screen.Medidor -> "Medidor"
+    Screen.Atajos -> "Atajos"
+    Screen.Recorrido -> "Recorrido"
+    Screen.Profiles -> "Perfiles"
+    Screen.Lists -> "Listas"
+    Screen.Groups -> "Grupos"
+    Screen.Splash -> "Carga"
+    Screen.Hola -> "Hola"
+    else -> "Otra"
 }
 
 /** Secciones con el menú a la izquierda (donde va la nieve de temporada). */

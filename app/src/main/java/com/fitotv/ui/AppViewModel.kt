@@ -966,7 +966,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * La foto horizontal para un cuadro ancho: la del proveedor, la de TMDB o (si no hay) la portada.
      * En las portadas va a 1280 de ancho; [grande] (la ficha a pantalla completa) la deja original.
      */
-    fun fondoAncho(c: Channel, grande: Boolean = false): String = (fondoDe(c) ?: c.logo).let { if (grande) it else tamTmdb(it) }
+    fun fondoAncho(c: Channel, grande: Boolean = false, anchoPx: Int = 1280): String =
+        (fondoDe(c) ?: c.logo).let { if (grande) it else tamTmdb(it, tmdbPara(anchoPx)) }
+
+    /**
+     * El tamaño de TMDB que alcanza para [anchoPx] puntos de la tele sin verse borroso (780 o 1280). En el Fire TV Stick
+     * la portada abierta mide unos 600 y bajar y descomprimir la de 1280 era trabajo de más (Medidor, 8 dic 2026).
+     */
+    fun tmdbPara(anchoPx: Int): Int = if (anchoPx <= 780) 780 else 1280
 
     /** De qué trata: lo del proveedor o, si no trae, la sinopsis en español de TMDB. */
     fun sinopsisDe(c: Channel, det: com.fitotv.data.VodDetails? = vodDetails[c.id]): String =
