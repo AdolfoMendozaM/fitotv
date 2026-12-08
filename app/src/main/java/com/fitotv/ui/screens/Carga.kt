@@ -112,6 +112,10 @@ fun CargaScreen(vm: AppViewModel) {
         } else {
             dx.forEach { it.snapTo(0f) }; alfa.forEach { it.snapTo(1f) }; nombre.snapTo(1f); brillo.snapTo(1f)
         }
+        // Mientras la app termina de cargar (aquí nadie se mueve), se arma el navegador escondido de YouTube de los
+        // tráilers: armarlo la primera vez tarda más de un segundo en el Fire TV Stick y, si se armaba en Inicio, la
+        // pantalla se quedaba trabada justo cuando te movías (Medidor, 8 dic 2026). Si ya terminó, no se espera por él.
+        if (!destino.isCompleted) runCatching { com.fitotv.player.TrailerHost.warm(vm.getApplication<android.app.Application>()) }
         // Si la app todavía no termina (sin internet, una cuenta que tarda), los plays laten mientras.
         if (!destino.isCompleted) esperando = true
         val next = destino.await()

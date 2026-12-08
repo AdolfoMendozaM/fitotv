@@ -31,7 +31,7 @@ object Medidor : Choreographer.FrameCallback {
     }
 
     fun filaNueva() { filaNuevaEn = SystemClock.uptimeMillis() }
-    fun portadaSeMueve(ms: Long = 450) { abriendoHasta = SystemClock.uptimeMillis() + ms }
+    fun portadaSeMueve(ms: Long = 280) { abriendoHasta = SystemClock.uptimeMillis() + ms }
     fun youtube() { youtubeEn = SystemClock.uptimeMillis() }
 
     class Lugar(val nombre: String) {

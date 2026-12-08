@@ -113,7 +113,7 @@ class RowPin(val state: androidx.compose.foundation.lazy.LazyListState, private 
             val t0 = androidx.compose.runtime.withFrameNanos { it }
             while (true) {
                 val t = androidx.compose.runtime.withFrameNanos { it }
-                val f = ((t - t0) / 1_000_000f / 420f).coerceIn(0f, 1f)
+                val f = ((t - t0) / 1_000_000f / ABRIR_MS).coerceIn(0f, 1f)
                 val x = from * (1f - FastOutSlowInEasing.transform(f))
                 state.scrollToItem(index, -kotlin.math.round(x).toInt())
                 if (f >= 1f) break
@@ -123,6 +123,12 @@ class RowPin(val state: androidx.compose.foundation.lazy.LazyListState, private 
 }
 
 val LocalRowPin = androidx.compose.runtime.staticCompositionLocalOf<RowPin?> { null }
+
+/**
+ * Lo que tarda una portada en abrirse a lo ancho (y la fila en recorrerse con ella). Antes 420 ms: en el Fire TV Stick
+ * cada cuadro de la animación tarda 50–80 ms y se sentía trabajada; Fito eligió 250 ms (8 dic 2026).
+ */
+const val ABRIR_MS = 250f
 
 /** Fila con la portada elegida siempre al inicio (como Netflix); las portadas avisan con [LocalRowPin]. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -379,7 +385,7 @@ fun OpeningPoster(
     // armar la portada: así no se vuelve a armar completa en cada cuadro y moverse va más fluido.
     val openState = animateFloatAsState(
         if (focused) 1f else 0f,
-        tween(if (motion) 420 else 0, easing = FastOutSlowInEasing),
+        tween(if (motion) ABRIR_MS.toInt() else 0, easing = FastOutSlowInEasing),
         label = "abrir",
     )
     val abierta by remember { derivedStateOf { openState.value > 0f } }
@@ -403,7 +409,7 @@ fun OpeningPoster(
         if (!ch.isEpisodio()) vm.quiereExtras(ch)
     }
     LaunchedEffect(focused) {
-        // (para el medidor de fluidez: esta portada se está abriendo o cerrando, 420 ms)
+        // (para el medidor de fluidez: esta portada se está abriendo o cerrando, 250 ms)
         if (motion) com.fitotv.ui.Medidor.portadaSeMueve()
         if (!focused) {
             playing = false
