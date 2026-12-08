@@ -1,4 +1,2 @@
-• Ya no se cierra sola: si el navegador escondido de YouTube se cae, la app sigue y solo se brinca el tráiler.
-• Más fluida al pasar por las portadas: el tráiler o el fragmento arranca si te detienes 2 segundos (si vas pasando, no carga nada).
-• Las fotos se bajan del tamaño que ocupan en tu tele (sin verse pixeleadas): Novedades y las portadas abiertas pesan menos en el Fire TV Stick.
-• El Medidor de fluidez nombra todas las pantallas y, si la app llegara a cerrarse, te dice por qué.
+• Más fluida: las portadas se abren a lo ancho más rápido (0.25 s) y el navegador de los tráilers se prepara mientras carga la app, no cuando te mueves.
+• Medidor de fluidez: dos pruebas nuevas, «Sin vistas previas» y «Portadas sin abrirse», para comparar en tu tele (solo cambian esa tele y se apagan con el mismo botón).
