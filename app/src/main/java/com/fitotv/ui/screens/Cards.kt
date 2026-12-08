@@ -222,7 +222,7 @@ private val sombraLogo = Brush.verticalGradient(
 
 /** El sello HD/4K arriba a la derecha (la etiqueta va con el logo o abajo, en blanco). */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fitotv.data.EtiquetaPortada) {
+internal fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fitotv.data.EtiquetaPortada) {
     e.calidad?.let { q ->
         Box(
             Modifier

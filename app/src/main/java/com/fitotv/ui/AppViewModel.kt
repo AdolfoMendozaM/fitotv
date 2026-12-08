@@ -223,6 +223,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     val returnTo = HashMap<String, String>()
 
+    /** En qué título te quedaste de cada fila estilo Netflix (FilaNetflix), para volver ahí. */
+    val posFila = HashMap<String, Int>()
+
     fun markReturn(screenKey: String, itemKey: String) {
         returnTo[screenKey] = itemKey
     }

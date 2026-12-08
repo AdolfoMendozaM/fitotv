@@ -32,6 +32,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -333,14 +338,23 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
         if (ch.isShow) vm.go(Screen.Series(ch.id)) else vm.go(Screen.Movie(ch.id))
     }
 
-    // Top 10 en FitoTV: arriba, la foto, el logo y por qué está en el Top del que tienes enfrente.
+    // Arriba, como Prime (Fito, 8 dic 2026): el título que tienes enfrente en «Lo más nuevo» o en el Top 10, en grande (foto,
+    // logo, etiquetas, datos y sinopsis; si te quedas 2 s, su tráiler). Cambia hasta que te detienes un instante.
     val top = if (s.kind == ContentKind.MOVIE) vm.topPeliculas else vm.topSeries
-    var enfrente by remember(s.kind) { mutableStateOf<com.fitotv.data.TopDiez.Puesto?>(null) }
-    val arribaPuesto = enfrente?.takeIf { e -> top.any { it.ch.id == e.ch.id } } ?: top.firstOrNull()
+    val serie = s.kind == ContentKind.SERIES
+    val newest = all.take(24)
     val colState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val enTop = remember { booleanArrayOf(false) }
-    val conFondo by remember { derivedStateOf { colState.firstVisibleItemIndex == 0 } }
-    val fondoAlfa by androidx.compose.animation.core.animateFloatAsState(if (conFondo && cat == null) 1f else 0f, androidx.compose.animation.core.tween(400), label = "fondoTop")
+    var enfrenteYa by remember(s.kind) { mutableStateOf<Arriba?>(null) }
+    var enfrente by remember(s.kind) { mutableStateOf<Arriba?>(null) }
+    LaunchedEffect(enfrenteYa) {
+        if (enfrente != null) delay(220)
+        enfrente = enfrenteYa
+    }
+    val arriba = enfrente ?: newest.firstOrNull()?.let { Arriba(it, null) }
+    // ¿El foco está arriba (Lo más nuevo o el Top 10)? Abajo (Sigue viendo y las categorías), lo grande de arriba se va.
+    var zonaArriba by remember(s.kind) { mutableStateOf(true) }
+    val motionOn = com.fitotv.ui.components.LocalMotion.current
+    val arribaAlfa = animateFloatAsState(if (zonaArriba && cat == null) 1f else 0f, tween(if (motionOn) 300 else 0), label = "arriba")
     LaunchedEffect(Unit) { vm.cargarTop10() }
     val densidadTop = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(top.isNotEmpty()) { if (top.isNotEmpty()) prepararNumerosTop(210.dp, densidadTop) }
@@ -350,14 +364,11 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
         if (all.isEmpty() && !vm.loading && vm.lib.all.isNotEmpty()) vm.openTab(Screen.Home)
     }
     MainScaffold(vm, tab) {
-        if (top.isNotEmpty() && fondoAlfa > 0f) FondoTop10(
-            vm, arribaPuesto,
+        if (cat == null && arribaAlfa.value > 0f) FondoArriba(
+            vm, arriba, quieto = zonaArriba && enfrente != null && enfrente === enfrenteYa,
             Modifier
                 .align(Alignment.TopEnd)
-                .graphicsLayer {
-                    alpha = fondoAlfa
-                    translationY = if (colState.firstVisibleItemIndex == 0) -colState.firstVisibleItemScrollOffset.toFloat() else 0f
-                },
+                .graphicsLayer { alpha = arribaAlfa.value },
         )
         if (all.isEmpty()) {
             EmptyState(
@@ -380,85 +391,107 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
             val selected = cat
             if (selected == null) {
                 val cf = rememberColumnaFocus()
-                // En la tele, enfocar una portada sube la lista hasta dejarla a un tercio de la pantalla; en el Top 10
-                // eso escondía la parte de arriba del logo y, como lo de arriba no siempre medía lo mismo, la sección
-                // brincaba al moverte. Mientras estés en el Top 10 la lista se queda hasta arriba (si la portada cabe).
-                val baseVista = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
-                val vistaColumna = remember(baseVista, colState) {
+                val dens = androidx.compose.ui.platform.LocalDensity.current
+                // Arriba, la fila enfocada queda justo abajo de lo grande; abajo, cada fila sube hasta arriba (como Netflix).
+                val arribaPx = with(dens) { (ALTO_ARRIBA + 14.dp).toPx() }
+                val abajoPx = with(dens) { 30.dp.toPx() }
+                val vista = remember(dens) {
                     object : androidx.compose.foundation.gestures.BringIntoViewSpec {
-                        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-                            if (enTop[0] && colState.firstVisibleItemIndex == 0) {
-                                val recorrido = colState.firstVisibleItemScrollOffset.toFloat()
-                                if (offset + recorrido + size <= containerSize) return -recorrido
-                            }
-                            return baseVista.calculateScrollDistance(offset, size, containerSize)
-                        }
+                        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+                            offset - (if (zonaArriba) arribaPx else abajoPx)
                     }
                 }
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides vistaColumna) {
-                LazyColumn(
-                    modifier = Modifier.columnaEntry(cf),
-                    state = colState,
-                    verticalArrangement = Arrangement.spacedBy(26.dp),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 48.dp),
-                ) {
-                    var firstUsed = false
-                    fun isFirst(): Boolean = if (!firstUsed) { firstUsed = true; true } else false
-                    if (top.isNotEmpty()) {
-                        val first = isFirst()
-                        fila(cf, "top10") {
-                            val rf = rememberRowFocus()
-                            // Mientras el foco esté aquí, la lista no se recorre (ver vistaColumna).
-                            Column(Modifier.onFocusChanged { f -> enTop[0] = f.hasFocus }) {
-                                if (arribaPuesto != null) ArribaTop10(vm, arribaPuesto, serie = s.kind == ContentKind.SERIES, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
-                                Gap(h = 22.dp)
-                                FilaTop10(
-                                    vm, "Top 10 en FitoTV", NOTA_TOP10, top, 140.dp, 210.dp, rf,
-                                    inicio = 4.dp, separacion = 30.dp, tituloTam = 21f,
-                                    foco = { i, p -> ef.of("top:" + p.ch.id, first && i == 0) },
-                                    onFoco = { enfrente = it },
-                                ) { p -> open(p.ch, "top:" + p.ch.id) }
-                            }
-                        }
-                    }
-                    if (continueItems.isNotEmpty()) {
-                        val first = isFirst()
-                        fila(cf, "continua") {
-                            val rf = rememberRowFocus()
-                            PosterRow("Sigue viendo", null, rf) {
-                                itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                                    ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i), pin = i) {
-                                        vm.markReturn(key, "c:" + ch.id)
-                                        vm.play(ch, listOf(ch))
+                Box(Modifier.fillMaxSize()) {
+                    TextoArriba(vm, arriba, serie, Modifier.padding(start = 4.dp).graphicsLayer {
+                        alpha = arribaAlfa.value
+                        translationY = -(1f - arribaAlfa.value) * 60.dp.toPx()
+                    })
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides vista) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .columnaEntry(cf)
+                            // mientras se ve lo grande de arriba, las filas se esconden debajo de él (solo al dibujar)
+                            .drawWithContent {
+                                val t = arribaPx * arribaAlfa.value - 14.dp.toPx()
+                                clipRect(top = t.coerceAtLeast(0f)) { this@drawWithContent.drawContent() }
+                            },
+                        state = colState,
+                        verticalArrangement = Arrangement.spacedBy(26.dp),
+                        contentPadding = PaddingValues(top = ALTO_ARRIBA + 14.dp, bottom = 380.dp),
+                    ) {
+                        var firstUsed = false
+                        fun isFirst(): Boolean = if (!firstUsed) { firstUsed = true; true } else false
+                        if (newest.isNotEmpty()) {
+                            val first = isFirst()
+                            fila(cf, "nuevo") {
+                                Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = true }) {
+                                    T("Lo más nuevo", size = 21.sp, display = true, modifier = Modifier.padding(start = 4.dp))
+                                    Gap(h = 10.dp)
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                        contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
+                                    ) {
+                                        itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
+                                            TarjetaHorizontal(
+                                                vm, ch, 224.dp, ef.of("n:" + ch.id, first && i == 0),
+                                                onFoco = { enfrenteYa = Arriba(ch, null) },
+                                            ) { open(ch, "n:" + ch.id) }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    val newest = all.take(24)
-                    val firstNew = isFirst()
-                    fila(cf, "nuevo") {
-                        val rf = rememberRowFocus()
-                        PosterRow("Lo más nuevo", null, rf) {
-                            itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("n:" + ch.id, firstNew && i == 0), rowItem(rf, i), newest.subList((i + 1).coerceAtMost(newest.size), (i + 3).coerceAtMost(newest.size)), i < 2, pin = i) { open(ch, "n:" + ch.id) }
+                        if (top.isNotEmpty()) {
+                            val first = isFirst()
+                            fila(cf, "top10") {
+                                val rf = rememberRowFocus()
+                                Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = true }) {
+                                    FilaTop10(
+                                        vm, "Top 10 en FitoTV", NOTA_TOP10, top, 140.dp, 210.dp, rf,
+                                        inicio = 4.dp, separacion = 30.dp, tituloTam = 21f,
+                                        foco = { i, p -> ef.of("top:" + p.ch.id, first && i == 0) },
+                                        onFoco = { enfrenteYa = Arriba(it.ch, it) },
+                                    ) { p -> open(p.ch, "top:" + p.ch.id) }
+                                }
+                            }
+                        }
+                        if (continueItems.isNotEmpty()) {
+                            val first = isFirst()
+                            fila(cf, "continua") {
+                                val rf = rememberRowFocus()
+                                Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = false }) {
+                                    PosterRow("Sigue viendo", null, rf) {
+                                        itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
+                                            ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i), pin = i) {
+                                                vm.markReturn(key, "c:" + ch.id)
+                                                vm.play(ch, listOf(ch))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Las categorías: filas estilo Netflix (la primera a lo ancho; al bajar se destapa).
+                        filas(cf, cats, key = { "row:$it" }) { c ->
+                            val inCat = catalog.byCat[c].orEmpty()
+                            Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = false }) {
+                                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 4.dp)) {
+                                    T(c, size = 21.sp, display = true)
+                                    T(if (inCat.size == 1) "1 título" else "${inCat.size} títulos", size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 2.dp))
+                                }
+                                Gap(h = 10.dp)
+                                val shownCat = remember(inCat) { inCat.take(20) }
+                                FilaNetflix(
+                                    vm, "$key:$c", shownCat, 140.dp, 210.dp, ef.of("fila:$c", false),
+                                    inicio = 6.dp, separacion = 16.dp, corner = 12.dp, tituloTam = 23f,
+                                    avance = { ch -> recents[ch.id]?.let { vodFraction(it) } ?: 0f },
+                                    total = inCat.size,
+                                    onVerTodo = { pick(c) },
+                                ) { ch -> open(ch, "fila:$c") }
                             }
                         }
                     }
-                    filas(cf, cats, key = { "row:$it" }) { c ->
-                        val inCat = catalog.byCat[c].orEmpty()
-                        val rf = rememberRowFocus()
-                        PosterRow(c, if (inCat.size == 1) "1 título" else "${inCat.size} títulos", rf) {
-                            val shownCat = inCat.take(20)
-                            itemsIndexed(shownCat, key = { _, ch -> "r" + ch.id }) { i, ch ->
-                                RowPoster(vm, ch, recents[ch.id], ef.of("r:$c:" + ch.id, false), rowItem(rf, i), shownCat.subList((i + 1).coerceAtMost(shownCat.size), (i + 3).coerceAtMost(shownCat.size)), pin = i) { open(ch, "r:$c:" + ch.id) }
-                            }
-                            if (inCat.size > 20) {
-                                item(key = "todo") { SeeAllCard(inCat.size, shownCat.size) { pick(c) } }
-                            }
-                        }
                     }
-                }
                 }
             } else {
                 val shown = catalog.byCat[selected].orEmpty()

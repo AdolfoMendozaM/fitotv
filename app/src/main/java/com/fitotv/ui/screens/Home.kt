@@ -321,21 +321,9 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             fila(cf, "milista") {
                 val rf = rememberRowFocus()
                 val note = if (miLista.size == 1) "1 título guardado" else "${miLista.size} títulos guardados"
-                PosterLine("Mi lista", rf, note = note) {
-                    itemsIndexed(miLista, key = { _, c -> "l" + c.id }) { i, ch ->
-                        val r = recentMap[ch.id]
-                        OpeningPoster(
-                            vm, ch, 150.dp, 225.dp, r?.let { vodFraction(it) } ?: 0f, ef.of("l:" + ch.id, false),
-                            vm.miListaSub(ch),
-                            onClick = { openVod(ch, "l:" + ch.id) },
-                            resumeMs = r?.positionMs ?: 0L,
-                            modifier = rowItem(rf, i),
-                            pin = i,
-                            next = miLista.subList((i + 1).coerceAtMost(miLista.size), (i + 3).coerceAtMost(miLista.size)),
-                            early = i < 2,
-                        )
-                    }
-                }
+                FilaInicio(vm, "Mi lista", note, "home:milista", miLista, ef.of("fila:milista", false),
+                    abajo = { vm.miListaSub(it) }, avance = { ch -> recentMap[ch.id]?.let { vodFraction(it) } ?: 0f },
+                ) { ch -> openVod(ch, "fila:milista") }
             }
         }
         // Top 10 en FitoTV: lo más visto por la familia esta semana y tendencias (el portal lo arma cada mañana).
@@ -352,21 +340,10 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         if (newMovies.isNotEmpty()) {
             fila(cf, "pelis") {
                 val rf = rememberRowFocus()
-                PosterLine("Películas recién añadidas", rf) {
-                    itemsIndexed(newMovies, key = { _, c -> "m" + c.id }) { i, ch ->
-                        val r = recentMap[ch.id]
-                        OpeningPoster(
-                            vm, ch, 150.dp, 225.dp, r?.let { vodFraction(it) } ?: 0f, ef.of("m:" + ch.id, false),
-                            if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
-                            onClick = { openVod(ch, "m:" + ch.id) },
-                            resumeMs = r?.positionMs ?: 0L,
-                            modifier = rowItem(rf, i),
-                            pin = i,
-                            next = newMovies.subList((i + 1).coerceAtMost(newMovies.size), (i + 3).coerceAtMost(newMovies.size)),
-                            early = i < 2,
-                        )
-                    }
-                }
+                FilaInicio(vm, "Películas recién añadidas", null, "home:pelis", newMovies, ef.of("fila:pelis", false),
+                    abajo = { ch -> if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group },
+                    avance = { ch -> recentMap[ch.id]?.let { vodFraction(it) } ?: 0f },
+                ) { ch -> openVod(ch, "fila:pelis") }
             }
         }
         if (topSeries.isNotEmpty()) {
@@ -382,19 +359,9 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
         if (newShows.isNotEmpty()) {
             fila(cf, "series") {
                 val rf = rememberRowFocus()
-                PosterLine("Series recién añadidas", rf) {
-                    itemsIndexed(newShows, key = { _, c -> "s" + c.id }) { i, ch ->
-                        OpeningPoster(
-                            vm, ch, 150.dp, 225.dp, 0f, ef.of("s:" + ch.id, false),
-                            if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group,
-                            onClick = { openVod(ch, "s:" + ch.id) },
-                            modifier = rowItem(rf, i),
-                            pin = i,
-                            next = newShows.subList((i + 1).coerceAtMost(newShows.size), (i + 3).coerceAtMost(newShows.size)),
-                            early = i < 2,
-                        )
-                    }
-                }
+                FilaInicio(vm, "Series recién añadidas", null, "home:series", newShows, ef.of("fila:series", false),
+                    abajo = { ch -> if (ch.added > 0) addedLabel(ch.added * 1000, now) else ch.group },
+                ) { ch -> openVod(ch, "fila:series") }
             }
         }
     }
@@ -657,6 +624,36 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) { content() }
+}
+
+/**
+ * Una fila de películas o series de Inicio estilo Netflix (FilaNetflix), con su título como las demás filas. Mismas
+ * medidas que antes: portadas de 150 × 225 dp (a lo ancho, 400 × 225).
+ */
+@Composable
+private fun FilaInicio(
+    vm: AppViewModel,
+    title: String,
+    note: String?,
+    clave: String,
+    items: List<com.fitotv.data.Channel>,
+    fr: androidx.compose.ui.focus.FocusRequester?,
+    abajo: (com.fitotv.data.Channel) -> String? = { null },
+    avance: (com.fitotv.data.Channel) -> Float = { 0f },
+    onClick: (com.fitotv.data.Channel) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(start = 56.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            T(title, size = 24.sp, display = true)
+            if (note != null) T(note, size = 15.sp, weight = FontWeight.SemiBold, color = Fc.Muted, modifier = Modifier.padding(bottom = 3.dp))
+        }
+        FilaNetflix(
+            vm, clave, items, 150.dp, 225.dp, fr,
+            modifier = Modifier.padding(top = 14.dp),
+            inicio = 62.dp, separacion = 20.dp, corner = 16.dp, tituloTam = 25f,
+            abajo = abajo, avance = avance, onClick = onClick,
+        )
+    }
 }
 
 @Composable

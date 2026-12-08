@@ -338,7 +338,7 @@ fun Tomate(rt: String, tam: Dp, texto: Float) {
  * Cuando no hay tráiler: un fragmento ya avanzado (como un adelanto), a un tercio de la película
  * más o menos (lejos del inicio y sin llegar al final). En series, del primer episodio.
  */
-private fun highlightStart(d: VodDetails?, show: Boolean): Long = when {
+internal fun highlightStart(d: VodDetails?, show: Boolean): Long = when {
     d != null && d.durationMin > 0 && !show -> (d.durationMin * 60_000L * 30 / 100).coerceIn(120_000L, 40 * 60_000L)
     show -> 6 * 60_000L
     else -> 12 * 60_000L
