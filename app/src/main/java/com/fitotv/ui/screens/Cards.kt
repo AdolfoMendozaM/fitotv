@@ -423,11 +423,11 @@ fun ChannelCard(
 fun bottomShade() = Brush.verticalGradient(listOf(Color(0x000B0A24), Color(0xE00B0A24), Color(0xF70B0A24)))
 
 /**
- * Un logo oscuro (casi negro, azul o rojo muy oscuro) no se lee sobre el fondo oscuro: se pone blanco, con la misma
- * forma. Los de color claro o medio se quedan como son.
+ * Un logo negro (o casi negro) no se lee sobre el fondo oscuro: se pone blanco, con la misma forma. Los de color
+ * (rojos, azules, dorados…), aunque sean oscuros, se quedan como son (Fito, 8 dic 2026: solo los negros).
  */
 internal object BlancoSiOscuro : coil.transform.Transformation {
-    override val cacheKey = "blanco-si-oscuro-v1"
+    override val cacheKey = "blanco-si-oscuro-v2"
 
     override suspend fun transform(input: android.graphics.Bitmap, size: coil.size.Size): android.graphics.Bitmap {
         val w = input.width
@@ -442,13 +442,17 @@ internal object BlancoSiOscuro : coil.transform.Transformation {
     }
 }
 
-/** Qué tan claro es en promedio lo que sí se ve del logo (lo casi transparente no cuenta). */
-internal fun esOscuro(px: IntArray, limite: Float = 0.28f): Boolean {
+/**
+ * ¿Lo que sí se ve del logo es negro o casi negro? Por punto cuenta su color más fuerte (el mayor de rojo, verde y
+ * azul): en un rojo, aunque sea oscuro, el rojo es fuerte; en un negro o un gris oscuro, los tres son bajos. Lo
+ * casi transparente no cuenta. (El Roku usa esta misma regla.)
+ */
+internal fun esOscuro(px: IntArray, limite: Float = 0.30f): Boolean {
     var suma = 0.0
     var cuantos = 0
     for (c in px) {
         if ((c ushr 24) < 128) continue
-        suma += (0.2126 * ((c shr 16) and 255) + 0.7152 * ((c shr 8) and 255) + 0.0722 * (c and 255)) / 255.0
+        suma += maxOf((c shr 16) and 255, (c shr 8) and 255, c and 255) / 255.0
         cuantos++
     }
     return cuantos > 0 && suma / cuantos < limite

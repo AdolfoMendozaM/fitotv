@@ -10,8 +10,14 @@ class NovedadesImagenTest {
 
     @Test
     fun logoOscuroSeNota() {
+        // Negros y grises oscuros: sí (se ponen blancos)
         assertTrue(esOscuro(IntArray(50) { color(20, 18, 40) }))
-        assertTrue(esOscuro(IntArray(50) { color(110, 20, 20) }))
+        assertTrue(esOscuro(IntArray(50) { color(60, 60, 60) }))
+        assertTrue(esOscuro(IntArray(50) { color(0, 0, 0) }))
+        // Los de color se quedan como son, aunque sean oscuros (un rojo oscuro, un rojo, un azul marino)
+        assertFalse(esOscuro(IntArray(50) { color(110, 20, 20) }))
+        assertFalse(esOscuro(IntArray(50) { color(200, 30, 30) }))
+        assertFalse(esOscuro(IntArray(50) { color(20, 30, 100) }))
         assertFalse(esOscuro(IntArray(50) { color(243, 217, 166) }))
         assertFalse(esOscuro(IntArray(50) { color(200, 60, 50) }))
         // Lo transparente no cuenta: un logo claro con mucho fondo transparente negro sigue siendo claro.
