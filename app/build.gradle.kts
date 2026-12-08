@@ -116,7 +116,10 @@ kotlin {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    // Compose 1.8 (2025): las filas que vienen se preparan mejor antes de entrar a la pantalla y varias piezas
+    // (modificadores, textos, foco) trabajan menos por cuadro. Es la última que sirve con Android 5.1 (los Fire TV
+    // viejitos): de la 1.9 en adelante Compose pide Android 6.
+    val composeBom = platform("androidx.compose:compose-bom:2025.07.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
