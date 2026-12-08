@@ -1,1 +1,1 @@
-• Tráiler: ahora se abre en la app de YouTube de la tele (latino primero), de corrido y en buena calidad; con Atrás regresas a la ficha. Si la tele no tiene la app de YouTube, se ve dentro de FitoTV como antes.
+• Logos de películas y series: ahora solo los negros se ponen en blanco para que se lean; los de color (rojos, azules, dorados…) se quedan como son.
