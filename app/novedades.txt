@@ -1,1 +1,4 @@
-• Nuevo en Ajustes → Acerca de FitoTV: «Medidor de fluidez». Anota en qué momento se traba la app en tu tele (qué pantalla y qué fila) para arreglarlo con datos de tu tele. No cambia nada de lo que ves.
+• Ya no se cierra sola: si el navegador escondido de YouTube se cae, la app sigue y solo se brinca el tráiler.
+• Más fluida al pasar por las portadas: el tráiler o el fragmento arranca si te detienes 2 segundos (si vas pasando, no carga nada).
+• Las fotos se bajan del tamaño que ocupan en tu tele (sin verse pixeleadas): Novedades y las portadas abiertas pesan menos en el Fire TV Stick.
+• El Medidor de fluidez nombra todas las pantallas y, si la app llegara a cerrarse, te dice por qué.
