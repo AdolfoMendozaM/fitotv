@@ -21,7 +21,9 @@ android {
     defaultConfig {
         // Cada versión con su propio nombre de paquete: se pueden tener las dos instaladas en la misma tele.
         applicationId = if (lanzamiento) "com.fitotv.familia" else "com.fitotv.app"
-        minSdk = 22
+        // Android 6 o más nuevo: Compose 1.10 lo pide (los Fire TV Stick de 1.ª y 2.ª generación, de 2014 a 2017, se
+        // quedan con la versión que ya tienen).
+        minSdk = 23
         targetSdk = 36
         versionCode = (System.getenv("FITOTV_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("FITOTV_VERSION_NAME") ?: "1.0.0"
@@ -116,7 +118,9 @@ kotlin {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+    // Compose 1.10 (dic 2025): las filas que vienen se arman por partes en los ratos libres de cada cuadro («pausable
+    // composition» en el prefetch), en lugar de armarse completas en el cuadro en que entran a la pantalla.
+    val composeBom = platform("androidx.compose:compose-bom:2025.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
