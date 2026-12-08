@@ -45,20 +45,23 @@ fun MedidorScreen(vm: AppViewModel) {
             tic++
         }
     }
-    // (se vuelve a pintar cada segundo con lo nuevo)
-    androidx.compose.runtime.key(tic) { MedidorContenido(fr) { tic++ } }
-}
-
-@Composable
-private fun MedidorContenido(fr: FocusRequester, alBorrar: () -> Unit) {
-    val conf = androidx.compose.ui.platform.LocalConfiguration.current
-    val dens = androidx.compose.ui.platform.LocalDensity.current.density
-    val minutos = ((System.currentTimeMillis() - Medidor.desde) / 60_000).coerceAtLeast(0)
-    val pct = if (Medidor.cuadros > 0) Medidor.trabones * 1000 / Medidor.cuadros / 10.0 else 0.0
+    // (los números se vuelven a pintar cada segundo; el botón con el foco se queda quieto)
     Column(
         Modifier.fillMaxSize().background(Fc.Noche).padding(horizontal = 56.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        MedidorDatos(tic, Modifier.weight(1f))
+        PrimaryButton("Empezar a medir de cero", onClick = { Medidor.borrar(); tic++ }, height = 46.dp, focusRequester = fr)
+    }
+}
+
+@Composable
+private fun MedidorDatos(@Suppress("UNUSED_PARAMETER") tic: Int, modifier: Modifier) {
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    val minutos = ((System.currentTimeMillis() - Medidor.desde) / 60_000).coerceAtLeast(0)
+    val pct = if (Medidor.cuadros > 0) Medidor.trabones * 1000 / Medidor.cuadros / 10.0 else 0.0
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             T("Medidor de fluidez", size = 34.sp, display = true)
             T("Atrás para salir · tómale foto y mándasela a Fito", size = 15.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 5.dp))
@@ -103,6 +106,8 @@ private fun MedidorContenido(fr: FocusRequester, alBorrar: () -> Unit) {
                 T("${hora.format(java.util.Date(e.cuando))}  ${e.ms} ms  ${e.lugar}  —  ${e.causas}", size = 14.sp, color = Fc.Muted2)
             }
         }
-        PrimaryButton("Empezar a medir de cero", onClick = { Medidor.borrar(); alBorrar() }, height = 46.dp, focusRequester = fr)
+        Medidor.ultimoCierre().takeIf { it.isNotBlank() }?.let { c ->
+            T("Último cierre inesperado: $c", size = 13.sp, color = Fc.Ambar, maxLines = 3, lineHeight = 17.sp)
+        }
     }
 }

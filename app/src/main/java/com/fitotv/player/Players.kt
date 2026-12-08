@@ -1560,6 +1560,20 @@ object TrailerHost {
         web?.evaluateJavascript(code, null)
     }
 
+    /** El navegador de YouTube ya no sirve: se suelta (la próxima portada lo vuelve a cargar) y el tráiler de ahora falla. */
+    private fun navegadorPerdido(w: android.webkit.WebView) {
+        if (web === w) {
+            web = null
+            ready = false
+            pending = null
+        }
+        (w.parent as? ViewGroup)?.removeView(w)
+        runCatching { w.destroy() }
+        val l = listener
+        listener = null
+        l?.failed("navegador")
+    }
+
     private fun create(ctx: Context): android.webkit.WebView = android.webkit.WebView(ctx).apply {
         // Que nunca le quite el control a la portada ni lo lean las herramientas de accesibilidad.
         isFocusable = false
@@ -1567,6 +1581,16 @@ object TrailerHost {
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         setBackgroundColor(Color.TRANSPARENT)
+        // Si el navegador se cae o Android lo cierra por falta de memoria (pasa en teles con poca, como el Fire TV
+        // Stick), sin esto se cerraba FitoTV completa: ahora solo se pierde el tráiler y la próxima vez se vuelve a
+        // cargar (Fito, 8 dic 2026: «se salió de la nada»).
+        webViewClient = object : android.webkit.WebViewClient() {
+            override fun onRenderProcessGone(view: android.webkit.WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                Log.w("FitoTrailer", "el navegador de YouTube se cerró (${if (android.os.Build.VERSION.SDK_INT >= 26 && detail.didCrash()) "falló" else "sin memoria"})")
+                main.post { navegadorPerdido(view) }
+                return true
+            }
+        }
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.mediaPlaybackRequiresUserGesture = false

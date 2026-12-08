@@ -123,6 +123,27 @@ object Medidor : Choreographer.FrameCallback {
         }
     }
 
+    // ------------------------------------------------------------------ cierres inesperados
+    private var archivoCierre: java.io.File? = null
+
+    /** Si la app se cierra por un error, se anota (fecha, el error y dónde) antes de que Android la cierre. */
+    fun prepararCierres(dir: java.io.File) {
+        archivoCierre = java.io.File(dir, "ultimo_cierre.txt")
+        val previo = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { hilo, e ->
+            runCatching {
+                val fecha = java.text.SimpleDateFormat("d MMM HH:mm:ss", java.util.Locale("es", "MX")).format(java.util.Date())
+                val donde = e.stackTrace.take(6).joinToString(" ← ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+                val causa = generateSequence(e.cause) { it.cause }.lastOrNull()?.let { " · causa: ${it.javaClass.simpleName}: ${it.message?.take(120)}" } ?: ""
+                archivoCierre?.writeText("$fecha · ${pantalla.ifEmpty { "?" }} · ${e.javaClass.simpleName}: ${e.message?.take(160)}$causa\n$donde")
+            }
+            previo?.uncaughtException(hilo, e)
+        }
+    }
+
+    /** El último cierre inesperado anotado ("" si nunca). */
+    fun ultimoCierre(): String = runCatching { archivoCierre?.takeIf { it.exists() }?.readText() ?: "" }.getOrDefault("")
+
     /** Los lugares de más a menos tiempo perdido en trabones. */
     fun resumen(): List<Lugar> = lugares.values.sortedByDescending { it.total }
 

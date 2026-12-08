@@ -22,6 +22,8 @@ class FitoApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Si la app se llega a cerrar por un error, se anota cuándo y dónde (sale en el Medidor de fluidez).
+        com.fitotv.ui.Medidor.prepararCierres(filesDir)
         container = AppContainer(this)
     }
 
