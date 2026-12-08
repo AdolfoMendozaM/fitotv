@@ -1,1 +1,1 @@
-• Logos de películas y series: ahora solo los negros se ponen en blanco para que se lean; los de color (rojos, azules, dorados…) se quedan como son.
+• Inicio más fluido, sobre todo al recién entrar: el reproductor de tráilers de YouTube ya no se carga mientras bajas por las filas, solo la primera vez que te detienes en una portada (ese primer tráiler puede tardar un poquito más en empezar).
