@@ -78,6 +78,8 @@ fun Root(vm: AppViewModel) {
             },
             label = "pantallas",
         ) { s ->
+            // (el medidor de fluidez anota en qué pantalla pasa cada trabón)
+            androidx.compose.runtime.SideEffect { if (s == vm.screen) com.fitotv.ui.Medidor.pantalla = nombreMedidor(s) }
             androidx.compose.runtime.CompositionLocalProvider(
                 com.fitotv.ui.components.LocalTransicion provides compartido,
                 com.fitotv.ui.components.LocalVisibilidad provides this,
@@ -106,6 +108,7 @@ fun Root(vm: AppViewModel) {
                 Screen.Settings -> SettingsScreen(vm)
                 Screen.Recorrido -> com.fitotv.ui.screens.RecorridoScreen(vm)
                 Screen.Atajos -> com.fitotv.ui.screens.AtajosScreen(vm)
+                Screen.Medidor -> com.fitotv.ui.screens.MedidorScreen(vm)
                 is Screen.Player -> PlayerScreen(vm, s)
             }
             }
@@ -132,6 +135,21 @@ fun Root(vm: AppViewModel) {
             )
         }
     }
+}
+
+/** El nombre de la pantalla en el medidor de fluidez. */
+fun nombreMedidor(s: Screen): String = when (s) {
+    Screen.Home -> "Inicio"
+    Screen.Tv -> "TV"
+    Screen.Recents -> "Recientes"
+    Screen.Guide -> "Guía"
+    is Screen.Catalog -> if (s.kind == com.fitotv.data.ContentKind.SERIES) "Series" else "Películas"
+    is Screen.Series -> "Ficha de serie"
+    is Screen.Movie -> "Ficha de película"
+    is Screen.Player -> "Reproductor"
+    Screen.Settings -> "Ajustes"
+    Screen.Search -> "Buscar"
+    else -> s.javaClass.simpleName
 }
 
 /** Secciones con el menú a la izquierda (donde va la nieve de temporada). */

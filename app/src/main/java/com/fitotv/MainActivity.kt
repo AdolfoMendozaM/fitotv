@@ -25,12 +25,13 @@ open class MainActivity : ComponentActivity() {
     private val appVm: AppViewModel by viewModels()
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (event.action == android.view.KeyEvent.ACTION_DOWN) { appVm.ultimaTecla = event.eventTime; appVm.ultimaTeclaCodigo = event.keyCode; appVm.ultimaTeclaPantalla = appVm.screen; appVm.teclaApretada() }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN) { com.fitotv.ui.Medidor.ultimaTecla = android.os.SystemClock.uptimeMillis(); appVm.ultimaTecla = event.eventTime; appVm.ultimaTeclaCodigo = event.keyCode; appVm.ultimaTeclaPantalla = appVm.screen; appVm.teclaApretada() }
         return super.dispatchKeyEvent(event)
     }
 
     override fun onResume() {
         super.onResume()
+        com.fitotv.ui.Medidor.empezar()
         appVm.onAppResumed()
     }
 
@@ -40,6 +41,7 @@ open class MainActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
+        com.fitotv.ui.Medidor.parar()
         com.fitotv.player.SegundoPlano.irse()
         appVm.onAppStopped()
         runCatching { (application as FitoApp).acomodarLogo() }

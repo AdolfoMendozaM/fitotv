@@ -176,9 +176,11 @@ fun Modifier.columnaEntry(cf: ColumnaFocus): Modifier = this
 private fun FilaDeColumna(cf: ColumnaFocus, key: Any, content: @Composable () -> Unit) {
     DisposableEffect(cf, key) {
         cf.vistas.add(key)
+        // (para el medidor de fluidez: esta fila se acaba de armar)
+        com.fitotv.ui.Medidor.filaNueva()
         onDispose { cf.vistas.remove(key) }
     }
-    Box(Modifier.focusRequester(cf.of(key)).onFocusChanged { if (it.hasFocus) cf.ultima = key }) { content() }
+    Box(Modifier.focusRequester(cf.of(key)).onFocusChanged { if (it.hasFocus) { cf.ultima = key; com.fitotv.ui.Medidor.cambioDeFila(key) } }) { content() }
 }
 
 /** Una fila de la columna que se recuerda (ver [ColumnaFocus]). */
@@ -400,6 +402,8 @@ fun OpeningPoster(
         if (!ch.isEpisodio()) vm.quiereExtras(ch)
     }
     LaunchedEffect(focused) {
+        // (para el medidor de fluidez: esta portada se está abriendo o cerrando, 420 ms)
+        if (motion) com.fitotv.ui.Medidor.portadaSeMueve()
         if (!focused) {
             playing = false
             shown = false

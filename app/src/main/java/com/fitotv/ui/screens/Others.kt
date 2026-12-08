@@ -960,6 +960,10 @@ fun SettingsScreen(vm: AppViewModel) {
                 Ico(Icons.INFO, 24.dp, Fc.Muted2)
             }
             if (about) {
+                // (escondido: solo sale al abrir «Acerca de FitoTV»)
+                SettingRow("Medidor de fluidez", "Dónde y cuándo se traba la app en esta tele, para mandarle foto a Fito", onClick = { vm.go(Screen.Medidor) }) {
+                    Ico(Icons.INFO, 24.dp, Fc.Muted2)
+                }
                 T(
                     "FitoTV es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
                     size = 16.sp, color = Fc.Muted, maxLines = 3, lineHeight = 23.sp, modifier = Modifier.width(820.dp),

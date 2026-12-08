@@ -1504,7 +1504,11 @@ object TrailerHost {
         obtain(ctx)
     }
 
-    fun obtain(ctx: Context): android.webkit.WebView = web ?: create(ctx.applicationContext).also { web = it }
+    fun obtain(ctx: Context): android.webkit.WebView = web ?: create(ctx.applicationContext).also {
+        web = it
+        // (para el medidor de fluidez: YouTube se acaba de cargar)
+        com.fitotv.ui.Medidor.youtube()
+    }
 
     /**
      * El video se pide ya puesto en pantalla: si se pide mientras pasa de una portada a otra (fuera

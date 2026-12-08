@@ -65,6 +65,8 @@ sealed interface Screen {
     data object Recorrido : Screen
     /** Ajustes → Atajos del control. */
     data object Atajos : Screen
+    /** Ajustes → Acerca de FitoTV → Medidor de fluidez (para mandarle foto a Fito). */
+    data object Medidor : Screen
     data class Player(val channelId: String, val zap: List<String>, val resumeMs: Long = 0) : Screen
 }
 
