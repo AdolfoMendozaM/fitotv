@@ -394,11 +394,13 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 val dens = androidx.compose.ui.platform.LocalDensity.current
                 // Arriba, la fila enfocada queda justo abajo de lo grande; abajo, cada fila sube hasta arriba (como Netflix).
                 val arribaPx = with(dens) { (ALTO_ARRIBA + 14.dp).toPx() }
-                val abajoPx = with(dens) { 30.dp.toPx() }
+                // (lo que se pide ver es la portada enfocada: su fila empieza ~40 dp más arriba, con su título)
+                val metaArriba = with(dens) { (ALTO_ARRIBA + 14.dp + 48.dp).toPx() }
+                val metaAbajo = with(dens) { 52.dp.toPx() }
                 val vista = remember(dens) {
                     object : androidx.compose.foundation.gestures.BringIntoViewSpec {
                         override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                            offset - (if (zonaArriba) arribaPx else abajoPx)
+                            offset - (if (zonaArriba) metaArriba else metaAbajo)
                     }
                 }
                 Box(Modifier.fillMaxSize()) {
