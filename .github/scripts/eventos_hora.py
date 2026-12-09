@@ -179,5 +179,7 @@ def descartar_ajenas(canales, ahora):
         else:
             w.best = None
             w.alts = []
+            # (la tele no debe buscarle otra por su cuenta: encontraría la misma guía ajena)
+            w.ajena = True
             quitadas += 1
     return cambiadas, quitadas

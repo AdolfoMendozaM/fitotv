@@ -1009,7 +1009,8 @@ def alternativas(w, usada):
 
 def guia_para_roku(codigo, keys, chans, wants, corr):
     """Un archivo por grupo: {"v":1,"at":ms,"c":{stream:[[inicio,fin,título,descripción],...]}}.
-    Con «Corregir guía» en «del proveedor» va {"p":1,"m":minutos}: el Roku usa la del proveedor."""
+    Con «Corregir guía» en «del proveedor» va {"p":1,"m":minutos}: el Roku usa la del proveedor.
+    {"n":1}: sin guía a propósito (su guía era de otro canal); no se le busca otra."""
     carpeta = os.path.join(OUT, "fuente-" + codigo)
     os.makedirs(carpeta, exist_ok=True)
     por_grupo = defaultdict(dict)
@@ -1052,6 +1053,10 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
             sin += 1
             if correr:
                 por_grupo[c["cat"]][c["sid"]] = {"p": 1, "m": correr}
+            elif getattr(w, "ajena", False):
+                # Canal de deportes cuya guía era de otro canal (películas en TUDN Xtra): «sin guía» a propósito,
+                # para que el Roku no le pida otra al proveedor (que trae la misma equivocada).
+                por_grupo[c["cat"]][c["sid"]] = {"n": 1}
             continue
         d = correr * 60
         ent = []
