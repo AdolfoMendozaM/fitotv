@@ -862,6 +862,7 @@ def main():
                                  "kb": round(os.path.getsize(os.path.join(OUT, code + ".json.gz")) / 1024)})
         print(f"lista {code}: {ok} de {len(lines)} con guía ahora; {len(data) // 1024} KB → {os.path.getsize(os.path.join(OUT, code + '.json.gz')) // 1024} KB")
     estado["fuentes_roku"] = [guia_para_roku(codigo, keys, chans, wants, correcciones) for codigo, keys, chans in fuentes_roku]
+    estado["logos"] = logos_en_blanco(lists + fuentes_roku, wants)
     json.dump(estado, open(os.path.join(OUT, "estado.json"), "w"), ensure_ascii=False, indent=1)
     avisar_portal(estado)
     avisar_canales(del_portal_canales)
@@ -1040,6 +1041,28 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
     # (Sin nombres de canales: el registro de GitHub es público.)
     print(f"fuente {codigo}: {con} de {con + sin} canales con guía; {len(por_grupo)} grupos; {total // 1024} KB; {corregidos} con «Corregir guía»; señales para corregir: {alt_kb} KB")
     return {"codigo": codigo, "canales": con + sin, "con_guia": con, "grupos": len(por_grupo), "kb": total // 1024}
+
+
+def logos_en_blanco(todas, wants):
+    """Logos en blanco (logos/) para los canales que el proveedor manda sin logo: ver logos_blancos.py.
+    Se busca por el nombre del canal, sus otras formas y el nombre con que lo trae su guía."""
+    try:
+        import logos_blancos as lb
+        canales = []
+        for _, keys, chans in todas:
+            for (k, wk), c, clean in zip(keys, chans, clean_names(chans)):
+                buscar = lb.a_buscar(c["name"]) + lb.a_buscar(clean)
+                for v, _ in variants(clean):
+                    buscar += [v, v.replace(" ", "")]
+                b = wants[wk].best
+                if b is not None and b[4]:
+                    buscar += lb.a_buscar(b[4])
+                canales.append(([c["name"], clean], list(dict.fromkeys(x for x in buscar if x))))
+        con, sin, archivos = lb.armar(canales, OUT)
+        return {"con_logo": con, "sin_logo": sin, "archivos": archivos}
+    except Exception as e:
+        print("logos en blanco: no se pudieron armar", type(e).__name__, str(e)[:120])
+        return {"error": type(e).__name__}
 
 
 def logos_por_nombre(lists):

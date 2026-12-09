@@ -278,6 +278,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Al volver a FitoTV (del instalador, de Ajustes del sistema o de otra app). */
     fun onAppResumed() {
         enPrimerPlano = true
+        com.fitotv.data.LogosBlancos.revisar(getApplication<Application>().filesDir)
         syncAccount()
         if (profileId == null) return
         // Las teles dejan FitoTV abierta días: al regresar se revisa si la lista ya está vieja.

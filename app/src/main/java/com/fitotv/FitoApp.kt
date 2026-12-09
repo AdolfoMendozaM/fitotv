@@ -26,6 +26,8 @@ class FitoApp : Application() {
         com.fitotv.ui.Medidor.prepararCierres(filesDir)
         com.fitotv.ui.Medidor.prepararPruebas(this)
         container = AppContainer(this)
+        // Los logos en blanco de los canales que el proveedor manda sin logo (GitHub los arma).
+        com.fitotv.data.LogosBlancos.revisar(filesDir)
     }
 
     /**

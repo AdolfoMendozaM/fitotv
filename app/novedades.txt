@@ -1,2 +1,1 @@
-• Lo que haces en otra tele (el Roku u otra onn) —favoritos, canales que viste, «Sigue viendo» y «Mi lista»— sale aquí en menos de un minuto.
-• Si tu cuenta trae algo que esta versión no entiende, ya no se borra: se queda como está.
+• Los canales que llegaban sin logo (y salía su nombre escrito) ahora traen su logo en blanco.

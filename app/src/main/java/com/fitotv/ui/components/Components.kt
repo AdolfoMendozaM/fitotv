@@ -302,7 +302,8 @@ fun ChannelLogo(name: String, logo: String, size: Dp, corner: Dp = 8.dp, fontSiz
  */
 @Composable
 fun ChannelLogo(name: String, logo: String, width: Dp, height: Dp, corner: Dp = 8.dp, fontSize: Float = 10f) {
-    var loaded by remember(logo) { mutableStateOf(false) }
+    val (src, fallo) = logoConRespaldo(name, logo)
+    var loaded by remember(src) { mutableStateOf(false) }
     Box(
         Modifier
             .size(width, height)
@@ -311,13 +312,13 @@ fun ChannelLogo(name: String, logo: String, width: Dp, height: Dp, corner: Dp = 
         contentAlignment = Alignment.Center,
     ) {
         if (!loaded) T(initials(name), size = fontSize.sp, weight = FontWeight.Bold, letterSpacing = (-0.2).sp)
-        if (logo.isNotBlank()) {
+        if (src.isNotBlank()) {
             AsyncImage(
-                model = logo,
+                model = src,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 onSuccess = { loaded = true },
-                onError = { loaded = false },
+                onError = { loaded = false; fallo() },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = width * 0.08f, vertical = height * 0.1f),
@@ -332,7 +333,8 @@ fun ChannelLogo(name: String, logo: String, width: Dp, height: Dp, corner: Dp = 
  */
 @Composable
 fun ChannelArt(name: String, logo: String, modifier: Modifier = Modifier) {
-    var loaded by remember(logo) { mutableStateOf(false) }
+    val (src, fallo) = logoConRespaldo(name, logo)
+    var loaded by remember(src) { mutableStateOf(false) }
     Box(modifier, contentAlignment = Alignment.Center) {
         if (!loaded) {
             Box(
@@ -343,17 +345,29 @@ fun ChannelArt(name: String, logo: String, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
             ) { T(initials(name), size = 17.sp, weight = FontWeight.Bold, letterSpacing = (-0.2).sp) }
         }
-        if (logo.isNotBlank()) {
+        if (src.isNotBlank()) {
             AsyncImage(
-                model = logo,
+                model = src,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 onSuccess = { loaded = true },
-                onError = { loaded = false },
+                onError = { loaded = false; fallo() },
                 modifier = Modifier.fillMaxSize(),
             )
         }
     }
+}
+
+/**
+ * El logo del canal o, si no trae (o el suyo no abre), su logo en blanco de GitHub (LogosBlancos).
+ * Regresa qué pintar y qué hacer si eso no abre.
+ */
+@Composable
+internal fun logoConRespaldo(name: String, logo: String): Pair<String, () -> Unit> {
+    var fallo by remember(logo) { mutableStateOf(false) }
+    val respaldo = com.fitotv.data.LogosBlancos.url(name)
+    val src = if (logo.isNotBlank() && !fallo) logo else respaldo ?: ""
+    return src to { if (src == logo) fallo = true }
 }
 
 /** Fondo neutro detrás de los logos: deja ver logos claros y de color sobre el azul. */

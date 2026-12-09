@@ -28,16 +28,21 @@ import com.fitotv.ui.theme.T
 @Composable
 fun LogoBlancoCanal(name: String, logo: String, modifier: Modifier = Modifier, fontSize: Float = 15f) {
     val context = LocalContext.current
-    var listo by remember(logo) { mutableStateOf(false) }
+    // Si no trae logo (o el suyo no abre), el logo en blanco de GitHub: ese ya viene en blanco.
+    val (src, fallo) = logoConRespaldo(name, logo)
+    var listo by remember(src) { mutableStateOf(false) }
     Box(modifier, contentAlignment = Alignment.Center) {
         if (!listo) T(name, size = fontSize.sp, weight = FontWeight.Bold, maxLines = 2, lineHeight = (fontSize + 2).sp, align = TextAlign.Center)
-        if (logo.isNotBlank()) {
+        if (src.isNotBlank()) {
             AsyncImage(
-                model = remember(logo) { ImageRequest.Builder(context).data(logo).transformations(Blanco).build() },
+                model = remember(src) {
+                    if (src == logo) ImageRequest.Builder(context).data(src).transformations(Blanco).build()
+                    else ImageRequest.Builder(context).data(src).build()
+                },
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 onSuccess = { listo = true },
-                onError = { listo = false },
+                onError = { listo = false; fallo() },
                 modifier = Modifier.fillMaxSize(),
             )
         }

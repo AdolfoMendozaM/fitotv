@@ -36,7 +36,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          pip install -q lxml
+          pip install -q lxml pillow numpy scipy
           # También las listas del portal (versión de lanzamiento), si ya está publicado.
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
             sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys;print(json.load(sys.stdin)["result"]["subdomain"])' || true)
@@ -66,6 +66,7 @@ jobs:
 
       - name: Refrescar las copias en jsDelivr
         run: |
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@guias-listas/logos/indice.json" >/dev/null || echo "no se pudo refrescar logos/indice.json"
           for f in salida/*.json.gz; do
             curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@guias-listas/$(basename "$f")" >/dev/null || echo "no se pudo refrescar $(basename "$f")"
           done
