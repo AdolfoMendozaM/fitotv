@@ -338,6 +338,12 @@ def sid_xtream(u):
     last = u.split("?", 1)[0].split("/")[-1].split(".", 1)[0]
     return last if re.fullmatch(r"[0-9]+", last) else ""
 
+def clave_nombre(limpio):
+    """La clave de un canal sin id de guía en <código>.json.gz (Epg.nameReadyKey en la onn): su nombre limpio,
+    sin acentos ni mayúsculas, solo letras y números."""
+    plano = re.sub(r"[^a-z0-9]+", " ", fold(limpio)).strip()
+    return "n:" + hashlib.sha256(plano.encode("utf-8")).hexdigest()[:20]
+
 def clave_roku(c):
     """La clave de un canal de lista en lista-<código>.json (igual que catsM3u en el Roku)."""
     sid = sid_xtream(c["url"])
@@ -856,11 +862,13 @@ def main():
 
     for code, keys, chans in lists:
         canales = {}
+        por_k = {}
         lines = []
         done = set()
+        limpios = clean_names(chans)
         if code in del_portal:
             del_portal_canales += para_el_portal(code, keys, chans, wants, sources, logos)
-        for (k, wk), c in zip(keys, chans):
+        for (k, wk), c, limpio in zip(keys, chans, limpios):
             if k in done:
                 continue
             done.add(k)
@@ -874,7 +882,10 @@ def main():
             # y la tele le pone su propia dirección.
             ent["a"] = [{"k": ("proveedor" if a[2] in provider else a[2]) + "|" + a[3], "n": a[4], "c": a[5], "s": a[0], "u": 1 if a is b else 0,
                          "p": [[p[0], p[1], p[2]] for p in a[6]]} for a in w.alts]
-            canales[k] = ent
+            # La onn busca cada canal por su id de guía o, sin él, por su nombre (clave_nombre): no por su dirección,
+            # porque hay listas que la cambian cada vez que se bajan.
+            canales[k if c["tvg"] else clave_nombre(limpio)] = ent
+            por_k[k] = ent
             src = next((s[0] for s in sources if s[1] == b[2]), "otra guía")
             lines.append(f"{'OK' if covers(b[6]) else 'SIN AHORA'}  | {c['name']} | {c['group']} | {w.country or '-'} → {src} · {b[3]} ({b[0]}) · {len(w.alts)} señales")
         doc = {"v": 1, "at": int(NOW * 1000), "canales": canales}
@@ -888,7 +899,7 @@ def main():
         # como viene en la lista). No por su dirección: hay listas que la cambian cada vez que se bajan.
         roku = {}
         for (k, wk), c in zip(keys, chans):
-            ent = canales.get(k)
+            ent = por_k.get(k)
             if ent is None:
                 continue
             rk = clave_roku(c)

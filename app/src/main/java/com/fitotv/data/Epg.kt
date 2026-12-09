@@ -331,7 +331,11 @@ class EpgRepository(private val store: Store) {
         val byReady = HashMap<String, Want>()
         for (w in wants.values) {
             byReady.putIfAbsent(readyKey(w.ch), w)
-            if (w.ch.tvgId.isBlank()) byReady.putIfAbsent(oldReadyKey(w.ch), w)
+            if (w.ch.tvgId.isBlank()) {
+                byReady.putIfAbsent(oldReadyKey(w.ch), w)
+                // (también por su nombre: hay listas que cambian la dirección de cada canal en cada descarga)
+                byReady.putIfAbsent(nameReadyKey(w.ch), w)
+            }
         }
         var at = 0L
         val found = HashMap<String, ReadyCh>()
@@ -819,6 +823,14 @@ class EpgRepository(private val store: Store) {
             return "h:" + d.joinToString("") { "%02x".format(it) }.take(20)
         }
 
+        /** Por su nombre limpio (sin acentos ni mayúsculas, solo letras y números), como clave_nombre en guias_listas.py. */
+        fun nameReadyKey(ch: Channel): String {
+            val plano = Fold.fold(ch.name).replace(noAlnum, " ").trim()
+            val d = MessageDigest.getInstance("SHA-256").digest(plano.toByteArray(Charsets.UTF_8))
+            return "n:" + d.joinToString("") { "%02x".format(it) }.take(20)
+        }
+        private val noAlnum = Regex("[^a-z0-9]+")
+
         /** Como venía en los archivos de antes (con la dirección); solo mientras GitHub los vuelve a armar. */
         fun oldReadyKey(ch: Channel): String = "u:" + urlBase(ch.url)
 
@@ -880,10 +892,10 @@ class EpgRepository(private val store: Store) {
         @Volatile var fuenteGithub: Map<String, List<Programme>> = emptyMap()
 
         fun programmesOf(epg: Map<String, List<Programme>>, ch: Channel): List<Programme>? {
-            fuenteGithub[ch.id]?.let { return it }
-            if (ch.tvgId.isNotBlank()) epg[ch.tvgId.lowercase()]?.takeIf { it.isNotEmpty() }?.let { return it }
+            fuenteGithub[ch.id]?.let { return GuiaAjena.filtrar(ch, it) }
+            if (ch.tvgId.isNotBlank()) epg[ch.tvgId.lowercase()]?.takeIf { it.isNotEmpty() }?.let { return GuiaAjena.filtrar(ch, it) }
             val k = EpgNames.mapKey(ch.name)
-            return if (k.isEmpty()) null else epg[k]
+            return if (k.isEmpty()) null else epg[k]?.let { GuiaAjena.filtrar(ch, it) }
         }
 
         /** Lo que está pasando ahora y lo que sigue. */
