@@ -338,6 +338,15 @@ def sid_xtream(u):
     last = u.split("?", 1)[0].split("/")[-1].split(".", 1)[0]
     return last if re.fullmatch(r"[0-9]+", last) else ""
 
+def clave_roku(c):
+    """La clave de un canal de lista en lista-<código>.json (igual que catsM3u en el Roku)."""
+    sid = sid_xtream(c["url"])
+    if sid:
+        return "s:" + sid
+    if c["tvg"]:
+        return "i:" + c["tvg"].lower()
+    return "n:" + hashlib.sha256(c["name"].encode("utf-8")).hexdigest()[:20]
+
 CATEGORY = re.compile(r"^\s*([^|│┃»]{2,24}?)\s*[|│┃»]+\s*(?=\S)")
 CODE_TAG = re.compile(r"^\s*[\[(]?([A-Za-z0-9+]{1,6})[\])]?\s*[:\-–]\s*(?=\S)")
 
@@ -875,14 +884,14 @@ def main():
         # Para el Roku (no puede abrir .gz): solo la programación, de media hora atrás a 14 horas adelante
         # (GitHub la vuelve a armar cada hora), por la misma clave de canal que la onn.
         # Cada canal va por su número de Xtream («s:123», si su dirección lo trae: así también lo halla el Roku
-        # cuando abre la lista como Xtream) o, si no, por la misma clave que la onn.
+        # cuando abre la lista como Xtream), por su id de guía («i:…») o por su nombre («n:» + sha256 del nombre
+        # como viene en la lista). No por su dirección: hay listas que la cambian cada vez que se bajan.
         roku = {}
         for (k, wk), c in zip(keys, chans):
             ent = canales.get(k)
             if ent is None:
                 continue
-            sid = sid_xtream(c["url"])
-            rk = ("s:" + sid) if sid else k
+            rk = clave_roku(c)
             if rk in roku:
                 continue
             ps = [[int(x[0]), int(x[1]), x[2], (x[3] or "")[:160]] for x in ent["g"] if x[1] > NOW - 1800 and x[0] < NOW + 14 * 3600]
@@ -890,7 +899,8 @@ def main():
                 roku[rk] = ps
         with open(os.path.join(OUT, "lista-" + code + ".json"), "w") as f:
             json.dump({"v": 1, "at": int(NOW * 1000), "c": roku}, f, ensure_ascii=False, separators=(",", ":"))
-        print(f"lista {code} para el Roku: {len(roku)} canales con guía ({sum(1 for k in roku if k.startswith('s:'))} por número de Xtream); "
+        print(f"lista {code} para el Roku: {len(roku)} canales con guía ({sum(1 for k in roku if k.startswith('s:'))} por número de Xtream, "
+              f"{sum(1 for k in roku if k.startswith('n:'))} por nombre); "
               f"{os.path.getsize(os.path.join(OUT, 'lista-' + code + '.json')) // 1024} KB", flush=True)
         # El reporte lleva los nombres de los canales: se queda en GitHub (no va en la rama pública).
         lines.sort(key=lambda l: (not l.startswith("SIN GUÍA"), not l.startswith("SIN AHORA"), l))
