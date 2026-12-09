@@ -393,9 +393,9 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 val cf = rememberColumnaFocus()
                 val dens = androidx.compose.ui.platform.LocalDensity.current
                 // Arriba, la fila enfocada queda justo abajo de lo grande; abajo, cada fila sube hasta arriba (como Netflix).
-                val arribaPx = with(dens) { (ALTO_ARRIBA + 14.dp).toPx() }
-                // (lo que se pide ver es la portada enfocada: su fila empieza ~40 dp más arriba, con su título)
-                val metaArriba = with(dens) { (ALTO_ARRIBA + 14.dp + 48.dp).toPx() }
+                val arribaPx = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA).toPx() }
+                // (lo que se pide ver es la portada enfocada: su fila empieza ~44 dp más arriba, con su título)
+                val metaArriba = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA + 44.dp).toPx() }
                 val metaAbajo = with(dens) { 52.dp.toPx() }
                 val vista = remember(dens) {
                     object : androidx.compose.foundation.gestures.BringIntoViewSpec {
@@ -419,7 +419,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                             },
                         state = colState,
                         verticalArrangement = Arrangement.spacedBy(26.dp),
-                        contentPadding = PaddingValues(top = ALTO_ARRIBA + 14.dp, bottom = 380.dp),
+                        contentPadding = PaddingValues(top = ALTO_ARRIBA + AIRE_ARRIBA, bottom = 380.dp),
                     ) {
                         var firstUsed = false
                         fun isFirst(): Boolean = if (!firstUsed) { firstUsed = true; true } else false
@@ -435,7 +435,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                                     ) {
                                         itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
                                             TarjetaHorizontal(
-                                                vm, ch, 224.dp, ef.of("n:" + ch.id, first && i == 0),
+                                                vm, ch, 192.dp, ef.of("n:" + ch.id, first && i == 0),
                                                 onFoco = { enfrenteYa = Arriba(ch, null) },
                                             ) { open(ch, "n:" + ch.id) }
                                         }

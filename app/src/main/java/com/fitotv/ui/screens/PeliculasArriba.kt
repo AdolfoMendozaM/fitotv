@@ -59,7 +59,10 @@ import kotlinx.coroutines.delay
 class Arriba(val ch: Channel, val puesto: TopDiez.Puesto?)
 
 /** Alto de lo de arriba (logo, etiquetas, datos y sinopsis), abajo del título de la sección. */
-val ALTO_ARRIBA = 186.dp
+val ALTO_ARRIBA = 178.dp
+
+/** Aire entre la sinopsis y la primera fila (Fito, 8 dic 2026: «dale más aire», como el ejemplo). */
+val AIRE_ARRIBA = 34.dp
 
 /** El logo (o el nombre), la etiqueta y el sello, por qué está en el Top 10, sus datos y la sinopsis. */
 @Composable
@@ -75,7 +78,7 @@ fun TextoArriba(vm: AppViewModel, a: Arriba?, serie: Boolean, modifier: Modifier
         }
         Column(Modifier.height(ALTO_ARRIBA).width(560.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val logo = extra?.logo
-            Box(Modifier.height(64.dp).width(420.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.height(56.dp).width(400.dp), contentAlignment = Alignment.CenterStart) {
                 if (!logo.isNullOrBlank()) LogoOTitulo(ch, logo, Modifier.fillMaxSize(), 34f, Alignment.CenterStart)
                 else T(ch.name, size = 38.sp, display = true, maxLines = 1, letterSpacing = (-0.6).sp)
             }
@@ -124,12 +127,9 @@ fun FondoArriba(vm: AppViewModel, a: Arriba?, quieto: Boolean, modifier: Modifie
         playing = false
         shown = false
         fallas = 0
-        if (ch == null || !quieto) return@LaunchedEffect
-        // (lo de arriba ya esperó a que te detuvieras un instante: aquí basta segundo y medio)
-        delay(1_500)
-        if (Medidor.sinVistasPrevias) return@LaunchedEffect
-        com.fitotv.player.TrailerHost.warm(context)
-        playing = true
+        // Arriba ya no corre nada (Fito, 8 dic 2026): el tráiler de YouTube no llenaba el cuadro en la onn y tardaba;
+        // se queda la foto. (Las filas estilo Netflix sí siguen con su vista previa.)
+
     }
     val det by remember(ch?.id) { derivedStateOf { ch?.let { vm.vodDetails[it.id] } } }
     val extra by remember(ch?.id) { derivedStateOf { ch?.let { vm.extras[it.id] } } }
