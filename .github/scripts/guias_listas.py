@@ -867,8 +867,19 @@ def main():
         data = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode()
         with gzip.open(os.path.join(OUT, code + ".json.gz"), "wb", compresslevel=9) as f:
             f.write(data)
+        # Para el Roku (no puede abrir .gz): solo la programación, de media hora atrás a 14 horas adelante
+        # (GitHub la vuelve a armar cada hora), por la misma clave de canal que la onn.
+        roku = {}
+        for k, ent in canales.items():
+            ps = [[int(x[0]), int(x[1]), x[2], (x[3] or "")[:160]] for x in ent["g"] if x[1] > NOW - 1800 and x[0] < NOW + 14 * 3600]
+            if ps:
+                roku[k] = ps
+        with open(os.path.join(OUT, "lista-" + code + ".json"), "w") as f:
+            json.dump({"v": 1, "at": int(NOW * 1000), "c": roku}, f, ensure_ascii=False, separators=(",", ":"))
+        # El reporte lleva los nombres de los canales: se queda en GitHub (no va en la rama pública).
         lines.sort(key=lambda l: (not l.startswith("SIN GUÍA"), not l.startswith("SIN AHORA"), l))
-        with open(os.path.join(OUT, f"reporte-{code}.txt"), "w") as f:
+        os.makedirs(OUT + "-reportes", exist_ok=True)
+        with open(os.path.join(OUT + "-reportes", f"reporte-{code}.txt"), "w") as f:
             f.write("\n".join(lines) + "\n")
         ok = sum(1 for l in lines if l.startswith("OK"))
         estado["listas"].append({"codigo": code, "canales": len(lines), "en_vivo": len(chans), "con_guia_ahora": ok,

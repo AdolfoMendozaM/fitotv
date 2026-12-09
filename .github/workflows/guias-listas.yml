@@ -67,6 +67,6 @@ jobs:
       - name: Refrescar las copias en jsDelivr
         run: |
           curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@guias-listas/logos/indice.json" >/dev/null || echo "no se pudo refrescar logos/indice.json"
-          for f in salida/*.json.gz; do
+          for f in salida/*.json.gz salida/lista-*.json; do
             curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@guias-listas/$(basename "$f")" >/dev/null || echo "no se pudo refrescar $(basename "$f")"
           done
