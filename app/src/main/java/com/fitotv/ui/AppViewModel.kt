@@ -435,6 +435,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
         acomodarTop10()
         ordenFuente.clear()
+        ordenEpg.clear()
+        ordenFavs = null
         ordenConGuia = false
         // El nombre limpio y la demanda de cada canal se calculan aquí, fuera de la pantalla: entrar a TV
         // solo acomoda (antes se calculaba todo al entrar y se trababa).
@@ -668,10 +670,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun publishEpg() {
         epg = withFixes(rawEpg)
+        epgVer++
         // La primera vez que llega la guía completa, el orden de la Fuente se rehace con ella (con la guía
         // de un solo canal no: el orden no se mueve mientras recorres).
         if (!ordenConGuia && guiaCompleta()) {
             ordenFuente.clear()
+            ordenFavs = null
             ordenVersion++
         }
     }
@@ -1227,8 +1231,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun channelsOf(group: String?): List<Channel> {
         if (group == FAVORITES) {
-            val favs = profileData().favorites
-            return favs.mapNotNull { lib.byId[it] }.filter { it.kind == ContentKind.LIVE }
+            val favs = profileData().favorites.mapNotNull { lib.byId[it] }.filter { it.kind == ContentKind.LIVE }
+            // Como los grupos: primero los que traen guía (en el orden en que los guardaste) y al final los que no.
+            // El orden se queda mientras los recorres; se rehace si cambian tus favoritos o al volver a entrar.
+            val ids = favs.map { it.id }
+            ordenFavs?.let { (antes, orden) -> if (antes == ids) return orden }
+            val ahora = System.currentTimeMillis()
+            val orden = favs.sortedBy { if (com.fitotv.data.EpgRepository.programmesOf(epg, it)?.any { p -> p.stop > ahora } == true) 0 else 1 }
+            ordenFavs = ids to orden
+            ordenFavsEpg = epgVer
+            return orden
         }
         val base = if (group == null) lib.live else lib.liveByGroup[group] ?: emptyList()
         // La Fuente Autorizada se acomoda: con guía primero (los de más demanda hasta arriba) y sin guía al final.
@@ -1237,6 +1249,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ordenFuente[clave]?.let { return it }
         return ordenarGrupo(base).also {
             ordenFuente[clave] = it
+            ordenEpg[clave] = epgVer
             ordenConGuia = ordenConGuia || guiaCompleta()
             if (it.any { c -> com.fitotv.data.EventosEnNombre.de(c) != null }) ordenEventos[clave] = System.currentTimeMillis()
             ordenCuando[clave] = System.currentTimeMillis()
@@ -1247,6 +1260,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ordenFuente = HashMap<String, List<Channel>>()
     private var ordenConGuia = false
 
+    /**
+     * La guía va llegando por partes (la completa por fuentes, y la de cada canal que se ve en pantalla): sube
+     * cada vez que cambia. Un grupo acomodado con una guía de antes se vuelve a acomodar al entrar a TV o al
+     * cambiar de grupo (nunca mientras lo recorres): así un canal cuya guía llegó después ya no se queda abajo,
+     * entre los que no traen.
+     */
+    private var epgVer = 0
+    private val ordenEpg = HashMap<String, Int>()
+
+    /** Favoritos ya acomodados (con los ids de cuando se acomodaron) y con qué guía. */
+    private var ordenFavs: Pair<List<String>, List<Channel>>? = null
+    private var ordenFavsEpg = -1
+
     /** Grupos con canales de evento y cuándo se acomodaron: al entrar otra vez se reacomodan si ya pasó un rato. */
     private val ordenEventos = HashMap<String, Long>()
 
@@ -1256,6 +1282,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun reacomodarEventos() {
         val ahora = System.currentTimeMillis()
+        // Los grupos (y Favoritos) acomodados con una guía que ya cambió.
+        ordenEpg.entries.removeAll { (clave, ver) -> (ver != epgVer).also { viejo -> if (viejo) ordenFuente.remove(clave) } }
+        if (ordenFavsEpg != epgVer) ordenFavs = null
         ordenEventos.entries.removeAll { (clave, cuando) ->
             (ahora - cuando > 10 * 60_000L).also { viejo -> if (viejo) ordenFuente.remove(clave) }
         }

@@ -1,1 +1,1 @@
-• Los canales que llegaban sin logo (y salía su nombre escrito) ahora traen su logo en blanco.
+• En la guía y en Favoritos, los canales con guía van primero y los que no traen, al final (también los que su guía llegó después).
