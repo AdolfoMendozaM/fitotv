@@ -421,6 +421,17 @@ def open_maybe_gz(path):
     f.seek(0)
     return gzip.GzipFile(fileobj=f) if head == b"\x1f\x8b" else f
 
+# Las marcas de la guía en el título («[NEW]», «(CC)», «[HD]», «ᴺᵉʷ»…), como tituloLimpio en la onn y el Roku.
+ETIQUETA = re.compile(r"\s*[\[(](?:NEW|NUEVO|NUEVA|ESTRENO|EST|N|R|REP|REPETICI[OÓ]N|HD|SD|UHD|4K|CC|AD|LIVE|EN VIVO|VIVO|DIRECTO|EN DIRECTO|STEREO|SUB|SUBT|SUBTITULADO|DOB|DOBLADO)[\])]", re.I)
+
+
+def titulo_limpio(t):
+    if "[" not in t and "(" not in t and "ᴺ" not in t:
+        return t
+    limpio = re.sub(r"\s{2,}", " ", ETIQUETA.sub("", t).replace("ᴺᵉʷ", "")).strip()
+    return limpio or t
+
+
 def parse_time(s):
     if not s:
         return 0
@@ -540,7 +551,7 @@ def match_source(path, wants, src_url, guide_country, order):
                     if st > 0 and sp > FROM and st < TO:
                         t = el.find("title")
                         d = el.find("desc")
-                        progs[gid].append((st, sp, ((t.text if t is not None else "") or "").strip() or "Sin título",
+                        progs[gid].append((st, sp, titulo_limpio(((t.text if t is not None else "") or "").strip()) or "Sin título",
                                            ((d.text if d is not None else "") or "").strip()[:400]))
             el.clear()
             while el.getprevious() is not None:
