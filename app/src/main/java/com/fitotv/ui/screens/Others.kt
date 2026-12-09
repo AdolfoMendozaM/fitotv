@@ -353,6 +353,8 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
     val arriba = enfrente ?: newest.firstOrNull()?.let { Arriba(it, null) }
     // ¿El foco está arriba (Lo más nuevo o el Top 10)? Abajo (Sigue viendo y las categorías), lo grande de arriba se va.
     var zonaArriba by remember(s.kind) { mutableStateOf(true) }
+    // (en el Top 10 la portada queda más abajo en su fila: lleva el aire de arriba, el título y la nota)
+    var enTop10 by remember(s.kind) { mutableStateOf(false) }
     val motionOn = com.fitotv.ui.components.LocalMotion.current
     val arribaAlfa = animateFloatAsState(if (zonaArriba && cat == null) 1f else 0f, tween(if (motionOn) 300 else 0), label = "arriba")
     LaunchedEffect(Unit) { vm.cargarTop10() }
@@ -396,11 +398,12 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 val arribaPx = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA).toPx() }
                 // (lo que se pide ver es la portada enfocada: su fila empieza ~44 dp más arriba, con su título)
                 val metaArriba = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA + 44.dp).toPx() }
+                val metaTop10 = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA + 44.dp + AIRE_TOP10 + 6.dp).toPx() }
                 val metaAbajo = with(dens) { 52.dp.toPx() }
                 val vista = remember(dens) {
                     object : androidx.compose.foundation.gestures.BringIntoViewSpec {
                         override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                            offset - (if (zonaArriba) metaArriba else metaAbajo)
+                            offset - (if (!zonaArriba) metaAbajo else if (enTop10) metaTop10 else metaArriba)
                     }
                 }
                 Box(Modifier.fillMaxSize()) {
@@ -426,7 +429,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         if (newest.isNotEmpty()) {
                             val first = isFirst()
                             fila(cf, "nuevo") {
-                                Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = true }) {
+                                Column(Modifier.onFocusChanged { f -> if (f.hasFocus) { zonaArriba = true; enTop10 = false } }) {
                                     T("Lo más nuevo", size = 21.sp, display = true, modifier = Modifier.padding(start = 4.dp))
                                     Gap(h = 10.dp)
                                     LazyRow(
@@ -447,7 +450,8 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                             val first = isFirst()
                             fila(cf, "top10") {
                                 val rf = rememberRowFocus()
-                                Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = true }) {
+                                // (un poco de aire entre «Lo más nuevo» y el Top 10. Fito, 8 dic 2026)
+                                Column(Modifier.padding(top = AIRE_TOP10).onFocusChanged { f -> if (f.hasFocus) { zonaArriba = true; enTop10 = true } }) {
                                     FilaTop10(
                                         vm, "Top 10 en FitoTV", NOTA_TOP10, top, 140.dp, 210.dp, rf,
                                         inicio = 4.dp, separacion = 30.dp, tituloTam = 21f,

@@ -64,6 +64,9 @@ val ALTO_ARRIBA = 178.dp
 /** Aire entre la sinopsis y la primera fila (Fito, 8 dic 2026: «dale más aire», como el ejemplo). */
 val AIRE_ARRIBA = 34.dp
 
+/** Aire de más entre «Lo más nuevo» y el Top 10. */
+val AIRE_TOP10 = 14.dp
+
 /** El logo (o el nombre), la etiqueta y el sello, por qué está en el Top 10, sus datos y la sinopsis. */
 @Composable
 fun TextoArriba(vm: AppViewModel, a: Arriba?, serie: Boolean, modifier: Modifier = Modifier) {
