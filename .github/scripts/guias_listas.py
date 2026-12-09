@@ -1038,6 +1038,12 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
         with open(os.path.join(carpeta, "g" + cat + ".json"), "wb") as f:
             f.write(data)
         total += len(data)
+    # Todos juntos y comprimidos para la onn (fuente-<código>/todo.json.gz): la misma guía que el Roku.
+    todo = {}
+    for canales in por_grupo.values():
+        todo.update(canales)
+    with gzip.open(os.path.join(carpeta, "todo.json.gz"), "wb", compresslevel=9) as f:
+        f.write(json.dumps({"v": 1, "at": int(NOW * 1000), "c": todo}, ensure_ascii=False, separators=(",", ":")).encode())
     # Uno por canal (el Roku solo baja el del canal que vas a corregir): fuente-<código>/a/<stream>.json
     alt_kb = 0
     os.makedirs(os.path.join(carpeta, "a"), exist_ok=True)

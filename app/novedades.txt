@@ -1,2 +1,1 @@
-• Los canales 24/7 (como «1000 Maneras de Morir») enseñan lo que pasan en lugar de «no trae guía».
-• Entra más rápido: el logo en blanco solo se busca para los canales que no traen el suyo.
+• La guía de la Fuente es la misma que la del Roku (la arma GitHub): se acaban canales con la guía de otro.

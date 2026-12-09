@@ -434,6 +434,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val delPortal = catalogoCanales(kids)
         lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
         acomodarTop10()
+        com.fitotv.data.EpgRepository.fuenteGithub = if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap()
         ordenFuente.clear()
         ordenEpg.clear()
         ordenFavs = null
@@ -1682,6 +1683,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun pullData(pid: String) = syncData(pid, push = false)
 
     /**
+     * La guía de la Fuente que arma GitHub (ver EpgRepository.fuenteGithub): la tele la usa primero, solo con la
+     * Fuente abierta (los canales de otra lista Xtream pueden tener el mismo número).
+     */
+    private var guiaFuenteGithub: Map<String, List<com.fitotv.data.Programme>> = emptyMap()
+
+    private suspend fun cargarGuiaFuenteGithub(): Boolean {
+        val codigo = cuenta?.fuente?.guia.orEmpty()
+        if (codigo.isEmpty()) return false
+        val m = withContext(Dispatchers.IO) { epgRepo.fuenteGithub(codigo) } ?: return false
+        guiaFuenteGithub = m
+        ponerGuiaFuenteGithub()
+        return true
+    }
+
+    private fun ponerGuiaFuenteGithub() {
+        com.fitotv.data.EpgRepository.fuenteGithub = if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap()
+        publishEpg()
+    }
+
+    /**
      * Lo de otra tele con el mismo perfil se mezcla con lo de aquí, elemento por elemento (gana lo más
      * nuevo de cada uno), antes de guardar y antes de subir: así ninguna tele borra lo que hizo la otra.
      * Se sube la mezcla si aquí había algo que la cuenta no tenía (o si se pidió subir y cambió algo).
@@ -1749,6 +1770,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 kotlinx.coroutines.delay(10 * 60_000L)
                 syncAccount()
+            }
+        }
+        // La guía de la Fuente que arma GitHub (la misma del Roku): al abrir y cada 30 minutos.
+        if (lanzamiento) viewModelScope.launch {
+            while (true) {
+                val ok = runCatching { cargarGuiaFuenteGithub() }.getOrDefault(false)
+                // (si todavía no llega la cuenta o no se pudo bajar, se intenta otra vez en un minuto)
+                kotlinx.coroutines.delay(if (ok) 30 * 60_000L else 60_000L)
             }
         }
         // Favoritos, recientes, «Sigue viendo» y «Mi lista» de otra tele (el Roku, otra onn): cada minuto

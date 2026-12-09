@@ -8,6 +8,7 @@
 // Nada de aquí escribe en los registros servidores, usuarios, contraseñas ni direcciones de video.
 
 import { porFuera, urlPublica } from "./canales.js";
+import { codigoFuente } from "./fuente_guia.js";
 
 export const LATIDO_MS = 30_000;
 export const CADUCA_MS = 90_000;
@@ -441,7 +442,8 @@ export async function bloqueFuente(env, u) {
   if (!f || !f.autorizacion || !f.activa) return null;
   const clave = await descifrar(env, c.clave_cifrada, c.id);
   if (clave == null) return null;
-  return { id: c.id, nombre: f.nombre, servidor: f.servidor, usuario: c.usuario, clave, max: c.max_conexiones, vence: c.vence };
+  // guia: el código de la guía de la Fuente que arma GitHub (la misma para el Roku y la onn)
+  return { id: c.id, nombre: f.nombre, servidor: f.servidor, usuario: c.usuario, clave, max: c.max_conexiones, vence: c.vence, guia: await codigoFuente(c.fuente_id) };
 }
 
 /**

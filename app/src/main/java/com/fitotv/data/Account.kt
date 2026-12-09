@@ -59,6 +59,8 @@ data class CuentaFuente(
     val clave: String = "",
     val max: Int = 0,
     val vence: Long? = null,
+    /** El código de la guía de la Fuente que arma GitHub (la misma del Roku). */
+    val guia: String = "",
 )
 
 @Serializable

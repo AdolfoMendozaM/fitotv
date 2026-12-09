@@ -455,6 +455,39 @@ class EpgRepository(private val store: Store) {
         return ReadyCh(progs, alts)
     }
 
+    /**
+     * La guía de la Fuente que arma GitHub (la misma que usa el Roku): fuente-<código>/todo.json.gz, por número
+     * de canal (stream). Regresa canal ("xl" + stream) → programas, o null si no se pudo bajar. Los canales que
+     * GitHub deja con la del proveedor («Corregir guía» → del proveedor) no vienen: siguen con la de aquí.
+     */
+    fun fuenteGithub(codigo: String): Map<String, List<Programme>>? {
+        val out = HashMap<String, List<Programme>>()
+        fun read(input: InputStream) {
+            out.clear()
+            val r = JsonReader(InputStreamReader(input, Charsets.UTF_8))
+            r.beginObject()
+            while (r.hasNext()) when (r.nextName()) {
+                "c" -> {
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        val sid = r.nextName()
+                        if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) readReadyProgs(r).takeIf { it.isNotEmpty() }?.let { out["xl$sid"] = it }
+                        else r.skipValue()
+                    }
+                    r.endObject()
+                }
+                else -> r.skipValue()
+            }
+            r.endObject()
+        }
+        val camino = "fuente-$codigo/todo.json.gz"
+        val ok = runCatching {
+            try { Http.open("$READY_BASE$camino", ::read) } catch (e: Exception) { Http.open("$READY_CDN$camino", ::read) }
+        }.onFailure { Log.i("FitoEPG", "guía de la Fuente (GitHub): ${it.javaClass.simpleName}") }.isSuccess
+        if (ok) Log.i("FitoEPG", "guía de la Fuente (GitHub): ${out.size} canales")
+        return if (ok) out else null
+    }
+
     /** Programas como [inicio, fin, título, descripción], con las horas en segundos. */
     private fun readReadyProgs(r: JsonReader): List<Programme> {
         val out = ArrayList<Programme>()
@@ -840,7 +873,14 @@ class EpgRepository(private val store: Store) {
         )
 
         /** Los programas de un canal: por su id de guía y, si no, por su nombre. */
+        /**
+         * La guía de la Fuente que arma GitHub, por canal ("xl" + stream): va primero, para que la onn enseñe lo
+         * mismo que el Roku (la de aquí empataba a veces canales con la guía de otro).
+         */
+        @Volatile var fuenteGithub: Map<String, List<Programme>> = emptyMap()
+
         fun programmesOf(epg: Map<String, List<Programme>>, ch: Channel): List<Programme>? {
+            fuenteGithub[ch.id]?.let { return it }
             if (ch.tvgId.isNotBlank()) epg[ch.tvgId.lowercase()]?.takeIf { it.isNotEmpty() }?.let { return it }
             val k = EpgNames.mapKey(ch.name)
             return if (k.isEmpty()) null else epg[k]
