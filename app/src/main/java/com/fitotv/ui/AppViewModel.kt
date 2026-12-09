@@ -268,11 +268,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** FitoTV se fue a segundo plano: lo que cambió del perfil se sube ya (la tele puede apagarse). */
     fun onAppStopped() {
+        enPrimerPlano = false
         flushData()
     }
 
+    /** Si FitoTV está en pantalla (para revisar la cuenta cada minuto solo mientras se usa). */
+    private var enPrimerPlano = true
+
     /** Al volver a FitoTV (del instalador, de Ajustes del sistema o de otra app). */
     fun onAppResumed() {
+        enPrimerPlano = true
         syncAccount()
         if (profileId == null) return
         // Las teles dejan FitoTV abierta días: al regresar se revisa si la lista ya está vieja.
@@ -1655,6 +1660,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val (raw, at) = got
         val local = data.value.profileData[pid]
         val remote = raw?.let { runCatching { profileJson.decodeFromString(ProfileData.serializer(), it) }.getOrNull() }?.copy(updatedAt = at)
+        // Si la cuenta trae algo que esta versión no entiende, no se pisa: se deja como está (así no se pierde
+        // lo que guardó otra tele) y aquí se sigue con lo que ya se tenía.
+        if (!raw.isNullOrBlank() && remote == null) return
         val now = System.currentTimeMillis()
         val base = remote ?: ProfileData()
         val merged = com.fitotv.data.PerfilMezcla.mezclar(base, local ?: ProfileData(), now)
@@ -1709,6 +1717,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             while (true) {
                 kotlinx.coroutines.delay(10 * 60_000L)
                 syncAccount()
+            }
+        }
+        // Favoritos, recientes, «Sigue viendo» y «Mi lista» de otra tele (el Roku, otra onn): cada minuto
+        // mientras FitoTV está en pantalla, para que lo de una tele salga pronto en la otra.
+        if (lanzamiento) viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(60_000L)
+                if (enPrimerPlano) profileId?.let { runCatching { pullData(it) } }
             }
         }
     }
