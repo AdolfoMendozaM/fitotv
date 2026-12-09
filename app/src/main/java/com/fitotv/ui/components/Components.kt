@@ -365,7 +365,8 @@ fun ChannelArt(name: String, logo: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun logoConRespaldo(name: String, logo: String): Pair<String, () -> Unit> {
     var fallo by remember(logo) { mutableStateOf(false) }
-    val respaldo = com.fitotv.data.LogosBlancos.url(name)
+    // (solo se busca si hace falta: con el logo del canal no)
+    val respaldo = if (logo.isBlank() || fallo) com.fitotv.data.LogosBlancos.url(name) else null
     val src = if (logo.isNotBlank() && !fallo) logo else respaldo ?: ""
     return src to { if (src == logo) fallo = true }
 }

@@ -50,6 +50,15 @@ class EventoEnNombreTest {
     }
 
     @Test
+    fun canales247() {
+        fun ch(nombre: String, grupo: String) = Channel(id = nombre, num = 1, name = nombre, url = "http://x/1", group = grupo, kind = ContentKind.LIVE)
+        assertEquals(EventoEnNombre("1000 MANERAS DE MORIR", null, "Todo el día · 24/7"), EventosEnNombre.de(ch("1000 MANERAS DE MORIR", "24/7")))
+        assertEquals(EventoEnNombre("Avengers", null, "Todo el día · 24/7"), EventosEnNombre.de(ch("Avengers 24/7", "Cine")))
+        assertNull(EventosEnNombre.de(ch("Canal 5", "Locales")))
+        assertNull(EventosEnNombre.de(ch("Fox 247", "Deportes")))
+    }
+
+    @Test
     fun canalesNormalesNoSonEvento() {
         listOf("PPV 1 - UFC", "Canal 22", "TUDN 24/7", "ESPN 2 HD", "Azteca 7.1", "Fox Sports 2", "Disney XD 1:30", "13: 06:30 |", "Canal X", "Canal V", "VSN", "Contracorriente TV", "UEFA vs", "MX: Canal 5", "VIP: ESPN 2", "LATAM: Warner Channel", "Beat FM", "Batman")
             .forEach { assertNull(it, leer(it)) }

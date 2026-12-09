@@ -76,8 +76,22 @@ object EventosEnNombre {
     }
 
     /** El evento del nombre de un canal en vivo, o null si es un canal normal. Se recuerda por nombre. */
-    fun de(ch: Channel): EventoEnNombre? =
-        if (ch.kind != ContentKind.LIVE) null else vistos.getOrPut(ch.name) { leer(ch.name) ?: NADA }.takeIf { it !== NADA }
+    fun de(ch: Channel): EventoEnNombre? {
+        if (ch.kind != ContentKind.LIVE) return null
+        vistos.getOrPut(ch.name) { leer(ch.name) ?: NADA }.takeIf { it !== NADA }?.let { return it }
+        // Canales 24/7 (un solo programa todo el día: «1000 Maneras de Morir», «Avengers»): sin guía, lo que pasan
+        // es el nombre del canal.
+        return if (es247(ch)) vistos247.getOrPut(ch.name) { EventoEnNombre(sin247(ch.name), null, "Todo el día · 24/7") } else null
+    }
+
+    private val vistos247 = ConcurrentHashMap<String, EventoEnNombre>()
+    private val marca247 = Regex("""(?<!\d)24\s*[/\-x×]\s*7(?!\d)""", RegexOption.IGNORE_CASE)
+
+    /** De un grupo 24/7 («24/7», «Canales 24-7») o con «24/7» en el nombre. */
+    fun es247(ch: Channel): Boolean = ch.kind == ContentKind.LIVE && (marca247.containsMatchIn(ch.group) || marca247.containsMatchIn(ch.name))
+
+    private fun sin247(n: String): String =
+        n.replace(marca247, " ").replace(Regex("""[\s|:\-–—·•]{2,}"""), " ").trim(' ', '|', ':', '-', '–', '—', '·', '•').ifBlank { n }
 
     // 06:30, 6:30, 20h30, 8:00 PM, 8:00 p. m.  (sin espacios entre hora y minutos: «6: 06:30» no es «6:06»).
     private val horaMin = Regex(

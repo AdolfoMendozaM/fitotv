@@ -1237,7 +1237,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val ids = favs.map { it.id }
             ordenFavs?.let { (antes, orden) -> if (antes == ids) return orden }
             val ahora = System.currentTimeMillis()
-            val orden = favs.sortedBy { if (com.fitotv.data.EpgRepository.programmesOf(epg, it)?.any { p -> p.stop > ahora } == true) 0 else 1 }
+            val orden = favs.sortedBy { if (com.fitotv.data.EpgRepository.programmesOf(epg, it)?.any { p -> p.stop > ahora } == true || com.fitotv.data.EventosEnNombre.es247(it)) 0 else 1 }
             ordenFavs = ids to orden
             ordenFavsEpg = epgVer
             return orden
@@ -1310,7 +1310,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ahora = System.currentTimeMillis()
         // Con guía = trae algo de ahora o de más tarde (lo mismo que decide «Este canal no trae guía» en la lista):
         // un canal cuya guía ya se acabó (solo programas viejos) se va al final con los que no traen.
-        fun conGuia(c: Channel) = com.fitotv.data.EpgRepository.programmesOf(epg, c)?.any { it.stop > ahora } == true || (!completa && c.tvgId.isNotBlank())
+        // (un canal 24/7 cuenta como con guía: siempre pasa lo mismo y se enseña)
+        fun conGuia(c: Channel) = com.fitotv.data.EpgRepository.programmesOf(epg, c)?.any { it.stop > ahora } == true || (!completa && c.tvgId.isNotBlank()) ||
+            com.fitotv.data.EventosEnNombre.es247(c)
         // Cada nombre se limpia una sola vez (no en cada comparación): con miles de canales eso trababa la entrada a TV.
         // Canales de evento (Agenda Sports…): primero los que van en vivo, luego los que siguen por hora y al
         // final los que ya pasaron (ver EventosEnNombre.lugar); los demás canales quedan en medio, como siempre.

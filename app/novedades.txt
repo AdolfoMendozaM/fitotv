@@ -1,1 +1,2 @@
-• Los canales sin guía que traen el evento en el nombre («Liga: Equipo vs Equipo») enseñan el partido y la liga en lugar de «no trae guía».
+• Los canales 24/7 (como «1000 Maneras de Morir») enseñan lo que pasan en lugar de «no trae guía».
+• Entra más rápido: el logo en blanco solo se busca para los canales que no traen el suyo.
