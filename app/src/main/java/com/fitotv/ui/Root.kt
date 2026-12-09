@@ -134,6 +134,18 @@ fun Root(vm: AppViewModel) {
                 onNo = { vm.avisoEvento = null },
             )
         }
+        // OK sostenido en «Sigue viendo»: ¿quitarlo? (de una serie, todos sus episodios a medias)
+        vm.quitarSigue?.let { ch ->
+            val titulo = if (ch.kind == com.fitotv.data.ContentKind.SERIES && !ch.isShow) com.fitotv.ui.screens.showNameOf(vm, ch) else ch.name
+            com.fitotv.ui.components.ConfirmarDialogo(
+                titulo = "¿Quitar «$titulo» de Sigue viendo?",
+                texto = "Se quita en todas las teles de este perfil. Si lo vuelves a abrir, regresa.",
+                si = "Quitar",
+                no = "Cancelar",
+                onSi = { vm.quitarSigue = null; vm.quitarDeSigue(ch) },
+                onNo = { vm.quitarSigue = null },
+            )
+        }
     }
 }
 

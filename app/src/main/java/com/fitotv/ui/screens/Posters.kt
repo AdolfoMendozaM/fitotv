@@ -601,6 +601,7 @@ fun ContinueCard(
     fr: FocusRequester?,
     modifier: Modifier = Modifier,
     pin: Int = -1,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val rowPin = LocalRowPin.current
@@ -626,6 +627,7 @@ fun ContinueCard(
                 focused = it
                 if (it) rowPin?.focus(pin) else rowPin?.solto(pin)
             },
+            onLongClick = onLongClick,
             modifier = modifier.size(width, h),
             radius = 14.dp,
             shape = RoundedCornerShape(14.dp),

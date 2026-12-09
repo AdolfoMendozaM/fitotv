@@ -1,2 +1,2 @@
-• Arriba en Películas y Series ya no se reproduce el tráiler: se queda la foto completa y todo responde más rápido.
-• «Lo más nuevo» respira más: portadas un poco más grandes y más espacio con la parte de arriba y con el Top 10.
+• «Sigue viendo» enseña una sola tarjeta por serie: la del episodio más adelantado.
+• Para quitar algo de «Sigue viendo», mantén presionado OK en su tarjeta: se quita en todas tus teles con este perfil (también en el Roku).

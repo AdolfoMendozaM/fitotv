@@ -308,7 +308,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
                 val rf = rememberRowFocus()
                 PosterLine("Sigue viendo", rf, gap = 18.dp) {
                     itemsIndexed(vodRecents, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i), pin = i) {
+                        ContinueCard(vm, ch, vodFraction(r), remaining(r), 300.dp, ef.of("c:" + ch.id, false), rowItem(rf, i), pin = i, onLongClick = { vm.quitarSigue = ch }) {
                             // "Sigue viendo" sigue directo, sin pasar por la pantalla de la película.
                             vm.markReturn("home", "c:" + ch.id)
                             vm.play(ch, listOf(ch))

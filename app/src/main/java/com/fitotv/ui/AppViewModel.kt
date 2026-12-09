@@ -2035,14 +2035,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun recents(kindLive: Boolean): List<Pair<Channel, RecentItem>> {
         val listId = activeList()?.id
         if (listId == null && kindLive) return emptyList()
-        return profileData().recents.asSequence()
+        val todos = profileData().recents.asSequence()
             .filter { (it.listId == listId || (!kindLive && it.listId == com.fitotv.data.CatalogoFito.LISTA)) && (it.kind == ContentKind.LIVE) == kindLive }
             .mapNotNull { r ->
                 val ch = lib.byId[r.channelId] ?: r.snapshot?.also { extra[it.id] = it }
                 ch?.let { it to r }
             }
-            .take(12)
-            .toList()
+        return (if (kindLive) todos else unoPorSerie(todos)).take(12).toList()
+    }
+
+    /** La serie de un episodio en «Sigue viendo» (null si no es un episodio). */
+    private fun serieDeSigue(ch: Channel): String? =
+        if (ch.kind == ContentKind.SERIES && !ch.isShow) ch.seriesId.ifEmpty { "t:" + ch.group } else null
+
+    /**
+     * «Sigue viendo»: de cada serie, solo su episodio más adelantado (temporada y episodio), en el lugar de lo
+     * último que se vio de ella. Igual en el Roku.
+     */
+    private fun unoPorSerie(lst: Sequence<Pair<Channel, RecentItem>>): Sequence<Pair<Channel, RecentItem>> {
+        val todos = lst.toList()
+        val mejor = HashMap<String, Pair<Channel, RecentItem>>()
+        for (p in todos) {
+            val s = serieDeSigue(p.first) ?: continue
+            val o = mejor[s]
+            if (o == null || p.first.season * 10000 + p.first.episode > o.first.season * 10000 + o.first.episode) mejor[s] = p
+        }
+        val usadas = HashSet<String>()
+        return todos.asSequence().mapNotNull { p ->
+            val s = serieDeSigue(p.first)
+            when {
+                s == null -> p
+                usadas.add(s) -> mejor[s]
+                else -> null
+            }
+        }
+    }
+
+    /** Lo que se pidió quitar de «Sigue viendo» (OK sostenido en su tarjeta); se confirma en Root. */
+    var quitarSigue by mutableStateOf<Channel?>(null)
+
+    /**
+     * Quita de «Sigue viendo» una película o, de una serie, todos sus episodios a medias; queda anotado en
+     * «quitados» para que la cuenta y las otras teles (también el Roku) no lo regresen.
+     */
+    fun quitarDeSigue(ch: Channel) {
+        val listId = activeList()?.id
+        val now = System.currentTimeMillis()
+        val serie = serieDeSigue(ch)
+        updateProfileData { pd ->
+            val gone = pd.recents.filter { r ->
+                r.kind != ContentKind.LIVE && (r.listId == listId || r.listId == com.fitotv.data.CatalogoFito.LISTA) &&
+                    (r.channelId == ch.id || (serie != null && (lib.byId[r.channelId] ?: r.snapshot)?.let { serieDeSigue(it) } == serie))
+            }
+            pd.copy(
+                recents = pd.recents - gone.toSet(),
+                quitados = pd.quitados + gone.map { com.fitotv.data.PerfilMezcla.quitadoReciente(it.listId, it.channelId) to now },
+            )
+        }
     }
 
     /** Todos los canales que viste en esta lista, del más reciente al más viejo. */

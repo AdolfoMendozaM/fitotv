@@ -468,7 +468,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                                 Column(Modifier.onFocusChanged { f -> if (f.hasFocus) zonaArriba = false }) {
                                     PosterRow("Sigue viendo", null, rf) {
                                         itemsIndexed(continueItems, key = { _, p -> "c" + p.first.id }) { i, (ch, r) ->
-                                            ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i), pin = i) {
+                                            ContinueCard(vm, ch, vodFraction(r), remaining(r), 240.dp, ef.of("c:" + ch.id, first && i == 0), rowItem(rf, i), pin = i, onLongClick = { vm.quitarSigue = ch }) {
                                                 vm.markReturn(key, "c:" + ch.id)
                                                 vm.play(ch, listOf(ch))
                                             }
