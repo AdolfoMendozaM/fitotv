@@ -1,3 +1,2 @@
-• Ajustes del diseño nuevo: en las categorías de Películas y Series las portadas son un poco más grandes y ya llenan la fila hasta la orilla.
-• Los tráilers se ven más rápido (arriba en Películas, a los 1.5 segundos de detenerte).
-• La foto de arriba en Películas se ve más nítida en la onn, y las portadas de «Lo más nuevo» usan la foto horizontal correcta.
+• Arriba en Películas y Series ya no se reproduce el tráiler: se queda la foto completa y todo responde más rápido.
+• «Lo más nuevo» respira más: portadas un poco más grandes y más espacio con la parte de arriba y con el Top 10.
