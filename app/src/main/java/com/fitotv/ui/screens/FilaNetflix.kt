@@ -198,7 +198,9 @@ fun FilaNetflix(
 
     // cuántas verticales caben a la derecha (más una que entra y la que se va debajo de la ancha)
     val pantalla = LocalConfiguration.current.screenWidthDp.dp
-    val caben = ((pantalla - inicio - openW) / (ancho + separacion)).toInt() + 2
+    // (cerrada, la fila se recorre hacia la izquierda: se cuentan las que caben en toda la pantalla; antes se contaban
+    // solo a la derecha de la ancha y, sin el foco, quedaba un hueco a la derecha. Fito, 8 dic 2026)
+    val caben = (pantalla / (ancho + separacion)).toInt() + 2
 
     Column(modifier) {
         Box(Modifier.fillMaxWidth().height(alto + 46.dp)) {

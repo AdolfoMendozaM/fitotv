@@ -125,7 +125,8 @@ fun FondoArriba(vm: AppViewModel, a: Arriba?, quieto: Boolean, modifier: Modifie
         shown = false
         fallas = 0
         if (ch == null || !quieto) return@LaunchedEffect
-        delay(2_000)
+        // (lo de arriba ya esperó a que te detuvieras un instante: aquí basta segundo y medio)
+        delay(1_500)
         if (Medidor.sinVistasPrevias) return@LaunchedEffect
         com.fitotv.player.TrailerHost.warm(context)
         playing = true
@@ -145,7 +146,7 @@ fun FondoArriba(vm: AppViewModel, a: Arriba?, quieto: Boolean, modifier: Modifie
     val anchoPx = with(LocalDensity.current) { 900.dp.roundToPx() }
     Box(modifier.width(900.dp).height(520.dp)) {
         if (useTrailer) {
-            TrailerPreview(trailer, Modifier.fillMaxWidth().height(506.dp), cornerDp = 0, onShown = { shown = it }, onFail = { code ->
+            TrailerPreview(trailer, Modifier.matchParentSize(), cornerDp = 0, onShown = { shown = it }, onFail = { code ->
                 fallas = if (code == "tardó") trailers.size else fallas + 1
             })
         } else if (playing && ch != null) {
@@ -155,7 +156,7 @@ fun FondoArriba(vm: AppViewModel, a: Arriba?, quieto: Boolean, modifier: Modifie
                     vm.providerPreview = true
                     onDispose { vm.providerPreview = false }
                 }
-                VodPreview(url, ch.name, highlightStart(det, ch.isShow), Modifier.fillMaxWidth().height(506.dp), muted = false) { shown = it }
+                VodPreview(url, ch.name, highlightStart(det, ch.isShow), Modifier.matchParentSize(), muted = false) { shown = it }
             }
         }
         Crossfade(ch, animationSpec = tween(if (motion) 400 else 0), label = "fondoArriba", modifier = Modifier.graphicsLayer { alpha = foto }) { c ->
@@ -164,6 +165,11 @@ fun FondoArriba(vm: AppViewModel, a: Arriba?, quieto: Boolean, modifier: Modifie
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+                onSuccess = { r ->
+                    // vertical: no sirve de foto de arriba; se usa la de TMDB en cuanto llegue
+                    val d = r.result.drawable
+                    if (d.intrinsicHeight > d.intrinsicWidth) vm.fondoDe(c)?.let { u -> vm.imagenesMalas.add(u) }
+                },
             )
         }
         Box(
@@ -198,7 +204,11 @@ fun TarjetaHorizontal(vm: AppViewModel, ch: Channel, ancho: Dp, fr: FocusRequest
         shape = RoundedCornerShape(12.dp),
         zoom = 1.04f,
     ) {
-        WideArt(vm.fondoAncho(ch, anchoPx = anchoPx), ch.name, Modifier.fillMaxSize(), inset = true, onPortrait = { vertical = it })
+        WideArt(vm.fondoAncho(ch, anchoPx = anchoPx), ch.name, Modifier.fillMaxSize(), inset = true, onPortrait = {
+            vertical = it
+            // La «horizontal» del proveedor salió vertical: se usa la de TMDB en cuanto llegue (como la portada abierta).
+            if (it) vm.fondoDe(ch)?.let { u -> vm.imagenesMalas.add(u) }
+        })
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD90B0A24))))
         val et = LocalEtiquetas.current(ch)
         et?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopStart).padding(start = if (vertical) alto * (2f / 3f) else 9.dp, top = 9.dp)) }

@@ -970,7 +970,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * En las portadas va a 1280 de ancho; [grande] (la ficha a pantalla completa) la deja original.
      */
     fun fondoAncho(c: Channel, grande: Boolean = false, anchoPx: Int = 1280): String =
-        (fondoDe(c) ?: c.logo).let { if (grande) it else tamTmdb(it, tmdbPara(anchoPx)) }
+        // (más de 1400 puntos, como lo de arriba de Películas en la onn: la original, que la de 1280 estirada se ve borrosa)
+        (fondoDe(c) ?: c.logo).let { if (grande || anchoPx > 1400) it else tamTmdb(it, tmdbPara(anchoPx)) }
 
     /**
      * El tamaño de TMDB que alcanza para [anchoPx] puntos de la tele sin verse borroso (780 o 1280). En el Fire TV Stick

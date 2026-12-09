@@ -1733,7 +1733,9 @@ fun TrailerPreview(
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
         // A pantalla completa casi al arrancar: menos de 1 s, lo que dura el botón que YouTube pone en medio al empezar.
-        delay(if (completo) 900 else 3_800)
+        // (antes 3.8 s para no enseñar lo que YouTube pone al empezar; el video ya va ampliado y eso queda fuera del
+        // cuadro: el tráiler tardaba demasiado en verse. Fito, 8 dic 2026)
+        delay(if (completo) 900 else 1_800)
         if (!isFailed) onShown(true)
     }
     AndroidView(

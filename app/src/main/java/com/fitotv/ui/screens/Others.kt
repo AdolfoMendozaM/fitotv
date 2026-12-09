@@ -483,9 +483,10 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                                 }
                                 Gap(h = 10.dp)
                                 val shownCat = remember(inCat) { inCat.take(20) }
+                                // (un poco más grandes que antes: 160 × 240, a lo ancho 427 × 240. Fito, 8 dic 2026)
                                 FilaNetflix(
-                                    vm, "$key:$c", shownCat, 140.dp, 210.dp, ef.of("fila:$c", false),
-                                    inicio = 6.dp, separacion = 16.dp, corner = 12.dp, tituloTam = 23f,
+                                    vm, "$key:$c", shownCat, 160.dp, 240.dp, ef.of("fila:$c", false),
+                                    inicio = 6.dp, separacion = 18.dp, corner = 14.dp, tituloTam = 25f,
                                     avance = { ch -> recents[ch.id]?.let { vodFraction(it) } ?: 0f },
                                     total = inCat.size,
                                     onVerTodo = { pick(c) },
