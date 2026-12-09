@@ -1,2 +1,3 @@
-• Más fluida: las portadas se abren a lo ancho más rápido (0.25 s) y el navegador de los tráilers se prepara mientras carga la app, no cuando te mueves.
-• Medidor de fluidez: dos pruebas nuevas, «Sin vistas previas» y «Portadas sin abrirse», para comparar en tu tele (solo cambian esa tele y se apagan con el mismo botón).
+• Diseño nuevo en Películas y Series: arriba, el título que tienes enfrente en grande (foto, logo, datos y sinopsis) y, si te quedas 2 segundos, su tráiler. Primero «Lo más nuevo» y luego el Top 10.
+• Las filas de películas y series (en Inicio y en las categorías) ahora se mueven como Netflix: la portada ancha se queda fija y las demás se recorren. Al bajar a una fila, la portada se vuelve horizontal.
+• Mucho más fluida al moverte entre portadas, sobre todo en Fire TV.
