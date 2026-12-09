@@ -125,3 +125,59 @@ def con_hora(canales, programas, ahora):
         w.evento = True
         hallados += 1
     return eventos, hallados
+
+
+# ---------------------------------------------------------------- canales de deportes con la guía de otro canal
+# A veces el id de guía que manda el proveedor apunta a otro canal (TUDN Xtra 2 con la guía de un canal de
+# películas: «Meet the Fockers»). En un canal de deportes, si casi nada de su guía es deporte, esa guía no es la
+# suya: se prueba la siguiente señal y, si ninguna sirve, se queda sin guía (mejor que una equivocada).
+RAICES_DEPORTE = ("sport", "deport", "futbol", "football", "soccer", "beisbol", "baseball", "basket", "basquet", "tenis",
+                  "tennis", "boxeo", "boxing", "lucha", "wrestl", "golf", "nba", "nfl", "mlb", "nhl", "liga", "copa", "golazo", "goles", "match",
+                  "partido", "fight", "ufc", "wwe", "formula", "nascar", "rally", "moto", "champions", "uefa", "jornada",
+                  "torneo", "mundial", "olimp", "atlet", "ciclismo", "nfl", "ncaa", "mls", "concacaf", "conmebol")
+MARCAS_DEPORTE = {"tudn", "espn", "dazn", "bein", "sportv", "eurosport", "tyc", "afizzionados", "fanatiz", "gol"}
+
+
+def es_deporte_texto(palabras):
+    return any(w in DEPORTE or w == "gol" or w.startswith(RAICES_DEPORTE) for w in palabras)
+
+
+RAICES_CANAL = ("sport", "deport", "futbol", "football", "soccer", "nba", "nfl", "mlb", "nhl", "wwe", "ufc", "beisbol", "baseball")
+
+
+def canal_de_deportes(nombre, grupo):
+    """Un canal de deportes por su nombre (TUDN, ESPN, Fox Sports…) o su grupo («Deportes»)."""
+    ws = set(plano(nombre).split()) | set(plano(grupo or "").split())
+    return bool(ws & MARCAS_DEPORTE) or any(w.startswith(RAICES_CANAL) for w in ws)
+
+
+def guia_de_deportes(progs, ahora):
+    """¿La guía trae deportes? (al menos el 15 % de lo de las próximas 24 h). Con muy poco para juzgar, sí."""
+    cerca = [p for p in progs if p[1] > ahora - 2 * 3600 and p[0] < ahora + 24 * 3600]
+    if len(cerca) < 6:
+        return True
+    dep = sum(1 for p in cerca if es_deporte_texto(set(plano(p[2] + " " + (p[3] or "")).split())) or VS.search(p[2]))
+    return dep >= 0.15 * len(cerca)
+
+
+def descartar_ajenas(canales, ahora):
+    """canales: [(want, nombre, grupo)]. Regresa cuántas guías ajenas se cambiaron y cuántas se quitaron."""
+    cambiadas = quitadas = 0
+    vistos = set()
+    for w, nombre, grupo in canales:
+        if id(w) in vistos or w.best is None or not canal_de_deportes(nombre, grupo):
+            continue
+        vistos.add(id(w))
+        if guia_de_deportes(w.best[6], ahora):
+            continue
+        otra = next((c for c in w.cands if c is not w.best and guia_de_deportes(c[6], ahora)
+                     and any(p[1] > ahora for p in c[6])), None)
+        if otra is not None:
+            w.best = otra
+            w.alts = [otra] + [a for a in getattr(w, "alts", []) if a is not otra]
+            cambiadas += 1
+        else:
+            w.best = None
+            w.alts = []
+            quitadas += 1
+    return cambiadas, quitadas

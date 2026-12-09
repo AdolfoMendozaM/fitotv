@@ -834,6 +834,7 @@ def main():
     if REVUELTAS[0]:
         print(f"guías revueltas limpiadas: {REVUELTAS[0]} señales", flush=True)
 
+    guias_ajenas(lists, fuentes_roku, wants, estado)
     eventos_con_hora(lists, fuentes_roku, wants, estado)
 
     logos = logos_por_nombre(lists)
@@ -1063,6 +1064,21 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
     # (Sin nombres de canales: el registro de GitHub es público.)
     print(f"fuente {codigo}: {con} de {con + sin} canales con guía; {len(por_grupo)} grupos; {total // 1024} KB; {corregidos} con «Corregir guía»; señales para corregir: {alt_kb} KB")
     return {"codigo": codigo, "canales": con + sin, "con_guia": con, "grupos": len(por_grupo), "kb": total // 1024}
+
+
+def guias_ajenas(lists, fuentes_roku, wants, estado):
+    """Canales de deportes con la guía de otro canal (ver eventos_hora.descartar_ajenas)."""
+    try:
+        import eventos_hora
+        canales = []
+        for _, keys, chans in lists + fuentes_roku:
+            for (k, wk), c in zip(keys, chans):
+                canales.append((wants[wk], c["name"], c.get("group", "")))
+        cambiadas, quitadas = eventos_hora.descartar_ajenas(canales, NOW)
+        print(f"canales de deportes con la guía de otro canal: {cambiadas} cambiados a otra señal, {quitadas} sin guía", flush=True)
+        estado["ajenas"] = {"cambiadas": cambiadas, "quitadas": quitadas}
+    except Exception as e:
+        print("guías ajenas: no se pudo", type(e).__name__, str(e)[:120])
 
 
 def eventos_con_hora(lists, fuentes_roku, wants, estado):
