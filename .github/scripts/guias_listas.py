@@ -834,6 +834,8 @@ def main():
     if REVUELTAS[0]:
         print(f"guías revueltas limpiadas: {REVUELTAS[0]} señales", flush=True)
 
+    eventos_con_hora(lists, fuentes_roku, wants, estado)
+
     logos = logos_por_nombre(lists)
     del_portal_canales = []
 
@@ -1014,6 +1016,9 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
             progs = w.best[6]
             usada = w.best
             correr = corrimiento_por_nombre(c["name"], w.best[4])
+        if getattr(w, "evento", False):
+            # (la hora de un partido salió de la guía de otro canal: no hay «otras señales» que corregir)
+            usada, correr = None, 0
         anotar_alternativas(usada)
         if not progs:
             sin += 1
@@ -1058,6 +1063,31 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
     # (Sin nombres de canales: el registro de GitHub es público.)
     print(f"fuente {codigo}: {con} de {con + sin} canales con guía; {len(por_grupo)} grupos; {total // 1024} KB; {corregidos} con «Corregir guía»; señales para corregir: {alt_kb} KB")
     return {"codigo": codigo, "canales": con + sin, "con_guia": con, "grupos": len(por_grupo), "kb": total // 1024}
+
+
+def eventos_con_hora(lists, fuentes_roku, wants, estado):
+    """La hora de los partidos de los canales de evento sin guía (ver eventos_hora.py): se busca el partido en las
+    guías de los canales que sí traen y, si alguno lo pasa, el canal de evento se queda con ese horario."""
+    try:
+        import eventos_hora
+        pool, vistos = [], set()
+        for w in wants.values():
+            for c in w.cands:
+                for p in c[6]:
+                    k = (p[0], p[2])
+                    if k not in vistos:
+                        vistos.add(k)
+                        pool.append(p)
+        canales = []
+        for _, keys, chans in lists + fuentes_roku:
+            for (k, wk), c in zip(keys, chans):
+                canales.append((wants[wk], c["name"]))
+        t = time.time()
+        ev, hallados = eventos_hora.con_hora(canales, pool, NOW)
+        print(f"partidos sin hora: {ev} canales; {hallados} con la hora de otra guía ({len(pool)} programas, {time.time() - t:.0f} s)", flush=True)
+        estado["eventos"] = {"canales": ev, "con_hora": hallados}
+    except Exception as e:
+        print("partidos sin hora: no se pudo", type(e).__name__, str(e)[:120])
 
 
 def logos_en_blanco(todas, wants):
