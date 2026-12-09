@@ -32,7 +32,7 @@ BIBLIOTECA = "https://github.com/tv-logo/tv-logos.git"
 # En este orden se prefiere el logo (español latino primero).
 PAISES = ["mexico", "world-latin-america", "argentina", "chile", "costa-rica", "caribbean",
           "united-states", "international", "spain", "brazil"]
-CAJA = (320, 160)   # el logo cabe en este tamaño (sin deformarse)
+CAJA = (560, 280)   # el logo cabe en este tamaño (sin deformarse): nítido también en la vista previa grande
 
 # ---------------------------------------------------------------- la clave del nombre (igual en la onn y el Roku)
 # Minúsculas sin acentos; se parte en todo lo que no sea a-z, 0-9 o «+»; se quitan las palabras de calidad,
