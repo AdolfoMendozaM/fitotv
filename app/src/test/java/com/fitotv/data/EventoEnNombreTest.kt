@@ -36,8 +36,22 @@ class EventoEnNombreTest {
     }
 
     @Test
+    fun sinHoraElPartidoYLaLiga() {
+        // «Deportes por Evento»: la lista no trae la hora; el partido y la liga sí.
+        assertEquals(EventoEnNombre("Real Betis vs Como", null, "UEFA Champions League"), leer("UEFA Champions League: Real Betis vs Como"))
+        assertEquals(EventoEnNombre("América vs Chivas", null, "Liga MX"), leer("6: Liga MX | América vs Chivas"))
+        assertEquals(EventoEnNombre("Lakers vs. Celtics", null, null), leer("Lakers vs. Celtics"))
+        assertEquals(EventoEnNombre("Lakers @ Celtics", null, "NBA"), leer("NBA: Lakers @ Celtics"))
+        assertEquals(EventoEnNombre("Lakers at Celtics", null, null), leer("Lakers at Celtics"))
+        assertEquals(EventoEnNombre("Gran Premio de Abu Dhabi", null, "Fórmula 1"), leer("Fórmula 1: Gran Premio de Abu Dhabi"))
+        assertEquals("UEFA Champions League", leer("UEFA Champions League: Real Betis vs Como")!!.cuando(a(15, 32), mx))
+        assertNull(leer("Real Betis vs Como")!!.cuando(a(15, 32), mx))
+        assertNull(leer("UEFA Champions League: Real Betis vs Como")!!.fase(a(15, 32), mx))
+    }
+
+    @Test
     fun canalesNormalesNoSonEvento() {
-        listOf("PPV 1 - UFC", "Canal 22", "TUDN 24/7", "ESPN 2 HD", "Azteca 7.1", "Fox Sports 2", "Disney XD 1:30", "13: 06:30 |")
+        listOf("PPV 1 - UFC", "Canal 22", "TUDN 24/7", "ESPN 2 HD", "Azteca 7.1", "Fox Sports 2", "Disney XD 1:30", "13: 06:30 |", "Canal X", "Canal V", "VSN", "Contracorriente TV", "UEFA vs", "MX: Canal 5", "VIP: ESPN 2", "LATAM: Warner Channel", "Beat FM", "Batman")
             .forEach { assertNull(it, leer(it)) }
     }
 

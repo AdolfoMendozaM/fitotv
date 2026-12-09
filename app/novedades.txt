@@ -1,1 +1,1 @@
-• En la guía y en Favoritos, los canales con guía van primero y los que no traen, al final (también los que su guía llegó después).
+• Los canales sin guía que traen el evento en el nombre («Liga: Equipo vs Equipo») enseñan el partido y la liga en lugar de «no trae guía».

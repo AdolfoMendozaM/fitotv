@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
  * [titulo] es el partido limpio («Chelsea vs Liverpool») y [minuto] la hora en minutos desde la medianoche,
  * en la hora de la tele (si el nombre dice ET, UK… se convierte; si no dice, es la hora del proveedor, que es la de México).
  */
-data class EventoEnNombre(val titulo: String, val minuto: Int?) {
+data class EventoEnNombre(val titulo: String, val minuto: Int?, val liga: String? = null) {
 
     enum class Fase { ANTES, AHORA, DESPUES }
 
@@ -41,9 +41,12 @@ data class EventoEnNombre(val titulo: String, val minuto: Int?) {
     /** «6:30» (sin cero adelante, como se dice). */
     fun hora(): String? = minuto?.let { "${it / 60}:${(it % 60).toString().padStart(2, '0')}" }
 
-    /** «Desde las 6:30», «Empieza a las 8:00», «Fue a la 1:00»… o null si el nombre no trae hora. */
+    /**
+     * «Desde las 6:30», «Empieza a las 8:00», «Fue a la 1:00»… Si el nombre no trae hora, la liga
+     * («UEFA Champions League») o null.
+     */
     fun cuando(ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): String? {
-        val h = hora() ?: return null
+        val h = hora() ?: return liga
         val las = if (minuto!! / 60 == 1) "la" else "las"
         return when (fase(ahoraMs, zona)) {
             Fase.ANTES -> "Empieza a $las $h"
@@ -116,7 +119,7 @@ object EventosEnNombre {
         val n = nombre.replace('\u00A0', ' ').trim()
         val m1 = horaMin.find(n)
         val m2 = if (m1 == null) horaSola.find(n) else null
-        val m = m1 ?: m2 ?: return null
+        val m = m1 ?: m2 ?: return sinHora(n)
         var h = m.groupValues[1].toInt()
         val min = if (m1 != null) m.groupValues[2].toInt() else 0
         val ampm = (if (m1 != null) m.groupValues[3] else m.groupValues[2]).lowercase().replace(Regex("""[\s.]"""), "")
@@ -152,6 +155,44 @@ object EventosEnNombre {
         if (resto.count { it.isLetter() } < 3) return null
         return EventoEnNombre(resto, minuto)
     }
+}
+
+/**
+ * Canal de evento sin hora en el nombre («Deportes por Evento» y cualquier canal sin guía que traiga el evento):
+ * «UEFA Champions League: Real Betis vs Como» → el partido («Real Betis vs Como») y la liga («UEFA Champions League»);
+ * «NBA: Lakers @ Celtics» o «Lakers at Celtics»; y «Fórmula 1: Gran Premio de Abu Dhabi» (la liga antes de los dos
+ * puntos y el evento después). Con «vs», «contra», «@» o «at» (no con «x» ni «v» sueltas: «Canal X» es un canal
+ * normal) y con letras de los dos lados; con dos puntos, solo si la liga es de dos palabras (o de 6 letras o más)
+ * y el evento de dos palabras o más («MX: Canal 5» o «VIP: ESPN 2» siguen siendo canales normales).
+ */
+private val versusFuerte = Regex("""(?<![a-z])(vs\.?|contra|at)(?![a-z])|\s@\s""", RegexOption.IGNORE_CASE)
+private val indiceAlInicio = Regex("""^\s*(?:#\s*)?\d{1,3}\s*[.):|\-–]\s*""")
+private val separadorLiga = Regex("""\s*(?::|\||\s[\-–—]\s)\s*""")
+private val orillasSinHora = Regex("""^[\s|:\-–—·•@,/]+|[\s|:\-–—·•@,/]+$""")
+private val espaciosSinHora = Regex("""\s+""")
+
+private fun palabras(s: String) = s.split(espaciosSinHora).count { w -> w.count { it.isLetter() } >= 2 }
+
+internal fun sinHora(n: String): EventoEnNombre? {
+    val limpio = n.replaceFirst(indiceAlInicio, "").trim()
+    val vs = versusFuerte.find(limpio)
+    if (vs == null) {
+        val i = limpio.indexOf(':')
+        if (i <= 0) return null
+        val liga = limpio.substring(0, i).replace(orillasSinHora, "").trim()
+        val evento = limpio.substring(i + 1).replace(orillasSinHora, "").trim()
+        if (palabras(evento) < 2 || (palabras(liga) < 2 && liga.count { it.isLetter() } < 6)) return null
+        return EventoEnNombre(evento, null, liga)
+    }
+    val antes = limpio.substring(0, vs.range.first)
+    val despues = limpio.substring(vs.range.last + 1)
+    // la liga: lo que va antes del último separador antes del «vs»
+    val sep = separadorLiga.findAll(antes).lastOrNull()
+    val liga = sep?.let { antes.substring(0, it.range.first).replace(orillasSinHora, "").trim() }.orEmpty()
+    val local = (if (sep != null) antes.substring(sep.range.last + 1) else antes).replace(orillasSinHora, "").trim()
+    val visita = despues.replace(orillasSinHora, "").trim()
+    if (local.count { it.isLetter() } < 2 || visita.count { it.isLetter() } < 2) return null
+    return EventoEnNombre("$local ${vs.value.trim()} $visita", null, liga.takeIf { it.count { c -> c.isLetter() } >= 2 })
 }
 
 /** El nombre que se enseña: en los canales de evento, el partido («Chelsea vs Liverpool»); en los demás, el de siempre. */
