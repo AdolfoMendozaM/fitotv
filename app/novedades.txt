@@ -1,3 +1,3 @@
-• Diseño nuevo en Películas y Series: arriba, el título que tienes enfrente en grande (foto, logo, datos y sinopsis) y, si te quedas 2 segundos, su tráiler. Primero «Lo más nuevo» y luego el Top 10.
-• Las filas de películas y series (en Inicio y en las categorías) ahora se mueven como Netflix: la portada ancha se queda fija y las demás se recorren. Al bajar a una fila, la portada se vuelve horizontal.
-• Mucho más fluida al moverte entre portadas, sobre todo en Fire TV.
+• Ajustes del diseño nuevo: en las categorías de Películas y Series las portadas son un poco más grandes y ya llenan la fila hasta la orilla.
+• Los tráilers se ven más rápido (arriba en Películas, a los 1.5 segundos de detenerte).
+• La foto de arriba en Películas se ve más nítida en la onn, y las portadas de «Lo más nuevo» usan la foto horizontal correcta.
