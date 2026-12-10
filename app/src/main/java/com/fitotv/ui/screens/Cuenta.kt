@@ -32,11 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fitotv.R
 import com.fitotv.data.CuentaAcceso
 import com.fitotv.pairing.PairingServer
 import com.fitotv.sound.Sfx
@@ -151,6 +154,14 @@ fun LoginScreen(vm: AppViewModel) {
             .fillMaxSize()
             .background(Fc.Noche)
     ) {
+        // De fondo, el muro de avatares de FitoTV (el mismo del Roku), ya con su velo: casi liso a la izquierda,
+        // donde va el formulario, y apenas más visible a la derecha.
+        Image(
+            painterResource(R.drawable.entrar_muro),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+        )
         LogoFull(40.dp, Modifier.offset(80.dp, 44.dp))
         Column(Modifier.padding(start = 80.dp, top = 128.dp).width(560.dp)) {
             T("Inicia sesión", size = 54.sp, display = true, letterSpacing = (-1).sp)
