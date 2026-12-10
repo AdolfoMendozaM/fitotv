@@ -1,0 +1,25 @@
+name: Películas abiertas (Blender)
+
+# Solo en la rama peliculas-blender (nunca en main: no arma la app ni publica nada más).
+# Paso 1: ver qué archivos ofrece Blender en su servidor de descargas.
+on:
+  push:
+    branches: [peliculas-blender]
+
+permissions:
+  contents: read
+
+jobs:
+  listar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lo que hay en download.blender.org/demo/movies
+        run: |
+          base=https://download.blender.org/demo/movies/
+          curl -fsSL "$base" | grep -o 'href="[^"]*"' | sed 's/href="//;s/"$//'
+          for d in BBB ToS Sintel sintel spring Spring cosmos_laundromat sprite_fright ED elephants_dream; do
+            echo "=== $d"
+            curl -fsSL "$base$d/" 2>/dev/null | grep -o 'href="[^"]*".*' | sed 's/<[^>]*>//g' | head -40 || echo "(no existe)"
+          done
+          echo "=== peach"
+          curl -fsSL https://download.blender.org/peach/bigbuckbunny_movies/ | grep -o 'href="[^"]*".*' | sed 's/<[^>]*>//g' | head -30
