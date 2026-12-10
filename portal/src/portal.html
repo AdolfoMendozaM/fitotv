@@ -2331,6 +2331,14 @@ function modalCategorias(cats) {
   });
 }
 
+/** El ID de un canal de la lista de Canales para los enlaces directos de Roku (el mismo número que usan la onn y el
+ *  Roku: el hashCode de Java de su señal y de su nombre, sin signo y en base 36, tal como salen en la lista). */
+function idRoku(c) {
+  const lin = (x) => String(x ?? "").replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  const java = (x) => { let h = 0; for (let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) % 4294967296; return h; };
+  return java(lin(c.url)).toString(36) + java(lin(c.nombre)).toString(36);
+}
+
 async function vistaCanal(id) {
   const d = await pedir("/admin/api/canales");
   const nuevo = id === "nuevo";
@@ -2370,6 +2378,10 @@ async function vistaCanal(id) {
       </div>
       <div class="col">
         <div class="card"><span class="t">Así sale en la lista</span><div class="codigo" id="vista"></div></div>
+        ${nuevo ? "" : `<div class="card" style="gap:8px"><span class="t">Enlace directo en Roku</span>
+          <span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><code style="font-size:15px;font-weight:700">${esc(idRoku(c))}</code>
+            <button class="mini" type="button" id="copiarIdRoku">${ico("copy", 15)}Copiar</button><span class="ayuda">tipo <b>live</b></span></span>
+          <span class="ayuda">Es el ID de este canal para abrirlo directo en el Roku: lo pide Roku como ejemplo al mandar la app. Cambia si cambias el nombre o la señal.</span></div>`}
         <div class="card" style="gap:8px"><span class="t">Así quedan tus canales</span>
           <div style="display:flex;flex-direction:column;gap:6px">${d.canales.map((x) => { const g = guiaAuto(x); return `<span style="display:flex;align-items:center;gap:8px;font-size:13.5px;min-width:0"><span class="pill ${g.k}" style="flex-shrink:0">${esc(g.t)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.nombre)}</span></span>`; }).join("")}</div>
           <span class="ayuda">GitHub revisa cada 3 horas: los canales nuevos entran solos.</span></div>
@@ -2476,6 +2488,7 @@ async function vistaCanal(id) {
     } catch (e) { toast(e.message); }
     b.disabled = false; b.innerHTML = `${ico("pulse", 16)}Probar`;
   };
+  if ($("#copiarIdRoku")) $("#copiarIdRoku").onclick = () => copiar(idRoku(c));
   if (!nuevo) $("#borrar").onclick = () => modal(`<h2>¿Eliminar ${esc(c.nombre)}?</h2><p class="sub" style="margin:0">Deja de salir en la lista y se borra del catálogo. Si solo quieres quitarlo un tiempo, mejor apágalo con el interruptor de Activo.</p>
     <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" style="background:var(--mal)" data-si>${ico("trash", 16)}Eliminar</button></div>`, (v, cerrar) => {
     v.querySelector("[data-no]").onclick = cerrar;
