@@ -1,2 +1,3 @@
-• «Deportes por Evento» y las listas que cambian sus direcciones: la guía de GitHub, con la hora de los partidos.
-• Canales con la guía de otro canal (TUDN Xtra con programas de ESPN o películas): ahora salen sin guía.
+• «Corregir guía»: lo que eliges se ve al momento.
+• TUDN USA y otros canales que traían la guía de otro canal: ahora con la suya o sin guía.
+• La ficha de las películas ya no tiene el botón «Tráiler».

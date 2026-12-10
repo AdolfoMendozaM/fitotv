@@ -250,7 +250,21 @@ def country_of_id(i):
 LEAD_TAG = re.compile(r"^\s*([A-Za-z]{2,6})\s*[|:│┃»\-]+")
 LETTERS = re.compile(r"[^\W\d_]+")
 
+def pais_en_nombre(name):
+    """El país que el nombre dice en cualquier lugar («TUDN USA HD» → us): las palabras largas como vienen y
+    las de 2–3 letras solo en mayúsculas («USA», «MX»)."""
+    for w in LETTERS.findall(name or ""):
+        f = fold(w)
+        c = COUNTRIES.get(f)
+        if c and (len(f) > 3 or (w == w.upper() and len(w) >= 2) or f == "usa"):
+            return c
+    return None
+
 def country_of(tvg_id, name, group):
+    # (lo que dice el nombre le gana al id del proveedor: a TUDN USA le ponía el id de TUDN México)
+    c = pais_en_nombre(name)
+    if c:
+        return c
     c = country_of_id(tvg_id)
     if c in COUNTRY_CODES:
         return c
@@ -480,6 +494,24 @@ class Want:
         self.forzar = None  # («Corregir guía») la guía y el id que se eligieron en la tele: siempre se buscan
         self.cands = []  # (score, order, src_url, id, name, country, progs)
 
+DISTINTIVAS = {"xtra", "extra"}
+
+def puntos_id(w, puntos, country, display):
+    """Lo que vale que el id de guía del proveedor coincida. Menos si el nombre del canal dice otro país
+    («TUDN USA» con el id de TUDN México); nada (y «sin guía» a propósito) si el canal es otra señal de la
+    cadena («TUDN Xtra 3» con el id de TUDN): esa guía no es la suya."""
+    if w.forzar:
+        return puntos
+    nw = set(fold(w.name).split())
+    dist = nw & DISTINTIVAS
+    if dist and not any(d in set(fold(x).split()) for x in display for d in dist):
+        w.ajena = True
+        return -1
+    pn = pais_en_nombre(w.name)
+    if pn and country and country != "latam" and pn != country:
+        return 450
+    return puntos
+
 def match_source(path, wants, src_url, guide_country, order):
     by_id = defaultdict(list)
     by_name = defaultdict(list)
@@ -510,9 +542,9 @@ def match_source(path, wants, src_url, guide_country, order):
                 break
         country = country_of_id(gid) or guide_country
         for w in by_id.get(gid.lower(), ()):
-            offer(w, gid, 1000)
+            offer(w, gid, puntos_id(w, 1000, country, display))
         for w in by_id.get("~" + norm_id(gid), ()):
-            offer(w, gid, 900)
+            offer(w, gid, puntos_id(w, 900, country, display))
         for raw in display:
             if all(c.isdigit() or c.isspace() for c in raw):
                 continue

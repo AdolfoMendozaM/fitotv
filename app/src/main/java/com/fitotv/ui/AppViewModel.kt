@@ -434,7 +434,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val delPortal = catalogoCanales(kids)
         lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
         acomodarTop10()
-        com.fitotv.data.EpgRepository.fuenteGithub = if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap()
+        com.fitotv.data.EpgRepository.fuenteGithub = sinCorregidos(if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap())
         ordenFuente.clear()
         ordenEpg.clear()
         ordenFavs = null
@@ -688,8 +688,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val out = HashMap(raw)
         for ((key, fix) in fixes) {
             val alts = guideAlts[key].orEmpty()
-            val base = if (fix.alt.isEmpty() || alts.any { it.used && it.key == fix.alt }) raw[key]
-            else alts.firstOrNull { it.key == fix.alt }?.progs ?: raw[key]
+            // (la que se usa: la de GitHub si la hay, si no la que armó esta tele)
+            val usada = githubCorregidos[key] ?: raw[key]
+            val base = if (fix.alt.isEmpty() || alts.any { it.used && it.key == fix.alt }) usada
+            else alts.firstOrNull { it.key == fix.alt }?.progs ?: usada
             if (base.isNullOrEmpty()) continue
             val ms = fix.shiftMin * 60_000L
             out[key] = if (ms == 0L) base else base.map { it.copy(start = it.start + ms, stop = it.stop + ms) }
@@ -729,7 +731,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         guideEdited = true
         guiasEditadas[key] = ch
-        publishEpg()
+        ponerGuiaFuenteGithub()
     }
 
     // ----- Corregir guía para todas las teles (por el portal) -----
@@ -809,7 +811,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (cambio) {
                 android.util.Log.i("FitoGuia", "llegaron ${r.guias.size} correcciones de la familia")
-                publishEpg()
+                ponerGuiaFuenteGithub()
                 activeList()?.let { list -> updateEpg(list, lib.live) }
             }
         }
@@ -1698,8 +1700,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun ponerGuiaFuenteGithub() {
-        com.fitotv.data.EpgRepository.fuenteGithub = if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap()
+        val base = if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap()
+        com.fitotv.data.EpgRepository.fuenteGithub = sinCorregidos(base)
         publishEpg()
+    }
+
+    /** La guía de GitHub de cada canal que corregiste (por su clave de guía): la base si solo corriste la hora. */
+    private var githubCorregidos: Map<String, List<Programme>> = emptyMap()
+
+    /**
+     * La guía de GitHub sin los canales que corregiste en «Corregir guía»: lo que elegiste en esta tele le gana,
+     * al momento (antes no se veía hasta que GitHub lo incluía y la app volvía a bajar su guía).
+     */
+    private fun sinCorregidos(m: Map<String, List<Programme>>): Map<String, List<Programme>> {
+        val fixes = activeList()?.guideFixes.orEmpty()
+        if (fixes.isEmpty() || m.isEmpty()) {
+            githubCorregidos = emptyMap()
+            return m
+        }
+        val quitar = HashSet<String>()
+        val porClave = HashMap<String, List<Programme>>()
+        for (ch in lib.live) {
+            val g = m[ch.id] ?: continue
+            val key = com.fitotv.data.EpgRepository.storeKey(ch)
+            if (key in fixes) {
+                quitar += ch.id
+                porClave.putIfAbsent(key, g)
+            }
+        }
+        githubCorregidos = porClave
+        return if (quitar.isEmpty()) m else m - quitar
     }
 
     /**

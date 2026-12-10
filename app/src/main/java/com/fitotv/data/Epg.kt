@@ -462,7 +462,8 @@ class EpgRepository(private val store: Store) {
     /**
      * La guía de la Fuente que arma GitHub (la misma que usa el Roku): fuente-<código>/todo.json.gz, por número
      * de canal (stream). Regresa canal ("xl" + stream) → programas, o null si no se pudo bajar. Los canales que
-     * GitHub deja con la del proveedor («Corregir guía» → del proveedor) no vienen: siguen con la de aquí.
+     * GitHub deja con la del proveedor («Corregir guía» → del proveedor) no vienen: siguen con la de aquí. Los que
+     * GitHub deja sin guía a propósito van con la lista vacía.
      */
     fun fuenteGithub(codigo: String): Map<String, List<Programme>>? {
         val out = HashMap<String, List<Programme>>()
@@ -476,7 +477,15 @@ class EpgRepository(private val store: Store) {
                     while (r.hasNext()) {
                         val sid = r.nextName()
                         if (r.peek() == android.util.JsonToken.BEGIN_ARRAY) readReadyProgs(r).takeIf { it.isNotEmpty() }?.let { out["xl$sid"] = it }
-                        else r.skipValue()
+                        else if (r.peek() == android.util.JsonToken.BEGIN_OBJECT) {
+                            // {"n":1}: sin guía a propósito (la que traía era de otro canal: TUDN Xtra con la de
+                            // TUDN México); no se le busca otra aquí, que encontraría la misma.
+                            var sin = false
+                            r.beginObject()
+                            while (r.hasNext()) if (r.nextName() == "n" && r.peek() == android.util.JsonToken.NUMBER) sin = r.nextInt() == 1 else r.skipValue()
+                            r.endObject()
+                            if (sin) out["xl$sid"] = emptyList()
+                        } else r.skipValue()
                     }
                     r.endObject()
                 }
