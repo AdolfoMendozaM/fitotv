@@ -812,6 +812,11 @@ def main():
             if not c["tvg"]:
                 return ""
             cuenta = nombres_del_id[c["tvg"].lower()]
+            # Un id en 3 o más canales distintos es de relleno del proveedor (le pone el mismo a Telemundo, Univision y
+            # TUDN Xtra): no vale para ninguno; cada uno se busca por su nombre y se corrige por separado
+            # (Ids.kt en la onn hace lo mismo).
+            if len(cuenta) >= 3:
+                return ""
             mayor = max(cuenta.values())
             if cuenta[nombre_corto(clean)] == mayor and list(cuenta.values()).count(mayor) == 1:
                 return c["tvg"]
@@ -822,7 +827,9 @@ def main():
             country = country_of(c["tvg"], c["name"], c["group"])
             tvg = id_que_vale(c, clean)
             est = pais_estricto(c["name"], c["group"])
-            clave = c["tvg"].lower() if c["tvg"] else ("n:" + key(clean) if key(clean) else "")
+            # (la clave de «Corregir guía»: su id solo si vale para él; si no, su nombre, como la onn)
+            clave = tvg.lower() if tvg else ("n:" + key(clean) if key(clean) else "")
+            c["clave"] = clave
             fx = correcciones.get(clave) if clave else None
             alt = fx["alt"] if fx and "|" in fx["alt"] and not fx["alt"].startswith("proveedor|") else ""
             wk = ("i:" + tvg.lower() if tvg else "n:" + clean) + "|" + (country or "") + ("|" + est if est else "") + ("|fx:" + alt if alt else "")
@@ -1072,7 +1079,7 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
     for (k, wk), c, clean in zip(keys, chans, clean_names(chans)):
         w = wants[wk]
         # la misma clave que «Corregir guía» en la tele (Epg.storeKey: id de guía o "n:" + nombre normalizado)
-        clave = c["tvg"].lower() if c["tvg"] else ("n:" + key(clean) if key(clean) else "")
+        clave = c["clave"] if "clave" in c else (c["tvg"].lower() if c["tvg"] else ("n:" + key(clean) if key(clean) else ""))
         fx = corr.get(clave) if clave else None
         correr = fx["correr"] if fx else 0
         # «Corregir guía» en el Roku: la clave, lo elegido y las señales con lo que pasa en cada una
