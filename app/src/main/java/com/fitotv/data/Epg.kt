@@ -901,11 +901,17 @@ class EpgRepository(private val store: Store) {
         @Volatile var fuenteGithub: Map<String, List<Programme>> = emptyMap()
 
         fun programmesOf(epg: Map<String, List<Programme>>, ch: Channel): List<Programme>? {
-            fuenteGithub[ch.id]?.let { return GuiaAjena.filtrar(ch, it) }
-            if (ch.tvgId.isNotBlank()) epg[ch.tvgId.lowercase()]?.takeIf { it.isNotEmpty() }?.let { return GuiaAjena.filtrar(ch, it) }
+            fuenteGithub[ch.id]?.let { return filtrar(ch, it) }
+            if (ch.tvgId.isNotBlank()) epg[ch.tvgId.lowercase()]?.takeIf { it.isNotEmpty() }?.let { return filtrar(ch, it) }
             val k = EpgNames.mapKey(ch.name)
-            return if (k.isEmpty()) null else epg[k]?.let { GuiaAjena.filtrar(ch, it) }
+            return if (k.isEmpty()) null else epg[k]?.let { filtrar(ch, it) }
         }
+
+        /** Los canales (id) que alguien corrigió en «Corregir guía»: lo que se eligió no se filtra. */
+        @Volatile var elegidos: Set<String> = emptySet()
+
+        private fun filtrar(ch: Channel, progs: List<Programme>): List<Programme>? =
+            if (ch.id in elegidos) progs else GuiaAjena.filtrar(ch, progs)
 
         /** Lo que está pasando ahora y lo que sigue. */
         fun nowNext(list: List<Programme>?, now: Long = System.currentTimeMillis()): Pair<Programme?, Programme?> {

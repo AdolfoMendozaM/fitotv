@@ -165,7 +165,7 @@ def descartar_ajenas(canales, ahora):
     cambiadas = quitadas = 0
     vistos = set()
     for w, nombre, grupo in canales:
-        if id(w) in vistos or w.best is None or not canal_de_deportes(nombre, grupo):
+        if id(w) in vistos or w.best is None or getattr(w, "forzar", None) or not canal_de_deportes(nombre, grupo):
             continue
         vistos.add(id(w))
         if guia_de_deportes(w.best[6], ahora):

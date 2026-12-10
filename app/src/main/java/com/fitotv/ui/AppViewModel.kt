@@ -1714,21 +1714,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun sinCorregidos(m: Map<String, List<Programme>>): Map<String, List<Programme>> {
         val fixes = activeList()?.guideFixes.orEmpty()
-        if (fixes.isEmpty() || m.isEmpty()) {
+        if (fixes.isEmpty()) {
             githubCorregidos = emptyMap()
+            com.fitotv.data.EpgRepository.elegidos = emptySet()
             return m
         }
         val quitar = HashSet<String>()
+        val elegidos = HashSet<String>()
         val porClave = HashMap<String, List<Programme>>()
         for (ch in lib.live) {
-            val g = m[ch.id] ?: continue
             val key = com.fitotv.data.EpgRepository.storeKey(ch)
-            if (key in fixes) {
-                quitar += ch.id
-                porClave.putIfAbsent(key, g)
-            }
+            if (key !in fixes) continue
+            elegidos += ch.id
+            val g = m[ch.id] ?: continue
+            quitar += ch.id
+            porClave.putIfAbsent(key, g)
         }
         githubCorregidos = porClave
+        com.fitotv.data.EpgRepository.elegidos = elegidos
         return if (quitar.isEmpty()) m else m - quitar
     }
 
