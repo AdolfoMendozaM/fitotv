@@ -33,6 +33,11 @@ export async function fuentesActivas(env) {
   return (await ajuste(env, "fuentes_activas", "0")) === "1";
 }
 
+/** Las fuentes autenticadas también en las teles Roku (la app de la tienda). Apagado si nunca se prendió. */
+export async function fuentesRoku(env) {
+  return (await ajuste(env, "fuentes_roku", "0")) === "1";
+}
+
 /** Canales, Películas y Series en el menú del portal. */
 export async function menuPropio(env) {
   return (await ajuste(env, "contenido_propio_visible", "1")) !== "0";
@@ -299,6 +304,7 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
       fuentes: fs.map((f) => resumenFuente(f, asign.find((a) => a.fuente_id === f.id)?.n || 0)),
       activas: await fuentesActivas(env),
       menu: await menuPropio(env),
+      roku: await fuentesRoku(env),
       llave: !!env.FUENTES_LLAVE,
     });
   }
@@ -307,7 +313,8 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
     const b = await body(req);
     if (b.menu != null) await ponerAjuste(env, "contenido_propio_visible", b.menu ? "1" : "0");
     if (b.activas != null) await ponerAjuste(env, "fuentes_activas", b.activas ? "1" : "0");
-    return json({ ok: true, menu: await menuPropio(env), activas: await fuentesActivas(env) });
+    if (b.roku != null) await ponerAjuste(env, "fuentes_roku", b.roku ? "1" : "0");
+    return json({ ok: true, menu: await menuPropio(env), activas: await fuentesActivas(env), roku: await fuentesRoku(env) });
   }
 
   if (p === "/admin/api/fuentes/leer" && m === "POST") {
@@ -436,6 +443,8 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
  */
 export async function bloqueFuente(env, u) {
   if (!u.cuenta_externa_id || !(await fuentesActivas(env))) return null;
+  // (a un Roku solo con el switch «Fuentes autenticadas en Roku» prendido; la app manda su modelo como «Roku …»)
+  if (/^roku\b/i.test(String(u.tele_modelo || "")) && !(await fuentesRoku(env))) return null;
   const c = await cuentaDe(env, u);
   if (!c) return null;
   const f = await fuente(env, c.fuente_id);

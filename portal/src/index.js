@@ -6,7 +6,7 @@
 import { canalesApi, porFuera } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
 import { senalTele } from "./senal.js";
-import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio } from "./fuentes.js";
+import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio, fuentesRoku } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
@@ -341,15 +341,20 @@ async function teleDe(env, req) {
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   if (!token) return null;
   const row = await env.DB.prepare(
-    "SELECT t.id AS tele_id, u.* FROM teles t JOIN usuarios u ON u.id = t.usuario_id WHERE t.token_hash = ?",
+    "SELECT t.id AS tele_id, t.modelo AS tele_modelo, u.* FROM teles t JOIN usuarios u ON u.id = t.usuario_id WHERE t.token_hash = ?",
   ).bind(await sha256(token)).first();
   return row || null;
 }
 
+/** La tele es un Roku (la app manda su modelo como «Roku …» al entrar). */
+export const esRoku = (u) => /^roku\b/i.test(String(u?.tele_modelo || ""));
+
 async function listasDe(env, u) {
+  // A un Roku solo le llegan las listas marcadas «En Roku» (la app de la tienda); a las demás teles, todas.
+  const soloRoku = esRoku(u) ? " AND l.roku = 1" : "";
   const sql = u.todas_listas
-    ? "SELECT id, nombre, url FROM listas WHERE publicada = 1 ORDER BY orden, creada"
-    : "SELECT l.id, l.nombre, l.url FROM listas l JOIN usuario_listas ul ON ul.lista_id = l.id WHERE ul.usuario_id = ? AND l.publicada = 1 ORDER BY l.orden, l.creada";
+    ? `SELECT l.id, l.nombre, l.url FROM listas l WHERE l.publicada = 1${soloRoku} ORDER BY l.orden, l.creada`
+    : `SELECT l.id, l.nombre, l.url FROM listas l JOIN usuario_listas ul ON ul.lista_id = l.id WHERE ul.usuario_id = ? AND l.publicada = 1${soloRoku} ORDER BY l.orden, l.creada`;
   const st = env.DB.prepare(sql);
   return (await (u.todas_listas ? st : st.bind(u.id)).all()).results;
 }
@@ -366,7 +371,8 @@ async function cuenta(env, u) {
     acceso: a,
     listas: a.ok ? await listasDe(env, u) : [],
     // Películas y Series: la tele vuelve a bajar /api/catalogo solo cuando cambia esta versión.
-    catalogo: a.ok ? { version: await versionCatalogo(env) } : null,
+    // (Al Roku no le llegan: ahí solo se ve lo marcado «En Roku».)
+    catalogo: a.ok && !esRoku(u) ? { version: await versionCatalogo(env) } : null,
     perfiles,
     // La fuente autenticada del usuario: solo con el interruptor general prendido (si no, ni aparece).
     ...(a.ok ? await bloqueFuente(env, u).then((f) => (f ? { fuente: f } : {})) : {}),
@@ -417,7 +423,8 @@ async function api(req, env, url, ip) {
     if (r.error) return err(r.error, 401);
     const t = await abrirTele(env, r.u, b.tele);
     if (t.error) return err(t.error, 409);
-    return json({ token: t.token, cuenta: await cuenta(env, r.u) });
+    // (con el modelo de esta tele: a un Roku solo le llega lo marcado «En Roku»)
+    return json({ token: t.token, cuenta: await cuenta(env, { ...r.u, tele_modelo: String(b.tele?.modelo || "") }) });
   }
 
   if (p === "/api/codigo" && m === "POST") {
@@ -438,7 +445,7 @@ async function api(req, env, url, ip) {
     if (!row.token) return json({ listo: false });
     await env.DB.prepare("DELETE FROM codigos_tele WHERE codigo = ?").bind(c).run();
     const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(row.usuario_id).first();
-    return json({ listo: true, token: row.token, cuenta: await cuenta(env, u) });
+    return json({ listo: true, token: row.token, cuenta: await cuenta(env, { ...u, tele_modelo: row.modelo || "" }) });
   }
 
   mm = p.match(/^\/api\/codigo\/([A-Z0-9-]{6,7})\/aprobar$/i);
@@ -471,6 +478,7 @@ async function api(req, env, url, ip) {
 
   if (p === "/api/catalogo" && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    if (esRoku(u)) return json({ version: 0, peliculas: [], series: [] }, 200, { "cache-control": "no-store" });
     return json(await catalogo(env), 200, { "cache-control": "no-store" });
   }
   // Fotos horizontales de TMDB para Novedades (cuando el proveedor no trae la suya).
@@ -494,6 +502,7 @@ async function api(req, env, url, ip) {
   const ms = p.match(/^\/api\/catalogo\/serie\/([\w-]{8,64})$/);
   if (ms && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    if (esRoku(u)) return err("Esa serie ya no está.", 404);
     const s = await catalogoSerie(env, ms[1]);
     return s ? json(s, 200, { "cache-control": "no-store" }) : err("Esa serie ya no está.", 404);
   }
@@ -517,6 +526,7 @@ async function api(req, env, url, ip) {
 
   // Cuántas teles reproducen de la cuenta externa: iniciar, latido cada 30 s, terminar.
   if (p === "/api/reproduccion" && m === "POST") {
+    if (esRoku(u) && !(await fuentesRoku(env))) return err("Tu acceso no está activo.", 403);
     if (!acceso(u, now).ok) return err("Tu acceso no está activo.", 403);
     return reproduccion(req, env, u, now, { json, err, body });
   }
@@ -911,8 +921,8 @@ async function admin(req, env, url, ip) {
     if (!nombre || !/^https?:\/\//i.test(link)) return err("Pon un nombre y un link que empiece con http.");
     const id = crypto.randomUUID();
     const orden = (await env.DB.prepare("SELECT COALESCE(MAX(orden), 0) + 1 AS o FROM listas").first()).o;
-    await env.DB.prepare("INSERT INTO listas (id, nombre, url, publicada, orden, creada) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(id, nombre, link, b.publicada === false ? 0 : 1, orden, now).run();
+    await env.DB.prepare("INSERT INTO listas (id, nombre, url, publicada, orden, creada, roku) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, nombre, link, b.publicada === false ? 0 : 1, orden, now, b.roku === true ? 1 : 0).run();
     const r = await revisarLista(env, { id, url: link, canales: 0 }, true);
     return json({ id, ...r });
   }
@@ -924,8 +934,9 @@ async function admin(req, env, url, ip) {
     if (!l) return err("No existe esa lista.", 404);
     const link = b.url != null ? String(b.url).trim() : l.url;
     if (!/^https?:\/\//i.test(link)) return err("El link debe empezar con http.");
-    await env.DB.prepare("UPDATE listas SET nombre = ?, url = ?, publicada = ? WHERE id = ?")
-      .bind(b.nombre != null ? String(b.nombre).trim().slice(0, 60) || l.nombre : l.nombre, link, b.publicada != null ? (b.publicada ? 1 : 0) : l.publicada, l.id).run();
+    await env.DB.prepare("UPDATE listas SET nombre = ?, url = ?, publicada = ?, roku = ? WHERE id = ?")
+      .bind(b.nombre != null ? String(b.nombre).trim().slice(0, 60) || l.nombre : l.nombre, link, b.publicada != null ? (b.publicada ? 1 : 0) : l.publicada,
+        b.roku != null ? (b.roku ? 1 : 0) : l.roku, l.id).run();
     if (link !== l.url) await revisarLista(env, { ...l, url: link }, true);
     return json({ ok: true });
   }

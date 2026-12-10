@@ -107,6 +107,17 @@ ok(f && f.servidor === FALSO && f.usuario === "ana.prueba" && f.clave === CLAVE_
 r = await req("/api/entrar", "POST", { usuario: "fuentes.beto", clave: "beto-clave-123", tele: { nombre: "Sala de Beto" } });
 const tb = r.data.token;
 ok(r.data.cuenta.fuente?.usuario === "beto.prueba" && r.data.cuenta.fuente.clave === "otra-clave-beto", "la tele de Beto recibe la suya, no la de Ana");
+// Un Roku (la app de la tienda): la fuente solo con el switch «Fuentes autenticadas en Roku» prendido
+r = await req("/api/entrar", "POST", { usuario: "fuentes.beto", clave: "beto-clave-123", tele: { nombre: "Roku de Beto", modelo: "Roku Express 3930X" } });
+const tbRoku = r.data.token;
+ok(r.status === 200 && !r.data.cuenta.fuente, "un Roku no recibe la fuente con el switch «Fuentes autenticadas en Roku» apagado");
+r = await req("/admin/api/fuentes/ajustes", "POST", { roku: true });
+r = await req("/api/cuenta", "GET", null, tele(tbRoku));
+ok(r.data.fuente?.usuario === "beto.prueba", "con el switch prendido, el Roku sí la recibe");
+await req("/admin/api/fuentes/ajustes", "POST", { roku: false });
+r = await req("/api/cuenta", "GET", null, tele(tbRoku));
+ok(!r.data.fuente, "al apagarlo, el Roku deja de recibirla");
+await req("/api/salir", "POST", {}, tele(tbRoku));
 
 // Tres a la vez; la cuarta tele no.
 for (const [i, que] of [[0, "Canal 5"], [1, "Película: El viaje"], [2, "Noticias 1"]]) {

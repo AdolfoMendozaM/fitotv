@@ -63,6 +63,8 @@ main{flex:1;min-width:0;padding:30px 36px 60px;display:flex;flex-direction:colum
 .tabla .fila:hover{background:var(--sup2)}
 .tabla .fila small{display:block;font-size:12.5px;color:var(--gris2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabla .vacio{padding:28px 20px;color:var(--gris);border-top:1px solid var(--linea2)}
+.pill.roku{gap:6px;background:color-mix(in srgb,#7C5CFF 16%,transparent);color:#6A4BEA}
+html[data-tema="oscuro"] .pill.roku{color:#C7B8FF}
 .pill{height:26px;border-radius:13px;padding:0 11px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:800;white-space:nowrap;justify-self:start}
 .ok{background:var(--okf);color:var(--ok)}.warn{background:var(--warnf);color:var(--warn)}.mal{background:var(--malf);color:var(--mal)}.off{background:var(--offf);color:var(--off)}.azul{background:var(--suave);color:var(--azul)}
 .dos{display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
@@ -1156,7 +1158,7 @@ function avisoPorFuera(r = {}) {
 
 async function vistaListas() {
   const [, fz] = await Promise.all([recargar(), pedir("/admin/api/fuentes").catch(() => null)]);
-  if (fz) menuPropio = fz.menu;
+  if (fz) { menuPropio = fz.menu; fuentesEnRoku = !!fz.roku; }
   const cuantos = (l) => {
     const n = datos.usuarios.filter((u) => u.estado !== "baja" && (!u.listas || u.listas.includes(l.id))).length;
     return datos.usuarios.every((u) => !u.listas) ? "Todos" : `${n} ${n === 1 ? "usuario" : "usuarios"}`;
@@ -1164,17 +1166,18 @@ async function vistaListas() {
   const dominio = (u) => { try { return new URL(u).host; } catch { return "link"; } };
   const est = (l) => !l.publicada ? ["Sin publicar", "off"] : l.estado === "funciona" ? ["Funciona", "ok"] : l.estado === "no responde" ? ["El link no responde", "mal"]
     : l.estado === "por fuera" ? ["Se revisa por fuera", "azul"] : ["Sin revisar", "off"];
-  const cols = "minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) auto";
+  const cols = "minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.9fr) auto";
   armazon("listas", `
     ${fz ? cabezaListas("m3u", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`)
       : `<div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
       <button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button></div>`}
     <div class="aviso">${ico("refresh", 20)}<span>Se revisan cada 4 horas. Si cambias el link o el nombre de una lista, se actualiza sola en todas las teles que la ven.</span></div>
-    <div class="tabla"><div class="cab" style="grid-template-columns:${cols}"><span>Lista</span><span>Link</span><span>Quién la ve</span><span>Revisada</span><span>Estado</span><span></span></div>
+    <div class="tabla"><div class="cab" style="grid-template-columns:${cols}"><span>Lista</span><span>Link</span><span>Quién la ve</span><span>Roku</span><span>Revisada</span><span>Estado</span><span></span></div>
       ${datos.listas.length ? datos.listas.map((l) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
         <span style="min-width:0"><b>${esc(l.nombre)}</b><small>${l.canales ? l.canales + " canales" : "—"}</small></span>
         <span class="opc" style="color:var(--gris3);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dominio(l.url))}</span>
-        <span class="opc">${l.publicada ? cuantos(l) : "Nadie todavía"}</span><span class="opc">${l.revisada ? cuando(l.revisada) + (l.revisada_por === "github" ? " · GitHub" : "") : l.estado === "por fuera" ? "en 3 h máx." : "—"}</span>
+        <span class="opc">${l.publicada ? cuantos(l) : "Nadie todavía"}</span>
+        <span>${l.roku ? `<span class="pill roku">${ico("tv", 14)}En Roku</span>` : `<span class="opc" style="color:var(--gris3)">No</span>`}</span><span class="opc">${l.revisada ? cuando(l.revisada) + (l.revisada_por === "github" ? " · GitHub" : "") : l.estado === "por fuera" ? "en 3 h máx." : "—"}</span>
         <span class="pill ${est(l)[1]}">${est(l)[0]}</span>
         <span style="display:flex;gap:14px"><button class="link" data-revisar="${l.id}">Revisar</button><button class="link" data-editar="${l.id}">Editar</button></span></div>`).join("")
         : `<div class="vacio">Todavía no hay listas. Agrega la primera con su link M3U.</div>`}</div>`);
@@ -1182,6 +1185,7 @@ async function vistaListas() {
     <label class="campo">Nombre<input name="nombre" value="${esc(l.nombre || "")}" placeholder="TV abierta México"></label>
     <label class="campo">Link M3U<input name="url" value="${esc(l.url || "")}" placeholder="https://…" inputmode="url" autocapitalize="none"></label>
     <label class="check"><input type="checkbox" name="publicada" ${l.id ? (l.publicada ? "checked" : "") : "checked"}><span>Publicada<small>Si la apagas, deja de verse en las teles</small></span></label>
+    <label class="check"><input type="checkbox" name="roku" ${l.roku ? "checked" : ""}><span>También en Roku<small>Las teles Roku solo reciben las listas marcadas aquí. Úsalo solo con listas que puedas repartir, como TV abierta pública.</small></span></label>
     <div class="error" role="alert"></div>
     <div class="acciones">${l.id ? `<button class="btn mal" data-borrar style="margin-right:auto">Borrar</button>` : ""}<button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>${l.id ? "Guardar" : "Agregar y revisar"}</button></div>`, (v, cerrar) => {
     const q = (n) => v.querySelector(`[name="${n}"]`);
@@ -1189,7 +1193,7 @@ async function vistaListas() {
     v.querySelector("[data-si]").onclick = async (e) => {
       e.target.disabled = true;
       try {
-        const cuerpo = { nombre: q("nombre").value, url: q("url").value, publicada: q("publicada").checked };
+        const cuerpo = { nombre: q("nombre").value, url: q("url").value, publicada: q("publicada").checked, roku: q("roku").checked };
         if (l.id) await pedir(`/admin/api/listas/${l.id}`, "PATCH", cuerpo);
         else { const r = await pedir("/admin/api/listas", "POST", cuerpo); r.porFuera ? avisoPorFuera() : toast(r.estado === "funciona" ? `Funciona: ${r.canales} canales` : "Agregada, pero el link no respondió"); }
         cerrar(); vistaListas();
@@ -1368,10 +1372,22 @@ function cabezaListas(activa, nListas, nFuentes, boton) {
     <div class="top" style="align-items:center"><div class="pestanas" role="tablist" aria-label="Tipo de lista">
       <a class="pestana ${activa === "m3u" ? "on" : ""}" href="#/listas" role="tab" aria-selected="${activa === "m3u"}">Listas M3U · ${nListas}</a>
       <a class="pestana ${activa === "fuentes" ? "on" : ""}" href="#/listas/fuentes" role="tab" aria-selected="${activa === "fuentes"}">Fuentes autenticadas · ${nFuentes}</a></div>
-      <label class="interruptor">Canales, Películas y Series en el menú<span class="switch"><input type="checkbox" id="menuPropio" ${menuPropio !== false ? "checked" : ""}><span></span></span></label></div>`;
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="interruptor" title="Apagado: las teles Roku solo reciben las listas M3U marcadas «En Roku»">${ico("tv", 17)}Fuentes autenticadas en Roku<span class="switch"><input type="checkbox" id="fuentesRoku" ${fuentesEnRoku ? "checked" : ""}><span></span></span></label>
+      <label class="interruptor">Canales, Películas y Series en el menú<span class="switch"><input type="checkbox" id="menuPropio" ${menuPropio !== false ? "checked" : ""}><span></span></span></label></div></div>`;
 }
 
+/** Las fuentes autenticadas también en las teles Roku (se sabe con /admin/api/fuentes; apagado por omisión). */
+let fuentesEnRoku = false;
+
 function activarCabezaListas(alCambiar) {
+  $("#fuentesRoku").onchange = async (e) => {
+    const on = e.target.checked;
+    try {
+      const r = await pedir("/admin/api/fuentes/ajustes", "POST", { roku: on });
+      fuentesEnRoku = r.roku;
+      toast(on ? "Las fuentes autenticadas también llegan a las teles Roku" : "Las teles Roku ya solo reciben las listas marcadas «En Roku»");
+    } catch (er) { e.target.checked = !on; if (er.message !== "sesión") toast(er.message); }
+  };
   $("#menuPropio").onchange = async (e) => {
     const on = e.target.checked;
     try {
@@ -1387,6 +1403,7 @@ function activarCabezaListas(alCambiar) {
 async function vistaFuentes() {
   const [fz] = await Promise.all([pedir("/admin/api/fuentes"), recargar()]);
   menuPropio = fz.menu;
+  fuentesEnRoku = !!fz.roku;
   armazon("listas", `
     ${cabezaListas("fuentes", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregarFuente">${ico("plus", 18)}Agregar fuente</button>`)}
     ${fz.llave ? "" : `<div class="aviso amarillo">${ico("info", 20)}<span>Falta el secreto FUENTES_LLAVE en Cloudflare: puedes registrar fuentes, pero todavía no guardar contraseñas de reproducción.</span></div>`}
