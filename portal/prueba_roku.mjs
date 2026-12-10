@@ -54,6 +54,27 @@ r = await req("/admin/api/fuentes/ajustes", "POST", { roku: false });
 ok(r.data.roku === false, "se apaga");
 r = await req("/api/reproduccion", "POST", { accion: "iniciar", contenido: "x" }, { authorization: `Bearer ${tokRoku}` });
 ok(r.status === 403, "con el switch apagado, el Roku no puede iniciar reproducciones de la fuente");
+// el switch «Listas M3U en Roku»: prendido, todas las listas M3U; apagado, solo las marcadas
+r = await req("/admin/api/fuentes");
+ok(r.data.listasRoku === false, "el switch «Listas M3U en Roku» empieza apagado");
+r = await req("/admin/api/fuentes/ajustes", "POST", { listasRoku: true });
+ok(r.data.listasRoku === true && r.data.roku === false, "se prende (y no mueve el de fuentes)");
+r = await req("/api/cuenta", "GET", null, { authorization: `Bearer ${tokRoku}` });
+ok(r.data.listas.length === 2 && r.data.catalogo === null, "prendido: el Roku recibe las dos listas (sin catálogo)");
+// lo que cada usuario tiene asignado se respeta igual
+r = await req("/admin/api/usuarios", "POST", { nombre: "Solo otra", telefono: "", acceso: "1m", clave: "pino-rojo-532", listas: [otra] });
+const usuario2 = r.data.usuario;
+r = await req("/api/entrar", "POST", { usuario: usuario2, clave: "pino-rojo-532", tele: { nombre: "Sala", modelo: "Roku Ultra 4800X" } });
+const tokRoku2 = r.data.token;
+ok(r.data.cuenta.listas.map((l) => l.id).join() === otra, "prendido: un usuario con solo «Otra lista» recibe solo esa en su Roku");
+r = await req("/admin/api/fuentes/ajustes", "POST", { listasRoku: false });
+ok(r.data.listasRoku === false, "se apaga");
+r = await req("/api/cuenta", "GET", null, { authorization: `Bearer ${tokRoku}` });
+ok(r.data.listas.length === 1 && r.data.listas[0].id === abierta, "apagado: el Roku vuelve a recibir solo «TV abierta»");
+r = await req("/api/cuenta", "GET", null, { authorization: `Bearer ${tokRoku2}` });
+ok(r.data.listas.length === 0, "apagado: el usuario con solo «Otra lista» (sin marcar) no recibe nada en el Roku");
+r = await req("/api/cuenta", "GET", null, { authorization: `Bearer ${tokOnn}` });
+ok(r.data.listas.length === 2, "la onn sigue con las dos listas");
 // limpieza
 await req(`/admin/api/listas/${abierta}`, "DELETE"); await req(`/admin/api/listas/${otra}`, "DELETE");
 console.log(fallas ? `${fallas} MAL` : "todo bien");

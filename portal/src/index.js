@@ -6,7 +6,7 @@
 import { canalesApi, porFuera } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
 import { senalTele } from "./senal.js";
-import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio, fuentesRoku } from "./fuentes.js";
+import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio, fuentesRoku, listasRoku } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
@@ -350,8 +350,9 @@ async function teleDe(env, req) {
 export const esRoku = (u) => /^roku\b/i.test(String(u?.tele_modelo || ""));
 
 async function listasDe(env, u) {
-  // A un Roku solo le llegan las listas marcadas «En Roku» (la app de la tienda); a las demás teles, todas.
-  const soloRoku = esRoku(u) ? " AND l.roku = 1" : "";
+  // A un Roku solo le llegan las listas marcadas «En Roku» (la app de la tienda), salvo con «Listas M3U en Roku»
+  // prendido; a las demás teles, todas. (Lo que cada usuario tiene asignado se respeta igual.)
+  const soloRoku = esRoku(u) && !(await listasRoku(env)) ? " AND l.roku = 1" : "";
   const sql = u.todas_listas
     ? `SELECT l.id, l.nombre, l.url FROM listas l WHERE l.publicada = 1${soloRoku} ORDER BY l.orden, l.creada`
     : `SELECT l.id, l.nombre, l.url FROM listas l JOIN usuario_listas ul ON ul.lista_id = l.id WHERE ul.usuario_id = ? AND l.publicada = 1${soloRoku} ORDER BY l.orden, l.creada`;

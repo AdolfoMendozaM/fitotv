@@ -38,6 +38,11 @@ export async function fuentesRoku(env) {
   return (await ajuste(env, "fuentes_roku", "0")) === "1";
 }
 
+/** Todas las listas M3U también en las teles Roku; apagado (si nunca se prendió), solo las marcadas «En Roku». */
+export async function listasRoku(env) {
+  return (await ajuste(env, "listas_roku", "0")) === "1";
+}
+
 /** Canales, Películas y Series en el menú del portal. */
 export async function menuPropio(env) {
   return (await ajuste(env, "contenido_propio_visible", "1")) !== "0";
@@ -305,6 +310,7 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
       activas: await fuentesActivas(env),
       menu: await menuPropio(env),
       roku: await fuentesRoku(env),
+      listasRoku: await listasRoku(env),
       llave: !!env.FUENTES_LLAVE,
     });
   }
@@ -314,7 +320,8 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
     if (b.menu != null) await ponerAjuste(env, "contenido_propio_visible", b.menu ? "1" : "0");
     if (b.activas != null) await ponerAjuste(env, "fuentes_activas", b.activas ? "1" : "0");
     if (b.roku != null) await ponerAjuste(env, "fuentes_roku", b.roku ? "1" : "0");
-    return json({ ok: true, menu: await menuPropio(env), activas: await fuentesActivas(env), roku: await fuentesRoku(env) });
+    if (b.listasRoku != null) await ponerAjuste(env, "listas_roku", b.listasRoku ? "1" : "0");
+    return json({ ok: true, menu: await menuPropio(env), activas: await fuentesActivas(env), roku: await fuentesRoku(env), listasRoku: await listasRoku(env) });
   }
 
   if (p === "/admin/api/fuentes/leer" && m === "POST") {
