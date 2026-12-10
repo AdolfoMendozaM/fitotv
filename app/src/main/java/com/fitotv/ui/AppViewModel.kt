@@ -432,7 +432,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun applyChannels(raw: List<Channel>) {
         val kids = profile()?.kids == true
         val delPortal = catalogoCanales(kids)
-        lib = withContext(Dispatchers.Default) { Library.build(raw, kids, delPortal) }
+        val fuente = com.fitotv.data.FuenteCuenta.esFuente(activeList())
+        lib = withContext(Dispatchers.Default) { Library.build(if (fuente) com.fitotv.data.Ids.limpiar(raw) else raw, kids, delPortal) }
         acomodarTop10()
         com.fitotv.data.EpgRepository.fuenteGithub = sinCorregidos(if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap())
         ordenFuente.clear()
