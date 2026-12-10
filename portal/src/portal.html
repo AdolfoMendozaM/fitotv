@@ -612,6 +612,12 @@ let nuevosMsgs = 0;
 /** Películas y Series en el menú (interruptor en Listas y Canales). null: todavía no se sabe → se ven. */
 let menuPropio = (() => { try { const v = localStorage.getItem("fitotv_menu"); return v === null ? null : v === "1"; } catch { return null; } })();
 const PROPIAS = ["peliculas", "series"];
+/** Las listas M3U que das de alta tú (sin la de Canales, que arma el portal y se maneja en su pestaña). */
+const listasM3U = () => datos.listas.filter((l) => !l.propia);
+/** Para elegir en Usuarios: primero «Canales» (si existe) y luego tus listas. */
+const listasParaUsuario = () => [...datos.listas.filter((l) => l.propia), ...listasM3U()];
+const nombreLista = (l) => (l.propia ? "Canales" : l.nombre);
+const detalleLista = (l) => (l.propia ? `${l.canales ? l.canales + " canales · " : ""}los de tu pestaña Canales` : l.canales ? l.canales + " canales" : "sin revisar");
 
 function armazon(activa, contenido) {
   // (Canales vive como pestaña de «Listas y Canales»: sus pantallas marcan esa sección)
@@ -847,7 +853,7 @@ function textoAcceso(u) {
 function textoListas(u) {
   if (!u.listas) return "Todas";
   const n = u.listas.length;
-  if (n === 1) return esc(datos.listas.find((l) => l.id === u.listas[0])?.nombre || "1 lista");
+  if (n === 1) { const l1 = datos.listas.find((l) => l.id === u.listas[0]); return esc(l1 ? nombreLista(l1) : "1 lista"); }
   return n ? `${n} listas` : "Ninguna";
 }
 
@@ -937,7 +943,7 @@ async function vistaNuevo() {
     </form>`);
   const f = $("#f");
   f.clave.value = st.clave;
-  $("#listas").innerHTML = datos.listas.map((l) => `<label class="check"><input type="checkbox" name="lista" value="${l.id}" checked disabled><span>${esc(l.nombre)}<small>${l.canales ? l.canales + " canales" : "sin revisar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`;
+  $("#listas").innerHTML = listasParaUsuario().map((l) => `<label class="check"><input type="checkbox" name="lista" value="${l.id}" checked disabled><span>${esc(nombreLista(l))}<small>${esc(detalleLista(l))}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`;
   const pintarTiempos = () => {
     $("#tiempos").innerHTML = TIEMPOS.map(([k, t]) => `<button type="button" class="chip ${k === st.acceso ? "on" : ""}" data-k="${k}" aria-pressed="${k === st.acceso}">${t}</button>`).join("");
     for (const b of document.querySelectorAll("#tiempos .chip")) b.onclick = () => { st.acceso = b.dataset.k; pintarTiempos(); pintarMsg(); };
@@ -1043,7 +1049,7 @@ async function vistaUsuario(id) {
                <button type="button" class="btn mal chico" data-estado="baja">Dar de baja</button>`}</div></div>
         <div class="card"><span class="t">Listas que ve</span>
           <label class="check"><input type="checkbox" id="todas" ${u.todas_listas ? "checked" : ""}><span>Todas las listas<small>Incluye las que agregues después</small></span></label>
-          <div class="rejilla">${datos.listas.map((l) => `<label class="check"><input type="checkbox" class="lst" value="${l.id}" ${u.todas_listas || u.listas?.includes(l.id) ? "checked" : ""} ${u.todas_listas ? "disabled" : ""}><span>${esc(l.nombre)}<small>${l.canales ? l.canales + " canales" : "sin revisar"}${l.publicada ? "" : " · sin publicar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`}</div></div>
+          <div class="rejilla">${listasParaUsuario().map((l) => `<label class="check"><input type="checkbox" class="lst" value="${l.id}" ${u.todas_listas || u.listas?.includes(l.id) ? "checked" : ""} ${u.todas_listas ? "disabled" : ""}><span>${esc(nombreLista(l))}<small>${esc(detalleLista(l))}${l.publicada ? "" : l.propia ? " · apagados" : " · sin publicar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`}</div></div>
         <div class="card"><span class="t">Perfiles · ${d.perfiles.length} de ${d.maxPerfiles || 4}</span>
           ${d.perfiles.length ? `<div class="perfiles">${d.perfiles.map((p) => `<span class="perfil"><i style="background:${color(p.nombre)}">${esc(p.nombre[0])}</i><span><b>${esc(p.nombre)}</b><small style="display:block;color:var(--gris2)">${p.infantil ? "Solo infantil" : "Perfil"}</small></span></span>`).join("")}</div>`
             : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}
@@ -1170,12 +1176,12 @@ async function vistaListas() {
     : l.estado === "por fuera" ? ["Se revisa por fuera", "azul"] : ["Sin revisar", "off"];
   const cols = "minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.9fr) auto";
   armazon("listas", `
-    ${fz ? cabezaListas("m3u", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`, fz.canales)
+    ${fz ? cabezaListas("m3u", listasM3U().length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`, fz.canales)
       : `<div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
       <button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button></div>`}
     <div class="aviso">${ico("refresh", 20)}<span>Se revisan cada 4 horas. Si cambias el link o el nombre de una lista, se actualiza sola en todas las teles que la ven.</span></div>
     <div class="tabla"><div class="cab" style="grid-template-columns:${cols}"><span>Lista</span><span>Link</span><span>Quién la ve</span><span>Roku</span><span>Revisada</span><span>Estado</span><span></span></div>
-      ${datos.listas.length ? datos.listas.map((l) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
+      ${listasM3U().length ? listasM3U().map((l) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
         <span style="min-width:0"><b>${esc(l.nombre)}</b><small>${l.canales ? l.canales + " canales" : "—"}</small></span>
         <span class="opc" style="color:var(--gris3);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dominio(l.url))}</span>
         <span class="opc">${l.publicada ? cuantos(l) : "Nadie todavía"}</span>
@@ -1376,7 +1382,7 @@ function cabezaListas(activa, nListas, nFuentes, boton, nCanales, canalesRoku) {
     : activa === "fuentes"
     ? `<label class="interruptor" title="Apagado: las teles Roku no reciben fuentes autenticadas">${ico("tv", 17)}Fuentes autenticadas en Roku<span class="switch"><input type="checkbox" id="fuentesRoku" ${fuentesEnRoku ? "checked" : ""}><span></span></span></label>`
     : canalesRoku
-    ? `<label class="interruptor" title="Marca tu lista de FitoTV «En Roku»: los canales activos de aquí llegan a las teles Roku">${ico("tv", 17)}Canales en Roku<span class="switch"><input type="checkbox" id="canalesRoku" data-lista="${esc(canalesRoku.id)}" ${canalesRoku.roku ? "checked" : ""}><span></span></span></label>`
+    ? `<label class="interruptor" title="Prendido: los canales activos de aquí también llegan a las teles Roku">${ico("tv", 17)}Canales en Roku<span class="switch"><input type="checkbox" id="canalesRoku" data-lista="${esc(canalesRoku.id)}" ${canalesRoku.roku ? "checked" : ""}><span></span></span></label>`
     : "";
   const n = (x) => (x == null ? "" : ` · ${x}`);
   return `<div class="top"><div><h1>Listas y Canales</h1><div class="sub">Listas M3U, fuentes autenticadas y tus canales que llegan a las teles</div></div>${boton}</div>
@@ -1437,7 +1443,7 @@ async function vistaFuentes() {
   fuentesEnRoku = !!fz.roku;
   listasEnRoku = !!fz.listasRoku;
   armazon("listas", `
-    ${cabezaListas("fuentes", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregarFuente">${ico("plus", 18)}Agregar fuente</button>`, fz.canales)}
+    ${cabezaListas("fuentes", listasM3U().length, fz.fuentes.length, `<button class="btn" id="agregarFuente">${ico("plus", 18)}Agregar fuente</button>`, fz.canales)}
     ${fz.llave ? "" : `<div class="aviso amarillo">${ico("info", 20)}<span>Falta el secreto FUENTES_LLAVE en Cloudflare: puedes registrar fuentes, pero todavía no guardar contraseñas de reproducción.</span></div>`}
     <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${ico("tv", 22)}
       <span style="flex:1;min-width:240px"><b>Mandar las fuentes a las teles</b><small style="display:block;color:var(--gris2)">${fz.activas
@@ -2136,9 +2142,8 @@ function arrastrable(cont, sel, alSoltar) {
 async function vistaCanales() {
   const [d, fz] = await Promise.all([pedir("/admin/api/canales"), pedir("/admin/api/fuentes").catch(() => null), recargar()]);
   if (fz) { menuPropio = fz.menu; fuentesEnRoku = !!fz.roku; listasEnRoku = !!fz.listasRoku; }
-  // tu lista de FitoTV (la que arman estos canales), si ya está dada de alta en Listas M3U
-  const sinQuery = (u) => String(u || "").split("?")[0].replace(/\/+$/, "");
-  const deFito = datos.listas.find((l) => sinQuery(l.url) === sinQuery(d.lista.base)) || null;
+  // la lista «Canales» que arma el portal con estos canales (la ven los usuarios que la tengan en sus listas)
+  const deFito = datos.listas.find((l) => l.propia) || null;
   const cs = d.canales;
   const dups = duplicados(cs);
   const res = {
@@ -2154,9 +2159,15 @@ async function vistaCanales() {
   const filtrado = f.q || f.cat || f.estado || f.senal;
   const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
   armazon("canales", `
-    ${cabezaListas("canales", datos.listas.length, fz ? fz.fuentes.length : null, `<div class="chips"><a class="btn sec" href="#/canales/importar">${ico("upload", 17)}Importar M3U</a>
+    ${cabezaListas("canales", listasM3U().length, fz ? fz.fuentes.length : null, `<div class="chips"><a class="btn sec" href="#/canales/importar">${ico("upload", 17)}Importar M3U</a>
         <a class="btn sec" href="/admin/api/canales/exportar" download>${ico("download", 17)}Exportar</a>
         <a class="btn" href="#/canales/nuevo">${ico("plus", 18)}Agregar canal</a></div>`, cs.length, deFito)}
+    ${deFito ? `<div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${ico("tv", 22)}
+      <span style="flex:1;min-width:240px"><b>Mandar los canales a las teles</b><small style="display:block;color:var(--gris2)">${deFito.publicada
+        ? "Prendido: los usuarios que tengan «Canales» en sus listas ven aquí los canales activos. Se eligen en Usuarios."
+        : "Apagado: lo de aquí se guarda, pero ninguna tele lo recibe todavía."}</small></span>
+      <span class="pill ${deFito.publicada ? "ok" : "off"}">${deFito.publicada ? "Prendido" : "Apagado"}</span>
+      <label class="switch" title="${deFito.publicada ? "Prendido" : "Apagado"}"><input type="checkbox" id="canalesTeles" ${deFito.publicada ? "checked" : ""} aria-label="Mandar los canales a las teles"><span></span></label></div>` : ""}
     <div class="seis">
       <div class="card stat"><span class="t">Canales</span><span class="num">${res.total}</span><small>en ${d.categorias.filter((c) => c.canales).length} categorías</small></div>
       <div class="card stat"><span class="t">Activos</span><span class="num">${res.activos}</span><small>salen en la lista</small></div>
@@ -2198,6 +2209,14 @@ async function vistaCanales() {
     <span class="nota">${filtrado ? "Con filtros puestos también puedes arrastrar: se reordenan entre los que ves." : "Arrastra un canal para cambiar su lugar en la lista. Salen agrupados por categoría, en el orden de las categorías."}</span>`}`);
 
   activarCabezaListas(vistaCanales);
+  if ($("#canalesTeles")) $("#canalesTeles").onchange = async (e) => {
+    const on = e.target.checked;
+    try {
+      await pedir(`/admin/api/listas/${deFito.id}`, "PATCH", { publicada: on });
+      toast(on ? "Los canales ya llegan a las teles" : "Los canales ya no llegan a las teles");
+      vistaCanales();
+    } catch (er) { e.target.checked = !on; if (er.message !== "sesión") toast(er.message); }
+  };
   $("#admCats").onclick = () => modalCategorias(d.categorias);
   if ($("#arreglarLogos")) $("#arreglarLogos").onclick = async (e) => {
     const b = e.currentTarget;

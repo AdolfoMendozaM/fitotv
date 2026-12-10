@@ -242,6 +242,28 @@ const esNuestra = (u) => {
   try { const h = new URL(u).hostname; return h.startsWith("fitotv-playlist.") || h === "localhost" && u.includes("/playlist.m3u"); } catch { return false; }
 };
 
+/**
+ * La lista «Canales» que reciben las teles: una fila de listas con propia = 1 que apunta a la lista de estos canales.
+ * Si ya habías dado de alta ese link a mano, se usa esa misma fila (pasa a llamarse «Canales»: no se duplica y se
+ * quedan sus usuarios y su marca de Roku); si no, se crea apagada para que nadie la vea de golpe.
+ */
+export async function asegurarListaCanales(env, url, now) {
+  if (await env.DB.prepare("SELECT id FROM listas WHERE propia = 1").first()) return;
+  const aj = await leerAjustes(env);
+  const base = listaBase(env, url);
+  const protegida = !!(aj.playlist_llave && aj.playlist_protegida_desde);
+  const sinQuery = (u) => String(u || "").split("?")[0].replace(/\/+$/, "");
+  const nuestras = (await env.DB.prepare("SELECT id, url FROM listas ORDER BY orden, creada").all()).results
+    .filter((l) => esNuestra(l.url) || sinQuery(l.url) === sinQuery(base));
+  if (nuestras.length) {
+    await env.DB.prepare("UPDATE listas SET propia = 1, nombre = 'Canales' WHERE id = ?").bind(nuestras[0].id).run();
+    return;
+  }
+  const orden = (await env.DB.prepare("SELECT COALESCE(MIN(orden), 0) - 1 AS o FROM listas").first()).o;
+  await env.DB.prepare("INSERT INTO listas (id, nombre, url, publicada, orden, creada, roku, propia) VALUES (?, 'Canales', ?, 0, ?, ?, 0, 1)")
+    .bind(crypto.randomUUID(), protegida ? conLlave(base, aj.playlist_llave) : base, orden, now).run();
+}
+
 function conLlave(u, llave) {
   const x = new URL(u);
   x.searchParams.delete("k");
@@ -294,6 +316,7 @@ export async function canalesApi(req, env, url, now, h) {
   let mm;
 
   if (p === "/admin/api/canales" && m === "GET") {
+    await asegurarListaCanales(env, url, now);
     const canales = await todos(env);
     const categorias = await categoriasCon(env);
     const aj = await leerAjustes(env);

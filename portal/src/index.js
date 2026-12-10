@@ -3,7 +3,7 @@
 // - El portal de Fito: usuarios, listas, vigencias y avisos por WhatsApp.
 // - Cada 15 minutos: recordatorios de vigencia, fin de las pruebas, avisos pendientes y revisar listas.
 
-import { canalesApi, porFuera } from "./canales.js";
+import { canalesApi, porFuera, asegurarListaCanales } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
 import { senalTele } from "./senal.js";
 import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio, fuentesRoku, listasRoku } from "./fuentes.js";
@@ -719,6 +719,7 @@ async function admin(req, env, url, ip) {
   }
 
   if (p === "/admin/api/inicio" && m === "GET") {
+    await asegurarListaCanales(env, url, now);
     const usuarios = (await env.DB.prepare("SELECT * FROM usuarios ORDER BY creado DESC").all()).results;
     const teles = (await env.DB.prepare("SELECT usuario_id, nombre, viendo, vista FROM teles").all()).results;
     const sel = (await env.DB.prepare("SELECT usuario_id, lista_id FROM usuario_listas").all()).results;
