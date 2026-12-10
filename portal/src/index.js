@@ -4,7 +4,7 @@
 // - Cada 15 minutos: recordatorios de vigencia, fin de las pruebas, avisos pendientes y revisar listas.
 
 import { canalesApi, porFuera, asegurarListaCanales } from "./canales.js";
-import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo } from "./vod.js";
+import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo, hayPeliculasEn } from "./vod.js";
 import { senalTele } from "./senal.js";
 import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio, fuentesRoku, listasRoku } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
@@ -348,6 +348,8 @@ async function teleDe(env, req) {
 
 /** La tele es un Roku (la app manda su modelo como «Roku …» al entrar). */
 export const esRoku = (u) => /^roku\b/i.test(String(u?.tele_modelo || ""));
+/** La plataforma de la tele, para «Dónde se ve» de las películas. */
+const plataformaDe = (u) => (esRoku(u) ? "roku" : "android");
 
 async function listasDe(env, u) {
   // A un Roku solo le llegan las listas marcadas «En Roku» (la app de la tienda), salvo con «Listas M3U en Roku»
@@ -372,8 +374,9 @@ async function cuenta(env, u) {
     acceso: a,
     listas: a.ok ? await listasDe(env, u) : [],
     // Películas y Series: la tele vuelve a bajar /api/catalogo solo cuando cambia esta versión.
-    // (Al Roku no le llegan: ahí solo se ve lo marcado «En Roku».)
-    catalogo: a.ok && !esRoku(u) ? { version: await versionCatalogo(env) } : null,
+    // Cada tele recibe solo lo prendido para su plataforma (en la película, «Dónde se ve»). Al Roku, la app de la
+    // tienda, solo si hay películas para Roku, y sin series.
+    catalogo: a.ok && (!esRoku(u) || (await hayPeliculasEn(env, "roku"))) ? { version: await versionCatalogo(env), ...(esRoku(u) ? { soloPeliculas: true } : {}) } : null,
     perfiles,
     // La fuente autenticada del usuario: solo con el interruptor general prendido (si no, ni aparece).
     ...(a.ok ? await bloqueFuente(env, u).then((f) => (f ? { fuente: f } : {})) : {}),
@@ -479,8 +482,7 @@ async function api(req, env, url, ip) {
 
   if (p === "/api/catalogo" && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
-    if (esRoku(u)) return json({ version: 0, peliculas: [], series: [] }, 200, { "cache-control": "no-store" });
-    return json(await catalogo(env), 200, { "cache-control": "no-store" });
+    return json(await catalogo(env, plataformaDe(u)), 200, { "cache-control": "no-store" });
   }
   // Fotos horizontales de TMDB para Novedades (cuando el proveedor no trae la suya).
   if (p === "/api/fondos" && m === "POST") {

@@ -64,6 +64,17 @@ main{flex:1;min-width:0;padding:30px 36px 60px;display:flex;flex-direction:colum
 .tabla .fila small{display:block;font-size:12.5px;color:var(--gris2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabla .vacio{padding:28px 20px;color:var(--gris);border-top:1px solid var(--linea2)}
 .pill.roku{gap:6px;background:color-mix(in srgb,#7C5CFF 16%,transparent);color:#6A4BEA}
+.pill.plat{height:20px;padding:0 8px;font-size:11.5px;vertical-align:1px;gap:4px}
+.pill.android{background:color-mix(in srgb,#1E9E6A 14%,transparent);color:#147A51}
+html[data-tema="oscuro"] .pill.android{color:#8FE0BC}
+.plat-fila{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--linea);cursor:pointer}
+.plat-fila:first-of-type{border-top:0}
+.plat-fila .plat-i{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--offf);color:var(--gris)}
+.plat-fila.on .plat-i.android{background:color-mix(in srgb,#1E9E6A 14%,transparent);color:#147A51}
+.plat-fila.on .plat-i.roku{background:color-mix(in srgb,#7C5CFF 16%,transparent);color:#6A4BEA}
+.plat-fila .plat-t{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.plat-fila .plat-t b{font-size:14.5px}
+.plat-fila .plat-t small{font-size:12.5px;color:var(--gris)}
 html[data-tema="oscuro"] .pill.roku{color:#C7B8FF}
 .pill{height:26px;border-radius:13px;padding:0 11px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:800;white-space:nowrap;justify-self:start}
 .ok{background:var(--okf);color:var(--ok)}.warn{background:var(--warnf);color:var(--warn)}.mal{background:var(--malf);color:var(--mal)}.off{background:var(--offf);color:var(--off)}.azul{background:var(--suave);color:var(--azul)}
@@ -520,6 +531,7 @@ const ICO = {
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   chat: '<path d="M4.5 19.5 5.8 15.6A7.5 7.5 0 1 1 8.6 18.3z"/><path d="M9 10.5h6M9 13.5h4"/>',
   tv: '<rect x="2.5" y="5" width="19" height="13" rx="2.5"/><path d="M8 21h8"/>',
+  control: '<rect x="8" y="2.5" width="8" height="19" rx="3"/><circle cx="12" cy="7.5" r="1.6"/><path d="M10.5 12.5h3M10.5 15.5h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.2h-4.2"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
@@ -3026,7 +3038,14 @@ function episodioDe(nombre) {
 
 // ---------------------------------------------------------------- películas
 
-let filtroPelis = { q: "", cat: "", gen: "", senal: "", orden: "tele" };
+let filtroPelis = { q: "", cat: "", gen: "", senal: "", orden: "tele", pl: "" };
+/** Dónde se puede ver una película. Cuando exista la app de celular, Windows o Mac, se agrega aquí (y en vod.js). */
+const PLATAFORMAS_VOD = [
+  { id: "android", nombre: "Android TV", detalle: "onn, Google TV y Fire TV", icono: "tv" },
+  { id: "roku", nombre: "Roku", detalle: "La app de FitoTV en la tienda de Roku", icono: "control" },
+];
+const pillsPlat = (x) => PLATAFORMAS_VOD.filter((p) => (x.plataformas || []).includes(p.id))
+  .map((p) => ` <span class="pill plat ${p.id}">${ico(p.icono, 12)}${p.nombre}</span>`).join("");
 
 async function vistaPeliculas() {
   const d = await pedir("/admin/api/peliculas");
@@ -3037,14 +3056,15 @@ async function vistaPeliculas() {
   let ver = ps.filter((x) => (!f.q || plano(x.titulo).includes(plano(f.q)))
     && (!f.cat || (f.cat === "-" ? !x.categoria_id : x.categoria_id === f.cat))
     && (!f.gen || (x.generos || []).includes(f.gen))
-    && (!f.senal || (f.senal === "inactivas" ? !x.activo : grupoSenal(x) === f.senal)));
+    && (!f.senal || (f.senal === "inactivas" ? !x.activo : grupoSenal(x) === f.senal))
+    && (!f.pl || (f.pl === "-" ? !(x.plataformas || []).length : (x.plataformas || []).includes(f.pl))));
   if (f.orden === "recientes") ver = [...ver].sort((a, b) => b.creado - a.creado);
   if (f.orden === "titulo") ver = [...ver].sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
   if (f.orden === "anio") ver = [...ver].sort((a, b) => (b.anio || 0) - (a.anio || 0));
   const genNombre = Object.fromEntries(d.generos.map((g) => [g.id, g.nombre]));
   const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
   armazon("peliculas", `
-    <div class="top canales"><div class="top-t"><h1>Películas</h1><div class="sub">Las películas de tu FitoTV. Lo que guardes aquí sale solo en la sección Películas de las teles.</div></div>
+    <div class="top canales"><div class="top-t"><h1>Películas</h1><div class="sub">Las películas de tu FitoTV. Cada una sale en la sección Películas solo de las teles que elijas en «Dónde se ve».</div></div>
       <div class="chips"><a class="btn sec" href="#/peliculas/importar">${ico("upload", 17)}Importar</a>
         <a class="btn sec" href="/admin/api/peliculas/exportar" download>${ico("download", 17)}Exportar</a>
         <a class="btn" href="#/peliculas/nueva">${ico("plus", 18)}Agregar película</a></div></div>
@@ -3064,6 +3084,7 @@ async function vistaPeliculas() {
       <select id="fcat" aria-label="Categoría">${opc("", "Categoría", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
       <select id="fgen" aria-label="Género">${opc("", "Género", f.gen)}${d.generos.map((g) => opc(g.id, g.nombre, f.gen)).join("")}</select>
       <select id="fsen" aria-label="Video">${opc("", "Video", f.senal)}${opc("ok", "Video OK", f.senal)}${opc("falla", "Con fallas", f.senal)}${opc("sin", "Sin revisar", f.senal)}${opc("inactivas", "Solo inactivas", f.senal)}</select>
+      <select id="fpl" aria-label="Dónde se ve">${opc("", "Dónde se ve", f.pl)}${PLATAFORMAS_VOD.map((p) => opc(p.id, p.nombre, f.pl)).join("")}${opc("-", "En ninguna", f.pl)}</select>
       <select id="ford" aria-label="Orden">${opc("tele", "Como en la tele", f.orden)}${opc("recientes", "Recién agregadas", f.orden)}${opc("titulo", "Título A–Z", f.orden)}${opc("anio", "Año, más nuevas", f.orden)}</select>
       <button class="btn sec" id="probarTodos" type="button">${ico("pulse", 17)}Probar ${ver.length < ps.length ? "estas" : "todas"}</button>
     </div>
@@ -3072,7 +3093,7 @@ async function vistaPeliculas() {
       ${ver.map((x, i) => { const dup = dups.get(x.id); return `<div class="fila ${dup ? "dup" : ""}" data-id="${esc(x.id)}">
         <span class="asa" title="${f.orden === "tele" ? "Arrastra para cambiar el orden" : ""}">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
         <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b>
-          ${dup ? `<span class="dupn">${ico("info", 14)}Parece repetida de «${esc(dup.titulo)}»</span>` : `<small>${[x.anio, minutos(x.duracion)].filter(Boolean).join(" · ") || "sin año"}${etqMini(x)}</small>`}</span></span>
+          ${dup ? `<span class="dupn">${ico("info", 14)}Parece repetida de «${esc(dup.titulo)}»</span>` : `<small>${[x.anio, minutos(x.duracion)].filter(Boolean).join(" · ") || "sin año"}${etqMini(x)}${pillsPlat(x)}</small>`}</span></span>
         <span class="cat vcat">${esc(x.categoria || "Sin categoría")}</span>
         <span class="vgen">${(x.generos || []).length ? `<span class="gen">${esc(genNombre[x.generos[0]] || "")}</span>${x.generos.length > 1 ? `<small style="display:inline;margin-left:4px;font-weight:800">+${x.generos.length - 1}</small>` : ""}` : `<small>—</small>`}</span>
         <span class="sen" data-sen="${esc(x.id)}">${pillVideo(x)}</span>
@@ -3087,7 +3108,7 @@ async function vistaPeliculas() {
   if (!ps.length) return;
   let espera;
   $("#q").oninput = (e) => { clearTimeout(espera); espera = setTimeout(() => { f.q = e.target.value; vistaPeliculas().then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); };
-  for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#fsen", "senal"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaPeliculas(); };
+  for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#fsen", "senal"], ["#fpl", "pl"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaPeliculas(); };
   for (const c of document.querySelectorAll("[data-activo]")) c.onchange = () =>
     pedir(`/admin/api/peliculas/${c.dataset.activo}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); vistaPeliculas(); }, (e) => { c.checked = !c.checked; toast(e.message); });
   const probar = async (ids, btn) => {
@@ -3124,7 +3145,7 @@ async function vistaPeliculas() {
 async function vistaPelicula(id) {
   const d = await pedir("/admin/api/peliculas");
   const nueva = id === "nueva";
-  const x = nueva ? { titulo: "", anio: null, duracion: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", video: "", activo: true, origen: "", origen_nota: "", senal: "sin_revisar" }
+  const x = nueva ? { titulo: "", anio: null, duracion: null, sinopsis: "", categoria_id: d.categorias[0]?.id || "", generos: [], portada: "", fondo: "", video: "", activo: true, plataformas: ["android"], origen: "", origen_nota: "", senal: "sin_revisar" }
     : d.peliculas.find((p) => p.id === id);
   if (!x) { toast("Esa película ya no existe"); location.hash = "#/peliculas"; return; }
   const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado, tele: teleDe(x), etiqueta: x.etiqueta || "", calidad: x.calidad || "", hasta: x.etiqueta_hasta || null };
@@ -3161,6 +3182,11 @@ async function vistaPelicula(id) {
           <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la tele.</span></div>
       </div>
       <div class="col">
+        <div class="card" style="gap:2px"><span class="t" style="margin-bottom:4px">Dónde se ve</span>
+          ${PLATAFORMAS_VOD.map((p) => `<label class="plat-fila ${(x.plataformas || []).includes(p.id) ? "on" : ""}"><span class="plat-i ${p.id}">${ico(p.icono, 20)}</span>
+            <span class="plat-t"><b>${p.nombre}</b><small>${p.detalle}</small></span>
+            <span class="switch"><input type="checkbox" data-plat="${p.id}" aria-label="Se ve en ${p.nombre}" ${(x.plataformas || []).includes(p.id) ? "checked" : ""}><span></span></span></label>`).join("")}
+          <span class="ayuda" style="margin-top:6px">Celular, Windows y Mac aparecen aquí cuando exista su app.</span></div>
         <div class="card"><span class="t">Así se ve en la tele</span><div id="tele"></div><span class="ayuda" id="teleNota"></span></div>
         ${nueva ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:var(--texto2);line-height:1.7">Agregada: ${esc(larga(x.creado))}, ${esc(hora(x.creado))}<br>Último cambio: ${esc(cuando(x.cambiado))}<br>Última prueba: ${x.revisado ? esc(cuando(x.revisado)) : "nunca"}${historialTele(x)}</span></div>`}
         <div class="error" id="error" role="alert"></div>
@@ -3170,6 +3196,7 @@ async function vistaPelicula(id) {
     </form>`);
   const f = $("#f");
   let pintarEtq = () => {};
+  const platsElegidas = () => [...document.querySelectorAll("[data-plat]")].filter((i) => i.checked).map((i) => i.dataset.plat);
   const gens = campoGeneros($("#generos"), d.generos, x.generos, () => pintarTele());
   const portada = campoImagen($("#campoPortada"), { forma: "portada", valor: x.portada, info: x.portada_img, alCambiar: () => pintarTele() });
   const fondo = campoImagen($("#campoFondo"), { forma: "fondo", valor: x.fondo, info: x.fondo_img, alCambiar: () => pintarTele() });
@@ -3185,9 +3212,10 @@ async function vistaPelicula(id) {
     const meta = [f.anio.value.trim(), minutos(Number(f.duracion.value) || 0), nombres[0]].filter(Boolean).join(" · ");
     $("#tele").innerHTML = vistaTele({ fondo: fondo.ver(), portada: portada.ver(), titulo: f.titulo.value.trim(), meta, sinopsis: f.sinopsis.value.trim(), boton: "Ver película" });
     const cat = f.categoria_id.selectedOptions[0]?.textContent.replace(" · para niños", "") || "";
-    $("#teleNota").textContent = $("#activo").checked
-      ? `Sale en Películas${f.categoria_id.value ? ` › ${cat}` : ""} y en «Películas recién añadidas». Si alguien la deja a medias, aparece en su «Sigue viendo».`
-      : "Está apagada: no sale en las teles hasta que la actives.";
+    const donde = platsElegidas().map((k) => PLATAFORMAS_VOD.find((p) => p.id === k).nombre);
+    $("#teleNota").textContent = !$("#activo").checked ? "Está apagada: no sale en las teles hasta que la actives."
+      : !donde.length ? "No está prendida en ninguna tele: elige en «Dónde se ve» dónde sale."
+      : `En las teles ${donde.join(" y ")}: sale en Películas${f.categoria_id.value ? ` › ${cat}` : ""} y en «Películas recién añadidas». Si alguien la deja a medias, aparece en su «Sigue viendo».`;
     $("#posterGrande").innerHTML = posterDe({ titulo: f.titulo.value || "?", portada: portada.ver() }, 44, 66);
     $("#durTxt").textContent = minutos(Number(f.duracion.value) || 0) || "en minutos";
     $("#sinTxt").textContent = `La ve la tele al abrir la película. ${f.sinopsis.value.length} de 1200 letras.`;
@@ -3195,6 +3223,7 @@ async function vistaPelicula(id) {
   f.addEventListener("input", (e) => { if (e.target.closest("#campoPortada,#campoFondo")) return; if (e.target.name === "titulo") $("#titulo").textContent = f.titulo.value || "Agregar película"; pintarTele(); });
   f.categoria_id.onchange = pintarTele;
   $("#activo").onchange = pintarTele;
+  for (const i of document.querySelectorAll("[data-plat]")) i.onchange = () => { i.closest(".plat-fila").classList.toggle("on", i.checked); pintarTele(); };
   for (const b of document.querySelectorAll("[data-origen]")) b.onclick = () => {
     st.origen = st.origen === b.dataset.origen ? "" : b.dataset.origen;
     for (const o of document.querySelectorAll("[data-origen]")) { o.classList.toggle("on", o.dataset.origen === st.origen); o.setAttribute("aria-pressed", o.dataset.origen === st.origen); }
@@ -3219,7 +3248,7 @@ async function vistaPelicula(id) {
     $("#error").textContent = "";
     const datos = {
       titulo: f.titulo.value, anio: f.anio.value.trim() || null, duracion: f.duracion.value.trim() || null, sinopsis: f.sinopsis.value,
-      categoria_id: f.categoria_id.value || null, generos: gens.valor(), video: f.video.value.trim(), activo: $("#activo").checked,
+      categoria_id: f.categoria_id.value || null, generos: gens.valor(), video: f.video.value.trim(), activo: $("#activo").checked, plataformas: platsElegidas(),
       origen: st.origen, origen_nota: f.origen_nota.value, etiqueta: st.etiqueta || null, calidad: st.calidad || null,
     };
     // Las imágenes solo se mandan si son link (o se quitaron); las subidas se quedan o se suben después.

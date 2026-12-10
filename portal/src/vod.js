@@ -130,8 +130,18 @@ async function validarPelicula(env, b, parcial = false) {
     c.video = direccion(b.video);
     if (!c.video) return { error: "El video debe ser un link que empiece con http:// o https://." };
   }
+  // Dónde se ve: si no se dice (al agregar o importar), solo en Android, como siempre.
+  if (b.plataformas !== undefined) {
+    if (!Array.isArray(b.plataformas)) return { error: "Elige en qué teles se ve." };
+    c.plataformas = PLATAFORMAS.filter((x) => b.plataformas.includes(x)).join(",");
+  } else if (!parcial) c.plataformas = "android";
   return { c };
 }
+
+/** Dónde se puede ver una película. Cuando exista la app de celular, Windows o Mac, se agrega aquí. */
+export const PLATAFORMAS = ["android", "roku"];
+const plataformasDe = (t) => String(t ?? "android").split(",").filter((x) => PLATAFORMAS.includes(x));
+const enPlataforma = "instr(',' || x.plataformas || ',', ?) > 0";
 
 async function validarSerie(env, b, parcial = false) {
   const v = await validarTitulo(env, b, parcial, "serie");
@@ -186,7 +196,7 @@ const conJson = (r, ...ks) => { for (const k of ks) r[k] = r[k] ? JSON.parse(r[k
 
 async function peliculas(env) {
   return (await env.DB.prepare(`SELECT x.*, cat.nombre AS categoria, ${GENEROS_DE} AS generos, ${IMG_DE("portada")} AS portada_img, ${IMG_DE("fondo")} AS fondo_img
-    FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conEtiqueta(conJson(r, "generos", "portada_img", "fondo_img")));
+    FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id ${ORDEN}`).all()).results.map((r) => conEtiqueta({ ...conJson(r, "generos", "portada_img", "fondo_img"), plataformas: plataformasDe(r.plataformas) }));
 }
 
 // El estado de un episodio es lo más reciente entre la prueba del portal y lo que avisaron las teles.
@@ -421,8 +431,9 @@ export async function vodApi(req, env, url, now, h) {
   }
   if (p === "/admin/api/peliculas/exportar" && m === "GET") {
     const gens = Object.fromEntries((await generos(env)).map((g) => [g.id, g.nombre]));
-    const filas = (await peliculas(env)).map((x) => [x.titulo, x.anio ?? "", x.duracion ?? "", x.categoria ?? "", (x.generos || []).map((g) => gens[g]).filter(Boolean).join(", "), x.sinopsis, x.portada, x.fondo, x.video, x.activo ? "si" : "no"]);
-    return csv("peliculas-fitotv.csv", [["titulo", "anio", "duracion", "categoria", "generos", "sinopsis", "portada", "fondo", "video", "activa"], ...filas]);
+    const nombrePl = { android: "Android TV", roku: "Roku" };
+    const filas = (await peliculas(env)).map((x) => [x.titulo, x.anio ?? "", x.duracion ?? "", x.categoria ?? "", (x.generos || []).map((g) => gens[g]).filter(Boolean).join(", "), x.sinopsis, x.portada, x.fondo, x.video, x.activo ? "si" : "no", x.plataformas.map((k) => nombrePl[k]).join(", ")]);
+    return csv("peliculas-fitotv.csv", [["titulo", "anio", "duracion", "categoria", "generos", "sinopsis", "portada", "fondo", "video", "activa", "se_ve_en"], ...filas]);
   }
   mm = p.match(/^\/admin\/api\/peliculas\/([\w-]+)$/);
   if (mm && m === "PATCH") {
@@ -714,7 +725,17 @@ export async function vodImagen(env, url) {
 const segundos = (ms) => (ms ? Math.floor(ms / 1000) : 0);
 
 /** Lo que la tele muestra en Películas, Series, Inicio y Buscar (sin episodios: esos se piden al abrir la serie). */
-export async function catalogo(env) {
+/** ¿Hay películas activas para esa plataforma? (sin ellas, al Roku no le llega el catálogo). */
+export async function hayPeliculasEn(env, plataforma) {
+  return !!(await env.DB.prepare(`SELECT 1 FROM peliculas x WHERE x.activo = 1 AND ${enPlataforma} LIMIT 1`).bind(`,${plataforma},`).first());
+}
+
+/**
+ * El catálogo de las teles de una plataforma: solo las películas prendidas para ella.
+ * Las series, por ahora, solo en Android (al Roku, la app de la tienda, solo le llegan películas).
+ */
+export async function catalogo(env, plataforma = "android") {
+  const conSeries = plataforma === "android";
   const version = await versionCatalogo(env);
   const cats = (await env.DB.prepare("SELECT id, nombre, orden, infantil FROM vod_categorias ORDER BY orden, nombre").all()).results.map((c) => ({ ...c, infantil: !!c.infantil }));
   const gens = Object.fromEntries((await env.DB.prepare("SELECT id, nombre FROM generos").all()).results.map((g) => [g.id, g.nombre]));
@@ -722,11 +743,11 @@ export async function catalogo(env) {
   const now = Date.now();
   const hasta = (x) => (etiquetaVigente(x, now) ? segundos(x.etiqueta_desde + ETIQUETA_MS) : null);
   const pelis = (await env.DB.prepare(`SELECT x.id, x.titulo, x.anio, x.duracion, x.sinopsis, x.categoria_id, x.portada, x.fondo, x.video, x.creado, x.etiqueta, x.etiqueta_desde, x.calidad, ${GENEROS_DE} AS generos
-    FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id WHERE x.activo = 1 ${ORDEN}`).all()).results;
+    FROM peliculas x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id WHERE x.activo = 1 AND ${enPlataforma} ${ORDEN}`).bind(`,${plataforma},`).all()).results;
   const sers = (await env.DB.prepare(`SELECT x.id, x.titulo, x.anio, x.anio_fin, x.sinopsis, x.categoria_id, x.portada, x.fondo, x.etiqueta, x.etiqueta_desde, x.calidad, ${GENEROS_DE} AS generos,
       (SELECT COUNT(DISTINCT e.temporada_id) FROM episodios e WHERE e.serie_id = x.id AND e.activo = 1) AS temporadas,
       (SELECT MAX(e.creado) FROM episodios e WHERE e.serie_id = x.id AND e.activo = 1) AS ultimo
-    FROM series x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id WHERE x.activo = 1 ${ORDEN}`).all()).results.filter((s) => s.ultimo);
+    FROM series x LEFT JOIN vod_categorias cat ON cat.id = x.categoria_id WHERE x.activo = 1 ${ORDEN}`).all()).results.filter((s) => s.ultimo && conSeries);
   return {
     version,
     categorias: cats,
