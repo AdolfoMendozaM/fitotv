@@ -43,7 +43,7 @@ export async function listasRoku(env) {
   return (await ajuste(env, "listas_roku", "0")) === "1";
 }
 
-/** Canales, Películas y Series en el menú del portal. */
+/** Películas y Series en el menú del portal (Canales vive en «Listas y Canales»). */
 export async function menuPropio(env) {
   return (await ajuste(env, "contenido_propio_visible", "1")) !== "0";
 }
@@ -311,6 +311,7 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
       menu: await menuPropio(env),
       roku: await fuentesRoku(env),
       listasRoku: await listasRoku(env),
+      canales: (await env.DB.prepare("SELECT COUNT(*) AS n FROM canales").first())?.n ?? 0,
       llave: !!env.FUENTES_LLAVE,
     });
   }

@@ -605,15 +605,17 @@ function pantallaEntrar(error = "") {
 
 // ---------------------------------------------------------------- armazón
 
-const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas"], ["canales", "antena", "Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["guias", "guia", "Guías"], ["vigencias", "cal", "Vigencias"], ["mensajes", "msgs", "Mensajes"], ["avisos", "chat", "Avisos"]];
+const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas y Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["guias", "guia", "Guías"], ["vigencias", "cal", "Vigencias"], ["mensajes", "msgs", "Mensajes"], ["avisos", "chat", "Avisos"]];
 /** Conversaciones con mensajes que no has visto (el número junto a «Mensajes»). */
 let nuevosMsgs = 0;
 
-/** Canales, Películas y Series en el menú (interruptor en Listas). null: todavía no se sabe → se ven. */
+/** Películas y Series en el menú (interruptor en Listas y Canales). null: todavía no se sabe → se ven. */
 let menuPropio = (() => { try { const v = localStorage.getItem("fitotv_menu"); return v === null ? null : v === "1"; } catch { return null; } })();
-const PROPIAS = ["canales", "peliculas", "series"];
+const PROPIAS = ["peliculas", "series"];
 
 function armazon(activa, contenido) {
+  // (Canales vive como pestaña de «Listas y Canales»: sus pantallas marcan esa sección)
+  if (activa === "canales") activa = "listas";
   const secciones = SECCIONES.filter(([r]) => menuPropio !== false || !PROPIAS.includes(r) || r === activa);
   $("#raiz").innerHTML = `<div class="app">
     <aside>
@@ -1168,7 +1170,7 @@ async function vistaListas() {
     : l.estado === "por fuera" ? ["Se revisa por fuera", "azul"] : ["Sin revisar", "off"];
   const cols = "minmax(0,1.6fr) minmax(0,1.1fr) minmax(0,.8fr) minmax(0,.7fr) minmax(0,.8fr) minmax(0,.9fr) auto";
   armazon("listas", `
-    ${fz ? cabezaListas("m3u", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`)
+    ${fz ? cabezaListas("m3u", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`, fz.canales)
       : `<div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
       <button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button></div>`}
     <div class="aviso">${ico("refresh", 20)}<span>Se revisan cada 4 horas. Si cambias el link o el nombre de una lista, se actualiza sola en todas las teles que la ven.</span></div>
@@ -1366,16 +1368,24 @@ function activarTarjetaContenido(u, c, fz, recargarVista) {
   });
 }
 
-/** Arriba de Listas: las dos pestañas y el interruptor de Canales, Películas y Series en el menú. */
-function cabezaListas(activa, nListas, nFuentes, boton) {
-  return `<div class="top"><div><h1>Listas</h1><div class="sub">Listas M3U y fuentes autenticadas que llegan a las teles</div></div>${boton}</div>
+/** Arriba de Listas y Canales: las tres pestañas, el interruptor de Roku de cada una y el de Películas y Series en el menú.
+ *  canalesRoku (pestaña Canales): la lista de FitoTV dada de alta en Listas M3U, o null si no está. */
+function cabezaListas(activa, nListas, nFuentes, boton, nCanales, canalesRoku) {
+  const roku = activa === "m3u"
+    ? `<label class="interruptor" title="Apagado: las teles Roku solo reciben las listas marcadas «En Roku»">${ico("tv", 17)}Listas M3U en Roku<span class="switch"><input type="checkbox" id="listasRoku" ${listasEnRoku ? "checked" : ""}><span></span></span></label>`
+    : activa === "fuentes"
+    ? `<label class="interruptor" title="Apagado: las teles Roku no reciben fuentes autenticadas">${ico("tv", 17)}Fuentes autenticadas en Roku<span class="switch"><input type="checkbox" id="fuentesRoku" ${fuentesEnRoku ? "checked" : ""}><span></span></span></label>`
+    : canalesRoku
+    ? `<label class="interruptor" title="Marca tu lista de FitoTV «En Roku»: los canales activos de aquí llegan a las teles Roku">${ico("tv", 17)}Canales en Roku<span class="switch"><input type="checkbox" id="canalesRoku" data-lista="${esc(canalesRoku.id)}" ${canalesRoku.roku ? "checked" : ""}><span></span></span></label>`
+    : "";
+  const n = (x) => (x == null ? "" : ` · ${x}`);
+  return `<div class="top"><div><h1>Listas y Canales</h1><div class="sub">Listas M3U, fuentes autenticadas y tus canales que llegan a las teles</div></div>${boton}</div>
     <div class="top" style="align-items:center"><div class="pestanas" role="tablist" aria-label="Tipo de lista">
-      <a class="pestana ${activa === "m3u" ? "on" : ""}" href="#/listas" role="tab" aria-selected="${activa === "m3u"}">Listas M3U · ${nListas}</a>
-      <a class="pestana ${activa === "fuentes" ? "on" : ""}" href="#/listas/fuentes" role="tab" aria-selected="${activa === "fuentes"}">Fuentes autenticadas · ${nFuentes}</a></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${activa === "m3u"
-        ? `<label class="interruptor" title="Apagado: las teles Roku solo reciben las listas marcadas «En Roku»">${ico("tv", 17)}Listas M3U en Roku<span class="switch"><input type="checkbox" id="listasRoku" ${listasEnRoku ? "checked" : ""}><span></span></span></label>`
-        : `<label class="interruptor" title="Apagado: las teles Roku no reciben fuentes autenticadas">${ico("tv", 17)}Fuentes autenticadas en Roku<span class="switch"><input type="checkbox" id="fuentesRoku" ${fuentesEnRoku ? "checked" : ""}><span></span></span></label>`}
-      <label class="interruptor">Canales, Películas y Series en el menú<span class="switch"><input type="checkbox" id="menuPropio" ${menuPropio !== false ? "checked" : ""}><span></span></span></label></div></div>`;
+      <a class="pestana ${activa === "m3u" ? "on" : ""}" href="#/listas" role="tab" aria-selected="${activa === "m3u"}">Listas M3U${n(nListas)}</a>
+      <a class="pestana ${activa === "fuentes" ? "on" : ""}" href="#/listas/fuentes" role="tab" aria-selected="${activa === "fuentes"}">Fuentes autenticadas${n(nFuentes)}</a>
+      <a class="pestana ${activa === "canales" ? "on" : ""}" href="#/canales" role="tab" aria-selected="${activa === "canales"}">Canales${n(nCanales)}</a></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${roku}
+      <label class="interruptor">Películas y Series en el menú<span class="switch"><input type="checkbox" id="menuPropio" ${menuPropio !== false ? "checked" : ""}><span></span></span></label></div></div>`;
 }
 
 /** Las fuentes autenticadas y todas las listas M3U también en las teles Roku (se sabe con /admin/api/fuentes; apagados por omisión). */
@@ -1401,13 +1411,21 @@ function activarCabezaListas(alCambiar) {
       toast(on ? "Todas las listas M3U también llegan a las teles Roku" : "Las teles Roku ya solo reciben las listas marcadas «En Roku»");
     } catch (er) { e.target.checked = !on; if (er.message !== "sesión") toast(er.message); }
   };
+  const cr = $("#canalesRoku");
+  if (cr) cr.onchange = async (e) => {
+    const on = e.target.checked;
+    try {
+      await pedir(`/admin/api/listas/${cr.dataset.lista}`, "PATCH", { roku: on });
+      toast(on ? "Los canales activos de aquí llegan a las teles Roku" : "Los canales de aquí ya no llegan a las teles Roku");
+    } catch (er) { e.target.checked = !on; if (er.message !== "sesión") toast(er.message); }
+  };
   $("#menuPropio").onchange = async (e) => {
     const on = e.target.checked;
     try {
       const r = await pedir("/admin/api/fuentes/ajustes", "POST", { menu: on });
       menuPropio = r.menu;
       if (datos) datos.menu = r.menu;
-      toast(on ? "Canales, Películas y Series se ven en el menú" : "Canales, Películas y Series ya no salen en el menú");
+      toast(on ? "Películas y Series se ven en el menú" : "Películas y Series ya no salen en el menú");
       alCambiar();
     } catch (er) { e.target.checked = !on; if (er.message !== "sesión") toast(er.message); }
   };
@@ -1419,7 +1437,7 @@ async function vistaFuentes() {
   fuentesEnRoku = !!fz.roku;
   listasEnRoku = !!fz.listasRoku;
   armazon("listas", `
-    ${cabezaListas("fuentes", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregarFuente">${ico("plus", 18)}Agregar fuente</button>`)}
+    ${cabezaListas("fuentes", datos.listas.length, fz.fuentes.length, `<button class="btn" id="agregarFuente">${ico("plus", 18)}Agregar fuente</button>`, fz.canales)}
     ${fz.llave ? "" : `<div class="aviso amarillo">${ico("info", 20)}<span>Falta el secreto FUENTES_LLAVE en Cloudflare: puedes registrar fuentes, pero todavía no guardar contraseñas de reproducción.</span></div>`}
     <div class="card" style="flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap">${ico("tv", 22)}
       <span style="flex:1;min-width:240px"><b>Mandar las fuentes a las teles</b><small style="display:block;color:var(--gris2)">${fz.activas
@@ -2116,7 +2134,11 @@ function arrastrable(cont, sel, alSoltar) {
 }
 
 async function vistaCanales() {
-  const d = await pedir("/admin/api/canales");
+  const [d, fz] = await Promise.all([pedir("/admin/api/canales"), pedir("/admin/api/fuentes").catch(() => null), recargar()]);
+  if (fz) { menuPropio = fz.menu; fuentesEnRoku = !!fz.roku; listasEnRoku = !!fz.listasRoku; }
+  // tu lista de FitoTV (la que arman estos canales), si ya está dada de alta en Listas M3U
+  const sinQuery = (u) => String(u || "").split("?")[0].replace(/\/+$/, "");
+  const deFito = datos.listas.find((l) => sinQuery(l.url) === sinQuery(d.lista.base)) || null;
   const cs = d.canales;
   const dups = duplicados(cs);
   const res = {
@@ -2132,10 +2154,9 @@ async function vistaCanales() {
   const filtrado = f.q || f.cat || f.estado || f.senal;
   const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
   armazon("canales", `
-    <div class="top canales"><div class="top-t"><h1>Canales</h1><div class="sub">Los canales de tu lista FitoTV. Lo que guardes aquí llega solo a las teles.</div></div>
-      <div class="chips"><a class="btn sec" href="#/canales/importar">${ico("upload", 17)}Importar M3U</a>
+    ${cabezaListas("canales", datos.listas.length, fz ? fz.fuentes.length : null, `<div class="chips"><a class="btn sec" href="#/canales/importar">${ico("upload", 17)}Importar M3U</a>
         <a class="btn sec" href="/admin/api/canales/exportar" download>${ico("download", 17)}Exportar</a>
-        <a class="btn" href="#/canales/nuevo">${ico("plus", 18)}Agregar canal</a></div></div>
+        <a class="btn" href="#/canales/nuevo">${ico("plus", 18)}Agregar canal</a></div>`, cs.length, deFito)}
     <div class="seis">
       <div class="card stat"><span class="t">Canales</span><span class="num">${res.total}</span><small>en ${d.categorias.filter((c) => c.canales).length} categorías</small></div>
       <div class="card stat"><span class="t">Activos</span><span class="num">${res.activos}</span><small>salen en la lista</small></div>
@@ -2176,6 +2197,7 @@ async function vistaCanales() {
     </div>
     <span class="nota">${filtrado ? "Con filtros puestos también puedes arrastrar: se reordenan entre los que ves." : "Arrastra un canal para cambiar su lugar en la lista. Salen agrupados por categoría, en el orden de las categorías."}</span>`}`);
 
+  activarCabezaListas(vistaCanales);
   $("#admCats").onclick = () => modalCategorias(d.categorias);
   if ($("#arreglarLogos")) $("#arreglarLogos").onclick = async (e) => {
     const b = e.currentTarget;
@@ -3906,7 +3928,7 @@ async function ruta() {
     if (e.message !== "sesión") toast(e.message);
   }
 }
-/** Antes de pintar la primera pantalla se sabe si Canales, Películas y Series van en el menú (y si hay mensajes nuevos):
+/** Antes de pintar la primera pantalla se sabe si Películas y Series van en el menú (y si hay mensajes nuevos):
  *  así no aparecen un momento aunque los tengas ocultos, entres por la sección que entres. */
 async function arrancar() {
   try { await recargar(); } catch (e) { if (e.message === "sesión") return; }
