@@ -1,25 +1,84 @@
 name: Películas abiertas (Blender)
 
 # Solo en la rama peliculas-blender (nunca en main: no arma la app ni publica nada más).
-# Paso 1: ver qué archivos ofrece Blender en su servidor de descargas.
+# Baja de download.blender.org cuatro películas abiertas de la Fundación Blender (Creative Commons
+# Attribution: se pueden pasar en cualquier lado con sus créditos), las deja en MP4 para la tele (1080p,
+# H.264 + AAC estéreo, con «faststart») y las pone en la versión de GitHub «peliculas-blender», marcada
+# como prueba: no es una versión de la app y las teles no la ven como actualización. El video no pasa
+# por Cloudflare. También sube unos fotogramas de cada una (artefacto) para armar los pósters.
 on:
   push:
     branches: [peliculas-blender]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  listar:
+  peliculas:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Lo que hay en download.blender.org/demo/movies
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg unzip >/dev/null && ffmpeg -version | head -1
+      - name: Bajar, convertir y sacar fotogramas
         run: |
-          base=https://download.blender.org/demo/movies/
-          curl -fsSL "$base" | grep -o 'href="[^"]*"' | sed 's/href="//;s/"$//'
-          for d in BBB ToS Sintel sintel spring Spring cosmos_laundromat sprite_fright ED elephants_dream; do
-            echo "=== $d"
-            curl -fsSL "$base$d/" 2>/dev/null | grep -o 'href="[^"]*".*' | sed 's/<[^>]*>//g' | head -40 || echo "(no existe)"
+          set -e
+          mkdir -p /tmp/src /tmp/out /tmp/fotos
+          b=https://download.blender.org
+          bajar() { # $1 = nombre de salida, $2 = url
+            echo "::group::$1"
+            curl -fsSL --retry 3 -o "/tmp/src/$1.dl" "$2"
+            case "$2" in *.zip) (cd /tmp/src && unzip -o -q "$1.dl" -d "$1.d" && f=$(find "$1.d" -type f -size +50M | head -1) && mv "$f" "$1.src" && rm -rf "$1.d" "$1.dl");; *) mv "/tmp/src/$1.dl" "/tmp/src/$1.src";; esac
+            ls -la "/tmp/src/$1.src"
+            echo "::endgroup::"
+          }
+          bajar big-buck-bunny "$b/demo/movies/BBB/bbb_sunflower_1080p_30fps_normal.mp4.zip"
+          bajar tears-of-steel "$b/demo/movies/ToS/tears_of_steel_1080p.mov.zip"
+          bajar sintel "$b/demo/movies/Sintel.2010.1080p.mkv"
+          bajar caminandes-gran-dillama "$b/demo/movies/caminandes_gran_dillama.mp4.zip"
+          for n in big-buck-bunny tears-of-steel sintel caminandes-gran-dillama; do
+            echo "::group::convertir $n"
+            ffprobe -v error -show_entries format=duration:stream=codec_type,codec_name,width,height,r_frame_rate,channels -of compact "/tmp/src/$n.src"
+            ffmpeg -nostdin -v error -i "/tmp/src/$n.src" -map 0:v:0 -map 0:a:0 \
+              -vf "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p" \
+              -c:v libx264 -profile:v high -level 4.1 -preset fast -crf 21 -maxrate 6M -bufsize 12M -g 60 \
+              -c:a aac -b:a 160k -ac 2 -ar 48000 -movflags +faststart "/tmp/out/$n.mp4"
+            d=$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "/tmp/out/$n.mp4")
+            echo "$n: $(du -h "/tmp/out/$n.mp4" | cut -f1), $d s"
+            echo "| $n | $(du -h "/tmp/out/$n.mp4" | cut -f1) | $(printf '%.0f' "$d") s |" >> "$GITHUB_STEP_SUMMARY"
+            # fotogramas para el póster: 16 repartidos a lo largo de la película (sin los créditos del final)
+            for i in $(seq 1 16); do
+              t=$(awk -v d="$d" -v i="$i" 'BEGIN{printf "%.2f", d*0.82*i/17}')
+              ffmpeg -nostdin -v error -ss "$t" -i "/tmp/out/$n.mp4" -frames:v 1 -q:v 3 "/tmp/fotos/$n-$(printf %02d "$i").jpg"
+            done
+            rm -f "/tmp/src/$n.src"
+            echo "::endgroup::"
           done
-          echo "=== peach"
-          curl -fsSL https://download.blender.org/peach/bigbuckbunny_movies/ | grep -o 'href="[^"]*".*' | sed 's/<[^>]*>//g' | head -30
+          cat > /tmp/out/CREDITOS.txt <<'TXT'
+          Películas abiertas de la Fundación Blender, con licencia Creative Commons Attribution.
+          Se pueden compartir y pasar libremente siempre que se incluyan sus créditos (van completos en cada video).
+
+          Big Buck Bunny (2008) — (CC) Blender Foundation | peach.blender.org — CC BY 3.0
+          Tears of Steel (2012) — (CC) Blender Foundation | mango.blender.org — CC BY 3.0
+          Sintel (2010) — (CC) Blender Foundation | durian.blender.org — CC BY 3.0
+          Caminandes 2: Gran Dillama (2013) — (CC) Blender Foundation | caminandes.com — CC BY 3.0
+
+          Bajadas de download.blender.org y convertidas a MP4 (1080p, H.264, AAC) para FitoTV, sin cortes.
+          TXT
+          sed -i 's/^          //' /tmp/out/CREDITOS.txt
+          ls -la /tmp/out
+      - name: Versión peliculas-blender
+        run: |
+          gh release view peliculas-blender >/dev/null 2>&1 && { echo "::error::La versión peliculas-blender ya existe: no se toca."; exit 1; }
+          gh release create peliculas-blender --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Películas abiertas de Blender (CC BY)" \
+            --notes "Películas abiertas de la Fundación Blender (Creative Commons Attribution) convertidas para FitoTV. No es una versión de la app." \
+            /tmp/out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fotogramas
+          path: /tmp/fotos
+          retention-days: 7
