@@ -2631,7 +2631,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setTrackPrefs(audioLang: String? = null, subLang: String? = null) {
         val cur = trackPrefs()
         val now = System.currentTimeMillis()
-        updateProfileData { pd -> pd.copy(prefs = com.fitotv.data.TrackPrefs(audioLang ?: cur.audioLang, subLang ?: cur.subLang, now)) }
+        updateProfileData { pd -> pd.copy(prefs = cur.copy(audioLang = audioLang ?: cur.audioLang, subLang = subLang ?: cur.subLang, at = now)) }
+    }
+
+    /** Estilo, tamaño y «Un renglón cuando quepa» de los subtítulos del perfil. */
+    fun setEstiloSubs(estilo: String? = null, tam: String? = null, juntar: Boolean? = null): com.fitotv.data.TrackPrefs {
+        val cur = trackPrefs()
+        val nuevo = cur.copy(
+            subEstilo = estilo ?: cur.subEstilo,
+            subTam = tam ?: cur.subTam,
+            subJuntar = juntar ?: cur.subJuntar,
+            at = System.currentTimeMillis(),
+        )
+        updateProfileData { pd -> pd.copy(prefs = nuevo) }
+        return nuevo
     }
 
     companion object {

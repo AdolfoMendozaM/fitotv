@@ -829,6 +829,8 @@ fun VideoSurface(player: FitoPlayer, modifier: Modifier = Modifier, zoom: Boolea
                 resizeMode = if (zoom) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                 isFocusable = false
                 isFocusableInTouchMode = false
+                // Subtítulos con borde negro y sin fondo (cada perfil elige el suyo al ver una película).
+                subtitleView?.let { EstiloSubs.aplicar(it, com.fitotv.data.TrackPrefs()) }
                 this.player = player.exo
             }
         },

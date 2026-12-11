@@ -140,6 +140,13 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     LaunchedEffect(current?.id, isVod) { if (isVod) { fila = 1; sel = 1 } }
     var tracks by remember { mutableStateOf(Tracks.EMPTY) }
     var panel by remember { mutableStateOf(false) }
+    /** Dentro del panel de idioma: «Estilo de los subtítulos» abierto. */
+    var estiloAbierto by remember { mutableStateOf(false) }
+    /** Al regresar del estilo, el foco vuelve a su renglón. */
+    var volvioDeEstilo by remember { mutableStateOf(false) }
+    /** Estilo, tamaño y «Un renglón cuando quepa» del perfil. */
+    var subPrefs by remember { mutableStateOf(vm.trackPrefs()) }
+    LaunchedEffect(panel) { if (!panel) { estiloAbierto = false; volvioDeEstilo = false } }
     /** La guía de lado (◀ mientras ves un canal), con sus pestañas Guía (0) y Recientes (1). */
     var prevPanel by remember { mutableStateOf(false) }
     var pestanaLateral by remember { mutableIntStateOf(0) }
@@ -149,6 +156,29 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     // La tele a la velocidad del canal (50 cuadros en los de Europa), si en la tele está «Siempre» (ver AjusteCuadros).
     LaunchedEffect(current?.id, playerView) {
         playerView?.let { com.fitotv.player.AjusteCuadros.seguir(context, player, it) }
+    }
+    // Los subtítulos con el estilo del perfil (no el de la tele). Mientras eliges el estilo, solo se ve la muestra.
+    LaunchedEffect(playerView, subPrefs, estiloAbierto) {
+        playerView?.subtitleView?.let {
+            com.fitotv.player.EstiloSubs.aplicar(it, subPrefs)
+            it.visibility = if (estiloAbierto) android.view.View.INVISIBLE else android.view.View.VISIBLE
+        }
+    }
+    // «Un renglón cuando quepa»: después de que el video pone el subtítulo, se pone el mismo ya junto.
+    DisposableEffect(playerView, subPrefs.subJuntar, subPrefs.subTam) {
+        val vista = playerView
+        if (vista == null || !subPrefs.subJuntar) return@DisposableEffect onDispose { }
+        val tam = com.fitotv.player.EstiloSubs.tamDe(subPrefs)
+        val oyente = object : Player.Listener {
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                val sv = vista.subtitleView ?: return
+                val juntos = com.fitotv.player.EstiloSubs.juntar(cueGroup.cues, tam)
+                sv.setCues(juntos)
+                sv.post { if (player.exo.currentCues === cueGroup) sv.setCues(juntos) }
+            }
+        }
+        player.exo.addListener(oyente)
+        onDispose { player.exo.removeListener(oyente) }
     }
     var attempts by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -944,6 +974,10 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 prevPanel = false
                 runCatching { fr.requestFocus() }
             }
+            panel && estiloAbierto -> {
+                estiloAbierto = false
+                volvioDeEstilo = true
+            }
             panel -> {
                 panel = false
                 runCatching { fr.requestFocus() }
@@ -996,8 +1030,13 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 if (panel) {
                     if (code == AndroidKey.KEYCODE_BACK || code == AndroidKey.KEYCODE_ESCAPE) {
                         if (e.type == KeyEventType.KeyUp) {
-                            panel = false
-                            runCatching { fr.requestFocus() }
+                            if (estiloAbierto) {
+                                estiloAbierto = false
+                                volvioDeEstilo = true
+                            } else {
+                                panel = false
+                                runCatching { fr.requestFocus() }
+                            }
                         }
                         return@onPreviewKeyEvent true
                     }
@@ -1329,12 +1368,17 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         )
         GuideFixPanel(vm, corrigiendo, ahora, oscurecer = false, onClose = { cerrarCorregir() })
 
-        if (panel) {
+        if (panel && estiloAbierto) {
+            PanelEstiloSubs(subPrefs) { e, t, j -> subPrefs = vm.setEstiloSubs(e, t, j) }
+        } else if (panel) {
             TracksPanel(
                 audio = audioOpts,
                 text = textOpts,
                 onAudio = { chooseAudio(it) },
                 onText = { chooseText(it) },
+                estilo = com.fitotv.player.EstiloSubs.resumen(subPrefs),
+                enfocarEstilo = volvioDeEstilo,
+                onEstilo = { estiloAbierto = true },
             )
         }
 
@@ -1774,11 +1818,22 @@ private fun TracksPanel(
     text: List<TrackOption>,
     onAudio: (TrackOption) -> Unit,
     onText: (TrackOption?) -> Unit,
+    /** «Borde negro · Normal»: el estilo de los subtítulos del perfil. */
+    estilo: String,
+    /** Regresando de «Estilo de los subtítulos»: el foco va a ese renglón. */
+    enfocarEstilo: Boolean,
+    onEstilo: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
+    val estiloFr = remember { FocusRequester() }
+    val lista = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(Unit) {
         delay(60)
-        runCatching { first.requestFocus() }
+        if (enfocarEstilo && text.isNotEmpty()) {
+            runCatching { lista.scrollToItem(lista.layoutInfo.totalItemsCount.coerceAtLeast(1) - 1) }
+            delay(60)
+            if (runCatching { estiloFr.requestFocus() }.isFailure) runCatching { first.requestFocus() }
+        } else runCatching { first.requestFocus() }
     }
     val subsOff = text.none { it.selected }
     val firstAudio = audio.indexOfFirst { it.selected }.coerceAtLeast(0)
@@ -1799,7 +1854,7 @@ private fun TracksPanel(
             Gap(h = 6.dp)
             T("Se recuerda para tus siguientes películas y series.", size = 15.sp, color = Fc.Muted)
             Gap(h = 22.dp)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
+            LazyColumn(state = lista, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
                 if (audio.size > 1) {
                     item(key = "a") { T("Idioma", size = 17.sp, weight = FontWeight.SemiBold, color = Fc.Muted2) }
                     items(audio.size, key = { "a$it" }) { i ->
@@ -1817,12 +1872,201 @@ private fun TracksPanel(
                         val o = text[i]
                         TrackRow(o.label, o.selected, if (audio.size <= 1 && o.selected) first else null) { onText(o) }
                     }
+                    item(key = "estilo") { FilaEstiloSubs(estilo, estiloFr, onEstilo) }
                 }
             }
             Box(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Keycap(label = "Atrás")
                 T("Cerrar", size = 15.sp, color = Fc.Muted2)
+            }
+        }
+    }
+}
+
+/** «Estilo de los subtítulos  Borde negro · Normal ›», al final de los subtítulos. */
+@Composable
+private fun FilaEstiloSubs(estilo: String, fr: FocusRequester, onClick: () -> Unit) {
+    FocusBox(
+        onClick = onClick,
+        focusRequester = fr,
+        modifier = Modifier.fillMaxWidth().height(58.dp),
+        bg = Fc.S1,
+        focusedBg = Fc.Azul,
+    ) { f ->
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(24.dp))
+            T("Estilo de los subtítulos", size = 18.sp, modifier = Modifier.weight(1f))
+            T(estilo, size = 15.sp, color = if (f) Color.White else Fc.Muted2)
+            Ico("M9 5l7 7-7 7", 18.dp, if (f) Color.White else Fc.Muted2, stroke = 2.4f)
+        }
+    }
+}
+
+/**
+ * «Estilo de los subtítulos»: estilo, tamaño y «Un renglón cuando quepa». A la izquierda, una muestra
+ * con lo que tengas enfocado (así se ve antes de elegirlo); OK lo elige y se guarda en el perfil.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun PanelEstiloSubs(p: com.fitotv.data.TrackPrefs, onCambio: (estilo: String?, tam: String?, juntar: Boolean?) -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        delay(60)
+        runCatching { first.requestFocus() }
+    }
+    val est = com.fitotv.player.EstiloSubs.estiloDe(p)
+    val tam = com.fitotv.player.EstiloSubs.tamDe(p)
+    // Lo enfocado se ve en la muestra antes de elegirlo.
+    var vistaEstilo by remember { mutableStateOf<String?>(null) }
+    var vistaTam by remember { mutableStateOf<String?>(null) }
+    val muestra = p.copy(subEstilo = vistaEstilo ?: est, subTam = vistaTam ?: tam)
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.horizontalGradient(listOf(Color(0x000B0A24), Color(0xCC0B0A24), Color(0xF20B0A24))))
+        )
+        // La muestra, del tamaño de la pantalla pero recorrida a la parte que se ve (lo demás lo tapa el panel).
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { ctx -> androidx.media3.ui.SubtitleView(ctx) },
+            update = { sv ->
+                com.fitotv.player.EstiloSubs.aplicar(sv, muestra)
+                val texto = "¿Ya la viste?\nEs muy bonita."
+                val c = androidx.media3.common.text.Cue.Builder().setText(texto).build()
+                sv.setCues(if (muestra.subJuntar) com.fitotv.player.EstiloSubs.juntar(listOf(c), com.fitotv.player.EstiloSubs.tamDe(muestra)) else listOf(c))
+            },
+            modifier = Modifier.fillMaxSize().offset(x = (-280).dp),
+        )
+        Box(
+            Modifier
+                .padding(start = 28.dp, top = 28.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xBF0B0A24))
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        ) { T("Así se van a ver", size = 14.sp, weight = FontWeight.SemiBold, color = Fc.Muted2) }
+        Column(
+            Modifier
+                .align(Alignment.CenterEnd)
+                .width(560.dp)
+                .fillMaxHeight()
+                .padding(start = 40.dp, end = 56.dp, top = 56.dp, bottom = 40.dp),
+        ) {
+            T("Estilo de los subtítulos", size = 30.sp, display = true)
+            Gap(h = 6.dp)
+            T("Se guarda en tu perfil, también en tus otras teles.", size = 15.sp, color = Fc.Muted)
+            Gap(h = 22.dp)
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp)) {
+                item(key = "e") { T("Estilo", size = 17.sp, weight = FontWeight.SemiBold, color = Fc.Muted2) }
+                items(com.fitotv.player.EstiloSubs.ESTILOS, key = { "e" + it.id }) { o ->
+                    val sel = o.id == est
+                    FocusBox(
+                        onClick = { onCambio(o.id, null, null) },
+                        focusRequester = if (sel) first else null,
+                        onFocus = { vistaEstilo = o.id; vistaTam = null },
+                        modifier = Modifier.fillMaxWidth().height(62.dp),
+                        bg = if (sel) Fc.S3 else Fc.S1,
+                        focusedBg = Fc.Azul,
+                    ) { f ->
+                        Row(
+                            Modifier.fillMaxSize().padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                if (sel) Ico(Icons.CHECK, 22.dp, Fc.Menta, stroke = 2.6f)
+                            }
+                            MuestraEstilo(o.id)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                T(o.nombre, size = 18.sp, weight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                                T(o.detalle, size = 13.sp, color = if (f) Color(0xFFEDE8FF) else Fc.Muted)
+                            }
+                        }
+                    }
+                }
+                item(key = "t") { T("Tamaño", size = 17.sp, weight = FontWeight.SemiBold, color = Fc.Muted2, modifier = Modifier.padding(top = 10.dp)) }
+                item(key = "tams") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.fitotv.player.EstiloSubs.TAMANOS.forEach { (id, nombre) ->
+                            val sel = id == tam
+                            FocusBox(
+                                onClick = { onCambio(null, id, null) },
+                                onFocus = { vistaTam = id; vistaEstilo = null },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                bg = if (sel) Fc.S3 else Fc.S1,
+                                focusedBg = Fc.Azul,
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (sel) Ico(Icons.CHECK, 16.dp, Fc.Menta, stroke = 2.6f)
+                                    T(nombre, size = 16.sp, weight = if (sel) FontWeight.Bold else FontWeight.Normal)
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "j") {
+                    FocusBox(
+                        onClick = { onCambio(null, null, !p.subJuntar) },
+                        onFocus = { vistaEstilo = null; vistaTam = null },
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(62.dp),
+                        bg = Fc.S1,
+                        focusedBg = Fc.Azul,
+                    ) { f ->
+                        Row(
+                            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                T("Un renglón cuando quepa", size = 18.sp)
+                                T("Solo cuando habla una persona", size = 13.sp, color = if (f) Color(0xFFEDE8FF) else Fc.Muted)
+                            }
+                            Box(
+                                Modifier
+                                    .size(width = 46.dp, height = 26.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(if (p.subJuntar) Fc.Menta else Fc.Line2)
+                                    .padding(3.dp),
+                                contentAlignment = if (p.subJuntar) Alignment.CenterEnd else Alignment.CenterStart,
+                            ) {
+                                Box(Modifier.size(20.dp).clip(CircleShape).background(if (p.subJuntar) Fc.Noche else Fc.Muted))
+                            }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Keycap(label = "Atrás")
+                T("Regresar", size = 15.sp, color = Fc.Muted2)
+            }
+        }
+    }
+}
+
+/** El cuadrito «Aa» con cada estilo, sobre un cielo y pasto de muestra. */
+@Composable
+private fun MuestraEstilo(id: String) {
+    val base = androidx.compose.ui.text.TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Medium)
+    val borde = base.copy(color = Color.Black, drawStyle = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    Box(
+        Modifier
+            .size(width = 62.dp, height = 36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF9CC4EE), Color(0xFFB8D0A0), Color(0xFF5E8C3E)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (id) {
+            "sombra" -> androidx.compose.material3.Text("Aa", style = base.copy(color = Color.White, shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(2f, 3f), 5f)))
+            "negro" -> androidx.compose.material3.Text("Aa", style = base.copy(color = Color.White), modifier = Modifier.background(Color.Black).padding(horizontal = 4.dp))
+            "recuadro" -> androidx.compose.material3.Text("Aa", style = base.copy(color = Color.White), modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 1.dp))
+            else -> Box(contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Text("Aa", style = borde)
+                androidx.compose.material3.Text("Aa", style = base.copy(color = if (id == "amarillo") Color(com.fitotv.player.EstiloSubs.AMARILLO) else Color.White))
             }
         }
     }

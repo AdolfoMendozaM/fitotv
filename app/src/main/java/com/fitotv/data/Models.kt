@@ -206,12 +206,18 @@ data class ProfileData(
     val prefs: TrackPrefs? = null,
 )
 
-/** Idioma de audio y de subtítulos que eligió un perfil ("off" sin subtítulos) y cuándo. */
+/** Idioma de audio y de subtítulos que eligió un perfil ("off" sin subtítulos), cómo se ven y cuándo. */
 @Serializable
 data class TrackPrefs(
     val audioLang: String = "",
     val subLang: String = "",
     val at: Long = 0,
+    /** Estilo de los subtítulos: «borde» (sin elegir), «sombra», «negro», «recuadro» o «amarillo». */
+    val subEstilo: String = "",
+    /** Tamaño de los subtítulos: «chico», «normal» (sin elegir), «grande» o «muygrande». */
+    val subTam: String = "",
+    /** «Un renglón cuando quepa»: junta los renglones si habla una sola persona. */
+    val subJuntar: Boolean = false,
 )
 
 @Serializable
