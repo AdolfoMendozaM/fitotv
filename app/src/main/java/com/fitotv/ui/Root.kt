@@ -85,7 +85,10 @@ fun Root(vm: AppViewModel) {
                 com.fitotv.ui.components.LocalVisibilidad provides this,
             ) {
             saved.SaveableStateProvider(screenKey(s)) {
-            when (s) {
+            // Cuenta solo de películas: Inicio, TV, Recientes y la guía no existen; se va a Películas.
+            val soloPelis = (s == Screen.Home || s == Screen.Tv || s == Screen.Recents || s == Screen.Guide) && vm.soloPeliculas()
+            if (soloPelis) androidx.compose.runtime.LaunchedEffect(s) { vm.replaceAll(vm.inicioSoloPeliculas()) }
+            else when (s) {
                 Screen.Splash -> com.fitotv.ui.screens.CargaScreen(vm)
                 Screen.Login -> com.fitotv.ui.screens.LoginScreen(vm)
                 Screen.NoAccess -> com.fitotv.ui.screens.NoAccessScreen(vm)

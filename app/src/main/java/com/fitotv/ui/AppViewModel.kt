@@ -98,13 +98,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stack.add(s)
     }
 
-    /** Abre una sección del menú lateral: siempre queda Inicio debajo para regresar. */
+    /** Abre una sección del menú lateral: siempre queda Inicio debajo para regresar (en una cuenta solo de películas, Películas). */
     fun openTab(s: Screen) {
         reacomodarEventos()
         stack.clear()
-        stack.add(Screen.Home)
-        if (s != Screen.Home) stack.add(s)
+        val base = if (soloPeliculas()) inicioSoloPeliculas() else Screen.Home
+        stack.add(base)
+        if (s != base && s != Screen.Home) stack.add(s)
     }
+
+    /**
+     * Cuenta sin listas ni Fuente pero con películas o series del portal: solo Películas y Series (y Buscar), sin
+     * Inicio, TV ni Recientes, que son de canales (Fito, 11 dic 2026). Sin nada de nada, sigue el aviso de siempre.
+     */
+    fun soloPeliculas(d: AppData = data.value): Boolean =
+        lanzamiento && profile(d) != null && activeList(d) == null && (lib.movies.items.isNotEmpty() || lib.shows.items.isNotEmpty())
+
+    /** Donde empieza una cuenta solo de películas: Películas (o Series, si solo trae series). */
+    fun inicioSoloPeliculas(): Screen =
+        Screen.Catalog(if (lib.movies.items.isNotEmpty()) ContentKind.MOVIE else ContentKind.SERIES)
 
     /** Sección del menú lateral que se vio al último (para que el fondo azul se deslice desde ahí). */
     var railTab: com.fitotv.ui.components.Tab? = null

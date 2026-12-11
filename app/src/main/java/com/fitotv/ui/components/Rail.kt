@@ -79,10 +79,13 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
     val current = remember { FocusRequester() }
     val contenido = remember { FocusRequester() }
     val motion = LocalMotion.current
+    // (cuenta solo de películas: sin Inicio, TV ni Recientes)
+    val soloPelis = vm.soloPeliculas(d)
     val items = navItems.filter { item ->
         when (item.tab) {
             Tab.MOVIES -> vm.lib.movies.items.isNotEmpty() || tab == Tab.MOVIES
             Tab.SERIES -> vm.lib.shows.items.isNotEmpty() || tab == Tab.SERIES
+            Tab.HOME, Tab.TV, Tab.RECENTS -> !soloPelis
             else -> true
         }
     }
