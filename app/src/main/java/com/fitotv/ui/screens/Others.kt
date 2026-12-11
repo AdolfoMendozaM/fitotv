@@ -1017,7 +1017,8 @@ fun SettingsScreen(vm: AppViewModel) {
                     Ico(Icons.INFO, 24.dp, Fc.Muted2)
                 }
                 T(
-                    "FitoTV es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
+                    if (soloPelis) "FitoTV muestra los videos que tu familia y amigos comparten en su cuenta."
+                    else "FitoTV es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
                     size = 16.sp, color = Fc.Muted, maxLines = 3, lineHeight = 23.sp, modifier = Modifier.width(820.dp),
                 )
                 if (vm.lanzamiento) {
