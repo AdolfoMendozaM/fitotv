@@ -1061,7 +1061,8 @@ async function vistaUsuario(id) {
                <button type="button" class="btn mal chico" data-estado="baja">Dar de baja</button>`}</div></div>
         <div class="card"><span class="t">Listas que ve</span>
           <label class="check"><input type="checkbox" id="todas" ${u.todas_listas ? "checked" : ""}><span>Todas las listas<small>Incluye las que agregues después</small></span></label>
-          <div class="rejilla">${listasParaUsuario().map((l) => `<label class="check"><input type="checkbox" class="lst" value="${l.id}" ${u.todas_listas || u.listas?.includes(l.id) ? "checked" : ""} ${u.todas_listas ? "disabled" : ""}><span>${esc(nombreLista(l))}<small>${esc(detalleLista(l))}${l.publicada ? "" : l.propia ? " · apagados" : " · sin publicar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`}</div></div>
+          <div class="rejilla">${listasParaUsuario().map((l) => `<label class="check"><input type="checkbox" class="lst" value="${l.id}" ${u.todas_listas || u.listas?.includes(l.id) ? "checked" : ""} ${u.todas_listas ? "disabled" : ""}><span>${esc(nombreLista(l))}<small>${esc(detalleLista(l))}${l.publicada ? "" : l.propia ? " · apagados" : " · sin publicar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`}</div>
+          <span class="ayuda" id="notaSoloPelis" style="display:none">${ico("info", 15)} Sin listas: en las teles solo verá Películas.</span></div>
         <div class="card"><span class="t">Perfiles · ${d.perfiles.length} de ${d.maxPerfiles || 4}</span>
           ${d.perfiles.length ? `<div class="perfiles">${d.perfiles.map((p) => `<span class="perfil"><i style="background:${color(p.nombre)}">${esc(p.nombre[0])}</i><span><b>${esc(p.nombre)}</b><small style="display:block;color:var(--gris2)">${p.infantil ? "Solo infantil" : "Perfil"}</small></span></span>`).join("")}</div>`
             : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}
@@ -1118,8 +1119,11 @@ async function vistaUsuario(id) {
     pedir(`/admin/api/usuarios/${id}/listas`, "POST", { todas, listas: [...document.querySelectorAll(".lst:checked")].map((c) => c.value) })
       .then(() => toast("Listas guardadas"), (e) => toast(e.message));
   };
-  $("#todas").onchange = guardarListas;
-  for (const c of document.querySelectorAll(".lst")) c.onchange = guardarListas;
+  // Sin listas ni fuente: en las teles solo verá Películas (Inicio, TV y Recientes no salen).
+  const notaSolo = () => { $("#notaSoloPelis").style.display = !c && !$("#todas").checked && !document.querySelector(".lst:checked") ? "" : "none"; };
+  notaSolo();
+  $("#todas").onchange = () => { guardarListas(); notaSolo(); };
+  for (const x of document.querySelectorAll(".lst")) x.onchange = () => { guardarListas(); notaSolo(); };
   $("#copiarUsuario").onclick = () => copiar(u.usuario);
   $("#borrar").onclick = () => modal(`<h2>¿Borrar a ${esc(u.nombre)} para siempre?</h2>
     <p class="sub" style="margin:0">${textoBorrar(d)} <b style="color:var(--tinta)">No se puede deshacer.</b></p>
