@@ -304,6 +304,12 @@ private val stepsCuenta = listOf(
     Step("Cambia de canal como siempre", "Muévete por grupos con el control, ve qué pasan ahora y qué sigue, y con ◀ regresa a los canales que viste antes."),
 )
 
+// Cuenta solo de películas (sin listas ni Fuente): nada de canales.
+private val stepsSoloPeliculas = listOf(
+    Step("Un perfil para cada quien", "Cada quien con su avatar, sus favoritos y lo que va viendo. Los peques pueden tener un perfil solo con películas infantiles."),
+    Step("Películas y series", "Lo que Fito sube sale en Películas y Series, con «Estreno», «Nuevo episodio» y más en lo nuevo. Lo que quieras ver después, guárdalo en «Mi lista»."),
+)
+
 private val steps = listOf(
     Step("Trae tus listas", "Agrega las listas que ya tienes: con un enlace, un archivo o el usuario y contraseña que te dio tu proveedor."),
     Step("Un perfil para cada quien", "Cada quien con su avatar, sus listas y sus favoritos. Los peques pueden tener un perfil solo con canales infantiles."),
@@ -315,7 +321,7 @@ fun TutorialScreen(vm: AppViewModel) {
     var step by remember { mutableIntStateOf(0) }
     val nextFr = rememberAutoFocus()
     val cuenta = vm.lanzamiento
-    val pasos = if (cuenta) stepsCuenta else steps
+    val pasos = if (vm.cuentaSoloPeliculas()) stepsSoloPeliculas else if (cuenta) stepsCuenta else steps
     fun done() = if (cuenta) vm.finishTutorial() else vm.go(Screen.CreateProfile(firstTime = true))
     fun next() {
         if (step < pasos.lastIndex) {
@@ -521,6 +527,8 @@ fun ProfilesScreen(vm: AppViewModel) {
     var manage by remember { mutableStateOf(false) }
     val ordered = d.profiles.sortedBy { it.createdAt }
     val focusId = ordered.firstOrNull { it.id == d.settings.lastProfileId }?.id ?: ordered.firstOrNull()?.id
+    // Cuenta solo de películas: abajo del nombre no va cuántas listas tiene
+    val soloPelis = vm.cuentaSoloPeliculas(d)
     val firstFr = rememberAutoFocus()
     // Entrada: si viene de la pantalla de carga, el logo ya está arriba y lo demás aparece en cascada.
     val motion = com.fitotv.ui.components.LocalMotion.current
@@ -565,7 +573,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                         id = p.id,
                         avatar = p.avatar,
                         name = p.name,
-                        sub = if (p.kids) "Solo infantil" else if (lists == 1) "1 lista" else "$lists listas",
+                        sub = if (p.kids) "Solo infantil" else if (soloPelis) "" else if (lists == 1) "1 lista" else "$lists listas",
                         subAccent = p.kids,
                         editing = manage,
                         focusRequester = if (isFirst) firstFr else null,
@@ -690,7 +698,7 @@ fun CreateProfileScreen(vm: AppViewModel, s: Screen.CreateProfile) {
         Column(Modifier.padding(start = 96.dp, top = 64.dp)) {
             T(if (editing != null) "Edita el perfil" else "Crea tu perfil", size = 48.sp, display = true, letterSpacing = (-1).sp)
             Gap(h = 10.dp)
-            T("Así tus listas, favoritos y recientes quedan a tu nombre.", size = 20.sp, color = Fc.Muted)
+            T(if (vm.cuentaSoloPeliculas()) "Así tus favoritos y lo que dejaste a medias quedan a tu nombre." else "Así tus listas, favoritos y recientes quedan a tu nombre.", size = 20.sp, color = Fc.Muted)
             Gap(h = 28.dp)
             T("Tu nombre", size = 18.sp, weight = FontWeight.SemiBold)
             Gap(h = 10.dp)
@@ -744,7 +752,7 @@ fun CreateProfileScreen(vm: AppViewModel, s: Screen.CreateProfile) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         T("Perfil infantil", size = 19.sp, weight = FontWeight.SemiBold)
-                        T("Solo muestra canales del grupo Infantil", size = 15.sp, color = Fc.Muted)
+                        T(if (vm.cuentaSoloPeliculas()) "Solo muestra películas y series infantiles" else "Solo muestra canales del grupo Infantil", size = 15.sp, color = Fc.Muted)
                     }
                     Switch(kids)
                 }

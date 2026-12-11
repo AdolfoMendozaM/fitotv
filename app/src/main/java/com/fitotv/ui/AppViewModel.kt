@@ -114,6 +114,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun soloPeliculas(d: AppData = data.value): Boolean =
         lanzamiento && profile(d) != null && activeList(d) == null && (lib.movies.items.isNotEmpty() || lib.shows.items.isNotEmpty())
 
+    /**
+     * Lo mismo pero de toda la cuenta, aunque todavía no se elija perfil (tutorial, «¿Quién va a ver?», crear perfil):
+     * la cuenta no trae listas ni Fuente, solo lo del portal.
+     */
+    fun cuentaSoloPeliculas(d: AppData = data.value): Boolean =
+        lanzamiento && cuenta?.catalogo != null && d.playlists.isEmpty()
+
     /** Donde empieza una cuenta solo de películas: Películas (o Series, si solo trae series). */
     fun inicioSoloPeliculas(): Screen =
         Screen.Catalog(if (lib.movies.items.isNotEmpty()) ContentKind.MOVIE else ContentKind.SERIES)

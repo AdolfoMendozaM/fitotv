@@ -810,6 +810,8 @@ fun SearchScreen(vm: AppViewModel) {
     var results by remember { mutableStateOf<List<Channel>>(emptyList()) }
     val ef = rememberEntryFocus(vm, "search")
     val kind = searchKinds[kindIdx].second
+    // Cuenta solo de películas: sin canales que buscar
+    val soloPelis = vm.soloPeliculas()
     // La búsqueda corre fuera de la pantalla y espera a que dejes de escribir un momento.
     LaunchedEffect(query, kindIdx, vm.lib) {
         if (query.trim().length < 2) {
@@ -828,13 +830,14 @@ fun SearchScreen(vm: AppViewModel) {
             T("Buscar", size = 40.sp, display = true)
             Gap(h = 16.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TvTextField(query, { query = it }, "Canal, película o serie", width = 520.dp, focusRequester = ef.first)
+                TvTextField(query, { query = it }, if (soloPelis) "Película o serie" else "Canal, película o serie", width = 520.dp, focusRequester = ef.first)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     searchKinds.forEachIndexed { i, (label, k) ->
                         // Si la lista no trae películas o series, ese filtro no aparece.
                         val has = when (k) {
                             ContentKind.MOVIE -> vm.lib.movies.items.isNotEmpty()
                             ContentKind.SERIES -> vm.lib.shows.items.isNotEmpty()
+                            ContentKind.LIVE -> !soloPelis
                             else -> true
                         }
                         if (has || i == kindIdx) CatChip(label, i == kindIdx) { kindIdx = i }
@@ -849,8 +852,12 @@ fun SearchScreen(vm: AppViewModel) {
                 null -> "resultados"
             }
             when {
-                query.trim().length < 2 -> T("Escribe al menos dos letras. Presiona OK para abrir el teclado y elige si buscas canales, películas o series.", size = 18.sp, color = Fc.Muted, maxLines = 2, lineHeight = 26.sp)
-                results.isEmpty() -> T("No encontramos $what con \"${query.trim()}\" en esta lista.", size = 18.sp, color = Fc.Muted)
+                query.trim().length < 2 -> T(
+                    if (soloPelis) "Escribe al menos dos letras. Presiona OK para abrir el teclado y elige si buscas películas o series."
+                    else "Escribe al menos dos letras. Presiona OK para abrir el teclado y elige si buscas canales, películas o series.",
+                    size = 18.sp, color = Fc.Muted, maxLines = 2, lineHeight = 26.sp,
+                )
+                results.isEmpty() -> T(if (soloPelis) "No encontramos $what con \"${query.trim()}\"." else "No encontramos $what con \"${query.trim()}\" en esta lista.", size = 18.sp, color = Fc.Muted)
                 else -> {
                     SectionTitle(what.replaceFirstChar { it.uppercase() }, "${results.size}")
                     Gap(h = 8.dp)
@@ -920,6 +927,8 @@ fun SettingsScreen(vm: AppViewModel) {
     val d by vm.data.collectAsState()
     val profile = vm.profile(d)
     val list = vm.activeList(d)
+    // Cuenta solo de películas (sin listas ni Fuente): sin la cuenta, el recorrido ni los atajos, que son de canales
+    val soloPelis = vm.soloPeliculas(d)
     val firstFr = rememberAutoFocus()
     var about by remember { mutableStateOf(false) }
     LaunchedEffect(list?.id) { vm.refreshAccount() }
@@ -941,6 +950,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     when {
                         prog != null -> "Descargando… ${(prog * 100).toInt()} %"
                         upd.notes.isNotBlank() -> upd.notes
+                        soloPelis -> "Tienes la ${BuildConfig.VERSION_NAME}. Se instala encima sin borrar perfiles."
                         else -> "Tienes la ${BuildConfig.VERSION_NAME}. Se instala encima sin borrar perfiles ni listas."
                     },
                     focusRequester = firstFr,
@@ -955,12 +965,12 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow("Sonidos", "Los sonidos de marimba al moverte y al abrir FitoTV", focusRequester = if (upd == null) firstFr else null, onClick = { vm.setSound(!d.settings.sound) }) {
                 Switch(d.settings.sound)
             }
-            SettingRow("Animaciones", "Movimientos suaves al cambiar de sección y abrir canales. Apágalas si tu tele es lenta", onClick = { vm.setAnimations(!d.settings.animations) }) {
+            SettingRow("Animaciones", if (soloPelis) "Movimientos suaves al cambiar de sección y abrir películas. Apágalas si tu tele es lenta" else "Movimientos suaves al cambiar de sección y abrir canales. Apágalas si tu tele es lenta", onClick = { vm.setAnimations(!d.settings.animations) }) {
                 Switch(d.settings.animations)
             }
             if (vm.lanzamiento) {
                 val c = vm.cuenta
-                SettingRow("Tu cuenta y tus listas", listOfNotNull(c?.usuario?.usuario, accesoTexto(c?.acceso)).joinToString(" · "), onClick = { vm.go(Screen.Lists) }) {
+                if (!soloPelis) SettingRow("Tu cuenta y tus listas", listOfNotNull(c?.usuario?.usuario, accesoTexto(c?.acceso)).joinToString(" · "), onClick = { vm.go(Screen.Lists) }) {
                     T("Abrir", size = 16.sp, color = Fc.Muted)
                 }
             } else SettingRow("Mis listas", "${vm.listsOf(d).size} de ${profile?.name ?: "este perfil"}", onClick = { vm.go(Screen.Lists) }) {
@@ -982,11 +992,13 @@ fun SettingsScreen(vm: AppViewModel) {
                     Ico(Icons.REFRESH, 24.dp, Fc.Muted2)
                 }
             }
-            SettingRow("Recorrido de la app", "Dónde está cada cosa y lo que no se ve a simple vista, en 13 pasos", onClick = { vm.go(Screen.Recorrido) }) {
-                Ico(Icons.INFO, 24.dp, Fc.Muted2)
-            }
-            SettingRow("Atajos del control", "Todo lo que hace cada botón, en TV, en los canales y en películas", onClick = { vm.go(Screen.Atajos) }) {
-                Ico(Icons.REMOTE, 24.dp, Fc.Muted2)
+            if (!soloPelis) {
+                SettingRow("Recorrido de la app", "Dónde está cada cosa y lo que no se ve a simple vista, en 13 pasos", onClick = { vm.go(Screen.Recorrido) }) {
+                    Ico(Icons.INFO, 24.dp, Fc.Muted2)
+                }
+                SettingRow("Atajos del control", "Todo lo que hace cada botón, en TV, en los canales y en películas", onClick = { vm.go(Screen.Atajos) }) {
+                    Ico(Icons.REMOTE, 24.dp, Fc.Muted2)
+                }
             }
             SettingRow("Cambiar de perfil", "Ahora: ${profile?.name ?: ""}", onClick = { vm.go(Screen.Profiles) }) {
                 Ico(Icons.USER, 24.dp, Fc.Muted2)
@@ -1011,16 +1023,18 @@ fun SettingsScreen(vm: AppViewModel) {
                 if (vm.lanzamiento) {
                     // Atribución que pide TMDB por usar sus fotos en Novedades.
                     T(
-                        "Algunas fotos de Novedades vienen de TMDB (themoviedb.org). Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.",
+                        if (soloPelis) "Algunas fotos y logos de Películas vienen de TMDB (themoviedb.org). Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica."
+                        else "Algunas fotos de Novedades vienen de TMDB (themoviedb.org). Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.",
                         size = 14.sp, color = Fc.Muted, maxLines = 3, lineHeight = 20.sp, modifier = Modifier.width(820.dp),
                     )
                 }
             }
             if (vm.lanzamiento) {
                 val usuario = vm.cuenta?.usuario?.usuario
+                val queda = if (soloPelis) "Tus perfiles se quedan en tu cuenta." else "Tus perfiles y listas se quedan en tu cuenta."
                 SettingRow(
                     "Cerrar sesión",
-                    if (usuario != null) "Sales de la cuenta «$usuario» en esta tele. Tus perfiles y listas se quedan en tu cuenta." else "Sales de tu cuenta en esta tele. Tus perfiles y listas se quedan en tu cuenta.",
+                    if (usuario != null) "Sales de la cuenta «$usuario» en esta tele. $queda" else "Sales de tu cuenta en esta tele. $queda",
                     onClick = { confirmarSalir = true },
                     subColor = Fc.Muted,
                 ) {

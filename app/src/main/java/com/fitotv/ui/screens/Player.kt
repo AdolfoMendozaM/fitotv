@@ -597,6 +597,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 buffering = false
                 errorDatos = player.datosDelError(e)
                 error = describe(e, maxScreens).let { if (current?.kind != null && current?.kind != ContentKind.LIVE) paraVideo(it) else it }
+                    .let { m -> current?.let { if (com.fitotv.data.CatalogoFito.esDelCatalogo(it)) paraPortal(m) else m } ?: m }
                 // Si no se pudo leer, se pregunta al servidor qué manda (para la foto).
                 if (e.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
                     e.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED) {
@@ -1547,6 +1548,16 @@ private fun httpCode(e: PlaybackException): Int? {
 }
 
 /** Los mensajes hablan de «canal»; en películas y episodios se dice «video». */
+/** Las películas y series del portal no vienen de un proveedor ni de una lista (sus avisos no los nombran). */
+private fun paraPortal(m: String): String = when {
+    m.startsWith("Tu proveedor no dejó abrir") -> "El servidor no dejó abrir este video. Avísale a Fito."
+    m.startsWith("Este video ya no está en tu proveedor") -> "Este video ya no está disponible. Avísale a Fito."
+    m.startsWith("El video está fallando del lado de tu proveedor") -> "El servidor de este video está fallando. Prueba en un rato."
+    m.startsWith("El video no respondió") -> "El video no respondió. Prueba en un rato."
+    m.startsWith("Este video no se pudo leer") -> "Este video no se pudo leer. Avísale a Fito."
+    else -> m
+}
+
 private fun paraVideo(m: String): String = m
     .replace("Este canal ya no existe en tu proveedor.", "Este video ya no está en tu proveedor.")
     .replace("El servidor de este canal", "El servidor de este video")
