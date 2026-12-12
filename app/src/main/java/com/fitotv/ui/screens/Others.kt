@@ -401,10 +401,21 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                 val metaArriba = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA + 44.dp).toPx() }
                 val metaTop10 = with(dens) { (ALTO_ARRIBA + AIRE_ARRIBA + 44.dp + AIRE_TOP10 + 6.dp).toPx() }
                 val metaAbajo = with(dens) { 52.dp.toPx() }
+                // Al moverse de lado en la misma fila, la portada que crece al enfocarla pedía acomodar la columna unos
+                // pocos dp y todo daba un saltito hacia arriba y de regreso (Fito, 11 dic 2026). Esos ajustes chicos se
+                // ignoran; al cambiar de fila el ajuste es grande y se llega hasta el lugar exacto (los últimos pasos de ese
+                // mismo recorrido, aunque ya sean chicos, sí se hacen: 700 ms).
+                val umbral = with(dens) { 20.dp.toPx() }
                 val vista = remember(dens) {
                     object : androidx.compose.foundation.gestures.BringIntoViewSpec {
-                        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-                            offset - (if (!zonaArriba) metaAbajo else if (enTop10) metaTop10 else metaArriba)
+                        var recorriendoHasta = 0L
+                        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                            val d = offset - (if (!zonaArriba) metaAbajo else if (enTop10) metaTop10 else metaArriba)
+                            val ahora = android.os.SystemClock.uptimeMillis()
+                            if (kotlin.math.abs(d) >= umbral) recorriendoHasta = ahora + 700
+                            else if (ahora >= recorriendoHasta) return 0f
+                            return d
+                        }
                     }
                 }
                 Box(Modifier.fillMaxSize()) {
