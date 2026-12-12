@@ -252,7 +252,7 @@ fun AddListScreen(vm: AppViewModel, s: Screen.AddList) {
                     )
                     T(
                         if (s.firstTime) "¿Aún no tienes lista? Trae canales, películas y series de muestra. Después agregas la tuya desde Ajustes."
-                        else "Canales, películas y series de muestra para conocer FitoTV.",
+                        else "Canales, películas y series de muestra para conocer SAGA+.",
                         size = 16.sp, color = Fc.Muted, maxLines = 2,
                     )
                 }
@@ -286,7 +286,7 @@ private fun StatusOverlay(status: AddStatus, editing: Boolean, onContinue: () ->
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xF20B0A24)),
+            .background(Color(0xF2070F1F)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(720.dp)) {

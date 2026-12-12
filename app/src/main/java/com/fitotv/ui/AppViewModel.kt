@@ -227,7 +227,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: com.fitotv.data.AccountException) {
             throw IOException(e.message ?: "Esta serie ya no está")
         } catch (e: IOException) {
-            throw IOException("No pudimos conectarnos con FitoTV. Revisa el internet de la tele")
+            throw IOException("No pudimos conectarnos con SAGA+. Revisa el internet de la tele")
         }
         val info = com.fitotv.data.CatalogoFito.serieInfo(catalogo, com.fitotv.data.CatalogoFito.json.decodeFromString(com.fitotv.data.CatSerieInfo.serializer(), texto), show)
         seriesCatalogo[id] = System.currentTimeMillis() to info
@@ -322,7 +322,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val info = updater.check()
             update = info
             if (info != null) updatePrompt = true
-            else if (manual) toast = Toast("FitoTV está al día", "Tienes la versión más nueva (${com.fitotv.BuildConfig.VERSION_NAME}).")
+            else if (manual) toast = Toast("SAGA+ está al día", "Tienes la versión más nueva (${com.fitotv.BuildConfig.VERSION_NAME}).")
         }
     }
 
@@ -333,9 +333,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!updater.canInstall()) {
             val opened = updater.openInstallPermission()
             updateMsg = if (opened) {
-                "Activa el permiso para FitoTV, regresa y vuelve a elegir Actualizar FitoTV."
+                "Activa el permiso para SAGA+, regresa y vuelve a elegir Actualizar SAGA+."
             } else {
-                "Falta un permiso: ve a Configuración, Mi Fire TV, Opciones para desarrolladores, Instalar apps desconocidas, y activa FitoTV. Luego vuelve a elegir Actualizar FitoTV."
+                "Falta un permiso: ve a Configuración, Mi Fire TV, Opciones para desarrolladores, Instalar apps desconocidas, y activa SAGA+. Luego vuelve a elegir Actualizar SAGA+."
             }
             return
         }

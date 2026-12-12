@@ -434,7 +434,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                             retryAt = ahora + 600L
                         } else {
                             buffering = false
-                            errorDatos = "La transmisión se cortó $cortes veces seguidas · FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL}"
+                            errorDatos = "La transmisión se cortó $cortes veces seguidas · SAGA+ ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL}"
                             error = "La transmisión de este canal se corta a cada rato. Puede estar fallando en tu proveedor."
                         }
                     }
@@ -1255,7 +1255,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         .fillMaxSize()
                         .graphicsLayer { alpha = pf }
                         .background(Fc.Noche)
-                        .background(Brush.radialGradient(listOf(Color(0x593A2A9A), Color.Transparent), center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f), radius = 1400f))
+                        .background(Brush.radialGradient(listOf(Color(0x592B3F7A), Color.Transparent), center = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, 0f), radius = 1400f))
                 )
             }
             // Medidas del diseño (pantalla de 960 de ancho), a escala de esta tele.
@@ -1402,7 +1402,7 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     .align(Alignment.TopEnd)
                     .padding(top = 40.dp, end = 56.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xE616143F))
+                    .background(Color(0xE6111C33))
                     .padding(horizontal = 26.dp, vertical = 12.dp)
             ) {
                 T(digits, size = 56.sp, display = true, color = Fc.Num)
@@ -1427,7 +1427,7 @@ private fun LimitScreen(ch: Channel?, listName: String, selected: Int, viendoEn:
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF241E60), Fc.Noche, Color(0xFF050C2B)), center = androidx.compose.ui.geometry.Offset(380f, 140f), radius = 1500f))
+            .background(Brush.radialGradient(listOf(Color(0xFF1C2B4D), Fc.Noche, Color(0xFF050C2B)), center = androidx.compose.ui.geometry.Offset(380f, 140f), radius = 1500f))
     ) {
         if (ch != null) {
             Row(
@@ -1501,7 +1501,7 @@ private fun LimitButton(label: String, on: Boolean) {
     Box(
         Modifier
             .height(56.dp)
-            .then(if (on) Modifier.background(Color(0x8C2EE6D6), RoundedCornerShape(32.dp)).padding(4.dp) else Modifier.padding(4.dp))
+            .then(if (on) Modifier.background(Color(0x8C6FE3D0), RoundedCornerShape(32.dp)).padding(4.dp) else Modifier.padding(4.dp))
             .clip(RoundedCornerShape(28.dp))
             .background(if (on) Fc.Text else Color(0x14FFFFFF))
             .padding(horizontal = 30.dp),
@@ -1572,7 +1572,7 @@ private fun describe(e: PlaybackException, maxScreens: Int = 0): String = when (
     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> when (httpCode(e)) {
         429 -> "El servidor de este canal está recibiendo demasiados pedidos. Espera un minuto y vuelve a intentar."
         401, 403, 406, 458, 509, 512, 551, 552 ->
-            if (maxScreens > 0) "Tu proveedor no dejó abrir el canal. Tu cuenta permite $maxScreens ${if (maxScreens == 1) "pantalla" else "pantallas"} a la vez: cierra FitoTV en otra tele."
+            if (maxScreens > 0) "Tu proveedor no dejó abrir el canal. Tu cuenta permite $maxScreens ${if (maxScreens == 1) "pantalla" else "pantallas"} a la vez: cierra SAGA+ en otra tele."
             else "Tu proveedor no dejó abrir el canal. Si la lista está abierta en otra tele, ciérrala."
         404, 410 -> "Este canal ya no existe en tu proveedor."
         in 500..599 -> "El canal está fallando del lado de tu proveedor."
@@ -1605,14 +1605,14 @@ private fun Shade(content: @Composable () -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .height(130.dp)
-                .background(Brush.verticalGradient(listOf(Color(0xBF0B0A24), Color(0x000B0A24))))
+                .background(Brush.verticalGradient(listOf(Color(0xBF070F1F), Color(0x00070F1F))))
         )
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(330.dp)
-                .background(Brush.verticalGradient(listOf(Color(0x000B0A24), Color(0xE00B0A24), Color(0xF70B0A24))))
+                .background(Brush.verticalGradient(listOf(Color(0x00070F1F), Color(0xE0070F1F), Color(0xF7070F1F))))
         )
         content()
     }
@@ -1628,14 +1628,14 @@ private fun LiveBanner(vm: AppViewModel, ch: Channel, avatar: String?, profileNa
                     .padding(start = 56.dp, top = 40.dp)
                     .height(48.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xE616143F))
+                    .background(Color(0xE6111C33))
                     .padding(start = 6.dp, end = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 AvatarImage(avatar, 36.dp)
                 T(profileName, size = 17.sp, weight = FontWeight.SemiBold)
-                Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFF7A72C0)))
+                Box(Modifier.size(4.dp).clip(CircleShape).background(Color(0xFF7383B0)))
                 T(listName, size = 17.sp, color = Fc.Muted2)
             }
             Column(
@@ -1644,7 +1644,7 @@ private fun LiveBanner(vm: AppViewModel, ch: Channel, avatar: String?, profileNa
                     .padding(start = 56.dp, end = 56.dp, bottom = 44.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Pill("En vivo", bg = Color(0xE616143F), fg = Fc.Text, height = 32.dp, fontSize = 15f, dot = Fc.Menta)
+                Pill("En vivo", bg = Color(0xE6111C33), fg = Fc.Text, height = 32.dp, fontSize = 15f, dot = Fc.Menta)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         if (ch.num > 0) T(ch.num.toString(), size = 60.sp, display = true, color = Fc.Num)
@@ -1852,7 +1852,7 @@ private fun TracksPanel(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.horizontalGradient(listOf(Color(0x000B0A24), Color(0xCC0B0A24), Color(0xF20B0A24))))
+                .background(Brush.horizontalGradient(listOf(Color(0x00070F1F), Color(0xCC070F1F), Color(0xF2070F1F))))
         )
         Column(
             Modifier
@@ -1940,7 +1940,7 @@ private fun PanelEstiloSubs(p: com.fitotv.data.TrackPrefs, onCambio: (estilo: St
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.horizontalGradient(listOf(Color(0x000B0A24), Color(0xCC0B0A24), Color(0xF20B0A24))))
+                .background(Brush.horizontalGradient(listOf(Color(0x00070F1F), Color(0xCC070F1F), Color(0xF2070F1F))))
         )
         // La muestra, del tamaño de la pantalla pero recorrida a la parte que se ve (lo demás lo tapa el panel).
         androidx.compose.ui.viewinterop.AndroidView(
@@ -1957,7 +1957,7 @@ private fun PanelEstiloSubs(p: com.fitotv.data.TrackPrefs, onCambio: (estilo: St
             Modifier
                 .padding(start = 28.dp, top = 28.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xBF0B0A24))
+                .background(Color(0xBF070F1F))
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) { T("Así se van a ver", size = 14.sp, weight = FontWeight.SemiBold, color = Fc.Muted2) }
         Column(
@@ -1994,7 +1994,7 @@ private fun PanelEstiloSubs(p: com.fitotv.data.TrackPrefs, onCambio: (estilo: St
                             MuestraEstilo(o.id)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 T(o.nombre, size = 18.sp, weight = if (sel) FontWeight.Bold else FontWeight.Normal)
-                                T(o.detalle, size = 13.sp, color = if (f) Color(0xFFEDE8FF) else Fc.Muted)
+                                T(o.detalle, size = 13.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted)
                             }
                         }
                     }
@@ -2034,7 +2034,7 @@ private fun PanelEstiloSubs(p: com.fitotv.data.TrackPrefs, onCambio: (estilo: St
                         ) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 T("Un renglón cuando quepa", size = 18.sp)
-                                T("Solo cuando habla una persona", size = 13.sp, color = if (f) Color(0xFFEDE8FF) else Fc.Muted)
+                                T("Solo cuando habla una persona", size = 13.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted)
                             }
                             Box(
                                 Modifier
@@ -2259,7 +2259,7 @@ private fun FilaLateral(
         bg = Color.Transparent,
         focusedBg = Fc.Azul,
     ) { f ->
-        val suave = if (f) Color(0xFFECE8FF) else Fc.Muted
+        val suave = if (f) Color(0xFFEAF0FA) else Fc.Muted
         Row(
             Modifier
                 .fillMaxSize()
@@ -2277,7 +2277,7 @@ private fun FilaLateral(
                             Modifier
                                 .height(22.dp)
                                 .clip(RoundedCornerShape(11.dp))
-                                .background(if (f) Color.White else Color(0xFF2A2470))
+                                .background(if (f) Color.White else Color(0xFF1A2A4F))
                                 .padding(horizontal = 9.dp),
                             contentAlignment = Alignment.Center,
                         ) { T("Anterior", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Azul else Fc.Menta) }
@@ -2288,12 +2288,12 @@ private fun FilaLateral(
                             Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF3D5A)))
                             T("En pantalla", size = 12.5.sp, weight = FontWeight.Bold, color = Color.White)
                         }
-                    } else if (derecha != null) T(derecha, size = 12.5.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
+                    } else if (derecha != null) T(derecha, size = 12.5.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Dim)
                 }
                 if (cur != null) {
                     // Ahora, cuánto le queda y lo que sigue (con su hora).
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        ProgressBar(progressOf(cur, now), 36.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        ProgressBar(progressOf(cur, now), 36.dp, 4.dp, track = if (f) Color(0xFF8CEBDC) else Fc.Track)
                         T("Ahora: ${cur.title}", size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Text, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         T("· ${minutesLeft(cur, now)}", size = 13.sp, color = suave, maxLines = 1)
                     }
@@ -2301,7 +2301,7 @@ private fun FilaLateral(
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(7.dp).clip(CircleShape).background(Fc.Menta))
-                        T("En vivo", size = 13.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2)
+                        T("En vivo", size = 13.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted2)
                     }
                 }
             }

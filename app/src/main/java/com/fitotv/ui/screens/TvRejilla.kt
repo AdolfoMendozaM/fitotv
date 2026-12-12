@@ -406,13 +406,13 @@ private fun Bloque(
             if (transcurrido > 0f && !f) Box(Modifier.fillMaxHeight().fillMaxWidth(transcurrido).background(Color(0x17FFFFFF)))
             if (!muyAngosto) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-                    if (arriba != null && !angosto) T(arriba, size = 11.sp, weight = FontWeight.Bold, letterSpacing = 1.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1)
+                    if (arriba != null && !angosto) T(arriba, size = 11.sp, weight = FontWeight.Bold, letterSpacing = 1.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted2, maxLines = 1)
                     T(
                         titulo, size = 15.sp, weight = FontWeight.SemiBold, maxLines = 1,
                         color = when {
                             f -> Color.White
                             hueco -> Fc.Muted
-                            pasado -> Color(0xFFA49FDC)
+                            pasado -> Color(0xFF9AA6C8)
                             else -> Color.White
                         },
                     )
@@ -423,8 +423,8 @@ private fun Bloque(
 }
 
 /** El cuadro de un programa en la guía y el de uno que ya pasó (o donde la guía no dice nada). */
-private val BLOQUE = Color(0xFF1D1A52)
-private val BLOQUE_PASADO = Color(0xFF13113A)
+private val BLOQUE = Color(0xFF18264A)
+private val BLOQUE_PASADO = Color(0xFF0F1A30)
 
 /** Lo mínimo para que un bloque enfocado se lea («18 MIN RESTANTES» y un nombre corto). */
 private val ANCHO_LEIBLE = 230.dp

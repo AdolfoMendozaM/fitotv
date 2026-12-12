@@ -146,7 +146,7 @@ private fun GuideContent(vm: AppViewModel, channels: List<Channel>, groupName: S
                         .padding(12.dp)
                         .height(28.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xD90B0A24))
+                        .background(Color(0xD9070F1F))
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) { T("Vista previa", size = 13.sp, weight = FontWeight.SemiBold) }
@@ -374,8 +374,8 @@ private fun GuideBlock(
                 .padding(horizontal = 14.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            T(title, size = 15.sp, weight = FontWeight.SemiBold, color = if (past && !f) Color(0xFFA49FDC) else Color.White)
-            T(time, size = 13.sp, color = if (f) Color(0xFFECE8FF) else if (past) Fc.Dim else Fc.Muted)
+            T(title, size = 15.sp, weight = FontWeight.SemiBold, color = if (past && !f) Color(0xFF9AA6C8) else Color.White)
+            T(time, size = 13.sp, color = if (f) Color(0xFFEAF0FA) else if (past) Fc.Dim else Fc.Muted)
         }
     }
 }

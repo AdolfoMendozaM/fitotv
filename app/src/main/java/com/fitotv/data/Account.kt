@@ -177,13 +177,13 @@ class Account(context: Context) {
         val res = try {
             Http.client.newCall(b.build()).execute()
         } catch (e: IOException) {
-            throw IOException("No hay conexión con FitoTV. Revisa el internet de la tele.", e)
+            throw IOException("No hay conexión con SAGA+. Revisa el internet de la tele.", e)
         }
         res.use {
             val text = it.body?.string().orEmpty()
             if (!it.isSuccessful) {
                 val msg = runCatching { json.decodeFromString(Falla.serializer(), text).error }.getOrNull().orEmpty()
-                throw AccountException(msg.ifEmpty { "El servidor de FitoTV respondió con un error (${it.code})." }, it.code, text)
+                throw AccountException(msg.ifEmpty { "El servidor de SAGA+ respondió con un error (${it.code})." }, it.code, text)
             }
             text
         }

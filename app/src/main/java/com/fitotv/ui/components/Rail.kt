@@ -217,7 +217,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                 ring = false,
             ) { foco ->
                 Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).then(if (foco) Modifier.border(3.dp, Color.White, CircleShape) else Modifier)) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).then(if (foco) Modifier.border(3.dp, Fc.Menta, CircleShape) else Modifier)) {
                         AvatarImage(profile?.avatar, 40.dp, Modifier.avatarCompartido(profile?.id?.takeIf { vm.avatarVuela }))
                     }
                     if (apertura.value > 0.3f) {
@@ -237,7 +237,7 @@ fun MainScaffold(vm: AppViewModel, tab: Tab, content: @Composable BoxScope.() ->
                                 .graphicsLayer { translationY = caja.value * (ITEM_H + ITEM_GAP).toPx(); alpha = apertura.value }
                                 .fillMaxWidth()
                                 .height(ITEM_H)
-                                .background(Color(0xFFECE8FF), RoundedCornerShape(16.dp))
+                                .background(Color(0xFFEAF0FA), RoundedCornerShape(16.dp))
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(ITEM_GAP)) {
@@ -298,7 +298,7 @@ private fun RailButton(
     // Abierto, la caja blanca que recorre pinta el foco (Ajustes pinta la suya); cerrado, un fondo suave.
     val fondoFoco = when {
         abierto > 0.5f && !cajaPropia -> Color.Transparent
-        abierto > 0.5f -> Color(0xFFECE8FF)
+        abierto > 0.5f -> Color(0xFFEAF0FA)
         else -> Fc.S3
     }
     FocusBox(

@@ -69,12 +69,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private val leftShade = Brush.horizontalGradient(
-    0f to Color(0xFF0B0A24),
-    0.3f to Color(0xF00B0A24),
-    0.58f to Color(0x8C0B0A24),
-    0.85f to Color(0x1A0B0A24),
+    0f to Color(0xFF070F1F),
+    0.3f to Color(0xF0070F1F),
+    0.58f to Color(0x8C070F1F),
+    0.85f to Color(0x1A070F1F),
 )
-private val bottomFade = Brush.verticalGradient(0.55f to Color(0x000B0A24), 1f to Color(0xFF0B0A24))
+private val bottomFade = Brush.verticalGradient(0.55f to Color(0x00070F1F), 1f to Color(0xFF070F1F))
 
 /**
  * La pantalla de una película o una serie (como Netflix): al entrar empieza la película misma
@@ -273,7 +273,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
             }
             DetailMeta(item, det, seasons.size, vm.extras[item.id]?.imdb.orEmpty(), vm.extras[item.id])
             val plot = det?.plot.orEmpty().ifEmpty { info?.plot.orEmpty() }.ifEmpty { vm.extras[item.id]?.sinopsis.orEmpty() }
-            if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFECE8FF), maxLines = 3, lineHeight = 25.sp)
+            if (plot.isNotBlank()) T(plot, size = 17.sp, color = Color(0xFFEAF0FA), maxLines = 3, lineHeight = 25.sp)
             // El del proveedor; si no trae, el de TMDB (se pide al portal una vez).
             val extra = vm.extras[item.id]
             var deTmdb by remember(item.id) { mutableStateOf(extra?.reparto.orEmpty() to extra?.direccion.orEmpty()) }
@@ -480,7 +480,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        Box(Modifier.fillMaxSize().background(Color(0xB30B0A24)))
+                        Box(Modifier.fillMaxSize().background(Color(0xB3070F1F)))
                         Row(
                             Modifier.align(Alignment.Center),
                             verticalAlignment = Alignment.CenterVertically,
@@ -500,7 +500,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     cargandoVisible = true
                 }
                 if (cargandoVisible && cortadoEn == null) {
-                    Box(Modifier.fillMaxSize().background(Color(0xCC0B0A24)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().background(Color(0xCC070F1F)), contentAlignment = Alignment.Center) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             com.fitotv.ui.components.Spinner()
                             T("Cargando…", size = 22.sp, weight = FontWeight.SemiBold)
@@ -509,7 +509,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 }
                 // YouTube dejó de mandar el tráiler: se ofrece terminarlo en la app de YouTube desde donde iba.
                 cortadoEn?.let { seg ->
-                    Box(Modifier.fillMaxSize().background(Color(0xEB0B0A24)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().background(Color(0xEB070F1F)), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             T("YouTube dejó de mandar el tráiler", size = 26.sp, weight = FontWeight.Bold)
                             T("Iba en ${"%d:%02d".format(seg.toInt() / 60, seg.toInt() % 60)}", size = 17.sp, color = Fc.Muted2)
@@ -551,7 +551,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     modifier = Modifier.align(Alignment.Center),
                 ) {
                     Box(
-                        Modifier.size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xF20B0A24)),
+                        Modifier.size(96.dp).clip(RoundedCornerShape(48.dp)).background(Color(0xF2070F1F)),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (tPausa) {
@@ -568,8 +568,8 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 if (menuIdioma) {
                     Column(
                         Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 48.dp).width(280.dp)
-                            .clip(RoundedCornerShape(16.dp)).background(Color(0xF514123A))
-                            .border(1.dp, Color(0x59C9C3FF), RoundedCornerShape(16.dp)).padding(12.dp),
+                            .clip(RoundedCornerShape(16.dp)).background(Color(0xF50F1A30))
+                            .border(1.dp, Color(0x59C3CDE6), RoundedCornerShape(16.dp)).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         T("Idioma del tráiler", size = 13.sp, color = Fc.Muted, modifier = Modifier.padding(start = 8.dp, top = 2.dp, bottom = 4.dp))
@@ -596,7 +596,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                     exit = androidx.compose.animation.fadeOut(),
                     modifier = Modifier.align(Alignment.TopCenter),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color(0xE60B0A24), Color.Transparent))))
+                    Box(Modifier.fillMaxWidth().height(110.dp).background(Brush.verticalGradient(listOf(Color(0xE6070F1F), Color.Transparent))))
                 }
                 androidx.compose.animation.AnimatedVisibility(
                     visible = barra || !trailerSeVe,
@@ -606,7 +606,7 @@ fun DetailScreen(vm: AppViewModel, id: String) {
                 ) {
                     Column(
                         Modifier.fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE60B0A24))))
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6070F1F))))
                             .padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 28.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -673,7 +673,7 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (clasif.isNotEmpty()) {
             Box(Modifier.border(1.5.dp, Color(0x99F5F7FF), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                T(clasif, size = 15.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF))
+                T(clasif, size = 15.sp, weight = FontWeight.Bold, color = Color(0xFFEAF0FA))
             }
         }
         if (rating.isNotEmpty()) {
@@ -684,8 +684,8 @@ private fun DetailMeta(item: Channel, det: com.fitotv.data.VodDetails?, seasons:
         }
         if (rt.isNotEmpty()) ImdbNota(rt, 16f)
         parts.forEachIndexed { i, p ->
-            if (i > 0 || rating.isNotEmpty() || rt.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF8A84C8))
-            T(p, size = 16.sp, color = Color(0xFFECE8FF))
+            if (i > 0 || rating.isNotEmpty() || rt.isNotEmpty()) T("|", size = 16.sp, color = Color(0xFF8592B8))
+            T(p, size = 16.sp, color = Color(0xFFEAF0FA))
         }
     }
 }
@@ -699,8 +699,8 @@ private fun BigButton(label: String, sub: String?, icon: String, progress: Float
         modifier = Modifier.height(58.dp),
         shape = RoundedCornerShape(29.dp),
         radius = 29.dp,
-        bg = if (primary) Fc.Azul else Color(0xD916143F),
-        focusedBg = Color.White,
+        bg = if (primary) Fc.Azul else Color(0xD9111C33),
+        focusedBg = Fc.Aqua,
     ) { f ->
         Row(
             Modifier
@@ -718,7 +718,7 @@ private fun BigButton(label: String, sub: String?, icon: String, progress: Float
                 }
                 if (progress != null) {
                     Gap(h = 6.dp)
-                    Box(Modifier.width(220.dp).height(4.dp).background(if (f) Color(0xFFCFCBF5) else Color(0x4DF5F7FF), RoundedCornerShape(2.dp))) {
+                    Box(Modifier.width(220.dp).height(4.dp).background(if (f) Color(0xFFC9D3E6) else Color(0x4DF5F7FF), RoundedCornerShape(2.dp))) {
                         Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(4.dp).background(if (f) Fc.Azul else Fc.Menta, RoundedCornerShape(2.dp)))
                     }
                 }
@@ -798,7 +798,7 @@ private fun SeasonsRow(vm: AppViewModel, show: Channel, info: XtreamApi.SeriesIn
                     modifier = Modifier.height(40.dp),
                     shape = RoundedCornerShape(20.dp),
                     radius = 20.dp,
-                    bg = if (sel) Color.White else Color(0xD916143F),
+                    bg = if (sel) Color.White else Color(0xD9111C33),
                     focusedBg = if (sel) Color.White else Fc.S3,
                 ) {
                     Box(Modifier.height(40.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
@@ -838,7 +838,7 @@ private fun EpisodeCard(ep: Channel, r: RecentItem?, width: Dp, onClick: () -> U
         ) {
             WideArt(ep.logo, ep.name, Modifier.fillMaxSize(), inset = false)
             if (fraction > 0f) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xBF0B0A24))) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xBF070F1F))) {
                     Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(Fc.Menta))
                 }
             }

@@ -219,7 +219,7 @@ private fun EpisodeRow(ep: Channel, fraction: Float, focusRequester: androidx.co
             ) {
                 PosterArt(ep, Modifier.fillMaxSize(), fontSize = 20f)
                 if (fraction > 0f) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0xB30B0A24))) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0xB3070F1F))) {
                         Box(Modifier.fillMaxWidth(fraction).height(5.dp).background(Fc.Menta))
                     }
                 }

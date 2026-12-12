@@ -155,7 +155,7 @@ fun FocusBox(
     bg: Color = Fc.S2,
     focusedBg: Color = Fc.S3,
     ring: Boolean = true,
-    ringColor: Color = Color.White,
+    ringColor: Color = Fc.Menta,
     radius: Dp = 16.dp,
     sound: Sfx? = Sfx.OK,
     focusRequester: FocusRequester? = null,
@@ -276,10 +276,7 @@ fun LogoIcon(size: Dp, modifier: Modifier = Modifier) {
 
 @Composable
 fun LogoFull(height: Dp, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(height * 0.22f)) {
-        LogoMarca(height)
-        T("FitoTV", size = (height.value * 0.6f).sp, display = true, letterSpacing = (-0.5).sp)
-    }
+    LogoSaga(height * 0.9f, modifier)
 }
 
 private val stop = setOf("de", "del", "la", "el", "en", "y", "los", "las", "tv", "hd", "fhd", "sd", "4k", "canal")
@@ -390,7 +387,7 @@ fun Pill(text: String, bg: Color = Fc.MentaSoft, fg: Color = Fc.Menta, height: D
     }
 }
 
-/** Botón principal azul (Continuar, Ver ahora, Siguiente…). */
+/** Botón principal aqua con letra oscura (Continuar, Ver ahora, Siguiente…). */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -399,8 +396,9 @@ fun PrimaryButton(
     icon: String? = null,
     height: Dp = 52.dp,
     focusRequester: FocusRequester? = null,
-    bg: Color = Fc.Azul,
+    bg: Color = Fc.Aqua,
 ) {
+    val fg = if (bg == Fc.Aqua) Fc.Noche else Color.White
     FocusBox(
         onClick = onClick,
         modifier = modifier.height(height),
@@ -417,8 +415,8 @@ fun PrimaryButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (icon != null) Ico(icon, 20.dp, Color.White, fill = icon == Icons.PLAY || icon == Icons.PAUSE)
-            T(text, size = 18.sp, color = Color.White, weight = FontWeight.Bold)
+            if (icon != null) Ico(icon, 20.dp, fg, fill = icon == Icons.PLAY || icon == Icons.PAUSE)
+            T(text, size = 18.sp, color = fg, weight = FontWeight.Bold)
         }
     }
 }
@@ -469,7 +467,7 @@ fun Keycap(label: String? = null, icon: String? = null) {
     Box(
         Modifier
             .height(26.dp)
-            .border(1.5.dp, Color(0xFF7A72C0), RoundedCornerShape(6.dp))
+            .border(1.5.dp, Color(0xFF7383B0), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -511,7 +509,7 @@ fun ToastHost(toast: Toast?, onDone: () -> Unit, modifier: Modifier = Modifier) 
                 Modifier
                     .width(430.dp)
                     .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0xF516143F))
+                    .background(Color(0xF5111C33))
                     .border(1.dp, Fc.Line2, RoundedCornerShape(18.dp))
                     .padding(start = 16.dp, top = 16.dp, end = 20.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),

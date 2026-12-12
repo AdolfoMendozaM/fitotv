@@ -293,7 +293,7 @@ fun FilaNetflix(
                 }
                 val fr = actual?.let { avance(it) } ?: 0f
                 if (fr > 0f) {
-                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0xB30B0A24))) {
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0xB3070F1F))) {
                         Box(Modifier.fillMaxWidth(fr).height(5.dp).background(Fc.Menta))
                     }
                 }
@@ -365,7 +365,7 @@ private fun Angosta(ch: Channel, ancho: Dp, alto: Dp, corner: Dp, avance: Float,
         Box(Modifier.size(ancho, alto).clip(RoundedCornerShape(corner))) {
             PosterArt(ch, Modifier.fillMaxSize(), fontSize = ancho.value * 0.2f)
             if (avance > 0f) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0xB30B0A24))) {
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color(0xB3070F1F))) {
                     Box(Modifier.fillMaxWidth(avance).height(5.dp).background(Fc.Menta))
                 }
             }
@@ -389,7 +389,7 @@ private fun VerTodoAngosta(ancho: Dp, alto: Dp, total: Int) {
 }
 
 private val ladoAncho = Brush.horizontalGradient(
-    0f to Color(0xE6060516),
-    0.5f to Color(0x8C060516),
-    0.8f to Color(0x00060516),
+    0f to Color(0xE6040912),
+    0.5f to Color(0x8C040912),
+    0.8f to Color(0x00040912),
 )

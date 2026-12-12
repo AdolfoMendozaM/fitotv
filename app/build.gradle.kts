@@ -28,7 +28,7 @@ android {
         buildConfigField("boolean", "LANZAMIENTO", lanzamiento.toString())
         // Dirección del portal (cuentas y listas). Se cambia al publicar sin tocar el código.
         buildConfigField("String", "PORTAL_URL", "\"" + (System.getenv("FITOTV_PORTAL_URL") ?: "https://fitotv-portal.workers.dev") + "\"")
-        manifestPlaceholders["appName"] = if (lanzamiento) "FitoTV" else "FitoTV Beta"
+        manifestPlaceholders["appName"] = if (lanzamiento) "SAGA+" else "SAGA+ Beta"
     }
 
     // Firma de la familia: llave privada guardada en los secretos de GitHub (nunca en el repositorio).

@@ -331,7 +331,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             fila(cf, "top-pelis") {
                 val rf = rememberRowFocus()
                 FilaTop10(
-                    vm, "Top 10 películas en FitoTV", "Lo más visto por tu familia y tendencias", topPelis, 130.dp, 195.dp, rf,
+                    vm, "Top 10 películas en SAGA+", "Lo más visto por tu familia y tendencias", topPelis, 130.dp, 195.dp, rf,
                     inicio = 56.dp, separacion = 26.dp, tituloTam = 24f,
                     foco = { _, p -> ef.of("tp:" + p.ch.id, false) },
                 ) { p -> openVod(p.ch, "tp:" + p.ch.id) }
@@ -350,7 +350,7 @@ private fun HomeContent(vm: AppViewModel, list: Playlist, d: AppData) {
             fila(cf, "top-series") {
                 val rf = rememberRowFocus()
                 FilaTop10(
-                    vm, "Top 10 series en FitoTV", "Lo más visto por tu familia y tendencias", topSeries, 130.dp, 195.dp, rf,
+                    vm, "Top 10 series en SAGA+", "Lo más visto por tu familia y tendencias", topSeries, 130.dp, 195.dp, rf,
                     inicio = 56.dp, separacion = 26.dp, tituloTam = 24f,
                     foco = { _, p -> ef.of("ts:" + p.ch.id, false) },
                 ) { p -> openVod(p.ch, "ts:" + p.ch.id) }
@@ -420,7 +420,7 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
         onFocusChange = { if (it) rowPin?.focus(pin) },
         focusRequester = fr,
         // La orilla clara siempre se ve, también sin el foco (como Novedades).
-        modifier = modifier.width(370.dp).height(108.dp).border(2.dp, Color(0x80C9C3FF), RoundedCornerShape(16.dp)),
+        modifier = modifier.width(370.dp).height(108.dp).border(2.dp, Color(0x80C3CDE6), RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         radius = 16.dp,
         bg = Fc.S1,
@@ -434,20 +434,20 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
         ) {
             ChannelLogo(ch.nombreVisible, ch.logo, width = 64.dp, height = 64.dp, corner = 14.dp, fontSize = 15f)
             // El canal, lo que pasa, su avance con lo que le falta y lo que sigue.
-            val tenue = if (f) Color(0xFFECE8FF) else Fc.Muted
+            val tenue = if (f) Color(0xFFEAF0FA) else Fc.Muted
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val evento = if (cur == null) com.fitotv.data.EventosEnNombre.de(ch) else null
                 T(evento?.cuando(now) ?: ch.nombreVisible, size = 12.sp, color = tenue)
                 T(cur?.title ?: evento?.titulo ?: "En vivo", size = 16.sp, weight = FontWeight.Bold)
                 if (cur != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ProgressBar(progressOf(cur, now), 110.dp, 4.dp, track = if (f) Color(0xFF8F75FF) else Fc.Track)
+                        ProgressBar(progressOf(cur, now), 110.dp, 4.dp, track = if (f) Color(0xFF8CEBDC) else Fc.Track)
                         T(minutesLeft(cur, now), size = 12.sp, color = tenue)
                     }
                 }
                 if (sigue != null) {
                     Row {
-                        T("Sigue ${hhmm(sigue.start)}", size = 12.5.sp, weight = FontWeight.Bold, color = if (f) Color.White else Color(0xFFD9D5FF))
+                        T("Sigue ${hhmm(sigue.start)}", size = 12.5.sp, weight = FontWeight.Bold, color = if (f) Color.White else Color(0xFFD6DFF0))
                         T(" · ${sigue.title}", size = 12.5.sp, color = tenue)
                     }
                 }
@@ -511,7 +511,7 @@ private fun RecentsBlock(vm: AppViewModel, recents: List<Pair<Channel, RecentIte
     }
 }
 
-private val shade = Brush.verticalGradient(listOf(Color(0x00060516), Color(0x99060516), Color(0xEB060516)))
+private val shade = Brush.verticalGradient(listOf(Color(0x00040912), Color(0x99040912), Color(0xEB040912)))
 
 @Composable
 private fun RecentTile(
@@ -573,12 +573,12 @@ private fun RecentTile(
         // Cuándo lo viste; los que completan los cuatro cuadros dicen si son de tus favoritos.
         if (r != null) {
             Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
-                T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFECE8FF))
+                T(if (big) "Lo viste ${visitedShort(r.at, now).replaceFirstChar { it.lowercase() }}" else visitedShort(r.at, now), size = if (big) 14.sp else 11.5.sp, color = Color(0xFFEAF0FA))
             }
         } else if (favorite) {
             Chip(Modifier.align(Alignment.TopEnd).padding(if (big) 16.dp else 10.dp), big) {
                 Ico(Icons.STAR, if (big) 14.dp else 11.dp, Fc.Ambar, fill = true)
-                T("Favorito", size = if (big) 14.sp else 11.5.sp, color = Color(0xFFECE8FF))
+                T("Favorito", size = if (big) 14.sp else 11.5.sp, color = Color(0xFFEAF0FA))
             }
         }
         Column(
@@ -596,9 +596,9 @@ private fun RecentTile(
                 T(cur.title, size = if (big) 36.sp else 18.sp, display = true, letterSpacing = if (big) (-0.4).sp else 0.sp)
                 if (big) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 14.sp, color = Color(0xFFECE8FF))
+                        T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 14.sp, color = Color(0xFFEAF0FA))
                         ProgressBar(progressOf(cur, now), 140.dp, 5.dp, track = Color(0x47F5F7FF))
-                        T(minutesLeft(cur, now), size = 14.sp, color = Color(0xFFECE8FF))
+                        T(minutesLeft(cur, now), size = 14.sp, color = Color(0xFFEAF0FA))
                     }
                 } else {
                     ProgressBar(progressOf(cur, now), 150.dp, 4.dp, track = Color(0x47F5F7FF))
@@ -619,7 +619,7 @@ private fun Chip(modifier: Modifier, big: Boolean, content: @Composable () -> Un
         modifier
             .height(if (big) 30.dp else 24.dp)
             .clip(RoundedCornerShape(15.dp))
-            .background(Color(0x9E060516))
+            .background(Color(0x9E040912))
             .padding(horizontal = if (big) 13.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),

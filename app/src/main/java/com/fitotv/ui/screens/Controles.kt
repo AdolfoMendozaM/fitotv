@@ -74,10 +74,10 @@ private val Rojo = Color(0xFFFF3D5A)
 @Composable
 private fun Sombras(abajo: Int = 330) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(Color(0xE0060516), Color(0x00060516)))))
+        Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(Color(0xE0040912), Color(0x00040912)))))
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(abajo.dp)
-                .background(Brush.verticalGradient(0f to Color(0x00060516), 0.5f to Color(0xBF060516), 1f to Color(0xF5060516)))
+                .background(Brush.verticalGradient(0f to Color(0x00040912), 0.5f to Color(0xBF040912), 1f to Color(0xF5040912)))
         )
     }
 }
@@ -178,14 +178,14 @@ fun OsdVivo(
             Box(Modifier.weight(1f))
             T(hhmm(ahora), size = 18.sp, weight = FontWeight.Bold)
         }
-        val bordeColor by androidx.compose.animation.animateColorAsState(if (consulta != null) Fc.Menta else Color(0x40B9A8FF), tween(260), label = "borde")
+        val bordeColor by androidx.compose.animation.animateColorAsState(if (consulta != null) Fc.Menta else Color(0x40B9C8FF), tween(260), label = "borde")
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 96.dp, end = 96.dp, bottom = 34.dp)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xF20E0C28))
+                .background(Color(0xF20A1426))
                 .border(2.dp, bordeColor, RoundedCornerShape(28.dp))
                 .padding(start = 26.dp, end = 26.dp, top = 18.dp),
         ) {
@@ -200,7 +200,7 @@ fun OsdVivo(
                 contentKey = { it.id },
                 label = "rueda",
             ) { c -> PisoArriba(vm, c, ahora, consultando = consulta != null && c.id == consulta.id) }
-            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(Color(0x2EB9A8FF)))
+            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(Color(0x2EB9C8FF)))
             Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                 if (arriba != null) Vecino(true, arriba, arriba.id == ch.id && consulta != null)
                 if (abajo != null) Vecino(false, abajo, abajo.id == ch.id && consulta != null)
@@ -326,7 +326,7 @@ private fun BotonesE2(botones: List<BotonOsd>, sel: Int, favorito: Boolean) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val rosa = b == BotonOsd.FAVORITO && favorito
-                    Ico(b.icono, 17.dp, if (rosa) Color(0xFFFF4FA3) else color, fill = rosa)
+                    Ico(b.icono, 17.dp, if (rosa) Color(0xFF8E9CFF) else color, fill = rosa)
                     T(texto, size = 14.sp, weight = FontWeight.Bold, color = color)
                 }
             }
@@ -455,7 +455,7 @@ fun PanelEpisodios(vm: AppViewModel, episodios: List<Channel>, actual: String?, 
     val estado = rememberLazyListState()
     LaunchedEffect(sel) { if (sel >= 0) estado.animateScrollToItem((sel - 1).coerceAtLeast(0)) }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(420.dp).background(Brush.verticalGradient(0f to Color(0x00060516), 0.45f to Color(0xD9060516), 1f to Color(0xFA060516))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(420.dp).background(Brush.verticalGradient(0f to Color(0x00040912), 0.45f to Color(0xD9040912), 1f to Color(0xFA040912))))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("Episodios", size = 24.sp, display = true)
@@ -536,7 +536,7 @@ fun FinalEpisodio(
                     .fillMaxWidth()
                     .height(d(179f))
                     .clip(RoundedCornerShape(d(16f)))
-                    .background(Brush.linearGradient(listOf(Fc.Menta, Color(0xFF2A6FB0), Color(0xFF2A1F70))))
+                    .background(Brush.linearGradient(listOf(Fc.Menta, Color(0xFF2A6FB0), Color(0xFF162650))))
             ) {
                 if (siguiente.logo.isNotBlank()) coil.compose.AsyncImage(model = siguiente.logo, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
@@ -574,8 +574,8 @@ fun FinalEpisodio(
                     Box(Modifier.size(d(26f)), contentAlignment = Alignment.Center) {
                         Canvas(Modifier.fillMaxSize()) {
                             val w = d(2.5f).toPx()
-                            drawCircle(if (ya) Color(0x2E0B0A24) else Color(0x40FFFFFF), size.minDimension / 2 - w / 2, style = Stroke(w))
-                            drawArc(if (ya) Fc.Azul else Fc.Menta, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+                            drawCircle(if (ya) Color(0x2E070F1F) else Color(0x40FFFFFF), size.minDimension / 2 - w / 2, style = Stroke(w))
+                            drawArc(if (ya) Fc.Num else Fc.Menta, -90f, 360f * fraccion, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
                         }
                         T(segundos.toString(), size = t(11f), weight = FontWeight.Bold, color = if (ya) Fc.Noche else Fc.Text)
                     }

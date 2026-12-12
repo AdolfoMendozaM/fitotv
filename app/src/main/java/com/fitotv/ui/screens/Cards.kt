@@ -209,15 +209,15 @@ private fun DatosBajoLogo(arte: com.fitotv.data.ExtraTitulo, fontSize: Float) {
                 Modifier
                     .border(1.dp, Color(0x99F5F7FF), RoundedCornerShape(3.dp))
                     .padding(horizontal = 4.dp),
-            ) { T(arte.clasif, size = tam.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF)) }
+            ) { T(arte.clasif, size = tam.sp, weight = FontWeight.Bold, color = Color(0xFFEAF0FA)) }
         }
-        if (texto.isNotBlank()) T(texto, size = tam.sp, color = Color(0xFFDCD8FA))
+        if (texto.isNotBlank()) T(texto, size = tam.sp, color = Color(0xFFD9E1F0))
     }
 }
 
 /** La sombra de abajo de un póster sin letras, para que se lean la etiqueta y el logo. */
 private val sombraLogo = Brush.verticalGradient(
-    0f to Color.Transparent, 0.45f to Color.Transparent, 0.78f to Color(0xC70B0A24), 1f to Color(0xF20B0A24),
+    0f to Color.Transparent, 0.45f to Color.Transparent, 0.78f to Color(0xC7070F1F), 1f to Color(0xF2070F1F),
 )
 
 /** El sello HD/4K arriba a la derecha (la etiqueta va con el logo o abajo, en blanco). */
@@ -230,7 +230,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.EtiquetaSobre(e: com.fi
                 .padding(8.dp)
                 .height(22.dp)
                 .clip(RoundedCornerShape(6.dp))
-                .background(Color(0xC70B0A24))
+                .background(Color(0xC7070F1F))
                 .padding(horizontal = 7.dp),
             contentAlignment = Alignment.Center,
         ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
@@ -259,7 +259,7 @@ fun VodCard(
                         .padding(8.dp)
                         .height(22.dp)
                         .clip(RoundedCornerShape(11.dp))
-                        .background(Color(0xD10B0A24))
+                        .background(Color(0xD1070F1F))
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) { T(typeLabel(ch.kind), size = 12.sp, weight = FontWeight.SemiBold) }
@@ -268,7 +268,7 @@ fun VodCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(4.dp)
-                        .background(Color(0xB30B0A24))
+                        .background(Color(0xB3070F1F))
                 ) {
                     Box(
                         Modifier
@@ -305,7 +305,7 @@ fun RecentChannelCard(
             T(
                 visitedShort(visited),
                 size = 13.sp,
-                color = if (f) Color(0xFFECE8FF) else Fc.Dim,
+                color = if (f) Color(0xFFEAF0FA) else Fc.Dim,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(start = 12.dp, top = 8.dp),
@@ -420,7 +420,7 @@ fun ChannelCard(
 }
 
 /** Fondo con degradado para leer texto sobre video o imagen. */
-fun bottomShade() = Brush.verticalGradient(listOf(Color(0x000B0A24), Color(0xE00B0A24), Color(0xF70B0A24)))
+fun bottomShade() = Brush.verticalGradient(listOf(Color(0x00070F1F), Color(0xE0070F1F), Color(0xF7070F1F)))
 
 /**
  * Un logo negro (o casi negro) no se lee sobre el fondo oscuro: se pone blanco, con la misma forma. Los de color

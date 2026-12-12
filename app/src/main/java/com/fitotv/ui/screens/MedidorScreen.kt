@@ -79,7 +79,7 @@ private fun MedidorDatos(@Suppress("UNUSED_PARAMETER") tic: Int, modifier: Modif
         }
         T(
             "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (${android.os.Build.VERSION.SDK_INT}) · " +
-                "${conf.screenWidthDp}×${conf.screenHeightDp} dp ×${"%.2f".format(dens)} · FitoTV ${BuildConfig.VERSION_NAME}",
+                "${conf.screenWidthDp}×${conf.screenHeightDp} dp ×${"%.2f".format(dens)} · SAGA+ ${BuildConfig.VERSION_NAME}",
             size = 15.sp, color = Fc.Muted2,
         )
         val pruebas = listOfNotNull(

@@ -102,14 +102,14 @@ fun TextoArriba(vm: AppViewModel, a: Arriba?, serie: Boolean, modifier: Modifier
                 }
                 et?.calidad?.let { q ->
                     Box(
-                        Modifier.height(22.dp).background(Color(0xC70B0A24), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp),
+                        Modifier.height(22.dp).background(Color(0xC7070F1F), RoundedCornerShape(6.dp)).padding(horizontal = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
                 }
             }
             Box(Modifier.height(20.dp), contentAlignment = Alignment.CenterStart) { MetaLine(ch, det, extra?.imdb.orEmpty()) }
             val plot = vm.sinopsisDe(ch, det)
-            if (plot.isNotEmpty()) T(plot, size = 14.sp, color = Color(0xFFECE8FF), maxLines = 2, lineHeight = 20.sp)
+            if (plot.isNotEmpty()) T(plot, size = 14.sp, color = Color(0xFFEAF0FA), maxLines = 2, lineHeight = 20.sp)
         }
     }
 }
@@ -212,7 +212,7 @@ fun TarjetaHorizontal(vm: AppViewModel, ch: Channel, ancho: Dp, fr: FocusRequest
             // La «horizontal» del proveedor salió vertical: se usa la de TMDB en cuanto llegue (como la portada abierta).
             if (it) vm.fondoDe(ch)?.let { u -> vm.imagenesMalas.add(u) }
         })
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD90B0A24))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.4f to Color.Transparent, 1f to Color(0xD9070F1F))))
         val et = LocalEtiquetas.current(ch)
         et?.cinta?.let { EtiquetaBlanca(it, Modifier.align(Alignment.TopStart).padding(start = if (vertical) alto * (2f / 3f) else 9.dp, top = 9.dp)) }
         if (et != null) EtiquetaSobre(et)

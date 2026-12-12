@@ -207,19 +207,25 @@ fun Switch(on: Boolean) {
 @Composable
 @Suppress("UNUSED_PARAMETER")
 fun Spinner(size: Dp = 18.dp, color: Color = Fc.Menta) {
-    val t = rememberInfiniteTransition(label = "relevo")
-    val fase by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "fase")
-    val plays = List(3) { i ->
-        // Cada play se enciende 0.22 s después del anterior: sube en el primer 28 % de su vuelta y baja al 56 %.
-        val p = ((fase - i * 0.17f) % 1f + 1f) % 1f
-        val v = when {
-            p < 0.28f -> suave(p / 0.28f)
-            p < 0.56f -> 1f - suave((p - 0.28f) / 0.28f)
-            else -> 0f
+    // La órbita de luz de SAGA+: una lucecita aqua que da la vuelta (1.3 s) con su estela lila sobre un aro tenue.
+    val t = rememberInfiniteTransition(label = "orbita")
+    val giro by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "giro")
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val lado = this.size.width
+        val c = androidx.compose.ui.geometry.Offset(lado / 2f, this.size.height / 2f)
+        val r = lado * 0.36f
+        val punto = (lado * 0.07f).coerceAtLeast(1.6f)
+        drawCircle(Color(0x21B9C8FF), r, c, style = androidx.compose.ui.graphics.drawscope.Stroke(width = (lado * 0.014f).coerceAtLeast(1f)))
+        val n = 24
+        for (i in n - 1 downTo 0) {
+            val q = i / (n - 1f)
+            val ang = Math.toRadians((giro - 90f - i * 5.5f).toDouble())
+            val col = androidx.compose.ui.graphics.lerp(Color(0xFF6FE3D0), Color(0xFF8E9CFF), (q * 1.4f).coerceAtMost(1f))
+            val alfa = Math.pow((1f - i / n.toFloat()).toDouble(), 1.3).toFloat()
+            val centro = androidx.compose.ui.geometry.Offset(c.x + r * kotlin.math.cos(ang).toFloat(), c.y + r * kotlin.math.sin(ang).toFloat())
+            drawCircle(col, punto * (1f - i / n.toFloat() * 0.7f), centro, alpha = alfa)
         }
-        PlayLogo(escala = 0.9f + 0.17f * v, alfa = 0.32f + 0.68f * v)
     }
-    LogoMarca(size, plays = plays)
 }
 
 /** Entrada y salida suaves (0 → 1). */

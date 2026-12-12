@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="noche">#FF0B0A24</color>
+    <color name="noche">#FF070F1F</color>
 
     <style name="Theme.FitoTV" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/noche</item>

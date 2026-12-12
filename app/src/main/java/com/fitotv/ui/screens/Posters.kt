@@ -218,11 +218,11 @@ fun rowItem(rf: RowFocus, i: Int): Modifier {
 }
 
 private val sideShade = Brush.horizontalGradient(
-    0f to Color(0xE6060516),
-    0.5f to Color(0x8C060516),
-    0.8f to Color(0x00060516),
+    0f to Color(0xE6040912),
+    0.5f to Color(0x8C040912),
+    0.8f to Color(0x00040912),
 )
-private val bottomShade = Brush.verticalGradient(0.35f to Color(0x00060516), 1f to Color(0xD9060516))
+private val bottomShade = Brush.verticalGradient(0.35f to Color(0x00040912), 1f to Color(0xD9040912))
 
 /**
  * El fondo de la portada abierta y de "Sigue viendo": la foto horizontal tal cual; si lo que hay
@@ -252,7 +252,7 @@ fun WideArt(image: String, name: String, modifier: Modifier = Modifier, inset: B
             },
         )
         if (portrait) {
-            Box(Modifier.fillMaxSize().background(Color(0x99060516)))
+            Box(Modifier.fillMaxSize().background(Color(0x99040912)))
             if (inset) {
                 AsyncImage(
                     model = image,
@@ -287,7 +287,7 @@ internal fun MetaLine(ch: Channel, d: VodDetails?, rt: String = "") {
     }
     if (parts.isEmpty() && d?.rating.isNullOrEmpty() && rt.isEmpty()) {
         // La lista no trae más datos (M3U): qué es y de qué categoría.
-        T(listOf(if (ch.kind == ContentKind.MOVIE) "Película" else "Serie", ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 13.sp, color = Color(0xFFECE8FF))
+        T(listOf(if (ch.kind == ContentKind.MOVIE) "Película" else "Serie", ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 13.sp, color = Color(0xFFEAF0FA))
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -300,8 +300,8 @@ internal fun MetaLine(ch: Channel, d: VodDetails?, rt: String = "") {
             }
         }
         parts.forEachIndexed { i, p ->
-            if (i > 0) T("|", size = 13.sp, color = Color(0xFF8A84C8))
-            T(p, size = 13.sp, color = Color(0xFFECE8FF))
+            if (i > 0) T("|", size = 13.sp, color = Color(0xFF8592B8))
+            T(p, size = 13.sp, color = Color(0xFFEAF0FA))
         }
     }
 }
@@ -316,7 +316,7 @@ fun ImdbNota(nota: String, texto: Float) {
                 .background(Color(0xFFF5C518))
                 .padding(horizontal = 5.dp, vertical = 1.dp)
         ) { T("IMDb", size = (texto * 0.82f).sp, weight = FontWeight.ExtraBold, color = Color(0xFF000000)) }
-        T(nota, size = texto.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF))
+        T(nota, size = texto.sp, weight = FontWeight.Bold, color = Color(0xFFEAF0FA))
     }
 }
 
@@ -329,7 +329,7 @@ fun Tomate(rt: String, tam: Dp, texto: Float) {
             drawCircle(Color(0xFFFA320A), r * 0.86f, androidx.compose.ui.geometry.Offset(r, r * 1.1f))
             drawOval(Color(0xFF00912D), topLeft = androidx.compose.ui.geometry.Offset(r * 0.55f, 0f), size = androidx.compose.ui.geometry.Size(r * 0.9f, r * 0.5f))
         }
-        T(rt, size = texto.sp, weight = FontWeight.Bold, color = Color(0xFFECE8FF))
+        T(rt, size = texto.sp, weight = FontWeight.Bold, color = Color(0xFFEAF0FA))
     }
 }
 
@@ -532,7 +532,7 @@ fun OpeningPoster(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(5.dp)
-                        .background(Color(0xB30B0A24))
+                        .background(Color(0xB3070F1F))
                 ) {
                     Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
                 }
@@ -658,7 +658,7 @@ fun ContinueCard(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .height(5.dp)
-                    .background(Color(0xBF0B0A24))
+                    .background(Color(0xBF070F1F))
             ) {
                 Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(5.dp).background(Fc.Menta))
             }

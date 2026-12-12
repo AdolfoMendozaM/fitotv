@@ -14,32 +14,33 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.fitotv.R
 
-/** Colores de FitoTV (versión 3, «medianoche eléctrica»: morado, turquesa y rosa). */
+/** Colores de SAGA+: azul noche, aqua y aurora (lila). [Azul] es el relleno del renglón enfocado; [Aqua], el de los botones principales (con letra oscura). */
 object Fc {
-    val Noche = Color(0xFF0B0A24)
-    val Panel = Color(0xFF110F30)
-    val S1 = Color(0xFF14123A)
-    val S2 = Color(0xFF16143F)
-    val S3 = Color(0xFF241E60)
-    val Line = Color(0xFF241F5C)
-    val Line2 = Color(0xFF2E2872)
-    val Line3 = Color(0xFF3B3585)
+    val Noche = Color(0xFF070F1F)
+    val Panel = Color(0xFF0C1628)
+    val S1 = Color(0xFF0F1A30)
+    val S2 = Color(0xFF111C33)
+    val S3 = Color(0xFF1C2B4D)
+    val Line = Color(0xFF1E2C4A)
+    val Line2 = Color(0xFF2A3B60)
+    val Line3 = Color(0xFF2A3B66)
     val Text = Color(0xFFF5F7FF)
-    val Muted = Color(0xFFAEB0E6)
-    val Muted2 = Color(0xFFCFCBF5)
-    val Dim = Color(0xFF9A94D6)
-    val Num = Color(0xFFB9A8FF)
-    val Track = Color(0xFF2A2470)
-    val Azul = Color(0xFF7C5CFF)
-    val Menta = Color(0xFF2EE6D6)
+    val Muted = Color(0xFFAEBBD6)
+    val Muted2 = Color(0xFFC9D3E6)
+    val Dim = Color(0xFF8A9BB8)
+    val Num = Color(0xFFB9C8FF)
+    val Track = Color(0xFF1A2A4F)
+    val Azul = Color(0xFF1B3361)
+    val Aqua = Color(0xFF6FE3D0)
+    val Menta = Color(0xFF6FE3D0)
     val Ambar = Color(0xFFFFC53D)
-    val MentaSoft = Color(0x292EE6D6)
-    val Glow = Color(0xFF2A1F70)
+    val MentaSoft = Color(0x296FE3D0)
+    val Glow = Color(0xFF162650)
 
     /** Colores para las iniciales de los canales que no traen logo. */
     val tiles = listOf(
-        Color(0xFF5B3FD6), Color(0xFF3B2A86), Color(0xFF8A3FA0), Color(0xFF1F8F86),
-        Color(0xFF2E6A8F), Color(0xFF6A4FC2), Color(0xFFC23C82), Color(0xFF4C35B5),
+        Color(0xFF3A5BA8), Color(0xFF2B3F7A), Color(0xFF5B6FD0), Color(0xFF1F8F86),
+        Color(0xFF2E6A8F), Color(0xFF3F6FB0), Color(0xFF2E8FA8), Color(0xFF3A5BA8),
     )
 
     fun tileFor(key: String): Color = tiles[(key.hashCode() and 0x7fffffff) % tiles.size]
@@ -57,7 +58,7 @@ val Bricolage = FontFamily(
     Font(R.font.bricolage_extrabold, FontWeight.ExtraBold),
 )
 
-/** Texto con la tipografía de FitoTV. Los tamaños son los mismos números del diseño. */
+/** Texto con la tipografía de SAGA+. Los tamaños son los mismos números del diseño. */
 @Composable
 fun T(
     text: String,

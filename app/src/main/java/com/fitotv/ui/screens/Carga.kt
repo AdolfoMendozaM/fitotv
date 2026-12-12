@@ -40,6 +40,8 @@ import com.fitotv.ui.Screen
 import com.fitotv.ui.components.ColoresLogo
 import com.fitotv.ui.components.LogoMarca
 import com.fitotv.ui.components.PlayLogo
+import com.fitotv.ui.components.LogoSaga
+import com.fitotv.ui.components.SagaEstado
 import com.fitotv.ui.theme.Fc
 import com.fitotv.ui.theme.T
 import kotlinx.coroutines.async
@@ -50,44 +52,31 @@ import kotlinx.coroutines.launch
 const val LOGO_ARRIBA_ESCALA = 0.34f
 val LOGO_ARRIBA_SUBE = 292.dp
 
+/** Alto del logo grande (la palabra SAGA+) en la pantalla de carga. */
+val LOGO_GRANDE_ALTO = 137.dp
+
 /**
- * El logo grande: los tres plays y «FitoTV». Es el mismo en la pantalla de carga y, encogido,
- * arriba de los perfiles: así el logo «sube» sin brincos de una pantalla a la otra.
+ * El logo grande: la palabra SAGA+. Es el mismo en la pantalla de carga y, encogido, arriba de los
+ * perfiles: así el logo «sube» sin brincos de una pantalla a la otra.
  */
 @Composable
-fun LogoGrande(modifier: Modifier = Modifier, plays: List<PlayLogo>? = null, nombre: Float = 1f) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (plays != null) LogoMarca(220.dp, plays = plays) else LogoMarca(220.dp)
-        Spacer(Modifier.width(22.dp))
-        // El nombre se destapa de izquierda a derecha.
-        Box(
-            Modifier.graphicsLayer {
-                clip = true
-                shape = RectangleRecorte(nombre)
-                translationY = (1f - nombre) * 10.dp.toPx()
-            }
-        ) {
-            T("FitoTV", size = 112.sp, display = true, letterSpacing = (-3).sp)
-        }
-    }
-}
-
-/** Recorta lo que esté a la derecha de [visible] (0 a 1 del ancho). */
-private class RectangleRecorte(val visible: Float) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density) =
-        androidx.compose.ui.graphics.Outline.Rectangle(androidx.compose.ui.geometry.Rect(0f, -size.height, size.width * visible.coerceIn(0f, 1f), size.height * 2f))
+fun LogoGrande(modifier: Modifier = Modifier, estado: SagaEstado = SagaEstado()) {
+    LogoSaga(LOGO_GRANDE_ALTO, modifier, estado)
 }
 
 /**
- * Pantalla de carga con el logo: entran los tres plays uno tras otro, se destapa el nombre y,
- * en cuanto la app ya sabe a dónde ir, el logo sube a la pantalla de perfiles (o se desvanece).
- * No hay tiempo fijo: si todo está listo, dura alrededor de un segundo.
+ * Pantalla de carga con el logo: aparecen la S y la G, se levantan las dos Λ y el + se enciende (aparece
+ * suave y su brillo de aurora se prende detrás). En cuanto la app ya sabe a dónde ir, el logo sube a la
+ * pantalla de perfiles (o se desvanece). No hay tiempo fijo: si todo está listo, dura alrededor de un segundo.
  */
 @Composable
 fun CargaScreen(vm: AppViewModel) {
-    val dx = remember { List(3) { Animatable(-70f) } }
-    val alfa = remember { List(3) { Animatable(0f) } }
-    val nombre = remember { Animatable(0f) }
+    val letras = remember { Animatable(0f) }
+    val lam1 = remember { Animatable(0f) }
+    val lam2 = remember { Animatable(0f) }
+    val mas = remember { Animatable(0f) }
+    val brilloMas = remember { Animatable(0f) }
+    val brilloEsc = remember { Animatable(0.6f) }
     val brillo = remember { Animatable(0f) }
     val sube = remember { Animatable(0f) }
     val desvanece = remember { Animatable(1f) }
@@ -97,26 +86,31 @@ fun CargaScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) {
         val destino = async { vm.nextAfterSplash() }
         if (motion) {
+            val sale = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
             launch { brillo.animateTo(1f, tween(700)) }
-            for (i in 0 until 3) {
-                launch {
-                    delay(120L * i)
-                    launch { alfa[i].animateTo(1f, tween(260)) }
-                    dx[i].animateTo(6f, tween(380, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
-                    dx[i].animateTo(0f, tween(180))
-                }
+            launch { letras.animateTo(1f, tween(260)) }
+            launch { lam1.animateTo(1f, tween(320, easing = sale)) }
+            launch { delay(100); lam2.animateTo(1f, tween(320, easing = sale)) }
+            launch { delay(330); mas.animateTo(1f, tween(330)) }
+            launch {
+                delay(360)
+                launch { brilloMas.animateTo(1f, tween(240)) }
+                brilloEsc.animateTo(1.3f, tween(240))
+                launch { brilloMas.animateTo(0.8f, tween(200)) }
+                brilloEsc.animateTo(1f, tween(200))
             }
             delay(420)
             vm.sounds.play(Sfx.FITOTV)
-            nombre.animateTo(1f, tween(420, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+            delay(420)
         } else {
-            dx.forEach { it.snapTo(0f) }; alfa.forEach { it.snapTo(1f) }; nombre.snapTo(1f); brillo.snapTo(1f)
+            letras.snapTo(1f); lam1.snapTo(1f); lam2.snapTo(1f); mas.snapTo(1f)
+            brilloMas.snapTo(0.8f); brilloEsc.snapTo(1f); brillo.snapTo(1f)
         }
         // Mientras la app termina de cargar (aquí nadie se mueve), se arma el navegador escondido de YouTube de los
         // tráilers: armarlo la primera vez tarda más de un segundo en el Fire TV Stick y, si se armaba en Inicio, la
         // pantalla se quedaba trabada justo cuando te movías (Medidor, 8 dic 2026). Si ya terminó, no se espera por él.
         if (!destino.isCompleted) runCatching { com.fitotv.player.TrailerHost.warm(vm.getApplication<android.app.Application>()) }
-        // Si la app todavía no termina (sin internet, una cuenta que tarda), los plays laten mientras.
+        // Si la app todavía no termina (sin internet, una cuenta que tarda), el brillo del + late mientras.
         if (!destino.isCompleted) esperando = true
         val next = destino.await()
         esperando = false
@@ -129,38 +123,50 @@ fun CargaScreen(vm: AppViewModel) {
         vm.replaceAll(next)
     }
 
-    // Latido en cadena mientras espera.
+    // Latido del brillo mientras espera.
     val latido = rememberInfiniteTransition(label = "latido")
-    val fase by latido.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "fase")
+    val fase by latido.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "fase")
     val barrido by latido.animateFloat(-0.45f, 1.1f, infiniteRepeatable(tween(1100, easing = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)), RepeatMode.Restart), label = "barrido")
-    val plays = List(3) { i ->
-        val lat = if (esperando) {
-            val t = ((fase - i * 0.16f) + 1f) % 1f
-            if (t < 0.5f) 1f + 0.12f * kotlin.math.sin(t / 0.5f * Math.PI).toFloat() else 1f
-        } else 1f
-        PlayLogo(dx = dx[i].value, escala = lat, alfa = alfa[i].value)
-    }
+    val pulso = if (esperando) 0.45f + 0.55f * (0.5f + 0.5f * kotlin.math.sin(fase * 2.0 * Math.PI).toFloat()) else 1f
+    val estado = SagaEstado(
+        letras = letras.value,
+        lambda1 = lam1.value,
+        lambda2 = lam2.value,
+        mas = mas.value,
+        brillo = brilloMas.value * pulso,
+        brilloEscala = brilloEsc.value,
+    )
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Fc.Noche)
             .drawBehind {
+                // la banda de aurora detrás del logo: aqua a la izquierda y lila a la derecha
                 val a = brillo.value * (1f - sube.value) * desvanece.value
-                if (a > 0f) drawRect(
-                    Brush.radialGradient(
-                        0f to Color(0xFF7C5CFF).copy(alpha = 0.28f * a),
-                        1f to Color.Transparent,
-                        center = Offset(size.width / 2f, size.height * 0.46f),
-                        radius = size.width * 0.36f,
+                if (a > 0f) {
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to Color(0xFF6FE3D0).copy(alpha = 0.30f * a),
+                            1f to Color.Transparent,
+                            center = Offset(size.width * 0.42f, size.height * 0.5f),
+                            radius = size.width * 0.30f,
+                        )
                     )
-                )
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to Color(0xFF7C8CFF).copy(alpha = 0.30f * a),
+                            1f to Color.Transparent,
+                            center = Offset(size.width * 0.6f, size.height * 0.5f),
+                            radius = size.width * 0.30f,
+                        )
+                    )
+                }
             }
     ) {
         LogoGrande(
             Modifier
                 .align(Alignment.Center)
-                .offset(x = (-20).dp)
                 .graphicsLayer {
                     val s = 1f - (1f - LOGO_ARRIBA_ESCALA) * sube.value
                     scaleX = s * (2f - desvanece.value).coerceAtMost(1.08f)
@@ -168,8 +174,7 @@ fun CargaScreen(vm: AppViewModel) {
                     translationY = -LOGO_ARRIBA_SUBE.toPx() * sube.value
                     alpha = desvanece.value
                 },
-            plays = plays,
-            nombre = nombre.value,
+            estado = estado,
         )
         if (esperando) {
             Box(

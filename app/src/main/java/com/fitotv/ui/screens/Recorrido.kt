@@ -156,7 +156,7 @@ fun RecorridoScreen(vm: AppViewModel) {
 private fun Luz(luz: List<Int>?) {
     Canvas(Modifier.fillMaxSize()) {
         val k = size.width / 1280f
-        val velo = Color(0xBD050412)
+        val velo = Color(0xBD04080F)
         if (luz == null) {
             drawRect(velo)
             return@Canvas
@@ -236,7 +236,7 @@ private fun BoxScope.Listas() {
     }
 }
 
-private val colores = listOf(Color(0xFF5B3FD6), Color(0xFF1F8F86), Color(0xFFC23C82), Color(0xFF2E6A8F), Color(0xFF8A3FA0), Color(0xFF4C35B5))
+private val colores = listOf(Color(0xFF3A5BA8), Color(0xFF1F8F86), Color(0xFF2E8FA8), Color(0xFF2E6A8F), Color(0xFF5B6FD0), Color(0xFF3A5BA8))
 
 /** Una tira de «Viste hace poco»: el nombre del canal (en lugar del logo) y lo que pasa. */
 @Composable
@@ -259,7 +259,7 @@ private fun TiraDibujo(canal: String, ahora: String, color: Color, x: Int, y: In
 /** Una portada inventada con su título abajo (en la app va el logo del título y sus datos). */
 @Composable
 private fun PortadaDibujo(titulo: String, color: Color, w: Int, h: Int, etiqueta: String? = null) {
-    Box(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(color, Color(0xFF0B0A24))))) {
+    Box(Modifier.size(w.dp, h.dp).clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(color, Color(0xFF070F1F))))) {
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 8.dp, end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (etiqueta != null) Box(Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xF0F5F7FF)).padding(horizontal = 7.dp, vertical = 2.dp)) {
                 T(etiqueta, size = 10.sp, weight = FontWeight.ExtraBold, color = Fc.Noche)
@@ -270,7 +270,7 @@ private fun PortadaDibujo(titulo: String, color: Color, w: Int, h: Int, etiqueta
 }
 
 private val TOP_DIBUJO = listOf(
-    Triple("Vuelo nocturno", Color(0xFF5B4BD6), "Recién agregada"),
+    Triple("Vuelo nocturno", Color(0xFF3A5BA8), "Recién agregada"),
     Triple("Marea alta", Color(0xFF2E8FB8), null),
     Triple("La última función", Color(0xFFB83A6B), null),
     Triple("Tres veranos", Color(0xFFD98A2B), null),
@@ -283,7 +283,7 @@ private fun DibujoInicio() {
         Riel()
         Listas()
         // Novedades
-        Box(Modifier.offset(104.dp, 86.dp).size(1120.dp, 208.dp).clip(RoundedCornerShape(24.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF0B0A24), Color(0xFF3B2A86), Color(0xFFC2547A), Color(0xFFF2A65A))))) {
+        Box(Modifier.offset(104.dp, 86.dp).size(1120.dp, 208.dp).clip(RoundedCornerShape(24.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF070F1F), Color(0xFF2B3F7A), Color(0xFFC2547A), Color(0xFFF2A65A))))) {
             Column(Modifier.offset(32.dp, 34.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.clip(RoundedCornerShape(12.dp)).background(Fc.Text).padding(horizontal = 12.dp, vertical = 4.dp)) { T("Novedades · Recién agregada", size = 13.sp, weight = FontWeight.ExtraBold, color = Fc.Noche) }
                 T("Marea alta", size = 42.sp, display = true)
@@ -299,7 +299,7 @@ private fun DibujoInicio() {
         TiraDibujo("Cine Norte", "Ahora: La última función", colores[2], 732, 352)
         // Top 10 en FitoTV
         Row(Modifier.offset(104.dp, 446.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            T("Top 10 películas en FitoTV", size = 22.sp, display = true)
+            T("Top 10 películas en SAGA+", size = 22.sp, display = true)
             T("Lo más visto por tu familia y tendencias", size = 14.sp, color = Fc.Muted, modifier = Modifier.padding(bottom = 2.dp))
         }
         Row(Modifier.offset(104.dp, 490.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom) {
@@ -319,13 +319,13 @@ private fun DibujoCatalogo() {
     Box(Modifier.fillMaxSize()) {
         // La foto (inventada) arriba a la derecha, que se desvanece hacia la izquierda y hacia abajo.
         Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.verticalGradient(listOf(Color(0xFF1B2A5C), Color(0xFFC2547A), Color(0xFFF7C27A)))))
-        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.horizontalGradient(0f to Fc.Noche, 0.3f to Color(0xD10B0A24), 0.65f to Color(0x260B0A24), 1f to Color(0x000B0A24))))
-        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.verticalGradient(0.4f to Color(0x000B0A24), 0.62f to Color(0xB30B0A24), 0.82f to Fc.Noche)))
+        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.horizontalGradient(0f to Fc.Noche, 0.3f to Color(0xD1070F1F), 0.65f to Color(0x26070F1F), 1f to Color(0x00070F1F))))
+        Box(Modifier.offset(380.dp, 0.dp).size(900.dp, 520.dp).background(Brush.verticalGradient(0.4f to Color(0x00070F1F), 0.62f to Color(0xB3070F1F), 0.82f to Fc.Noche)))
         Riel()
         Row(Modifier.offset(104.dp, 40.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             T("Películas", size = 40.sp, display = true)
             Row(
-                Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x8C0B0A24)).border(1.5.dp, Fc.Line3, RoundedCornerShape(16.dp)).padding(horizontal = 11.dp),
+                Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x8C070F1F)).border(1.5.dp, Fc.Line3, RoundedCornerShape(16.dp)).padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Ico(Icons.GRID, 13.dp, Fc.Text)
@@ -341,7 +341,7 @@ private fun DibujoCatalogo() {
                 T("La vieron 4 de tu familia esta semana", size = 13.sp, weight = FontWeight.ExtraBold, color = Fc.Menta)
             }
         }
-        T("Top 10 en FitoTV", size = 21.sp, display = true, modifier = Modifier.offset(104.dp, 300.dp))
+        T("Top 10 en SAGA+", size = 21.sp, display = true, modifier = Modifier.offset(104.dp, 300.dp))
         Row(Modifier.offset(104.dp, 340.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom) {
             TOP_DIBUJO.forEachIndexed { i, (t, c, e) ->
                 Row(verticalAlignment = Alignment.Bottom) { NumeroTop(i + 1, 196.dp); PortadaDibujo(t, c, 130, 196, e) }
@@ -356,7 +356,7 @@ private fun DibujoInicioAbajo() {
     Box(Modifier.fillMaxSize()) {
         Riel()
         Listas()
-        T("Top 10 películas en FitoTV", size = 22.sp, display = true, modifier = Modifier.offset(104.dp, 92.dp))
+        T("Top 10 películas en SAGA+", size = 22.sp, display = true, modifier = Modifier.offset(104.dp, 92.dp))
         Row(Modifier.offset(104.dp, 128.dp).height(150.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
             TOP_DIBUJO.forEachIndexed { i, (t, c, _) ->
                 Row(verticalAlignment = Alignment.Bottom) { NumeroTop(i + 1, 150.dp); PortadaDibujo(t, c, 100, 150) }
@@ -366,11 +366,11 @@ private fun DibujoInicioAbajo() {
         Row(Modifier.offset(104.dp, 342.dp).wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             // La portada enfocada, abierta a lo ancho con su foto, logo, datos y de qué trata.
             Box(Modifier.size(416.dp, 276.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF2E8FB8), Color(0xFF0F3B5C)))).border(3.dp, Fc.Text, RoundedCornerShape(16.dp))) {
-                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE6060516), 0.8f to Color(0x00060516))))
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE6040912), 0.8f to Color(0x00040912))))
                 Column(Modifier.align(Alignment.BottomStart).padding(18.dp).width(300.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xF0F5F7FF)).padding(horizontal = 8.dp, vertical = 3.dp)) { T("Recién agregada", size = 12.sp, weight = FontWeight.ExtraBold, color = Fc.Noche) }
                     T("Marea alta", size = 26.sp, display = true)
-                    T("2026  |  1 h 52 min  |  Drama", size = 13.sp, color = Color(0xFFECE8FF))
+                    T("2026  |  1 h 52 min  |  Drama", size = 13.sp, color = Color(0xFFEAF0FA))
                     T("Una familia regresa al puerto donde todo empezó.", size = 12.5.sp, color = Fc.Muted2, maxLines = 2)
                 }
             }
@@ -383,8 +383,8 @@ private fun DibujoInicioAbajo() {
 
 @Composable
 private fun DibujoFicha() {
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF8A3FA0), Color(0xFF2E6A8F))))) {
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Fc.Noche, 0.45f to Fc.Noche, 0.8f to Color(0x330B0A24))))
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF5B6FD0), Color(0xFF2E6A8F))))) {
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Fc.Noche, 0.45f to Fc.Noche, 0.8f to Color(0x33070F1F))))
         Column(Modifier.offset(104.dp, 150.dp).width(620.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             T("La casa del faro", size = 44.sp, display = true)
             T("2025 · 1 h 48 min · Drama", size = 18.sp, color = Fc.Muted2)
@@ -418,25 +418,25 @@ private fun TarjetaGuia(canal: String, num: String, ahora: String, horas: String
         }
         Box(
             Modifier.width(1000.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp))
-                .background(if (foco) Brush.horizontalGradient(listOf(Color(0xFF6A4BF0), Color(0xFF4C35B5), Color(0xFF2A1F70))) else Brush.horizontalGradient(listOf(Color(0xFF1F1B58), Color(0xFF17143F))))
+                .background(if (foco) Brush.horizontalGradient(listOf(Color(0xFF2B4A8A), Color(0xFF3A5BA8), Color(0xFF162650))) else Brush.horizontalGradient(listOf(Color(0xFF1A2A4F), Color(0xFF111C33))))
                 .border(if (foco) 3.dp else 1.dp, if (foco) Fc.Text else Fc.Line2, RoundedCornerShape(14.dp))
         ) {
             Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 if (!foco) T(num, size = 17.sp, display = true, color = Fc.Num, modifier = Modifier.width(44.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     T(ahora, size = if (foco) 21.sp else 17.sp, weight = FontWeight.ExtraBold, display = foco)
-                    T(horas, size = 13.sp, weight = FontWeight.SemiBold, color = if (foco) Color(0xFFECE8FF) else Fc.Muted2)
-                    if (desc != null) T(desc, size = 13.sp, color = Color(0xFFE4DEFF), maxLines = 1)
+                    T(horas, size = 13.sp, weight = FontWeight.SemiBold, color = if (foco) Color(0xFFEAF0FA) else Fc.Muted2)
+                    if (desc != null) T(desc, size = 13.sp, color = Color(0xFFE2E9F5), maxLines = 1)
                 }
                 Row(Modifier.width(270.dp).fillMaxHeight().padding(vertical = 10.dp)) {
                     Box(Modifier.width(1.dp).fillMaxHeight().background(if (foco) Color(0x38FFFFFF) else Fc.Line2))
                     Column(Modifier.padding(start = 18.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-                        T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (foco) Color(0xFFECE8FF) else Fc.Dim)
+                        T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (foco) Color(0xFFEAF0FA) else Fc.Dim)
                         T(despues, size = 14.5.sp, weight = FontWeight.Bold, color = if (foco) Color.White else Fc.Muted2)
                     }
                 }
             }
-            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (foco) 5.dp else 3.dp).background(Color(0x2E7C5CFF))) {
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(if (foco) 5.dp else 3.dp).background(Color(0x2E6FE3D0))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(avance).background(if (foco) Color.White else Fc.Menta))
             }
         }
@@ -499,7 +499,7 @@ private fun DibujoCanal() {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1F8F86), Color(0xFF2E6A8F), Fc.Noche)))) {
         // ▲: el canal de arriba asomándose (se consulta sin cambiar).
         Row(
-            Modifier.offset(96.dp, 470.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB30B0A24)).padding(horizontal = 14.dp),
+            Modifier.offset(96.dp, 470.dp).height(40.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xB3070F1F)).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Flecha(true)
@@ -507,7 +507,7 @@ private fun DibujoCanal() {
         }
         // La tarjeta de dos pisos: arriba qué ves, abajo qué puedes hacer.
         Column(
-            Modifier.offset(96.dp, 520.dp).size(1088.dp, 172.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xE60B0A24)).border(1.dp, Fc.Line2, RoundedCornerShape(28.dp)).padding(horizontal = 28.dp, vertical = 22.dp),
+            Modifier.offset(96.dp, 520.dp).size(1088.dp, 172.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xE6070F1F)).border(1.dp, Fc.Line2, RoundedCornerShape(28.dp)).padding(horizontal = 28.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -538,7 +538,7 @@ private fun DibujoCanal() {
 private fun DibujoLateral() {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1F8F86), Color(0xFF2E6A8F), Fc.Noche)))) {
         Column(
-            Modifier.fillMaxHeight().width(500.dp).background(Color(0xF20B0A24)).padding(start = 32.dp, end = 24.dp, top = 36.dp),
+            Modifier.fillMaxHeight().width(500.dp).background(Color(0xF2070F1F)).padding(start = 32.dp, end = 24.dp, top = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -563,8 +563,8 @@ private fun DibujoLateral() {
                         Box(Modifier.weight(1f))
                         T(q, size = 12.sp, weight = FontWeight.Bold, color = if (foco) Color.White else if (q == "En pantalla") Fc.Menta else Fc.Muted)
                     }
-                    T("Ahora: $a", size = 13.sp, color = if (foco) Color(0xFFECE8FF) else Fc.Muted2)
-                    T("Después, $d", size = 12.sp, color = if (foco) Color(0xFFECE8FF) else Fc.Dim)
+                    T("Ahora: $a", size = 13.sp, color = if (foco) Color(0xFFEAF0FA) else Fc.Muted2)
+                    T("Después, $d", size = 12.sp, color = if (foco) Color(0xFFEAF0FA) else Fc.Dim)
                 }
             }
         }
@@ -580,9 +580,9 @@ private fun Flecha(arriba: Boolean) {
 
 @Composable
 private fun DibujoPelicula() {
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFC23C82), Color(0xFF3B2A86), Fc.Noche)))) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF2E8FA8), Color(0xFF2B3F7A), Fc.Noche)))) {
         Column(
-            Modifier.offset(48.dp, 500.dp).size(1184.dp, 184.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xD60B0A24)).padding(horizontal = 32.dp, vertical = 22.dp),
+            Modifier.offset(48.dp, 500.dp).size(1184.dp, 184.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xD6070F1F)).padding(horizontal = 32.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             T("La casa del faro", size = 22.sp, display = true)

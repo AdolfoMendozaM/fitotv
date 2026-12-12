@@ -267,7 +267,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
     /** Cómo se está abriendo el video ahora (para el recuadro). */
     val modoVideo: String
         get() = when {
-            softVideo -> "decodificador de FitoTV"
+            softVideo -> "decodificador de SAGA+"
             audMode -> "decodificador de la tele, cuadros por AUD"
             else -> "decodificador de la tele"
         }
@@ -283,7 +283,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val paso = when {
             !audMode && !softVideo -> { audMode = true; "cuadros por AUD" }
             // El decodificador de FitoTV con el video partido como siempre (así se vio en el Fire Stick de Fito).
-            !softVideo -> { audMode = false; softVideo = true; "decodificador de FitoTV" }
+            !softVideo -> { audMode = false; softVideo = true; "decodificador de SAGA+" }
             else -> return null
         }
         Log.w(DatosVideo.TAG, "canal=$playing: imagen congelada con ${datos.videoDecoder}; ahora con $paso")
@@ -447,7 +447,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         (e as? ExoPlaybackException)?.rendererFormat?.let { f ->
             partes += listOfNotNull(f.sampleMimeType, f.codecs, if (f.width > 0) "${f.width}×${f.height}" else null).joinToString(" ")
         }
-        partes += "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · $modoVideo"
+        partes += "SAGA+ ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · $modoVideo"
         return partes.joinToString(" · ")
     }
 
@@ -466,7 +466,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val cuadros = if (c == null) "sin contador" else
             "recibidos ${c.queuedInputBufferCount} · mostrados ${c.renderedOutputBufferCount} · tirados ${c.droppedBufferCount} · saltados ${c.skippedOutputBufferCount} · arranques ${c.decoderInitCount}"
         return listOf(
-            "FitoTV ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            "SAGA+ ${com.fitotv.BuildConfig.VERSION_NAME} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
             "Video: ${datos.video}${datos.cortes.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()}",
             "Decodificador de video: ${datos.videoDecoder} ($modoVideo)",
             "Cuadros: $cuadros",

@@ -453,7 +453,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                                 // (un poco de aire entre «Lo más nuevo» y el Top 10. Fito, 8 dic 2026)
                                 Column(Modifier.padding(top = AIRE_TOP10).onFocusChanged { f -> if (f.hasFocus) { zonaArriba = true; enTop10 = true } }) {
                                     FilaTop10(
-                                        vm, "Top 10 en FitoTV", NOTA_TOP10, top, 140.dp, 210.dp, rf,
+                                        vm, "Top 10 en SAGA+", NOTA_TOP10, top, 140.dp, 210.dp, rf,
                                         inicio = 4.dp, separacion = 30.dp, tituloTam = 21f,
                                         foco = { i, p -> ef.of("top:" + p.ch.id, first && i == 0) },
                                         onFoco = { enfrenteYa = Arriba(it.ch, it) },
@@ -550,7 +550,7 @@ private fun BotonCategorias(actual: String, fr: androidx.compose.ui.focus.FocusR
         modifier = Modifier.height(32.dp),
         shape = RoundedCornerShape(16.dp),
         radius = 16.dp,
-        bg = Color(0x8C0B0A24),
+        bg = Color(0x8C070F1F),
         focusedBg = Color.White,
     ) { f ->
         Row(
@@ -563,7 +563,7 @@ private fun BotonCategorias(actual: String, fr: androidx.compose.ui.focus.FocusR
         ) {
             Ico(Icons.GRID, 13.dp, if (f) Fc.Noche else Fc.Text)
             T(actual, size = 13.5.sp, weight = FontWeight.ExtraBold, color = if (f) Fc.Noche else Fc.Text, maxLines = 1)
-            T("· categorías", size = 13.5.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFF4A4580) else Fc.Muted)
+            T("· categorías", size = 13.5.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFF34466E) else Fc.Muted)
             Ico(Icons.CHEVRON_DOWN, 13.dp, if (f) Fc.Noche else Fc.Text)
         }
     }
@@ -661,7 +661,7 @@ private fun androidx.compose.foundation.layout.BoxScope.PanelCategorias(
                                     T("Viendo", size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Fc.Menta)
                                 }
                             }
-                            T("${if (c == null) total else cuenta(c)}", size = 14.sp, weight = FontWeight.Bold, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
+                            T("${if (c == null) total else cuenta(c)}", size = 14.sp, weight = FontWeight.Bold, color = if (f) Color(0xFFEAF0FA) else Fc.Muted)
                         }
                     }
                 }
@@ -782,7 +782,7 @@ private fun PosterCard(ch: Channel, progress: Float, fr: androidx.compose.ui.foc
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .height(5.dp)
-                        .background(Color(0xB30B0A24))
+                        .background(Color(0xB3070F1F))
                 ) {
                     Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Fc.Menta))
                 }
@@ -946,7 +946,7 @@ fun SettingsScreen(vm: AppViewModel) {
             if (upd != null) {
                 val prog = vm.updateProgress
                 SettingRow(
-                    "Actualizar FitoTV a la ${upd.versionName}",
+                    "Actualizar SAGA+ a la ${upd.versionName}",
                     when {
                         prog != null -> "Descargando… ${(prog * 100).toInt()} %"
                         upd.notes.isNotBlank() -> upd.notes
@@ -962,7 +962,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     T(msg, size = 16.sp, color = Fc.Ambar, maxLines = 3, lineHeight = 23.sp, modifier = Modifier.width(820.dp))
                 }
             }
-            SettingRow("Sonidos", "Los sonidos de marimba al moverte y al abrir FitoTV", focusRequester = if (upd == null) firstFr else null, onClick = { vm.setSound(!d.settings.sound) }) {
+            SettingRow("Sonidos", "Los sonidos de marimba al moverte y al abrir SAGA+", focusRequester = if (upd == null) firstFr else null, onClick = { vm.setSound(!d.settings.sound) }) {
                 Switch(d.settings.sound)
             }
             SettingRow("Animaciones", if (soloPelis) "Movimientos suaves al cambiar de sección y abrir películas. Apágalas si tu tele es lenta" else "Movimientos suaves al cambiar de sección y abrir canales. Apágalas si tu tele es lenta", onClick = { vm.setAnimations(!d.settings.animations) }) {
@@ -1004,7 +1004,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 Ico(Icons.USER, 24.dp, Fc.Muted2)
             }
             SettingRow(
-                "Acerca de FitoTV",
+                "Acerca de SAGA+",
                 if (BuildConfig.SELF_UPDATE) "Versión ${BuildConfig.VERSION_NAME} · OK para buscar actualizaciones"
                 else "Versión ${BuildConfig.VERSION_NAME} · Se actualiza sola desde la tienda de Amazon",
                 onClick = { about = true; vm.checkUpdate(manual = true) },
@@ -1017,8 +1017,8 @@ fun SettingsScreen(vm: AppViewModel) {
                     Ico(Icons.INFO, 24.dp, Fc.Muted2)
                 }
                 T(
-                    if (soloPelis) "FitoTV muestra los videos que tu familia y amigos comparten en su cuenta."
-                    else "FitoTV es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
+                    if (soloPelis) "SAGA+ muestra los videos que tu familia y amigos comparten en su cuenta."
+                    else "SAGA+ es solo un reproductor: no incluye canales. Reproduce las listas que tú agregas, de proveedores que tengas permiso de usar.",
                     size = 16.sp, color = Fc.Muted, maxLines = 3, lineHeight = 23.sp, modifier = Modifier.width(820.dp),
                 )
                 if (vm.lanzamiento) {

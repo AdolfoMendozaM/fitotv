@@ -135,7 +135,7 @@ private fun SplashArt(fill: Float, textAlpha: Float, label: String) {
                 .alpha(textAlpha),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            T("FitoTV", size = 64.sp, display = true, letterSpacing = (-1.5).sp)
+            com.fitotv.ui.components.LogoSaga(60.dp)
             Gap(h = 44.dp)
             ProgressBar(fill, 240.dp)
             Gap(h = 16.dp)
@@ -390,7 +390,7 @@ fun TutorialScreen(vm: AppViewModel) {
 @Composable
 private fun TutorialLists() {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        listOf(Triple("Casa de mamá", "812 canales", Fc.Menta), Triple("Deportes", "120 canales", Fc.Azul), Triple("Canales abiertos", "48 canales", Color(0xFFB79CFF)))
+        listOf(Triple("Casa de mamá", "812 canales", Fc.Menta), Triple("Deportes", "120 canales", Fc.Azul), Triple("Canales abiertos", "48 canales", Color(0xFFB9C8FF)))
             .forEachIndexed { i, (name, sub, c) ->
                 Row(
                     Modifier
@@ -458,7 +458,7 @@ private fun TutorialPelis() {
                         .background(Brush.verticalGradient(listOf(Fc.tileFor(n), Fc.Noche))),
                 ) {
                     if (q != null) Box(
-                        Modifier.align(Alignment.TopEnd).padding(8.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC70B0A24)).padding(horizontal = 7.dp),
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).height(22.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xC7070F1F)).padding(horizontal = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) { T(q, size = 11.5.sp, weight = FontWeight.ExtraBold) }
                     if (cinta != null) com.fitotv.ui.screens.EtiquetaBlanca(cinta, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
@@ -491,8 +491,8 @@ private fun TutorialChannels() {
                 .clip(RoundedCornerShape(20.dp))
                 .background(Fc.S3),
         ) {
-            Pill("Vista previa", bg = Color(0xD90B0A24), fg = Fc.Text, fontSize = 14f, height = 30.dp)
-            Box(Modifier.offset(40.dp, 50.dp).size(190.dp, 110.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF5B3FD6)))
+            Pill("Vista previa", bg = Color(0xD9070F1F), fg = Fc.Text, fontSize = 14f, height = 30.dp)
+            Box(Modifier.offset(40.dp, 50.dp).size(190.dp, 110.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF3A5BA8)))
             Box(Modifier.offset(290.dp, 70.dp).size(70.dp).clip(CircleShape).background(Fc.Noche))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -551,7 +551,6 @@ fun ProfilesScreen(vm: AppViewModel) {
         LogoGrande(
             Modifier
                 .align(Alignment.Center)
-                .offset(x = (-20).dp)
                 .graphicsLayer {
                     scaleX = LOGO_ARRIBA_ESCALA
                     scaleY = LOGO_ARRIBA_ESCALA
@@ -600,7 +599,7 @@ fun ProfilesScreen(vm: AppViewModel) {
                             focusedBg = Fc.S2,
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(Modifier.fillMaxSize().border(3.dp, Color(0xFF4C35B5), CircleShape), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize().border(3.dp, Color(0xFF3A5BA8), CircleShape), contentAlignment = Alignment.Center) {
                                 Ico(Icons.PLUS, 44.dp, Fc.Num)
                             }
                         }
@@ -641,7 +640,7 @@ private fun ProfileBubble(
         ) {
             AvatarImage(avatar, 150.dp, Modifier.avatarCompartido(if (editing) null else id))
             if (editing) {
-                Box(Modifier.fillMaxSize().background(Color(0x990B0A24)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Color(0x99070F1F)), contentAlignment = Alignment.Center) {
                     Ico(Icons.EDIT, 40.dp, Color.White)
                 }
             }

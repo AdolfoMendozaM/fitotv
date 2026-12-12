@@ -35,11 +35,12 @@ private fun relojFondo(activo: Boolean): Float {
 }
 
 private class Estrella(val x: Float, val y: Float, val r: Float, val color: Color, val periodo: Float, val fase: Float)
-private class Onda(val path: Path, val color: Color, val avance: Float, val periodo: Float)
+private class Luz(val x: Float, val y: Float, val d: Float, val color: Color, val o: Float, val dx: Float, val dur: Float, val fase: Float)
 
 /**
- * Fondo de «¿Quién va a ver?»: estrellas que titilan y ondas moradas que avanzan despacio abajo.
- * Todo se pinta en un solo lienzo. [subida] (0 a 1) hace entrar las ondas desde abajo.
+ * Fondo de «¿Quién va a ver?» de SAGA+: estrellas que titilan, la aurora que respira abajo y luces aqua y lila
+ * que suben despacio, cada una a su ritmo. Todo se pinta en un solo lienzo (sin armar nada en cada cuadro).
+ * [subida] (0 a 1) hace entrar las luces y la aurora desde abajo.
  */
 @Composable
 fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
@@ -47,7 +48,7 @@ fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
     val t = relojFondo(motion)
     val estrellas = remember {
         val r = java.util.Random(11)
-        val colores = listOf(Color(0xFFFFE3A3), Color(0xFFFFE3A3), Color(0xFFB9A8FF), Color(0xFFF5F7FF), Color(0xFF2EE6D6))
+        val colores = listOf(Color(0xFFFFE3A3), Color(0xFFB9C8FF), Color(0xFFB9C8FF), Color(0xFFF5F7FF), Color(0xFF6FE3D0))
         val periodos = floatArrayOf(2.4f, 3f, 4f, 5f, 6f)
         buildList {
             repeat(90) {
@@ -60,31 +61,27 @@ fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
             }
         }
     }
-    val ondas = remember {
-        fun onda(y0: Float, amp: Float, per: Float, color: Color, dur: Float): Onda {
-            val p = Path()
-            p.moveTo(0f, 720f)
-            var x = 0f
-            while (x <= 1280f + 2 * per) {
-                p.lineTo(x, y0 + amp * sin(x / per * 2 * PI).toFloat())
-                x += 16f
-            }
-            p.lineTo(1280f + 2 * per, 720f)
-            p.close()
-            return Onda(p, color, 2 * per / dur, 2 * per)
+    val luces = remember {
+        val r = java.util.Random(29)
+        val colores = listOf(Color(0xFF6FE3D0), Color(0xFF8C96FF), Color(0xFFB9C8FF))
+        List(20) {
+            Luz(
+                x = 20f + r.nextFloat() * 1240f,
+                y = 700f + r.nextFloat() * 70f,
+                d = floatArrayOf(2.6f, 3.4f, 4.2f, 5f, 6.4f, 8f)[r.nextInt(6)],
+                color = colores[r.nextInt(colores.size)],
+                o = 0.45f + r.nextFloat() * 0.45f,
+                dx = -70f + r.nextFloat() * 140f,
+                dur = 11f + r.nextFloat() * 9f,
+                fase = r.nextFloat(),
+            )
         }
-        listOf(
-            onda(560f, 16f, 520f, Color(0xFF1A1448), 24f),
-            onda(598f, 20f, 430f, Color(0xFF2A1F70), 20f),
-            onda(640f, 14f, 360f, Color(0xFF4C35B5), 15f),
-            onda(684f, 10f, 300f, Color(0xFF7C5CFF), 10f),
-        )
     }
     Canvas(modifier.fillMaxSize()) {
         val k = size.width / 1280f
         drawRect(
             Brush.radialGradient(
-                0f to Color(0xFF7C5CFF).copy(alpha = 0.22f),
+                0f to Color(0xFF7C8CFF).copy(alpha = 0.16f),
                 1f to Color.Transparent,
                 center = Offset(size.width * 0.5f, size.height * 0.26f),
                 radius = 620f * k,
@@ -95,10 +92,36 @@ fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
             drawCircle(e.color, e.r * k, Offset(e.x * k, e.y * k), alpha = a * subida)
         }
         val baja = (1f - subida) * 160f * k
-        for (o in ondas) {
-            val corre = (t * o.avance) % o.periodo
-            translate(left = -corre * k, top = baja) {
-                scaleFor(k) { drawPath(o.path, o.color) }
+        // la aurora de abajo respira (7 s)
+        val resp = 0.45f + 0.55f * (0.5f + 0.5f * sin(t / 7f * 2 * PI).toFloat())
+        translate(top = baja) {
+            drawRect(
+                Brush.radialGradient(
+                    0f to Color(0xFF6FE3D0).copy(alpha = 0.24f * resp * subida),
+                    1f to Color.Transparent,
+                    center = Offset(size.width * 0.42f, size.height * 1.02f),
+                    radius = 520f * k,
+                )
+            )
+            drawRect(
+                Brush.radialGradient(
+                    0f to Color(0xFF7C8CFF).copy(alpha = 0.20f * resp * subida),
+                    1f to Color.Transparent,
+                    center = Offset(size.width * 0.6f, size.height * 1.02f),
+                    radius = 520f * k,
+                )
+            )
+            for (l in luces) {
+                val u = ((t / l.dur + l.fase) % 1f)
+                val a = when {
+                    u < 0.12f -> l.o * u / 0.12f
+                    u > 0.8f -> l.o * (1f - u) / 0.2f
+                    else -> l.o
+                } * subida
+                if (a <= 0.01f) continue
+                val c = Offset((l.x + l.dx * u) * k, (l.y - 653f * u) * k)
+                drawCircle(l.color, l.d * 2.4f * k, c, alpha = a * 0.16f)
+                drawCircle(l.color, l.d * k, c, alpha = a)
             }
         }
     }
@@ -152,7 +175,7 @@ fun Nieve(modifier: Modifier = Modifier, quieta: Boolean = false) {
         listOf(
             capa(1, 90, 0.8f, 1.5f, 0.45f, 24f, 6f),
             capa(2, 45, 1.8f, 2.6f, 0.6f, 15f, 5f),
-            capa(3, 9, 4f, 6.5f, 0.22f, 12f, 4f, suave = true, color = Color(0xFFE8E4FF)),
+            capa(3, 9, 4f, 6.5f, 0.22f, 12f, 4f, suave = true, color = Color(0xFFE6ECF7)),
         )
     }
     // Los degradados de los copos grandes se arman una vez (no en cada cuadro): menos basura que

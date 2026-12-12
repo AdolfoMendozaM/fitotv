@@ -226,7 +226,7 @@ fun LoginScreen(vm: AppViewModel) {
             }
             Gap(h = 16.dp)
             T(
-                if (codigoError) "No hay conexión con FitoTV. Revisa el internet de la tele."
+                if (codigoError) "No hay conexión con SAGA+. Revisa el internet de la tele."
                 else "Escanéalo, pon tu usuario y contraseña en el celular y la tele se abre sola.",
                 size = 16.sp, color = if (codigoError) Fc.Ambar else Fc.Muted2, maxLines = 3, align = TextAlign.Center, lineHeight = 23.sp,
                 modifier = Modifier.width(340.dp),

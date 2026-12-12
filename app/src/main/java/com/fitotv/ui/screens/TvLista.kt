@@ -69,8 +69,8 @@ import com.fitotv.ui.theme.T
 // abre (de qué trata y la barra más grande). Sin horas que cuadrar entre canales: no quedan huecos.
 // ---------------------------------------------------------------------------
 
-private val TARJETA = Brush.horizontalGradient(listOf(Color(0xFF1F1B58), Color(0xFF17143F)))
-private val TARJETA_FOCO = Brush.horizontalGradient(0f to Color(0xFF6A4BF0), 0.58f to Color(0xFF4C35B5), 1f to Color(0xFF2A1F70))
+private val TARJETA = Brush.horizontalGradient(listOf(Color(0xFF1A2A4F), Color(0xFF111C33)))
+private val TARJETA_FOCO = Brush.horizontalGradient(0f to Color(0xFF2B4A8A), 0.58f to Color(0xFF3A5BA8), 1f to Color(0xFF162650))
 private val ROJO_VIVO = Color(0xFFFF3D5A)
 private val SUAVE = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 /** Cuántas filas entran en cascada al abrir la guía (las demás ya están cuando llegas a ellas). */
@@ -203,7 +203,7 @@ private fun FilaLista(
                 .width(118.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (foco) Brush.verticalGradient(listOf(Color(0xFF2A2470), Color(0xFF17143F))) else Brush.verticalGradient(listOf(Fc.S1, Fc.S1)))
+                .background(if (foco) Brush.verticalGradient(listOf(Color(0xFF1A2A4F), Color(0xFF111C33))) else Brush.verticalGradient(listOf(Fc.S1, Fc.S1)))
                 .then(if (foco) Modifier.border(1.dp, Fc.Line3, RoundedCornerShape(14.dp)) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -266,7 +266,7 @@ private fun FilaLista(
                                 if (evento != null) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         T(evento.titulo, size = if (f) 19.sp else 16.sp, weight = FontWeight.ExtraBold, display = f, maxLines = 1)
-                                        evento.cuando(now)?.let { T(it, size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1) }
+                                        evento.cuando(now)?.let { T(it, size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFEAF0FA) else Fc.Muted2, maxLines = 1) }
                                     }
                                 } else {
                                     T("Este canal no trae guía · ábrelo para ver qué pasa", size = 15.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Muted2, maxLines = 1)
@@ -279,10 +279,10 @@ private fun FilaLista(
                             }
                             T(
                                 "${hhmm(ahora.start)} a ${hhmm(ahora.stop)} · ${queda(ahora.stop, now)}",
-                                size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFECE8FF) else Fc.Muted2, maxLines = 1,
+                                size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color(0xFFEAF0FA) else Fc.Muted2, maxLines = 1,
                             )
                             if (conDesc && f) Aparece(motion, 120) {
-                                T(ahora.desc, size = 13.5.sp, color = Color(0xFFE4DEFF), maxLines = 2, lineHeight = 18.sp)
+                                T(ahora.desc, size = 13.5.sp, color = Color(0xFFE2E9F5), maxLines = 2, lineHeight = 18.sp)
                             }
                         }
                     }
@@ -296,12 +296,12 @@ private fun FilaLista(
                                         Box(Modifier.height(20.dp).clip(RoundedCornerShape(6.dp)).background(if (f) Color(0x2EFFFFFF) else Fc.S3).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                                             T(hhmm(despues.start), size = 11.5.sp, weight = FontWeight.ExtraBold, color = if (f) Color.White else Fc.Muted2)
                                         }
-                                        T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
+                                        T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Dim)
                                     }
                                     T(despues.title, size = if (f) 16.sp else 14.5.sp, weight = FontWeight.Bold, color = if (f) Color.White else Fc.Muted2, maxLines = 1)
                                 } else {
-                                    T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (f) Color(0xFFECE8FF) else Fc.Dim)
-                                    T("Sin guía a esa hora", size = 14.sp, color = if (f) Color(0xFFECE8FF) else Fc.Muted)
+                                    T("DESPUÉS", size = 11.sp, weight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Dim)
+                                    T("Sin guía a esa hora", size = 14.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted)
                                 }
                             }
                         }
@@ -318,7 +318,7 @@ private fun FilaLista(
                             .fillMaxWidth()
                             .height(if (f) 5.dp else 3.dp)
                             .drawBehind {
-                                drawRect(if (f) Color(0x2EFFFFFF) else Color(0x2E7C5CFF))
+                                drawRect(if (f) Color(0x2EFFFFFF) else Color(0x2E6FE3D0))
                                 val w = size.width * av * entra.value
                                 if (w <= 0f) return@drawBehind
                                 drawRoundRect(if (f) Color.White else Fc.Menta, size = Size(w, size.height), cornerRadius = CornerRadius(size.height / 2))
@@ -327,7 +327,7 @@ private fun FilaLista(
                                     val x = -banda + (w + 2 * banda) * it.value
                                     clipRect(right = w) {
                                         drawRect(
-                                            Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFB9A8FF), Color.Transparent), startX = x - banda, endX = x + banda),
+                                            Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFB9C8FF), Color.Transparent), startX = x - banda, endX = x + banda),
                                             topLeft = Offset(x - banda, 0f), size = Size(2 * banda, size.height),
                                         )
                                     }
