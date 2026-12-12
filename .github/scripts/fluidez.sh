@@ -162,6 +162,7 @@ rafaga $(for i in $(seq 1 10); do echo KEYCODE_DPAD_RIGHT; done); sleep 1
 rafaga $(for i in $(seq 1 15); do echo KEYCODE_DPAD_DOWN; done); sleep 1
 rafaga $(for i in $(seq 1 15); do echo KEYCODE_DPAD_UP; done); sleep 2
 echo "Películas:" | tee -a "$M"; hilo_fin peliculas; cuadros; shot F06-peliculas-movido
+adb logcat -d -s SAGA-columna:I | tail -12 | sed "s/^/    /" | tee -a "$M"
 
 # ---------- 5) Series
 rail 5; sleep 5; shot F07-series

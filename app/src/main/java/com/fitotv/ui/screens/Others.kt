@@ -412,6 +412,7 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
                             val d = offset - (if (!zonaArriba) metaAbajo else if (enTop10) metaTop10 else metaArriba)
                             val ahora = android.os.SystemClock.uptimeMillis()
+                            if (kotlin.math.abs(d) in 0.5f..umbral) android.util.Log.i("SAGA-columna", "ajuste chico ${d.toInt()} px (${if (ahora >= recorriendoHasta) "ignorado" else "de un recorrido"})")
                             if (kotlin.math.abs(d) >= umbral) recorriendoHasta = ahora + 700
                             else if (ahora >= recorriendoHasta) return 0f
                             return d
