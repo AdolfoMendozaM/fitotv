@@ -440,6 +440,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         loading = true
         val t0 = android.os.SystemClock.elapsedRealtime()
+        precargaEnCurso?.let { (lid, job) ->
+            precargaEnCurso = null
+            if (lid == list.id) job.join()
+        }
         val all = repo.channels(list.id)
         val t1 = android.os.SystemClock.elapsedRealtime()
         applyChannels(all)
@@ -461,7 +465,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val kids = profile()?.kids == true
         val delPortal = catalogoCanales(kids)
         val fuente = com.fitotv.data.FuenteCuenta.esFuente(activeList())
-        lib = withContext(Dispatchers.Default) { Library.build(if (fuente) com.fitotv.data.Ids.limpiar(raw) else raw, kids, delPortal) }
+        val pre = bibliotecaPrecargada
+        bibliotecaPrecargada = null
+        lib = if (pre != null && pre.raw === raw && pre.kids == kids && pre.fuente == fuente && pre.catVersion == catalogo?.version) pre.lib
+        else withContext(Dispatchers.Default) { Library.build(if (fuente) com.fitotv.data.Ids.limpiar(raw) else raw, kids, delPortal) }
         acomodarTop10()
         com.fitotv.data.EpgRepository.fuenteGithub = sinCorregidos(if (com.fitotv.data.FuenteCuenta.esFuente(activeList())) guiaFuenteGithub else emptyMap())
         ordenFuente.clear()
@@ -1518,11 +1525,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val lista = mine.firstOrNull { it.id == ultimo.activeListId } ?: mine.firstOrNull() ?: return
         val job = viewModelScope.launch {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            try { repo.channels(lista.id) } catch (_: Exception) {}
+            try {
+                val raw = repo.channels(lista.id)
+                // (y su biblioteca, con lo de ese perfil: si se elige otro, se arma otra al entrar)
+                val kids = ultimo.kids
+                val fuente = com.fitotv.data.FuenteCuenta.esFuente(lista)
+                val delPortal = catalogoCanales(kids)
+                val catV = catalogo?.version
+                val l = withContext(kotlinx.coroutines.Dispatchers.Default) { Library.build(if (fuente) com.fitotv.data.Ids.limpiar(raw) else raw, kids, delPortal) }
+                bibliotecaPrecargada = BibliotecaPrecargada(raw, kids, fuente, catV, l)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {}
             android.util.Log.i("SAGA-carga", "precarga: ${android.os.SystemClock.elapsedRealtime() - t0} ms")
         }
         precarga = lista.id to job
+        precargaEnCurso = lista.id to job
     }
+
+    /** La biblioteca que se armó de antemano (se usa si al entrar todo coincide: la misma lista leída, perfil infantil o no y catálogo). */
+    private class BibliotecaPrecargada(val raw: List<Channel>, val kids: Boolean, val fuente: Boolean, val catVersion: Long?, val lib: Library)
+    private var bibliotecaPrecargada: BibliotecaPrecargada? = null
+    /** La precarga, para esperarla al entrar en vez de leer y armar todo dos veces al mismo tiempo. */
+    private var precargaEnCurso: Pair<String, kotlinx.coroutines.Job>? = null
 
     /** Con la cuenta lista: elegir perfil (o crear el primero). */
     fun afterAccount(): Screen {
