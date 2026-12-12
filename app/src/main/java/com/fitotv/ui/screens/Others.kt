@@ -428,9 +428,14 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                         modifier = Modifier
                             .columnaEntry(cf)
                             // mientras se ve lo grande de arriba, las filas se esconden debajo de él (solo al dibujar)
+                            // (a los lados el recorte deja 24 dp de aire: si no, cortaba la orilla de foco de la primera
+                            // portada de cada fila, que crece al enfocarla y se sale un poco a la izquierda)
                             .drawWithContent {
                                 val t = arribaPx * arribaAlfa.value - 14.dp.toPx()
-                                clipRect(top = t.coerceAtLeast(0f)) { this@drawWithContent.drawContent() }
+                                val aire = 24.dp.toPx()
+                                clipRect(left = -aire, top = t.coerceAtLeast(0f), right = size.width + aire, bottom = size.height) {
+                                    this@drawWithContent.drawContent()
+                                }
                             },
                         state = colState,
                         verticalArrangement = Arrangement.spacedBy(26.dp),
