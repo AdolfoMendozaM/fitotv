@@ -108,15 +108,15 @@ export async function pushEnTareas(env, now = Date.now()) {
 }
 
 const MANIFIESTO = JSON.stringify({
-  name: "FitoTV · Administración",
-  short_name: "FitoTV",
-  description: "El portal de FitoTV: usuarios, listas, avisos y mensajes.",
+  name: "SAGA+ · Administración",
+  short_name: "SAGA+",
+  description: "El portal de SAGA+: usuarios, películas, avisos y mensajes.",
   lang: "es-MX",
   start_url: "/#/usuarios",
   scope: "/",
   display: "standalone",
-  background_color: "#0B0A24",
-  theme_color: "#0B0A24",
+  background_color: "#070F1F",
+  theme_color: "#070F1F",
   icons: [
     { src: "/icono-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
@@ -139,7 +139,7 @@ self.addEventListener("push", (e) => {
     } catch (er) {}
     let callada = false;
     if (!notas.length && ultima) { notas = [ultima]; callada = true; }
-    if (!notas.length) notas = [{ titulo: "FitoTV", texto: "Tienes algo nuevo en el portal.", ruta: "", tipo: "aviso" }];
+    if (!notas.length) notas = [{ titulo: "SAGA+", texto: "Tienes algo nuevo en el portal.", ruta: "", tipo: "aviso" }];
     for (const n of notas.slice(-3)) {
       await self.registration.showNotification(n.titulo, {
         body: n.texto, icon: "/icono-192.png", badge: "/insignia.png", lang: "es-MX",

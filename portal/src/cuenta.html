@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0A24">
+<meta name="theme-color" content="#070F1F">
 <meta name="robots" content="noindex">
-<title>Mi cuenta · FitoTV</title>
+<title>Mi cuenta · SAGA+</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/icono-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
-  --noche:#0B0A24;--panel:#110F30;--s2:#16143F;--s3:#241E60;--s4:#1C1850;
-  --linea:#241F5C;--linea2:#2E2872;--linea3:#3B3585;
-  --texto:#F5F7FF;--suave:#AEB0E6;--suave2:#CFCBF5;--num:#B9A8FF;
-  --boton:#6A48F5;--morado:#7C5CFF;--menta:#2EE6D6;--rosa:#FF4FA3;--rosa2:#FF7DBB;--ambar:#FFC53D;
+  --noche:#070F1F;--panel:#0C1628;--s2:#111C33;--s3:#1C2B4D;--s4:#17264A;
+  --linea:#1E2C4A;--linea2:#2A3B60;--linea3:#2A3B66;
+  --texto:#F5F7FF;--suave:#AEBBD6;--suave2:#C9D3E6;--num:#B9C8FF;
+  --boton:#6FE3D0;--morado:#6FE3D0;--menta:#6FE3D0;--rosa:#8E9CFF;--rosa2:#B9C8FF;--ambar:#FFC53D;
   --display:'Bricolage Grotesque',system-ui,sans-serif;
   --abajo:env(safe-area-inset-bottom,0px);
 }
@@ -49,10 +49,10 @@ main.entra{animation:entra .35s cubic-bezier(.22,1,.36,1)}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 .dock{position:fixed;left:12px;right:12px;bottom:calc(12px + var(--abajo));z-index:20;height:64px;padding:3.5px;border-radius:32px;border:1.5px solid transparent;
-  background:linear-gradient(#16143F,#16143F) padding-box,linear-gradient(90deg,#FF4FA3,#2EE6D6 50%,#7C5CFF) border-box;
+  background:linear-gradient(#111C33,#111C33) padding-box,linear-gradient(90deg,#8E9CFF,#6FE3D0 50%,#6FE3D0) border-box;
   box-shadow:0 16px 40px rgba(0,0,0,.55),0 0 24px rgba(124,92,255,.18);display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .dock a{border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-decoration:none;font-size:11px;font-weight:700;color:var(--suave);transition:background .25s,color .25s}
-.dock a[aria-current="page"]{background:var(--boton);color:#fff;box-shadow:0 4px 16px rgba(106,72,245,.45)}
+.dock a[aria-current="page"]{background:var(--boton);color:#070F1F;box-shadow:0 4px 16px rgba(111,227,208,.35)}
 
 @media (min-width:900px){
   .marca span,.barra .yo-pastilla,.barra .salir-arriba{display:inline-flex}
@@ -61,7 +61,7 @@ main.entra{animation:entra .35s cubic-bezier(.22,1,.36,1)}
   .lateral{display:flex;flex:0 0 240px;flex-direction:column;gap:6px;padding:8px;border-radius:24px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea);position:sticky;top:24px}
   .lateral a{height:50px;padding:0 16px;border-radius:16px;display:flex;align-items:center;gap:12px;text-decoration:none;font-weight:700;font-size:16px;color:var(--suave2)}
   .lateral a:hover{background:var(--s2);color:var(--texto)}
-  .lateral a[aria-current="page"]{background:var(--boton);color:#fff;box-shadow:0 4px 16px rgba(106,72,245,.45)}
+  .lateral a[aria-current="page"]{background:var(--boton);color:#070F1F;box-shadow:0 4px 16px rgba(111,227,208,.35)}
   .dock{display:none}
   main{max-width:920px}
 }
@@ -79,7 +79,7 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .seccion-cab{font-size:18px;font-weight:800}
 .enlace{min-height:44px;display:inline-flex;align-items:center;font-weight:700;font-size:15px;color:var(--num);text-decoration:none;background:none;border:0;padding:0}
 .enlace:hover{color:var(--texto)}
-.btn{min-height:52px;padding:0 22px;border-radius:26px;border:0;font-weight:800;font-size:16px;background:var(--boton);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(106,72,245,.35);transition:transform .15s,filter .15s}
+.btn{min-height:52px;padding:0 22px;border-radius:26px;border:0;font-weight:800;font-size:16px;background:var(--boton);color:#070F1F;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 8px 24px rgba(106,72,245,.35);transition:transform .15s,filter .15s}
 .btn:hover{color:#fff;filter:brightness(1.08)}
 .btn:active{transform:scale(.98)}
 .btn[disabled]{opacity:.55;cursor:default;transform:none;filter:none}
@@ -169,12 +169,12 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .perfil-tabs{display:flex;gap:8px;overflow-x:auto;margin:0 -20px;padding:2px 20px;scrollbar-width:none}
 .perfil-tabs::-webkit-scrollbar{display:none}
 .perfil-tabs button{flex:none;height:48px;padding:0 16px 0 6px;border-radius:24px;border:0;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;background:var(--s2);color:var(--suave2);box-shadow:inset 0 0 0 1px var(--linea2)}
-.perfil-tabs button[aria-selected="true"]{background:var(--boton);color:#fff;box-shadow:none}
+.perfil-tabs button[aria-selected="true"]{background:var(--boton);color:#070F1F;box-shadow:none}
 .perfil-tabs img{width:36px;height:36px;border-radius:18px}
 .seguir{display:flex;align-items:center;gap:12px;padding:8px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--linea)}
 .mini-img{flex:none;position:relative;width:104px;height:60px;border-radius:10px;overflow:hidden;background:var(--s3)}
 .mini-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
-.mini-img .sin,.poster-img .sin{position:absolute;inset:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;font-family:var(--display);font-weight:800;font-size:13px;line-height:1.1;color:var(--texto);background:linear-gradient(150deg,#2E2580,#16143F 70%);overflow:hidden}
+.mini-img .sin,.poster-img .sin{position:absolute;inset:0;padding:8px 10px;display:flex;flex-direction:column;justify-content:flex-end;font-family:var(--display);font-weight:800;font-size:13px;line-height:1.1;color:var(--texto);background:linear-gradient(150deg,#2E2580,#111C33 70%);overflow:hidden}
 .prog{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(11,10,36,.6)}
 .prog i{display:block;height:4px;background:var(--rosa)}
 .seguir-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -196,7 +196,7 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .cinta.arriba{position:absolute;top:8px;left:50%;transform:translateX(-50%)}
 .sello{position:absolute;top:6px;right:6px;height:20px;padding:0 6px;border-radius:5px;background:rgba(11,10,36,.78);color:var(--texto);font-weight:800;font-size:10.5px;display:flex;align-items:center}
 .datos-logo{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:9.5px;color:#DCD8FA}
-.datos-logo .clasif{border:1px solid rgba(245,247,255,.6);border-radius:3px;padding:0 3px;font-weight:700;color:#ECE8FF}
+.datos-logo .clasif{border:1px solid rgba(245,247,255,.6);border-radius:3px;padding:0 3px;font-weight:700;color:#EAF0FA}
 .poster button{height:44px;border:0;background:none;font-weight:700;font-size:13px;color:var(--num);display:flex;align-items:center;justify-content:center;gap:4px}
 .poster small{font-size:12px;color:var(--suave);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fila-scroll{display:flex;gap:12px;overflow-x:auto;margin:0 -20px;padding:0 20px 4px;scrollbar-width:none}
@@ -272,7 +272,7 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 </style>
 </head>
 <body>
-<div id="app"><div class="cargando"><svg width="56" height="56" viewBox="0 0 110 110" aria-label="Cargando" role="img" style="isolation:isolate"><path d="M24 22V88L74 55Z" fill="#FF4FA3" stroke="#FF4FA3" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M36 22V88L86 55Z" fill="#2EE6D6" stroke="#2EE6D6" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M48 22V88L98 55Z" fill="#7C5CFF" stroke="#7C5CFF" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/></svg></div></div>
+<div id="app"><div class="cargando"><svg width="56" height="56" viewBox="0 0 110 110" aria-label="Cargando" role="img" style="isolation:isolate"><path d="M24 22V88L74 55Z" fill="#8E9CFF" stroke="#8E9CFF" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M36 22V88L86 55Z" fill="#6FE3D0" stroke="#6FE3D0" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M48 22V88L98 55Z" fill="#6FE3D0" stroke="#6FE3D0" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/></svg></div></div>
 <div id="avisos" aria-live="polite"></div>
 <script>
 "use strict";
@@ -348,7 +348,7 @@ const ICO = {
   play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
 };
 const ico = (n, t = 20, g = 2) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
-const LOGO = (t = 30) => `<svg width="${t}" height="${t}" viewBox="0 0 110 110" aria-hidden="true" style="isolation:isolate"><path d="M24 22V88L74 55Z" fill="#FF4FA3" stroke="#FF4FA3" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M36 22V88L86 55Z" fill="#2EE6D6" stroke="#2EE6D6" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/><path d="M48 22V88L98 55Z" fill="#7C5CFF" stroke="#7C5CFF" stroke-width="8" stroke-linejoin="round" style="mix-blend-mode:screen"/></svg>`;
+const LOGO = (t = 28) => `<svg width="${Math.round(t * 4.43)}" height="${t}" viewBox="0 0 3340 754" role="img" aria-label="SAGA+" style="display:block;overflow:visible"><defs><linearGradient id="sagaMas" gradientUnits="userSpaceOnUse" x1="3040" y1="700" x2="3340" y2="400"><stop offset="0" stop-color="#A8F5E8"/><stop offset=".45" stop-color="#6FE3D0"/><stop offset="1" stop-color="#8E9CFF"/></linearGradient></defs><g transform="matrix(1 0 0 -1 0 739)" fill="#EAF0FA"><path transform="translate(-36 0)" d="M124 226 36 164Q59 116 98.5 75.0Q138 34 190.5 9.5Q243 -15 304 -15Q349 -15 390.5 -0.5Q432 14 465.0 40.5Q498 67 517.5 106.0Q537 145 537 194Q537 240 521.0 274.5Q505 309 479.5 334.0Q454 359 422.5 376.0Q391 393 359 404Q303 424 268.0 443.0Q233 462 216.5 483.5Q200 505 200 532Q200 562 223.0 584.5Q246 607 295 607Q330 607 356.5 593.5Q383 580 403.0 557.5Q423 535 437 509L532 563Q515 600 483.0 634.0Q451 668 405.0 690.5Q359 713 297 713Q234 713 184.5 689.0Q135 665 106.0 622.5Q77 580 77 524Q77 475 96.0 440.5Q115 406 144.0 382.5Q173 359 205.0 343.5Q237 328 263 319Q307 303 341.0 286.5Q375 270 393.5 246.5Q412 223 412 185Q412 143 382.0 117.0Q352 91 304 91Q265 91 232.5 108.0Q200 125 173.5 155.0Q147 185 124 226Z"/><path transform="translate(683 0)" d="M3 0L345 739L688 0L554 0L345 470L136 0Z"/><path transform="translate(1518 0)" d="M411 266H626Q617 231 599.0 200.0Q581 169 554.0 145.0Q527 121 490.0 108.0Q453 95 406 95Q337 95 282.0 127.0Q227 159 195.0 216.5Q163 274 163 350Q163 427 195.5 483.5Q228 540 283.5 571.5Q339 603 406 603Q479 603 530.5 573.0Q582 543 611 493L707 557Q676 606 632.0 640.5Q588 675 531.5 694.0Q475 713 406 713Q327 713 260.0 686.5Q193 660 143.0 611.5Q93 563 65.5 496.5Q38 430 38 350Q38 270 65.0 203.0Q92 136 141.5 87.0Q191 38 258.0 11.5Q325 -15 404 -15Q488 -15 553.0 15.5Q618 46 662.0 99.0Q706 152 728.0 220.5Q750 289 748 366H411Z"/><path transform="translate(2448 0)" d="M3 0L345 739L688 0L554 0L345 470L136 0Z"/><path d="M3040 510.0H3150.0V400H3230.0V510.0H3340V590.0H3230.0V700H3150.0V590.0H3040Z" fill="url(#sagaMas)" style="filter:drop-shadow(0 0 30px rgba(111,227,208,.55))"/></g></svg>`;
 
 async function api(ruta, metodo = "GET", datos) {
   let r;
@@ -412,7 +412,7 @@ function armazon(ruta, contenido) {
   const p0 = E.yo.perfiles[0];
   return `<div class="marco">
   <header class="barra">
-    <a class="marca" href="#/">${LOGO()}<b>FitoTV</b><span>· Mi cuenta</span></a>
+    <a class="marca" href="#/">${LOGO()}<span>· Mi cuenta</span></a>
     <div class="barra-der">
       <a class="pastilla" href="#/ayuda">${ico("ayuda", 18)}Ayuda</a>
       <span class="pastilla yo-pastilla">${p0 ? `<img src="${avatar(p0.avatar)}" alt="">` : ""}${esc(E.yo.usuario.usuario)}</span>
@@ -431,7 +431,7 @@ function armazon(ruta, contenido) {
 
 function vistaEntrar() {
   return `<div class="entrar">
-  <header class="marca">${LOGO()}<b>FitoTV</b></header>
+  <header class="marca">${LOGO(34)}</header>
   <main>
     <div class="titulo"><h1>Mi cuenta</h1><p>Entra con el mismo usuario y contraseña de tu tele.</p></div>
     <form class="formulario" id="fEntrar" novalidate>
@@ -629,7 +629,7 @@ function vistaInicio() {
     <section class="tarjeta" aria-labelledby="tTeles">
       <div class="tarjeta-cab"><h2 id="tTeles">Teles <span>· ${tt.length} de ${y.maxTeles} ${y.maxTeles === 1 ? "lugar" : "lugares"}</span></h2><a class="enlace" href="#/teles">Ver teles</a></div>
       ${tt.length ? tt.slice(0, 3).map((t) => `<div class="mini-tele"><span class="tele-ico">${ico("teles", 22)}</span><div class="tele-txt"><b style="font-size:16px">${esc(t.nombre)}</b>${t.viendo ? `<span class="vivo">Viendo ahora: ${esc(t.viendo)}</span>` : `<small>Última vez ${hace(t.vista)}</small>`}</div></div>`).join("")
-        : `<p class="suave">Todavía no hay teles conectadas. <a href="#/ayuda">Cómo instalar FitoTV</a></p>`}
+        : `<p class="suave">Todavía no hay teles conectadas. <a href="#/ayuda">Cómo instalar SAGA+</a></p>`}
     </section>
     <section class="tarjeta" aria-labelledby="tPerfiles">
       <div class="tarjeta-cab"><h2 id="tPerfiles">Perfiles <span>· ${pp.length} de ${y.maxPerfiles}</span></h2><a class="enlace" href="#/perfiles">Administrar</a></div>
@@ -817,7 +817,7 @@ function vistaTeles() {
     </div>
     <section class="tarjeta" aria-labelledby="tConectar">
       <h2 class="grande" id="tConectar">Conectar una tele</h2>
-      <p class="suave" style="font-size:14px">En tu tele abre FitoTV y elige <strong style="color:var(--texto)">Entra con tu celular</strong>. Escribe aquí el código que sale abajo del QR y la tele entra sola, sin teclear tu contraseña con el control.</p>
+      <p class="suave" style="font-size:14px">En tu tele abre SAGA+ y elige <strong style="color:var(--texto)">Entra con tu celular</strong>. Escribe aquí el código que sale abajo del QR y la tele entra sola, sin teclear tu contraseña con el control.</p>
       ${libres > 0 || tt.some((t) => Date.now() - t.vista > 60 * DIA) ? `<form class="formulario" id="fConectar" novalidate style="gap:12px">
         <label class="campo">Código de la tele<input class="codigo-tele" name="codigo" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC-123"></label>
         <p class="msg" id="mConectar" role="alert"></p>
@@ -985,7 +985,7 @@ function montarCuenta() {
 
 const INSTALAR = (() => {
   const codigo = { t: "Escribe el código", d: `Abre Downloader, teclea ${DOWNLOADER} con el control y elige Instalar.` };
-  const entrar = { t: "Entra con tu cuenta", d: "Abre FitoTV y elige Entra con tu celular (luego escribe aquí el código en Teles) o escribe tu usuario y contraseña." };
+  const entrar = { t: "Entra con tu cuenta", d: "Abre SAGA+ y elige Entra con tu celular (luego escribe aquí el código en Teles) o escribe tu usuario y contraseña." };
   return [
     { n: "Fire TV", pasos: [
       { t: "Instala Downloader", d: "En tu Fire TV busca Downloader con la lupa e instálalo." },
@@ -1003,7 +1003,7 @@ function vistaAyuda() {
   const y = E.yo;
   const tab = INSTALAR[E.ayudaTab];
   return `<a class="atras" href="#/cuenta">${ico("atras", 18, 2.2)}Cuenta</a>
-  <div class="titulo"><h1>Ayuda</h1><p>Para instalar FitoTV en otra tele o resolver una duda.</p></div>
+  <div class="titulo"><h1>Ayuda</h1><p>Para instalar SAGA+ en otra tele o resolver una duda.</p></div>
   <section style="display:flex;flex-direction:column;gap:14px;max-width:640px">
     <h2 class="seccion-cab">Instalar en otra tele</h2>
     <div class="pestanas" role="tablist" aria-label="Tipo de tele">${INSTALAR.map((t, i) => `<button type="button" role="tab" aria-selected="${i === E.ayudaTab}" data-tab="${i}">${t.n}</button>`).join("")}</div>
@@ -1055,19 +1055,19 @@ function pintar() {
   const cambio = r !== rutaAntes;
   rutaAntes = r;
   if (r === "#/olvide") {
-    document.title = "Recuperar contraseña · FitoTV";
+    document.title = "Recuperar contraseña · SAGA+";
     app.innerHTML = vistaOlvide();
     if (cambio) $("main", app)?.classList.add("entra");
     montarOlvide();
   } else if (!E.yo || r === "#/entrar") {
     if (E.yo && r === "#/entrar") { location.replace("#/"); return; }
-    document.title = "Entrar · Mi cuenta · FitoTV";
+    document.title = "Entrar · Mi cuenta · SAGA+";
     app.innerHTML = vistaEntrar();
     if (cambio) $("main", app)?.classList.add("entra");
     montarEntrar();
   } else {
     const v = VISTAS[r] || VISTAS["#/"];
-    document.title = `${v[2]} · FitoTV`;
+    document.title = `${v[2]} · SAGA+`;
     app.innerHTML = armazon(r, v[0]());
     if (cambio) $("#vista").classList.add("entra");
     $$("[data-salir]").forEach((b) => b.addEventListener("click", salir));
