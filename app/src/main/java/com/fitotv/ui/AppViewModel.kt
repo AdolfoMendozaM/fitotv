@@ -374,6 +374,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun startSession(id: String) {
         profileId?.takeIf { it != id }?.let { flushData(it) }
         profileId = id
+        // (si se precargó la lista de otro perfil, se suelta en cuanto termine de leerse)
+        precarga?.let { (lid, job) ->
+            precarga = null
+            if (listsOf().none { it.id == lid }) job.invokeOnCompletion { repo.soltar(lid) }
+        }
         com.fitotv.player.Conexiones.usar(activeList())
         if (lanzamiento) viewModelScope.launch { pullData(id) }
         checkUpdate()
@@ -434,11 +439,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         loading = true
+        val t0 = android.os.SystemClock.elapsedRealtime()
         val all = repo.channels(list.id)
+        val t1 = android.os.SystemClock.elapsedRealtime()
         applyChannels(all)
+        val t2 = android.os.SystemClock.elapsedRealtime()
         rawEpg = epgRepo.load(list.id)
         guideAlts = epgRepo.loadAlts(list.id)
         publishEpg()
+        android.util.Log.i("SAGA-carga", "al entrar: lista ${t1 - t0} ms · biblioteca ${t2 - t1} ms · guía ${android.os.SystemClock.elapsedRealtime() - t2} ms (${all.size} canales)")
         lastEpgAt = epgRepo.savedAt(list.id)
         val last = profileData().lastGroup[list.id]
         val lastClean = last?.let { com.fitotv.data.NameText.cleanGroup(it) }
@@ -1493,6 +1502,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!c.acceso.ok && screen !is Screen.NoAccess) replaceAll(Screen.NoAccess)
     }
 
+    /** La lista que se está leyendo de antemano mientras se elige perfil (su id y la tarea). */
+    private var precarga: Pair<String, kotlinx.coroutines.Job>? = null
+
+    /**
+     * Mientras se ve la carga y «¿Quién va a ver?», se va leyendo de la memoria de la tele la lista del último perfil
+     * que entró (casi siempre el que se vuelve a elegir). Antes se leía hasta elegir perfil y, con listas grandes,
+     * la Fire TV se quedaba varios segundos con la ruedita.
+     */
+    private fun precargar() {
+        if (precarga != null) return
+        val d = data.value
+        val ultimo = d.settings.lastProfileId?.let { pid -> d.profiles.firstOrNull { it.id == pid } } ?: return
+        val mine = listsOf(d, ultimo.id)
+        val lista = mine.firstOrNull { it.id == ultimo.activeListId } ?: mine.firstOrNull() ?: return
+        val job = viewModelScope.launch {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            try { repo.channels(lista.id) } catch (_: Exception) {}
+            android.util.Log.i("SAGA-carga", "precarga: ${android.os.SystemClock.elapsedRealtime() - t0} ms")
+        }
+        precarga = lista.id to job
+    }
+
     /** Con la cuenta lista: elegir perfil (o crear el primero). */
     fun afterAccount(): Screen {
         // Versión con cuenta: la primera vez en esta tele, el tutorial (una sola vez).
@@ -1504,7 +1535,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 startSession(profiles.first().id)
                 Screen.Home
             }
-            else -> Screen.Profiles
+            else -> {
+                precargar()
+                Screen.Profiles
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package com.fitotv.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.UnknownHostException
@@ -17,11 +18,26 @@ sealed interface RefreshResult {
 class PlaylistRepository(private val store: Store) {
 
     private val cache = ConcurrentHashMap<String, List<Channel>>()
+    /** Una sola lectura por lista a la vez: si la precarga de «¿Quién va a ver?» ya va leyendo, se espera a esa. */
+    private val leyendo = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
 
     suspend fun channels(listId: String): List<Channel> = withContext(Dispatchers.IO) {
         cache[listId]?.let { return@withContext it }
+        leyendo.getOrPut(listId) { kotlinx.coroutines.sync.Mutex() }.withLock {
+            cache[listId]?.let { return@withLock it }
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            leer(listId).also { android.util.Log.i("SAGA-carga", "leer lista: ${android.os.SystemClock.elapsedRealtime() - t0} ms, ${it.size} canales") }
+        }
+    }
+
+    /** La lista precargada que al final no se usó (se eligió un perfil con otra): se suelta de la memoria. */
+    fun soltar(listId: String) {
+        cache.remove(listId)
+    }
+
+    private fun leer(listId: String): List<Channel> {
         val binary = store.hasChannels(listId)
-        var list = store.loadChannels(listId) ?: return@withContext emptyList()
+        var list = store.loadChannels(listId) ?: return emptyList()
         // Copia de una versión anterior: los nombres se limpian con las reglas de ahora y se guarda.
         val version = store.data.value.playlists.firstOrNull { it.id == listId }?.namesVersion ?: NAMES_VERSION
         if (!binary || version < NAMES_VERSION) {
@@ -31,7 +47,7 @@ class PlaylistRepository(private val store: Store) {
         }
         list = sinIdsRepetidos(store.data.value.playlists.firstOrNull { it.id == listId }, list)
         cache[listId] = list
-        list
+        return list
     }
 
     fun cached(listId: String): List<Channel>? = cache[listId]
