@@ -1,0 +1,143 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preGithubDebugBuild UP-TO-DATE
+> Task :app:generateGithubDebugBuildConfig
+> Task :app:generateGithubDebugResValues FROM-CACHE
+> Task :app:checkGithubDebugAarMetadata
+> Task :app:mapGithubDebugSourceSetPaths
+> Task :app:generateGithubDebugResources
+> Task :app:packageGithubDebugResources
+> Task :app:mergeGithubDebugResources
+> Task :app:createGithubDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksGithubDebug
+> Task :app:parseGithubDebugLocalResources
+> Task :app:processGithubDebugMainManifest
+> Task :app:processGithubDebugManifest
+> Task :app:javaPreCompileGithubDebug FROM-CACHE
+> Task :app:preGithubDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileGithubDebugUnitTest FROM-CACHE
+> Task :app:mergeGithubDebugNativeDebugMetadata NO-SOURCE
+> Task :app:mergeGithubDebugShaders
+> Task :app:compileGithubDebugShaders NO-SOURCE
+> Task :app:processGithubDebugManifestForPackage
+> Task :app:generateGithubDebugAssets UP-TO-DATE
+> Task :app:mergeGithubDebugAssets
+> Task :app:compressGithubDebugAssets FROM-CACHE
+> Task :app:checkGithubDebugDuplicateClasses
+> Task :app:processGithubDebugResources
+> Task :app:desugarGithubDebugFileDependencies
+> Task :app:compileGithubDebugKotlin
+> Task :app:mergeExtDexGithubDebug
+> Task :app:mergeLibDexGithubDebug FROM-CACHE
+> Task :app:mergeGithubDebugJniLibFolders
+> Task :app:mergeGithubDebugNativeLibs
+> Task :app:validateSigningGithubDebug
+> Task :app:writeGithubDebugAppMetadata
+> Task :app:writeGithubDebugSigningConfigVersions
+> Task :app:preGithubMedicionBuild UP-TO-DATE
+> Task :app:mergeGithubMedicionJniLibFolders
+
+> Task :app:stripGithubDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libffmpegJNI.so.
+
+> Task :app:mergeGithubMedicionNativeLibs
+> Task :app:buildKotlinToolingMetadata
+
+> Task :app:stripGithubMedicionDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libffmpegJNI.so.
+
+> Task :app:checkGithubMedicionDuplicateClasses
+> Task :app:generateGithubMedicionBuildConfig
+> Task :app:extractGithubMedicionNativeSymbolTables
+> Task :app:mergeGithubMedicionNativeDebugMetadata NO-SOURCE
+> Task :app:checkGithubMedicionAarMetadata
+> Task :app:generateGithubMedicionResValues FROM-CACHE
+> Task :app:mapGithubMedicionSourceSetPaths
+> Task :app:generateGithubMedicionResources
+> Task :app:packageGithubMedicionResources
+> Task :app:parseGithubMedicionLocalResources FROM-CACHE
+> Task :app:createGithubMedicionCompatibleScreenManifests
+> Task :app:extractDeepLinksGithubMedicion FROM-CACHE
+> Task :app:processGithubMedicionMainManifest
+> Task :app:processGithubMedicionManifest
+> Task :app:processGithubMedicionManifestForPackage
+> Task :app:javaPreCompileGithubMedicion FROM-CACHE
+> Task :app:mergeGithubMedicionArtProfile
+> Task :app:extractProguardFiles
+> Task :app:mergeGithubMedicionStartupProfile
+> Task :app:mergeGithubMedicionShaders
+> Task :app:compileGithubMedicionShaders NO-SOURCE
+> Task :app:generateGithubMedicionAssets UP-TO-DATE
+> Task :app:mergeGithubMedicionAssets
+> Task :app:compressGithubMedicionAssets
+> Task :app:extractGithubMedicionVersionControlInfo
+> Task :app:collectGithubMedicionDependencies
+> Task :app:sdkGithubMedicionDependencyData
+> Task :app:validateSigningGithubMedicion
+> Task :app:writeGithubMedicionAppMetadata
+> Task :app:writeGithubMedicionSigningConfigVersions
+> Task :app:mergeGithubMedicionResources
+> Task :app:processGithubMedicionResources
+> Task :app:optimizeGithubMedicionResources
+
+> Task :app:compileGithubDebugKotlin
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/AppViewModel.kt:1242:45 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/AppViewModel.kt:1245:114 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/Medidor.kt:167:84 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Cuenta.kt:84:86 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Cuenta.kt:440:165 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Home.kt:119:59 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Home.kt:120:50 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Home.kt:121:59 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Novedades.kt:83:61 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Others.kt:195:92 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Others.kt:1068:58 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Player.kt:1747:30 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Player.kt:1761:82 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+
+> Task :app:compileGithubDebugJavaWithJavac
+> Task :app:processGithubDebugJavaRes
+> Task :app:bundleGithubDebugClassesToRuntimeJar
+> Task :app:bundleGithubDebugClassesToCompileJar
+> Task :app:compileGithubMedicionKotlin
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/AppViewModel.kt:1242:45 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/AppViewModel.kt:1245:114 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/Medidor.kt:167:84 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Cuenta.kt:84:86 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Cuenta.kt:440:165 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Home.kt:119:59 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Home.kt:120:50 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Home.kt:121:59 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Novedades.kt:83:61 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Others.kt:195:92 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Others.kt:1068:58 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Player.kt:1747:30 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/fitotv/fitotv/app/src/main/java/com/fitotv/ui/screens/Player.kt:1761:82 'constructor(p0: String!, p1: String!): Locale' is deprecated. Deprecated in Java.
+
+> Task :app:dexBuilderGithubDebug
+> Task :app:mergeGithubDebugGlobalSynthetics FROM-CACHE
+> Task :app:compileGithubMedicionJavaWithJavac
+> Task :app:mergeGithubDebugJavaResource
+> Task :app:mergeGithubMedicionGeneratedProguardFiles
+> Task :app:processGithubMedicionJavaRes
+> Task :app:mergeProjectDexGithubDebug
+> Task :app:mergeGithubMedicionJavaResource
+> Task :app:expandGithubMedicionArtProfileWildcards
+> Task :app:compileGithubDebugUnitTestKotlin
+> Task :app:packageGithubDebug
+> Task :app:compileGithubDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processGithubDebugUnitTestJavaRes
+> Task :app:testGithubDebugUnitTest
+> Task :app:createGithubDebugApkListingFileRedirect
+> Task :app:assembleGithubDebug
+> Task :app:minifyGithubMedicionWithR8
+> Task :app:compileGithubMedicionArtProfile
+> Task :app:packageGithubMedicion
+> Task :app:createGithubMedicionApkListingFileRedirect
+> Task :app:assembleGithubMedicion
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797054946592.json
+
+BUILD SUCCESSFUL in 4m 52s
+87 actionable tasks: 77 executed, 10 from cache

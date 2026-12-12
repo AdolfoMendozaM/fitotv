@@ -1,0 +1,18 @@
+Versión medida: 79b52fe Medición: siempre «¿Quién va a ver?» para medir la entrada después de elegir perfil (solo para la prueba)
+arranque 1: primer cuadro 714 ms · Inicio lista a los ? ms (±600 ms por la revisión de pantalla)
+perfil 1: Inicio lista a los 3268 ms después de elegir perfil (±600 ms)
+    --------- beginning of system
+    --------- beginning of main
+perfil 2: Inicio lista a los 2784 ms después de elegir perfil (±600 ms)
+    --------- beginning of main
+    --------- beginning of system
+perfil 3: Inicio lista a los 3351 ms después de elegir perfil (±600 ms)
+    --------- beginning of main
+    --------- beginning of system
+perfil 4: Inicio lista a los 4634 ms después de elegir perfil (±600 ms)
+    --------- beginning of main
+    --------- beginning of system
+perfil 5: Inicio lista a los 2926 ms después de elegir perfil (±600 ms)
+    --------- beginning of main
+    --------- beginning of system
+--- fin de la medición con perfiles ---
