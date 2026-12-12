@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -432,9 +433,12 @@ fun CatalogScreen(vm: AppViewModel, s: Screen.Catalog) {
                                 Column(Modifier.onFocusChanged { f -> if (f.hasFocus) { zonaArriba = true; enTop10 = false } }) {
                                     T("Lo más nuevo", size = 21.sp, display = true, modifier = Modifier.padding(start = 4.dp))
                                     Gap(h = 10.dp)
+                                    // (la fila empieza 10 dp más a la izquierda con 10 dp más de aire: la orilla de foco de la
+                                    // primera tarjeta, que crece al enfocarla, se cortaba del lado izquierdo; todo queda donde estaba)
                                     LazyRow(
+                                        modifier = Modifier.offset(x = (-10).dp),
                                         horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                        contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
+                                        contentPadding = PaddingValues(start = 16.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
                                     ) {
                                         itemsIndexed(newest, key = { _, c -> "n" + c.id }) { i, ch ->
                                             TarjetaHorizontal(
@@ -694,11 +698,13 @@ private fun PosterRow(title: String, sub: String?, rf: RowFocus, content: androi
             prefetchStrategy = remember { androidx.compose.foundation.lazy.LazyListPrefetchStrategy(nestedPrefetchItemCount = 6) },
         )
         PinnedRow(st) {
+            // (igual que «Lo más nuevo»: 10 dp más a la izquierda y 10 dp más de aire, para que la orilla de foco de la
+            // primera portada no se corte)
             LazyRow(
                 state = st,
-                modifier = Modifier.rowEntry(rf),
+                modifier = Modifier.offset(x = (-10).dp).rowEntry(rf),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 6.dp, end = 56.dp, bottom = 6.dp),
                 content = content,
             )
         }

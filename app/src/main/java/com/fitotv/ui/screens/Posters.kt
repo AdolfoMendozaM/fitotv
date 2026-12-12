@@ -110,10 +110,15 @@ class RowPin(val state: androidx.compose.foundation.lazy.LazyListState, private 
                 state.scrollToItem(index)
                 return@launch
             }
-            val t0 = androidx.compose.runtime.withFrameNanos { it }
+            // (cada cuadro avanza a lo mucho 45 ms: si uno llega tarde porque la tele está armando lo de arriba, la
+            // fila no se salta ese pedazo de un brinco; solo tarda un poquito más en llegar)
+            var antes = androidx.compose.runtime.withFrameNanos { it }
+            var ms = 0f
             while (true) {
                 val t = androidx.compose.runtime.withFrameNanos { it }
-                val f = ((t - t0) / 1_000_000f / ABRIR_MS).coerceIn(0f, 1f)
+                ms += ((t - antes) / 1_000_000f).coerceAtMost(45f)
+                antes = t
+                val f = (ms / ABRIR_MS).coerceIn(0f, 1f)
                 val x = from * (1f - FastOutSlowInEasing.transform(f))
                 state.scrollToItem(index, -kotlin.math.round(x).toInt())
                 if (f >= 1f) break

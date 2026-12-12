@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.draw.drawWithCache
 import kotlin.math.PI
@@ -36,6 +37,33 @@ private fun relojFondo(activo: Boolean): Float {
 
 private class Estrella(val x: Float, val y: Float, val r: Float, val color: Color, val periodo: Float, val fase: Float)
 private class Luz(val x: Float, val y: Float, val d: Float, val color: Color, val o: Float, val dx: Float, val dur: Float, val fase: Float)
+
+private val COLORES_LUZ = listOf(Color(0xFF6FE3D0), Color(0xFF8C96FF), Color(0xFFB9C8FF))
+
+/**
+ * El brillo de una luz (blanco, se pinta del color de cada una): centro sólido y orilla que se desvanece, igual que
+ * perfiles/luz.png de Roku. Antes eran dos círculos de orilla dura y se veían como tiro al blanco.
+ */
+private fun brilloLuz(): androidx.compose.ui.graphics.ImageBitmap {
+    val n = 64
+    val rs = floatArrayOf(0f, 0.34f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f, 1f)
+    val al = floatArrayOf(1f, 1f, 0.76f, 0.53f, 0.33f, 0.165f, 0.047f, 0f)
+    val px = IntArray(n * n)
+    for (y in 0 until n) for (x in 0 until n) {
+        val dx = (x + 0.5f - n / 2f) / (n / 2f)
+        val dy = (y + 0.5f - n / 2f) / (n / 2f)
+        val r = kotlin.math.sqrt(dx * dx + dy * dy)
+        var a = 0f
+        if (r < 1f) {
+            var i = 1
+            while (i < rs.size - 1 && r > rs[i]) i++
+            val t = ((r - rs[i - 1]) / (rs[i] - rs[i - 1])).coerceIn(0f, 1f)
+            a = al[i - 1] + (al[i] - al[i - 1]) * t
+        }
+        px[y * n + x] = android.graphics.Color.argb((a * 255f).toInt().coerceIn(0, 255), 255, 255, 255)
+    }
+    return android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
 
 /**
  * Fondo de «¿Quién va a ver?» de SAGA+: estrellas que titilan, la aurora que respira abajo y luces aqua y lila
@@ -63,7 +91,7 @@ fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
     }
     val luces = remember {
         val r = java.util.Random(29)
-        val colores = listOf(Color(0xFF6FE3D0), Color(0xFF8C96FF), Color(0xFFB9C8FF))
+        val colores = COLORES_LUZ
         List(20) {
             Luz(
                 x = 20f + r.nextFloat() * 1240f,
@@ -77,6 +105,8 @@ fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
             )
         }
     }
+    val brillo = remember { brilloLuz() }
+    val tintes = remember { COLORES_LUZ.associateWith { androidx.compose.ui.graphics.ColorFilter.tint(it, androidx.compose.ui.graphics.BlendMode.Modulate) } }
     Canvas(modifier.fillMaxSize()) {
         val k = size.width / 1280f
         drawRect(
@@ -120,8 +150,15 @@ fun FondoPerfiles(subida: Float = 1f, modifier: Modifier = Modifier) {
                 } * subida
                 if (a <= 0.01f) continue
                 val c = Offset((l.x + l.dx * u) * k, (l.y - 653f * u) * k)
-                drawCircle(l.color, l.d * 2.4f * k, c, alpha = a * 0.16f)
-                drawCircle(l.color, l.d * k, c, alpha = a)
+                // (del tamaño de las de Roku: el brillo completo mide 3.6 veces [d])
+                val lado = (l.d * 3.6f * k).toInt().coerceAtLeast(2)
+                drawImage(
+                    brillo,
+                    dstOffset = androidx.compose.ui.unit.IntOffset((c.x - lado / 2f).toInt(), (c.y - lado / 2f).toInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize(lado, lado),
+                    alpha = a,
+                    colorFilter = tintes[l.color],
+                )
             }
         }
     }

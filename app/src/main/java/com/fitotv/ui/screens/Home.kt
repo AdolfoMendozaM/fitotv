@@ -419,8 +419,7 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
         onClick = onClick,
         onFocusChange = { if (it) rowPin?.focus(pin) },
         focusRequester = fr,
-        // La orilla clara siempre se ve, también sin el foco (como Novedades).
-        modifier = modifier.width(370.dp).height(108.dp).border(2.dp, Color(0x80C3CDE6), RoundedCornerShape(16.dp)),
+        modifier = modifier.width(370.dp).height(108.dp),
         shape = RoundedCornerShape(16.dp),
         radius = 16.dp,
         bg = Fc.S1,
@@ -428,7 +427,9 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
         zoom = 1.04f,
     ) { f ->
         Row(
-            Modifier.fillMaxSize().padding(start = 12.dp, end = 16.dp),
+            // La orilla clara siempre se ve, también sin el foco (como Novedades). Va adentro de la tarjeta para que
+            // crezca con ella al enfocarla; afuera se quedaba de su tamaño y la tarjeta se salía de su orilla.
+            Modifier.fillMaxSize().border(2.dp, Color(0x80C3CDE6), RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {

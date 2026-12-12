@@ -118,9 +118,9 @@ const MANIFIESTO = JSON.stringify({
   background_color: "#070F1F",
   theme_color: "#070F1F",
   icons: [
-    { src: "/icono-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-    { src: "/icono-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-    { src: "/icono-mascara.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    { src: "/icono-192.png?v=saga", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icono-512.png?v=saga", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "/icono-mascara.png?v=saga", sizes: "512x512", type: "image/png", purpose: "maskable" },
   ],
 });
 
