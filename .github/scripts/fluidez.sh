@@ -62,6 +62,7 @@ for n in 1 2 3 4 5; do
     if hay_texto "Viste hace poco"; then listo=$(( ($(date +%s%N) - t0) / 1000000 )); break; fi
   done
   echo "arranque $n: primer cuadro ${primer} ms · Inicio lista a los ${listo:-?} ms (±600 ms por la revisión de pantalla)" | tee -a "$M"
+  adb logcat -d -s SAGA-carga:I | tail -3 | sed "s/^/    /" | tee -a "$M"
   [ "$n" = 1 ] && shot F01-arranque
 done
 sleep 3
