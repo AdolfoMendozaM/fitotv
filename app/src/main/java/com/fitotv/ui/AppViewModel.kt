@@ -1556,10 +1556,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val profiles = data.value.profiles
         return when {
             profiles.isEmpty() -> if (lanzamiento) Screen.CreateProfile(firstTime = true) else Screen.Tutorial
-            profiles.size == 1 -> {
-                startSession(profiles.first().id)
-                Screen.Home
-            }
+            // (solo en la medición: siempre «¿Quién va a ver?», aunque haya un perfil)
             else -> {
                 precargar()
                 Screen.Profiles

@@ -52,8 +52,8 @@ for i in $(seq 1 60); do hay_texto "Ver mis canales" && break; sleep 1; done
 key KEYCODE_DPAD_CENTER
 sleep 8; shot F00-inicio
 
-# ---------- 1) Arranque en frío, 5 veces
-for n in 1 2 3 4 5; do
+# ---------- 1) Arranque en frío (en esta medición sale «¿Quién va a ver?»: solo una vez)
+for n in 1; do
   adb shell am force-stop "$PKG"; sleep 2
   t0=$(date +%s%N)
   primer=$(adb shell am start -W -n "$PKG/com.fitotv.MainActivity" | grep TotalTime | tr -dc '0-9')
