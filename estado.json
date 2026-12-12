@@ -1,0 +1,139 @@
+{
+ "at": 1797063488370,
+ "listas": [
+  {
+   "codigo": "e10cb5964ba63132f94d0e66",
+   "canales": 120,
+   "en_vivo": 147,
+   "con_guia_ahora": 56,
+   "sin_guia": 24,
+   "kb": 128
+  }
+ ],
+ "fuentes": [
+  {
+   "guia": "guía FitoTV",
+   "canales": 3047,
+   "coincidencias": 5111,
+   "segundos": 2
+  },
+  {
+   "guia": "guía pública",
+   "canales": 595,
+   "coincidencias": 854,
+   "segundos": 2
+  },
+  {
+   "guia": "guía mx",
+   "canales": 175,
+   "coincidencias": 298,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ar",
+   "canales": 82,
+   "coincidencias": 172,
+   "segundos": 0
+  },
+  {
+   "guia": "guía cl",
+   "canales": 90,
+   "coincidencias": 204,
+   "segundos": 0
+  },
+  {
+   "guia": "guía co",
+   "canales": 138,
+   "coincidencias": 234,
+   "segundos": 0
+  },
+  {
+   "guia": "guía pe",
+   "canales": 164,
+   "coincidencias": 93,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ec",
+   "canales": 90,
+   "coincidencias": 190,
+   "segundos": 0
+  },
+  {
+   "guia": "guía es",
+   "canales": 256,
+   "coincidencias": 214,
+   "segundos": 0
+  },
+  {
+   "guia": "guía uy",
+   "canales": 521,
+   "coincidencias": 535,
+   "segundos": 1
+  },
+  {
+   "guia": "guía cr",
+   "canales": 117,
+   "coincidencias": 262,
+   "segundos": 0
+  },
+  {
+   "guia": "guía pa",
+   "canales": 106,
+   "coincidencias": 239,
+   "segundos": 0
+  },
+  {
+   "guia": "guía do",
+   "canales": 56,
+   "coincidencias": 169,
+   "segundos": 0
+  },
+  {
+   "guia": "guía sv",
+   "canales": 476,
+   "coincidencias": 901,
+   "segundos": 1
+  },
+  {
+   "guia": "guía br",
+   "canales": 266,
+   "coincidencias": 165,
+   "segundos": 0
+  },
+  {
+   "guia": "guía nl",
+   "canales": 159,
+   "coincidencias": 142,
+   "segundos": 0
+  },
+  {
+   "guia": "guía us",
+   "canales": 738,
+   "coincidencias": 903,
+   "segundos": 3
+  }
+ ],
+ "ajenas": {
+  "cambiadas": 7,
+  "quitadas": 11
+ },
+ "eventos": {
+  "canales": 113,
+  "con_hora": 66
+ },
+ "fuentes_roku": [
+  {
+   "codigo": "6a8aa84bf10e58a9",
+   "canales": 3856,
+   "con_guia": 1212,
+   "grupos": 19,
+   "kb": 2619
+  }
+ ],
+ "logos": {
+  "con_logo": 1098,
+  "sin_logo": 2908,
+  "archivos": 468
+ }
+}
