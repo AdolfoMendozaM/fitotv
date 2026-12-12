@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Igual que values/themes.xml, más el arranque del sistema en marino liso: sin esto, Android 12 o más nuevo
+         enseña el ícono de la app un instante y luego se enciende el logo de SAGA+ (se veía dos veces, como en Roku). -->
+    <style name="Theme.FitoTV" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/noche</item>
+        <item name="android:colorBackground">@color/noche</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@color/noche</item>
+        <item name="android:navigationBarColor">@color/noche</item>
+        <item name="android:windowSplashScreenBackground">@color/noche</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/arranque_vacio</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/noche</item>
+    </style>
+</resources>
