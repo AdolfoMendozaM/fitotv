@@ -70,7 +70,7 @@ import com.fitotv.ui.theme.T
 // ---------------------------------------------------------------------------
 
 private val TARJETA = Brush.horizontalGradient(listOf(Color(0xFF1A2A4F), Color(0xFF111C33)))
-private val TARJETA_FOCO = Brush.horizontalGradient(0f to Color(0xFF2B4A8A), 0.58f to Color(0xFF3A5BA8), 1f to Color(0xFF162650))
+private val TARJETA_FOCO = Brush.horizontalGradient(0f to Color(0xFF223A6B), 0.58f to Color(0xFF1B2F58), 1f to Color(0xFF111E3A))
 private val ROJO_VIVO = Color(0xFFFF3D5A)
 private val SUAVE = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 /** Cuántas filas entran en cascada al abrir la guía (las demás ya están cuando llegas a ellas). */

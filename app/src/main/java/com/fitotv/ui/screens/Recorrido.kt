@@ -418,8 +418,8 @@ private fun TarjetaGuia(canal: String, num: String, ahora: String, horas: String
         }
         Box(
             Modifier.width(1000.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp))
-                .background(if (foco) Brush.horizontalGradient(listOf(Color(0xFF2B4A8A), Color(0xFF3A5BA8), Color(0xFF162650))) else Brush.horizontalGradient(listOf(Color(0xFF1A2A4F), Color(0xFF111C33))))
-                .border(if (foco) 3.dp else 1.dp, if (foco) Fc.Text else Fc.Line2, RoundedCornerShape(14.dp))
+                .background(if (foco) Brush.horizontalGradient(listOf(Color(0xFF223A6B), Color(0xFF1B2F58), Color(0xFF111E3A))) else Brush.horizontalGradient(listOf(Color(0xFF1A2A4F), Color(0xFF111C33))))
+                .border(if (foco) 3.dp else 1.dp, if (foco) Fc.Menta else Fc.Line2, RoundedCornerShape(14.dp))
         ) {
             Row(Modifier.fillMaxSize().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 if (!foco) T(num, size = 17.sp, display = true, color = Fc.Num, modifier = Modifier.width(44.dp))
