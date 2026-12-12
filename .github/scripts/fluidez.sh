@@ -66,6 +66,41 @@ for n in 1 2 3 4 5; do
 done
 sleep 3
 
+# ---------- 1b) Con dos perfiles: «¿Quién va a ver?», 2 s para elegir y OK; cuánto tarda Inicio después de elegir
+adb shell am force-stop "$PKG"; sleep 1
+adb shell run-as "$PKG" cat files/fitotv.json > /tmp/st.json
+python3 - <<'PY'
+import json
+d = json.load(open('/tmp/st.json'))
+p = d['profiles'][0]
+q = dict(p); q['id'] = 'perfil-dos'; q['name'] = 'Dos'; q['activeListId'] = None
+if not any(x['id'] == 'perfil-dos' for x in d['profiles']): d['profiles'].append(q)
+d.setdefault('settings', {})['lastProfileId'] = p['id']
+json.dump(d, open('/tmp/st2.json', 'w'))
+print('perfiles:', [x['name'] for x in d['profiles']])
+PY
+adb push /tmp/st2.json /data/local/tmp/st2.json >/dev/null
+adb shell chmod 644 /data/local/tmp/st2.json
+adb shell run-as "$PKG" cp /data/local/tmp/st2.json files/fitotv.json
+for n in 1 2 3 4 5; do
+  adb shell am force-stop "$PKG"; sleep 2
+  adb logcat -c
+  adb shell am start -n "$PKG/com.fitotv.MainActivity" >/dev/null
+  for i in $(seq 1 40); do hay_texto "va a ver" && break; done
+  sleep 2
+  adb shell input keyevent KEYCODE_DPAD_CENTER
+  t0=$(date +%s%N)
+  listo=""
+  for i in $(seq 1 60); do
+    if hay_texto "Viste hace poco"; then listo=$(( ($(date +%s%N) - t0) / 1000000 )); break; fi
+  done
+  echo "perfil $n: Inicio lista a los ${listo:-?} ms después de elegir perfil (±600 ms)" | tee -a "$M"
+  adb logcat -d -s SAGA-carga:I | tail -4 | sed "s/^/    /" | tee -a "$M"
+  [ "$n" = 1 ] && shot F01b-perfiles
+done
+echo "--- fin de la medición con perfiles ---" | tee -a "$M"
+exit 0
+
 hilo_ini() { # junta los tiempos por cuadro mientras corre una prueba (dumpsys solo guarda los últimos 120)
   rm -f /tmp/fs.txt
   ( while true; do timeout 8 adb shell dumpsys gfxinfo "$PKG" framestats >> /tmp/fs.txt 2>/dev/null; sleep 1; done ) &
