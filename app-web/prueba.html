@@ -176,9 +176,14 @@
     const conCandado = srv.replace(/^http:\/\//i, 'https://');
     const sinCandado = /^http:\/\//i.test(srv) && location.protocol === 'https:';
     estado('esp', 'Conectando con tu proveedor…', sinCandado ? 'Tu servidor no tiene candado (http); pruebo su versión https.' : 'Dale unos segundos.');
-    let info = null;
-    try { info = await pedir(sinCandado ? conCandado : srv); base = sinCandado ? conCandado : srv; }
-    catch (e) {
+    let info = null, ultimo = null;
+    const opciones = [sinCandado ? conCandado : srv];
+    if (sinCandado) { try { const u = new URL(conCandado); if (u.port) { u.port = ''; opciones.push(u.origin); } } catch (e) {} }
+    for (const raiz of opciones) {
+      try { info = await pedir(raiz); base = raiz; ultimo = null; break; } catch (e) { ultimo = e; }
+    }
+    if (!info) {
+      const e = ultimo;
       if (e && e.code) return estado('mal', `El servidor respondió con error (${e.code})`, 'Revisa el servidor, el usuario y la contraseña.');
       return estado('mal', sinCandado ? 'No se pudo conectar con candado' : 'No se pudo conectar desde esta página',
         sinCandado ? 'Tu servidor no tiene versión con candado (https), o no deja conectarse desde otras páginas. Así, la TV de este proveedor se quedaría solo en las apps de SAGA+.'
