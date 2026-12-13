@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#070F1F">
+<title>Prueba de canal · SAGA+</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@500&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --noche:#070F1F; --sup:#111C33; --sup2:#1C2B4D; --aqua:#6FE3D0; --indigo:#B9C8FF; --txt:#EAF0FA; --tenue:#9AA7C2; --ambar:#FFC56B; --rojo:#FF8A8A; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--noche); color: var(--txt); font: 16px/1.55 "Plus Jakarta Sans", system-ui, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 40px 20px 60px; }
+  .logo { font: 500 28px/1 Jost, system-ui, sans-serif; letter-spacing: .14em; margin: 0 0 28px; }
+  .logo span { background: linear-gradient(135deg,#A8F5E8,#6FE3D0 45%,#8E9CFF); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: .6em; vertical-align: .6em; }
+  h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; margin: 0 0 10px; }
+  p { margin: 0 0 14px; color: var(--tenue); }
+  form { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0 10px; }
+  input { flex: 1 1 360px; font: inherit; font-size: 16px; color: var(--txt); background: var(--sup); border: 2px solid var(--sup2); border-radius: 16px; padding: 14px 18px; }
+  input:focus { outline: none; border-color: var(--aqua); }
+  button { font: 700 16px "Plus Jakarta Sans", system-ui, sans-serif; color: var(--noche); background: var(--aqua); border: 0; border-radius: 999px; padding: 14px 28px; cursor: pointer; min-height: 48px; }
+  button:focus-visible { outline: 3px solid var(--indigo); outline-offset: 3px; }
+  .nota { font-size: 14px; }
+  video { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 18px; margin-top: 18px; display: block; }
+  #res { margin-top: 18px; padding: 18px 20px; border-radius: 16px; background: var(--sup); border-left: 4px solid var(--sup2); display: none; }
+  #res.ok { border-color: var(--aqua); } #res.mal { border-color: var(--rojo); } #res.esp { border-color: var(--indigo); } #res.aviso { border-color: var(--ambar); }
+  #res b { display: block; font-size: 18px; margin-bottom: 4px; color: var(--txt); }
+  #res p { margin: 0; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-label="SAGA+">SΛGΛ<span>+</span></div>
+  <h1>Prueba de canal</h1>
+  <p>Pega la dirección de un canal de tu lista (la que empieza con http:// o https://) y dale Probar. La página te dice si ese canal se puede ver desde la web de SAGA+.</p>
+  <form id="f">
+    <input id="u" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" aria-label="Dirección del canal" required>
+    <button type="submit">Probar</button>
+  </form>
+  <p class="nota">La dirección no se guarda ni se manda a ningún lado: se queda en este navegador.</p>
+  <div id="res" role="status" aria-live="polite"><b></b><p></p></div>
+  <video id="v" controls playsinline muted></video>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.7.3/dist/mpegts.js"></script>
+<script>
+{
+  const v = document.getElementById('v'), res = document.getElementById('res');
+  let hls = null, ts = null, reloj = null, intento = 0, listo = false, subido = false;
+
+  function estado(cls, titulo, texto) {
+    res.className = cls; res.style.display = 'block';
+    res.querySelector('b').textContent = titulo;
+    res.querySelector('p').textContent = texto;
+  }
+  function limpiar() {
+    clearTimeout(reloj);
+    if (hls) { hls.destroy(); hls = null; }
+    if (ts) { try { ts.destroy(); } catch (e) {} ts = null; }
+    v.removeAttribute('src'); v.load();
+  }
+  function bien() {
+    if (listo) return; listo = true; clearTimeout(reloj);
+    const tam = v.videoWidth ? ` (${v.videoWidth}×${v.videoHeight})` : '';
+    estado('ok', 'Se ve desde la web ✓', 'Este canal se reproduce desde otro sitio' + tam + '. Los canales como este pueden ir en la web de SAGA+. Si quieres oírlo, sube el volumen en el video.');
+  }
+  function mal(titulo, texto, id) {
+    if (listo || id !== intento) return; listo = true; clearTimeout(reloj); limpiar();
+    estado('mal', titulo, texto);
+  }
+  v.addEventListener('playing', bien);
+  v.addEventListener('timeupdate', () => { if (v.currentTime > 0.3) bien(); });
+
+  function porRed(code, id) {
+    if (!code && subido) return mal('No tiene versión con candado, o no deja verlo desde otro sitio', 'La dirección original no tiene candado (http) y la versión https no respondió. Ese canal se quedaría solo en las apps de SAGA+.', id);
+    if (!code) return mal('El servidor no deja verlo desde otro sitio', 'El canal no respondió a esta página. Lo más común es que el servidor solo permita reproducirlo desde su propia web. Ese canal se quedaría solo en las apps de SAGA+.', id);
+    if (code === 401 || code === 403) return mal(`El servidor rechazó la conexión (${code})`, 'Puede que solo deje verlo desde su propia web o que pida tu sesión. Ese canal se quedaría solo en las apps de SAGA+.', id);
+    if (code === 404) return mal('Esa dirección no existe (404)', 'Revisa que la hayas copiado completa.', id);
+    mal(`Error del servidor (${code})`, 'El servidor respondió con un error. Prueba con otro canal.', id);
+  }
+
+  function conHls(url, id, siFalla) {
+    if (window.Hls && Hls.isSupported()) {
+      hls = new Hls({ manifestLoadingMaxRetry: 1, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 1 });
+      hls.on(Hls.Events.ERROR, (e, d) => {
+        if (!d.fatal || id !== intento) return;
+        if (d.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR && siFalla) { hls.destroy(); hls = null; return siFalla(); }
+        if (d.type === Hls.ErrorTypes.NETWORK_ERROR) return porRed(d.response && d.response.code, id);
+        if (d.type === Hls.ErrorTypes.MEDIA_ERROR) return mal('Llega el video, pero el navegador no lo puede leer', 'El formato del canal (por ejemplo, su audio) no lo lee el navegador. Ese canal se quedaría solo en las apps de SAGA+.', id);
+        mal('No se pudo reproducir', d.details || 'Error desconocido.', id);
+      });
+      hls.loadSource(url); hls.attachMedia(v); v.play().catch(() => {});
+    } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.src = url; v.play().catch(() => {});
+      v.onerror = () => mal('No se pudo reproducir', 'El navegador no pudo abrir el canal desde esta página.', id);
+    } else mal('Este navegador no reproduce este tipo de canal', 'Prueba en Chrome o Edge.', id);
+  }
+  function conTs(url, id) {
+    if (!(window.mpegts && mpegts.isSupported())) return mal('Este navegador no reproduce este tipo de canal', 'Prueba en Chrome o Edge.', id);
+    ts = mpegts.createPlayer({ type: 'mpegts', isLive: true, url });
+    ts.on(mpegts.Events.ERROR, (tipo, det, info) => {
+      if (id !== intento) return;
+      if (tipo === mpegts.ErrorTypes.NETWORK_ERROR) return porRed(info && info.code > 0 ? info.code : 0, id);
+      mal('Llega el video, pero el navegador no lo puede leer', 'El formato del canal no lo lee el navegador. Ese canal se quedaría solo en las apps de SAGA+.', id);
+    });
+    ts.attachMediaElement(v); ts.load(); v.play().catch(() => {});
+  }
+  function directo(url, id) {
+    v.src = url; v.play().catch(() => {});
+    v.onerror = () => mal('No se pudo reproducir', 'El navegador no pudo abrir el video desde esta página.', id);
+  }
+
+  function probar(url) {
+    limpiar(); listo = false; const id = ++intento;
+    const ruta = url.split('?')[0].toLowerCase();
+    estado('esp', 'Probando…', 'Dale unos segundos.');
+    reloj = setTimeout(() => mal('No arrancó en 20 segundos', 'El canal no empezó a reproducirse. Puede estar caído o no permitir verse desde otro sitio.', id), 20000);
+    if (/\.(mp4|webm|m4v|mov)$/.test(ruta)) return directo(url, id);
+    if (/\.(ts|flv)$/.test(ruta)) return conTs(url, id);
+    conHls(url, id, () => conTs(url, id));
+  }
+
+  document.getElementById('f').addEventListener('submit', ev => {
+    ev.preventDefault();
+    let url = document.getElementById('u').value.trim(); subido = false;
+    if (!/^https?:\/\//i.test(url)) return estado('mal', 'Esa no parece una dirección de canal', 'Debe empezar con http:// o https://.');
+    if (/^http:\/\//i.test(url) && location.protocol === 'https:') {
+      estado('aviso', 'Esta dirección no tiene candado (http)', 'En una página con candado el navegador la bloquea. Pruebo con la versión https del mismo canal…');
+      url = 'https://' + url.slice(7); subido = true;
+      setTimeout(() => probar(url), 1200);
+      return;
+    }
+    probar(url);
+  });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+name: Web de SAGA+ (app.puntociego.marketing)
+
+on:
+  push:
+    branches: [web-saga]
+    paths: ["app-web/**", ".github/workflows/app-web.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: app-web
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar la web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROYECTO: saga-app
+      DOMINIO: app.puntociego.marketing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Proyecto en Cloudflare Pages
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          code=$(curl -sS -o /tmp/p.json -w "%{http_code}" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$PROYECTO")
+          echo "proyecto: HTTP $code"
+          if [ "$code" = "404" ]; then
+            curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data "{\"name\":\"$PROYECTO\",\"production_branch\":\"web-saga\"}" "$api" -o /tmp/c.json
+            python3 -c "import json;d=json.load(open('/tmp/c.json'));print('crear proyecto:', d.get('success'), [(e.get('code'), e.get('message')) for e in d.get('errors') or []])"
+          else
+            python3 -c "import json;d=json.load(open('/tmp/p.json'));print('proyecto:', d.get('success'), [(e.get('code'), e.get('message')) for e in d.get('errors') or []])"
+          fi
+      - name: Publicar
+        run: npx --yes wrangler@4 pages deploy app-web --project-name "$PROYECTO" --branch web-saga --commit-dirty=true
+      - name: Dominio propio
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$PROYECTO"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/domains" -o /tmp/d.json
+          if ! grep -q "\"$DOMINIO\"" /tmp/d.json; then
+            curl -sS -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+              --data "{\"name\":\"$DOMINIO\"}" "$api/domains" -o /tmp/d2.json
+            python3 -c "import json;d=json.load(open('/tmp/d2.json'));print('agregar dominio:', d.get('success'), [(e.get('code'), e.get('message')) for e in d.get('errors') or []])"
+          fi
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/domains" | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)
+          for x in d.get('result') or []:
+              print('dominio:', x.get('name'), '| estado:', x.get('status'), '| validación:', (x.get('validation_data') or {}).get('status'), '| verificación:', (x.get('verification_data') or {}).get('status'))
+          "
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | python3 -c "import json,sys;d=json.load(sys.stdin);print('subdominio de Pages:', (d.get('result') or {}).get('subdomain'))"
