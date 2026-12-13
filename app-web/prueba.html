@@ -29,6 +29,13 @@
   #res.ok { border-color: var(--aqua); } #res.mal { border-color: var(--rojo); } #res.esp { border-color: var(--indigo); } #res.aviso { border-color: var(--ambar); }
   #res b { display: block; font-size: 18px; margin-bottom: 4px; color: var(--txt); }
   #res p { margin: 0; }
+  h2 { font-size: 22px; margin: 36px 0 6px; }
+  .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0 12px; }
+  .campos input { flex: none; width: 100%; }
+  select { font: inherit; font-size: 16px; color: var(--txt); background: var(--sup); border: 2px solid var(--sup2); border-radius: 16px; padding: 13px 16px; flex: 1 1 360px; }
+  select:focus { outline: none; border-color: var(--aqua); }
+  #canales { display: none; gap: 12px; flex-wrap: wrap; margin: 6px 0 10px; }
+  hr { border: 0; border-top: 1px solid var(--sup2); margin: 34px 0 0; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -42,6 +49,21 @@
     <button type="submit">Probar</button>
   </form>
   <p class="nota">La dirección no se guarda ni se manda a ningún lado: se queda en este navegador.</p>
+  <hr>
+  <h2>¿Tu proveedor te da usuario y contraseña?</h2>
+  <p>Escribe el servidor, tu usuario y tu contraseña. La página le pide los canales directo a tu proveedor desde este navegador; nada pasa por SAGA+ ni se guarda.</p>
+  <form id="fx">
+    <div class="campos">
+      <input id="xs" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Servidor (ej. http://servidor:8080)" aria-label="Servidor" required>
+      <input id="xu" type="text" autocomplete="off" spellcheck="false" placeholder="Usuario" aria-label="Usuario" required>
+      <input id="xp" type="password" autocomplete="off" placeholder="Contraseña" aria-label="Contraseña" required>
+    </div>
+    <button type="submit">Conectar</button>
+  </form>
+  <form id="canales">
+    <select id="xc" aria-label="Canal"></select>
+    <button type="submit">Probar canal</button>
+  </form>
   <div id="res" role="status" aria-live="polite"><b></b><p></p></div>
   <video id="v" controls playsinline muted></video>
 </main>
@@ -135,6 +157,54 @@
       return;
     }
     probar(url);
+  });
+
+  // --- servidor con usuario y contraseña (formato Xtream): todo se queda en este navegador
+  let base = '', usr = '', pwd = '', ext = 'm3u8';
+  const caja = document.getElementById('canales'), sel = document.getElementById('xc');
+  async function pedir(raiz) {
+    const r = await fetch(`${raiz}/player_api.php?username=${encodeURIComponent(usr)}&password=${encodeURIComponent(pwd)}`, { cache: 'no-store' });
+    if (!r.ok) throw { code: r.status };
+    return r.json();
+  }
+  document.getElementById('fx').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    limpiar(); caja.style.display = 'none'; intento++;
+    let srv = document.getElementById('xs').value.trim().replace(/\/+$/, '');
+    usr = document.getElementById('xu').value.trim(); pwd = document.getElementById('xp').value;
+    if (!/^https?:\/\//i.test(srv)) srv = 'http://' + srv;
+    const conCandado = srv.replace(/^http:\/\//i, 'https://');
+    const sinCandado = /^http:\/\//i.test(srv) && location.protocol === 'https:';
+    estado('esp', 'Conectando con tu proveedor…', sinCandado ? 'Tu servidor no tiene candado (http); pruebo su versión https.' : 'Dale unos segundos.');
+    let info = null;
+    try { info = await pedir(sinCandado ? conCandado : srv); base = sinCandado ? conCandado : srv; }
+    catch (e) {
+      if (e && e.code) return estado('mal', `El servidor respondió con error (${e.code})`, 'Revisa el servidor, el usuario y la contraseña.');
+      return estado('mal', sinCandado ? 'No se pudo conectar con candado' : 'No se pudo conectar desde esta página',
+        sinCandado ? 'Tu servidor no tiene versión con candado (https), o no deja conectarse desde otras páginas. Así, la TV de este proveedor se quedaría solo en las apps de SAGA+.'
+                   : 'El servidor no deja que otras páginas le pidan los canales. La TV de este proveedor se quedaría solo en las apps de SAGA+.');
+    }
+    if (!info || !info.user_info || String(info.user_info.auth) !== '1') return estado('mal', 'El proveedor no aceptó los datos', 'Revisa tu usuario y tu contraseña.');
+    const si = info.server_info || {};
+    if (location.protocol === 'https:' && si.https_port && String(si.https_port) !== '' && /^http:/i.test(base)) {
+      try { const u = new URL(base); u.protocol = 'https:'; u.port = String(si.https_port); base = u.origin; } catch (e) {}
+    }
+    const fmts = (info.user_info.allowed_output_formats || []).map(String);
+    ext = fmts.includes('m3u8') ? 'm3u8' : (fmts.includes('ts') ? 'ts' : 'm3u8');
+    let lista = [];
+    try {
+      const r = await fetch(`${base}/player_api.php?username=${encodeURIComponent(usr)}&password=${encodeURIComponent(pwd)}&action=get_live_streams`, { cache: 'no-store' });
+      lista = await r.json();
+    } catch (e) { return estado('mal', 'Se conectó, pero no dio la lista de canales', 'El proveedor no dejó leer sus canales desde esta página.'); }
+    if (!Array.isArray(lista) || !lista.length) return estado('aviso', 'Se conectó, pero no hay canales', 'Tu cuenta no regresó canales.');
+    sel.textContent = '';
+    for (const c of lista.slice(0, 400)) { const o = document.createElement('option'); o.value = c.stream_id; o.textContent = c.name || ('Canal ' + c.stream_id); sel.appendChild(o); }
+    caja.style.display = 'flex';
+    estado('ok', `Se conectó con tu proveedor ✓ (${lista.length} canales)`, 'Elige un canal y dale Probar canal para ver si se reproduce desde la web.');
+  });
+  caja.addEventListener('submit', ev => {
+    ev.preventDefault(); subido = false;
+    probar(`${base}/live/${encodeURIComponent(usr)}/${encodeURIComponent(pwd)}/${sel.value}.${ext}`);
   });
 }
 </script>
