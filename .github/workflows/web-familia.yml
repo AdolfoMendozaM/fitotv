@@ -88,6 +88,7 @@ jobs:
           cat > wrangler.toml <<EOF
           name = "$TRABAJADOR"
           compatibility_date = "2026-06-01"
+          main = "./web-familia/worker.js"
           workers_dev = false
           preview_urls = false
           routes = [
@@ -97,6 +98,8 @@ jobs:
 
           [assets]
           directory = "./web-familia/public"
+          binding = "ASSETS"
+          run_worker_first = true
           EOF
 
       - name: Publicar
@@ -111,8 +114,13 @@ jobs:
             sleep 10
           done
           if grep -q "Funciona sin candado" /tmp/r.html; then echo "http: abre la página de prueba"; else echo "http: no salió la página de prueba"; fi
-          if curl -sS -o /dev/null --max-time 15 "https://$DOMINIO/" 2>/dev/null; then
-            echo "https: SÍ respondió (revisar)"
+          info=$(curl -sS -o /dev/null --max-time 15 -w "%{http_code} %{redirect_url}" "https://$DOMINIO/prueba?x=1" 2>/dev/null || true)
+          if [ -z "$info" ] || [ "${info%% *}" = "000" ]; then
+            echo "https: todavía sin certificado (Universal SSL apagado o en proceso)"
           else
-            echo "https: no responde (bien, así el navegador se queda en http)"
+            code="${info%% *}"; destino="${info#* }"
+            case "$destino" in
+              "http://$DOMINIO/prueba?x=1") echo "https: $code y manda a la misma dirección sin candado (bien)";;
+              *) echo "https: $code, destino inesperado (revisar)";;
+            esac
           fi
