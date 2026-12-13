@@ -179,6 +179,8 @@
     let info = null, ultimo = null;
     const opciones = [sinCandado ? conCandado : srv];
     if (sinCandado) { try { const u = new URL(conCandado); if (u.port) { u.port = ''; opciones.push(u.origin); } } catch (e) {} }
+    // (al final, sin candado: solo funciona si en Chrome se permitió «contenido no seguro» para este sitio)
+    if (sinCandado) opciones.push(srv);
     for (const raiz of opciones) {
       try { info = await pedir(raiz); base = raiz; ultimo = null; break; } catch (e) { ultimo = e; }
     }
@@ -186,7 +188,7 @@
       const e = ultimo;
       if (e && e.code) return estado('mal', `El servidor respondió con error (${e.code})`, 'Revisa el servidor, el usuario y la contraseña.');
       return estado('mal', sinCandado ? 'No se pudo conectar con candado' : 'No se pudo conectar desde esta página',
-        sinCandado ? 'Tu servidor no tiene versión con candado (https), o no deja conectarse desde otras páginas. Así, la TV de este proveedor se quedaría solo en las apps de SAGA+.'
+        sinCandado ? 'Tu servidor no tiene versión con candado (https). Si permitiste «contenido no seguro» para este sitio en Chrome y aun así sale esto, tu proveedor no deja conectarse desde otras páginas.'
                    : 'El servidor no deja que otras páginas le pidan los canales. La TV de este proveedor se quedaría solo en las apps de SAGA+.');
     }
     if (!info || !info.user_info || String(info.user_info.auth) !== '1') return estado('mal', 'El proveedor no aceptó los datos', 'Revisa tu usuario y tu contraseña.');
