@@ -1,0 +1,118 @@
+name: Web familia
+
+on:
+  push:
+    branches: [web-familia]
+    paths: ["web-familia/**", ".github/workflows/web-familia.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: web-familia
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TRABAJADOR: saga-familia
+      # Huella del dominio: el nombre no se escribe en el repositorio.
+      HUELLA: 5d62c3f71d5c58190f6450319823e1850975ea9ab93468d5048fe3d804a1ffa1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Buscar dominio
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.request
+          tok = os.environ["CLOUDFLARE_API_TOKEN"]
+          req = urllib.request.Request("https://api.cloudflare.com/client/v4/zones?per_page=50",
+                                       headers={"Authorization": "Bearer " + tok})
+          d = json.load(urllib.request.urlopen(req))
+          elegido = None
+          for z in d.get("result") or []:
+              print("::add-mask::" + z["name"])
+              if hashlib.sha256(z["name"].encode()).hexdigest() == os.environ["HUELLA"]:
+                  elegido = z
+          if not elegido:
+              raise SystemExit("No encontré el dominio en la cuenta de Cloudflare")
+          print("dominio encontrado | estado:", elegido.get("status"))
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write("DOMINIO=" + elegido["name"] + "\n")
+              f.write("ZONA=" + elegido["id"] + "\n")
+          PY
+
+      - name: Registros DNS
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok, zona, dom = os.environ["CLOUDFLARE_API_TOKEN"], os.environ["ZONA"], os.environ["DOMINIO"]
+          base = "https://api.cloudflare.com/client/v4/zones/" + zona + "/dns_records"
+          def api(metodo, url, cuerpo=None):
+              datos = json.dumps(cuerpo).encode() if cuerpo is not None else None
+              req = urllib.request.Request(url, data=datos, method=metodo, headers={
+                  "Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+              try:
+                  return json.load(urllib.request.urlopen(req))
+              except urllib.error.HTTPError as e:
+                  return json.load(e)
+          for nombre, etiqueta in ((dom, "raíz"), ("www." + dom, "www")):
+              r = api("GET", base + "?per_page=100&name=" + nombre)
+              regs = [x for x in (r.get("result") or []) if x["type"] in ("A", "AAAA", "CNAME")]
+              if not regs:
+                  if etiqueta == "raíz":
+                      nuevo = {"type": "A", "name": nombre, "content": "192.0.2.1", "proxied": True, "ttl": 1}
+                  else:
+                      nuevo = {"type": "CNAME", "name": nombre, "content": dom, "proxied": True, "ttl": 1}
+                  r2 = api("POST", base, nuevo)
+                  print(etiqueta, "| creado", nuevo["type"], "| ok:", r2.get("success"), [e.get("message") for e in r2.get("errors") or []])
+                  continue
+              for x in regs:
+                  cambio = {"proxied": True}
+                  if x["type"] == "A":
+                      cambio["content"] = "192.0.2.1"
+                  elif x["type"] == "AAAA":
+                      cambio["content"] = "100::"
+                  r2 = api("PATCH", base + "/" + x["id"], cambio)
+                  print(etiqueta, "| ajustado", x["type"], "| ok:", r2.get("success"), [e.get("message") for e in r2.get("errors") or []])
+          PY
+
+      - name: Configuración
+        run: |
+          cat > wrangler.toml <<EOF
+          name = "$TRABAJADOR"
+          compatibility_date = "2026-06-01"
+          workers_dev = false
+          preview_urls = false
+          routes = [
+            { pattern = "$DOMINIO/*", zone_id = "$ZONA" },
+            { pattern = "www.$DOMINIO/*", zone_id = "$ZONA" },
+          ]
+
+          [assets]
+          directory = "./web-familia/public"
+          EOF
+
+      - name: Publicar
+        run: npx --yes wrangler@4 deploy
+
+      - name: Revisar sin candado
+        run: |
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -sS -o /tmp/r.html -w "%{http_code}" "http://$DOMINIO/" || true)
+            echo "http intento $i: $code"
+            [ "$code" = "200" ] && break
+            sleep 10
+          done
+          if grep -q "Funciona sin candado" /tmp/r.html; then echo "http: abre la página de prueba"; else echo "http: no salió la página de prueba"; fi
+          if curl -sS -o /dev/null --max-time 15 "https://$DOMINIO/" 2>/dev/null; then
+            echo "https: SÍ respondió (revisar)"
+          else
+            echo "https: no responde (bien, así el navegador se queda en http)"
+          fi
