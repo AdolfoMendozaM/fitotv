@@ -193,16 +193,24 @@
     }
     if (!info || !info.user_info || String(info.user_info.auth) !== '1') return estado('mal', 'El proveedor no aceptó los datos', 'Revisa tu usuario y tu contraseña.');
     const si = info.server_info || {};
-    if (location.protocol === 'https:' && si.https_port && String(si.https_port) !== '' && /^http:/i.test(base)) {
-      try { const u = new URL(base); u.protocol = 'https:'; u.port = String(si.https_port); base = u.origin; } catch (e) {}
-    }
     const fmts = (info.user_info.allowed_output_formats || []).map(String);
     ext = fmts.includes('m3u8') ? 'm3u8' : (fmts.includes('ts') ? 'ts' : 'm3u8');
-    let lista = [];
-    try {
-      const r = await fetch(`${base}/player_api.php?username=${encodeURIComponent(usr)}&password=${encodeURIComponent(pwd)}&action=get_live_streams`, { cache: 'no-store' });
-      lista = await r.json();
-    } catch (e) { return estado('mal', 'Se conectó, pero no dio la lista de canales', 'El proveedor no dejó leer sus canales desde esta página.'); }
+    // primero con candado en el puerto https que anuncia el proveedor (si anuncia uno); si no responde, con lo que ya funcionó
+    const bases = [];
+    if (si.https_port && String(si.https_port) !== '' && /^http:/i.test(base)) {
+      try { const u = new URL(base); u.protocol = 'https:'; u.port = String(si.https_port); bases.push(u.origin); } catch (e) {}
+    }
+    bases.push(base);
+    let lista = null, motivo = '';
+    for (const b of bases) {
+      try {
+        const r = await fetch(`${b}/player_api.php?username=${encodeURIComponent(usr)}&password=${encodeURIComponent(pwd)}&action=get_live_streams`, { cache: 'no-store' });
+        if (!r.ok) { motivo = `error ${r.status}`; continue; }
+        const t = await r.text();
+        try { lista = JSON.parse(t); base = b; break; } catch (e) { motivo = 'respuesta que no es una lista'; }
+      } catch (e) { motivo = 'no respondió desde esta página'; }
+    }
+    if (!lista) return estado('mal', 'Se conectó, pero no dio la lista de canales', `El proveedor ${motivo}.`);
     if (!Array.isArray(lista) || !lista.length) return estado('aviso', 'Se conectó, pero no hay canales', 'Tu cuenta no regresó canales.');
     sel.textContent = '';
     for (const c of lista.slice(0, 400)) { const o = document.createElement('option'); o.value = c.stream_id; o.textContent = c.name || ('Canal ' + c.stream_id); sel.appendChild(o); }
