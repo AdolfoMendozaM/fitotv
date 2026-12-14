@@ -229,14 +229,27 @@ function elegirPerfil(p) {
 }
 
 // ------------------------------------------------------------------ la Fuente (el proveedor)
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+const HORAS6 = 6 * 3600_000;
+function leerCache(k, maxMs) {
+  try { const d = JSON.parse(localStorage.getItem(k) || "null"); return d && Date.now() - d.t < maxMs ? d.v : null; } catch { return null; }
+}
+function guardarCache(k, v) {
+  try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* sin espacio: no pasa nada */ }
+}
+
+// Como el Roku: primero los grupos (con paciencia), luego solo los canales del grupo que ves, y la lista completa
+// después, sin prisa. Todo se guarda 6 horas en este navegador (sin la contraseña) para abrir al instante.
 const Fuente = {
-  base: "", u: "", p: "", ext: "ts", codigo: "", canales: [], grupos: [], porId: new Map(), listo: false,
+  base: "", u: "", p: "", ext: "ts", m3u8: true, codigo: "",
+  grupos: [], porGrupo: new Map(), porId: new Map(), todos: null, pidiendoTodos: null, listo: false,
   url(accion, extra = "") {
     return `${this.base}/player_api.php?username=${encodeURIComponent(this.u)}&password=${encodeURIComponent(this.p)}${accion ? "&action=" + accion : ""}${extra}`;
   },
   senal(canal, ext = this.ext) {
     return `${this.base}/live/${encodeURIComponent(this.u)}/${encodeURIComponent(this.p)}/${canal.sid}.${ext}`;
   },
+  clave(k) { return `saga.f.${this.codigo || "x"}.${this.u.length}.${k}`; },
   async pedir(url, ms = 20000, paso = "") {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
@@ -251,27 +264,80 @@ const Fuente = {
       clearTimeout(t);
     }
   },
+  async conReintento(fn) {
+    try { return await fn(); } catch (e) { await esperar(1500); return await fn(); }
+  },
+  mapear(lista) {
+    const a = (Array.isArray(lista) ? lista : []).map((x, i) => ({
+      sid: String(x.stream_id), num: Number(x.num) || i + 1, nombre: String(x.name || "").trim() || "Canal",
+      logo: String(x.stream_icon || ""), cat: String(x.category_id ?? ""),
+    })).filter((c) => c.sid && c.sid !== "undefined");
+    a.sort((x, y) => x.num - y.num);
+    return a;
+  },
   async cargar(f) {
     this.base = String(f.servidor || "").replace(/\/+$/, "");
     this.u = f.usuario; this.p = f.clave; this.codigo = f.guia || "";
-    const info = await this.pedir(this.url(""), 20000, "cuenta");
-    const ui = info?.user_info || {};
-    if (String(ui.auth) === "0") throw new Error("El proveedor no aceptó la cuenta.");
-    const formatos = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
+    this.porGrupo = new Map(); this.porId = new Map(); this.todos = null; this.pidiendoTodos = null;
+    let formatos = leerCache(this.clave("formatos"), HORAS6);
+    if (!formatos) {
+      const info = await this.conReintento(() => this.pedir(this.url(""), 30000, "cuenta"));
+      const ui = info?.user_info || {};
+      if (String(ui.auth) === "0") throw new Error("El proveedor no aceptó la cuenta.");
+      formatos = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
+      guardarCache(this.clave("formatos"), formatos);
+    }
     this.ext = !formatos.length || formatos.includes("ts") ? "ts" : "m3u8";
     this.m3u8 = !formatos.length || formatos.includes("m3u8");
-    const [cats, lista] = await Promise.all([this.pedir(this.url("get_live_categories"), 20000, "grupos"), this.pedir(this.url("get_live_streams"), 45000, "canales")]);
-    const orden = new Map();
-    (Array.isArray(cats) ? cats : []).forEach((c, i) => orden.set(String(c.category_id), { id: String(c.category_id), nombre: String(c.category_name || "").trim(), i }));
-    this.canales = (Array.isArray(lista) ? lista : []).map((x, i) => ({
-      sid: String(x.stream_id), num: Number(x.num) || i + 1, nombre: String(x.name || "").trim() || "Canal",
-      logo: String(x.stream_icon || ""), cat: String(x.category_id ?? ""),
-    }));
-    this.canales.sort((a, b) => a.num - b.num);
-    this.porId = new Map(this.canales.map((c) => [c.sid, c]));
-    const usados = new Set(this.canales.map((c) => c.cat));
-    this.grupos = [...orden.values()].filter((g) => usados.has(g.id)).sort((a, b) => a.i - b.i);
+    let cats = leerCache(this.clave("grupos"), HORAS6);
+    if (!cats) {
+      const r = await this.conReintento(() => this.pedir(this.url("get_live_categories"), 45000, "grupos"));
+      cats = (Array.isArray(r) ? r : []).map((c) => ({ id: String(c.category_id), nombre: String(c.category_name || "").trim() })).filter((g) => g.id);
+      if (cats.length) guardarCache(this.clave("grupos"), cats);
+    }
+    this.grupos = cats;
+    const todos = leerCache(this.clave("todos"), HORAS6);
+    if (todos) this.ponerTodos(todos);
     this.listo = true;
+  },
+  async grupo(cat) {
+    if (this.porGrupo.has(cat)) return this.porGrupo.get(cat);
+    let a = leerCache(this.clave("g" + cat), HORAS6);
+    if (!a) {
+      const r = await this.conReintento(() => this.pedir(this.url("get_live_streams", `&category_id=${encodeURIComponent(cat)}`), 45000, "canales"));
+      a = this.mapear(r);
+      guardarCache(this.clave("g" + cat), a);
+    }
+    this.porGrupo.set(cat, a);
+    for (const c of a) this.porId.set(c.sid, c);
+    return a;
+  },
+  ponerTodos(a) {
+    this.todos = a;
+    this.porGrupo = new Map();
+    for (const c of a) {
+      this.porId.set(c.sid, c);
+      if (!this.porGrupo.has(c.cat)) this.porGrupo.set(c.cat, []);
+      this.porGrupo.get(c.cat).push(c);
+    }
+  },
+  completa() {
+    if (this.todos) return Promise.resolve(this.todos);
+    if (!this.pidiendoTodos) {
+      this.pidiendoTodos = this.pedir(this.url("get_live_streams"), 120000, "lista completa").then((r) => {
+        const a = this.mapear(r);
+        this.ponerTodos(a);
+        guardarCache(this.clave("todos"), a);
+        return a;
+      }).finally(() => { this.pidiendoTodos = null; });
+    }
+    return this.pidiendoTodos;
+  },
+  cargados() {
+    if (this.todos) return this.todos;
+    const a = [];
+    for (const l of this.porGrupo.values()) a.push(...l);
+    return a.sort((x, y) => x.num - y.num);
   },
 };
 
@@ -532,18 +598,20 @@ window.addEventListener("pagehide", () => Player.apagar(true, true));
 
 // ------------------------------------------------------------------ favoritos y recientes (por perfil)
 const claveP = (k) => `saga.${k}.${Sesion.perfil?.id || "x"}`;
-const favoritos = () => new Set(leer(claveP("favs"), []));
+const mini = (c) => ({ sid: c.sid, num: c.num, nombre: c.nombre, logo: c.logo, cat: c.cat });
+const deLista = (k) => leer(claveP(k), []).filter((x) => x && typeof x === "object" && x.sid);
+const favoritos = () => new Set(deLista("favs").map((x) => x.sid));
 function alternarFavorito(c) {
-  const f = favoritos();
-  f.has(c.sid) ? f.delete(c.sid) : f.add(c.sid);
-  guardar(claveP("favs"), [...f]);
-  return f.has(c.sid);
+  const f = deLista("favs");
+  const ya = f.some((x) => x.sid === c.sid);
+  guardar(claveP("favs"), ya ? f.filter((x) => x.sid !== c.sid) : [...f, mini(c)]);
+  return !ya;
 }
 function recordarReciente(c) {
-  const r = leer(claveP("recientes"), []).filter((x) => x !== c.sid);
-  r.unshift(c.sid);
+  const r = deLista("recientes").filter((x) => x.sid !== c.sid);
+  r.unshift(mini(c));
   guardar(claveP("recientes"), r.slice(0, 30));
-  guardar(claveP("ultimo"), c.sid);
+  guardar(claveP("ultimo"), mini(c));
 }
 
 // ------------------------------------------------------------------ TV en vivo
@@ -552,7 +620,7 @@ const ADULTO = /adult|xxx|\+ ?18|18 ?\+|para adultos/i;
 function pantallaTV() {
   const cuenta = Sesion.cuenta;
   const perfil = Sesion.perfil;
-  let filtro = "todos";
+  let filtro = leer(claveP("filtro"), "") || "";
   let busqueda = "";
   let mostrados = 0;
   let canalesVista = [];
@@ -697,6 +765,7 @@ function pantallaTV() {
   // --- chips y lista
   function ponerFiltro(f) {
     filtro = f;
+    guardar(claveP("filtro"), f);
     for (const b of chips.children) b.classList.toggle("on", b.dataset.f === f);
     pintarLista(true);
     pintarTiempos();
@@ -706,17 +775,22 @@ function pantallaTV() {
     const items = [["favoritos", "★ Favoritos"], ["todos", "Todos"], ["recientes", "Recientes"], ...visibles.map((g) => ["g" + g.id, g.nombre])];
     chips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => ponerFiltro(f) }, t)));
   }
+  const malosInfantil = () => new Set(perfil.infantil ? Fuente.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id) : []);
+  /** Los canales del filtro, o null si todavía no llegan del proveedor. */
   function canalesDelFiltro() {
-    let a = Fuente.canales;
-    if (perfil.infantil) {
-      const malos = new Set(Fuente.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id));
-      a = a.filter((c) => !malos.has(c.cat));
+    const malos = malosInfantil();
+    let a;
+    if (filtro === "favoritos") a = deLista("favs").map((x) => Fuente.porId.get(x.sid) || x);
+    else if (filtro === "recientes") a = deLista("recientes").map((x) => Fuente.porId.get(x.sid) || x);
+    else if (filtro.startsWith("g")) {
+      a = Fuente.porGrupo.get(filtro.slice(1));
+      if (!a) return null;
+    } else {
+      // Todos (y la búsqueda): con la lista completa; mientras llega, lo que ya se tiene.
+      a = Fuente.cargados();
     }
-    if (filtro === "favoritos") { const f = favoritos(); a = a.filter((c) => f.has(c.sid)); }
-    else if (filtro === "recientes") { a = leer(claveP("recientes"), []).map((s) => Fuente.porId.get(s)).filter(Boolean); }
-    else if (filtro.startsWith("g")) { const g = filtro.slice(1); a = a.filter((c) => c.cat === g); }
-    if (busqueda) a = a.filter((c) => c.nombre.toLowerCase().includes(busqueda) || String(c.num) === busqueda);
-    return a;
+    if (busqueda) a = (Fuente.todos || a).filter((c) => c.nombre.toLowerCase().includes(busqueda) || String(c.num) === busqueda);
+    return a.filter((c) => !malos.has(c.cat));
   }
   function filaDe(c) {
     const fila = el("button", { type: "button", class: "fila", role: "listitem", onclick: () => elegirCanal(c) },
@@ -762,17 +836,32 @@ function pantallaTV() {
   const POR_VEZ = 60;
   function pintarLista(desdeCero) {
     if (desdeCero) {
-      canalesVista = canalesDelFiltro();
-      mostrados = 0;
+      const a = canalesDelFiltro();
       lista.replaceChildren();
       lista.scrollTop = 0;
+      mostrados = 0;
+      if (!a) {
+        // El grupo todavía no llega: se pide y se pinta cuando llegue (si sigues en ese grupo).
+        const pedido = filtro;
+        lista.append(el("p", { class: "vacio" }, "Cargando canales…"));
+        Fuente.grupo(pedido.slice(1)).then(() => { if (filtro === pedido) pintarLista(true); }).catch((e) => {
+          if (filtro !== pedido) return;
+          lista.replaceChildren(el("p", { class: "vacio" }, "Tu proveedor tardó en mandar este grupo. ",
+            el("button", { type: "button", class: "chip", onclick: () => pintarLista(true) }, "Volver a intentar"),
+            el("br"), el("small", { style: "color:#8A9BB8" }, `Detalle para Fito: ${String(e?.message || "").slice(0, 80)}`)));
+        });
+        return;
+      }
+      canalesVista = a;
     }
     const mas = canalesVista.slice(mostrados, mostrados + POR_VEZ);
     mostrados += mas.length;
     centinela.remove();
     lista.append(...mas.map(filaDe));
     if (mostrados < canalesVista.length) lista.append(centinela);
-    if (!canalesVista.length) {
+    const faltaCompleta = !Fuente.todos && (filtro === "todos" || busqueda);
+    if (faltaCompleta && mostrados >= canalesVista.length) lista.append(el("p", { class: "vacio" }, "Cargando el resto de los canales…"));
+    if (!canalesVista.length && !faltaCompleta) {
       lista.replaceChildren(el("p", { class: "vacio" },
         filtro === "favoritos" ? "Todavía no tienes favoritos. Elige un canal y dale a la estrella." :
         filtro === "recientes" ? "Aquí van a aparecer los canales que veas." :
@@ -834,19 +923,41 @@ function pantallaTV() {
     return;
   }
   ui.cargando(true);
-  Fuente.cargar(cuenta.fuente).then(() => {
-    ui.cargando(false);
-    pintarChips();
-    pintarLista(true);
-    const ultimo = Fuente.porId.get(leer(claveP("ultimo"), "")) || canalesDelFiltro()[0];
-    if (ultimo) elegirCanal(ultimo);
-    else ui.avisar("No hay canales para enseñar", "Tu proveedor no mandó canales en vivo.");
-  }).catch((e) => {
+  lista.replaceChildren(el("p", { class: "vacio" }, "Cargando tus canales… la primera vez puede tardar hasta un minuto."));
+  const fallaCarga = (e) => {
     console.warn(e);
     const msg = String(e?.message || "");
-    ui.avisar("No se pudieron cargar los canales", msg.startsWith("El proveedor") ? msg : "Tu proveedor no contestó. Revisa tu internet y vuelve a intentar.", "Volver a intentar", () => pantallaTV(),
+    ui.avisar("No se pudieron cargar los canales", msg.startsWith("El proveedor") ? msg : "Tu proveedor está tardando en contestar. Vuelve a intentar en un momento.", "Volver a intentar", () => pantallaTV(),
       el("p", { style: "font-size:12px;color:#8A9BB8" }, `Detalle para Fito: ${msg.slice(0, 80)} · ${navegador()}`));
-  });
+  };
+  Fuente.cargar(cuenta.fuente).then(async () => {
+    const malos = malosInfantil();
+    const visibles = Fuente.grupos.filter((g) => !malos.has(g.id));
+    const u0 = leer(claveP("ultimo"), null);
+    const ultimo = u0 && typeof u0 === "object" && u0.sid ? u0 : null;
+    const valido = (f) => f === "favoritos" || f === "recientes" || f === "todos" || (f.startsWith("g") && visibles.some((g) => "g" + g.id === f));
+    if (!valido(filtro)) filtro = ultimo?.cat && visibles.some((g) => g.id === ultimo.cat) ? "g" + ultimo.cat : visibles[0] ? "g" + visibles[0].id : "todos";
+    pintarChips();
+    if (!visibles.length && !Fuente.todos) {
+      ui.cargando(false);
+      ui.avisar("No hay canales para enseñar", "Tu proveedor no mandó grupos de canales en vivo.");
+      return;
+    }
+    // El canal con el que se abre: el último que viste (ya se sabe todo de él) o el primero del grupo.
+    if (ultimo && ultimo.sid && !malos.has(ultimo.cat)) elegirCanal(Fuente.porId.get(ultimo.sid) || ultimo);
+    const grupoInicial = filtro.startsWith("g") ? filtro.slice(1) : ultimo?.cat || visibles[0]?.id;
+    if (grupoInicial && !Fuente.porGrupo.has(grupoInicial)) await Fuente.grupo(grupoInicial);
+    ui.cargando(false);
+    pintarLista(true);
+    if (!Player.canal) {
+      const primero = (canalesDelFiltro() || Fuente.porGrupo.get(grupoInicial) || [])[0];
+      if (primero) elegirCanal(primero);
+    }
+    // La lista completa, sin prisa (para Todos y el buscador).
+    Fuente.completa().then(() => {
+      if (filtro === "todos" || busqueda || filtro === "favoritos" || filtro === "recientes") pintarLista(true);
+    }).catch((e) => console.warn(e));
+  }).catch(fallaCarga);
 
   // Al salir de esta pantalla se para el reloj.
   const yo = app.firstChild;
