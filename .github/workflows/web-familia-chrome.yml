@@ -32,46 +32,49 @@ jobs:
             sleep 10
           done
           echo "todavía no sale la versión nueva (revisar)"
-      - name: Chrome de verdad
+      - name: Chrome con cada configuración
         run: |
           google-chrome --version
+          sudo apt-get install -y -qq xvfb >/dev/null 2>&1 || true
           mkdir -p /tmp/p && cd /tmp/p && npm init -y >/dev/null && npm i puppeteer-core@23 >/dev/null 2>&1
           cat > p.mjs <<'JS'
           import puppeteer from "puppeteer-core";
-          const D = process.env.DOMINIO;
+          const D = process.env.DOMINIO, MODO = process.env.MODO, DIR = "/tmp/perfil-" + MODO;
           const ocultar = (t) => String(t).split(D).join("(dominio)");
-          const casos = [["puerto 8080", `http://${D}:8080/`], ["con candado", `https://${D}/`], ["puerto 8080 otra vez", `http://${D}:8080/`]];
-          const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
-          for (const [nombre, url] of casos) {
-            const ctx = await b.createBrowserContext();
-            const pg = await ctx.newPage();
+          const log = (t) => console.log(ocultar(`[${MODO}] ${t}`));
+          async function abrir(b, url, nombre) {
+            const pg = await b.newPage();
             const saltos = [];
-            pg.on("requestfailed", (r) => console.log(ocultar(`${nombre}: falló ${r.method()} ${r.url()} -> ${r.failure() && r.failure().errorText}`)));
-            pg.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") console.log(ocultar(`${nombre}: consola: ${m.text()}`)); });
-            pg.on("response", (r) => { if (r.request().isNavigationRequest() && r.frame() === pg.mainFrame()) saltos.push(r.status() + " " + new URL(r.url()).protocol + (new URL(r.url()).port || "")); });
-            let res = "";
-            try { await pg.goto(url, { waitUntil: "networkidle2", timeout: 30000 }); res = "abrió"; }
-            catch (e) { res = "error: " + String(e.message).split("\n")[0]; }
+            pg.on("response", (r) => { try { if (r.request().isNavigationRequest() && r.frame() === pg.mainFrame()) saltos.push(r.status() + " " + new URL(r.url()).protocol + (new URL(r.url()).port || "")); } catch {} });
+            let res = "abrió";
+            try { await pg.goto(url, { waitUntil: "load", timeout: 25000 }); } catch (e) { res = "error " + String(e.message).split("\n")[0].split(" at ")[0]; }
+            await new Promise((r) => setTimeout(r, 1500));
             const titulo = await pg.title().catch(() => "");
-            const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 120);
-            console.log(ocultar(`${nombre}: ${res} | saltos: ${saltos.join(" > ")} | final: ${pg.url()} | título: ${titulo} | ${texto}`));
-            if (titulo === "SAGA+") {
-              for (const intento of [1, 2, 3]) {
-                const api = await pg.evaluate(async () => {
-                  try { const r = await fetch(`https://${location.hostname}/api/entrar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ usuario: "", clave: "" }) }); return r.status + " " + (await r.text()).slice(0, 60); }
-                  catch (e) { return "falló: " + e.message; }
-                });
-                console.log(ocultar(`${nombre}: portal desde la página (intento ${intento}): ${api}`));
-                await new Promise((r) => setTimeout(r, 1500));
-              }
-              const simple = await pg.evaluate(async () => {
-                try { const r = await fetch(`https://${location.hostname}/api/cuenta`); return r.status + " " + (await r.text()).slice(0, 60); }
-                catch (e) { return "falló: " + e.message; }
-              });
-              console.log(ocultar(`${nombre}: pregunta simple al portal: ${simple}`));
-            }
-            await ctx.close();
+            const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 90);
+            const botones = await pg.evaluate(() => [...document.querySelectorAll("button, a[id]")].map((x) => x.id + "=" + (x.innerText || "").trim().slice(0, 20))).catch(() => []);
+            const aviso = titulo !== "SAGA+";
+            log(`${nombre}: ${res} | saltos: ${saltos.join(" > ")} | final: ${pg.url()} | título: ${titulo} | ${aviso ? "AVISO: " + texto + " | botones: " + botones.join(", ") : "SAGA+ sin aviso"}`);
+            return { pg, aviso };
           }
-          await b.close();
+          for (const ronda of [1, 2]) {
+            const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: false, userDataDir: DIR, args: ["--no-sandbox", "--no-first-run"] });
+            for (const [nombre, url] of [["escribiendo el dominio (con candado)", `https://${D}/`], ["8080 directo", `http://${D}:8080/`], ["dirección normal sin candado", `http://${D}/`]]) {
+              const { pg, aviso } = await abrir(b, url, `ronda ${ronda}, ${nombre}`);
+              if (aviso) {
+                const ok = await pg.evaluate(() => { const x = document.getElementById("proceed-button") || document.getElementById("proceed-link") || [...document.querySelectorAll("button,a")].find((e) => /continuar|ir al sitio|continue|proceed/i.test(e.innerText)); if (x) { x.click(); return x.id || x.innerText; } return ""; }).catch(() => "");
+                await new Promise((r) => setTimeout(r, 4000));
+                log(`   le di «${ok || "(no encontré botón)"}» → final: ${pg.url()} | título: ${await pg.title().catch(() => "")}`);
+              }
+              await pg.close();
+            }
+            await b.close();
+          }
           JS
-          DOMINIO="$DOMINIO" node p.mjs
+          for modo in fabrica intermedia estricta; do
+            sudo mkdir -p /etc/opt/chrome/policies/managed; sudo rm -f /etc/opt/chrome/policies/managed/*.json
+            case $modo in
+              intermedia) echo '{"HttpsOnlyMode":"force_balanced_enabled"}' | sudo tee /etc/opt/chrome/policies/managed/p.json >/dev/null;;
+              estricta) echo '{"HttpsOnlyMode":"force_enabled"}' | sudo tee /etc/opt/chrome/policies/managed/p.json >/dev/null;;
+            esac
+            DOMINIO="$DOMINIO" MODO="$modo" timeout 240 xvfb-run -a node p.mjs || echo "[$modo] terminó con error"
+          done
