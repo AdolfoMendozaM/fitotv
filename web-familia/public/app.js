@@ -479,11 +479,152 @@ function listaDe(l) {
   return o;
 }
 
+// ---------------------------------------------------------------- orden de los canales, como en la tele
+// Cada grupo de la Fuente se acomoda igual que en la onn: primero los que traen guía y al final los que no. En
+// cada parte: los canales de evento que van en vivo, luego los que siguen (por hora), luego los normales (hasta
+// arriba los de más demanda en México, luego los conocidos y luego el resto, por nombre y número) y al final los
+// eventos que ya pasaron. Solo cambia el orden en que se ven: cada canal conserva el número del proveedor.
+const Orden = {
+  nombres: ["las estrellas", "canal 2", "canal 5", "azteca uno", "azteca 1", "azteca 7", "imagen tv", "imagen television",
+    "adn 40", "adn40", "a+", "milenio", "foro tv", "forotv", "n+", "nmas", "canal 22", "canal 11", "once",
+    "canal 14", "multimedios", "telediario", "teleformula", "excelsior", "el financiero", "heraldo",
+    "tv unam", "ingenio tv", "capital 21", "canal 6", "televisa", "tv azteca", "azteca",
+    "tudn", "espn", "fox sports", "claro sports", "azteca deportes", "sky sports", "bein", "dazn",
+    "nfl", "nba", "mlb", "f1", "gol", "afizzionados", "univision", "telemundo",
+    "hbo", "max", "warner", "tnt", "space", "sony", "universal", "studio universal", "fx", "fxm", "amc",
+    "cinemax", "golden", "cinecanal", "tcm", "star", "paramount", "axn", "a&e", "lifetime", "comedy central",
+    "de pelicula", "cine latino", "cinema dinamita", "distrito comedia", "tlnovelas", "unicable", "bandamax",
+    "telehit", "mtv", "e!", "tlc", "food network", "hgtv", "dhe", "history", "h2", "discovery", "nat geo",
+    "national geographic", "animal planet", "investigation discovery", "id ", "cnn", "bbc", "dw",
+    "disney", "cartoon", "nick", "nickelodeon", "discovery kids", "baby tv", "boomerang", "cartoonito",
+    "tooncast", "dreamworks", "canal once ninos"],
+  demanda: ["las estrellas", "canal 5", "azteca uno", "azteca 1", "azteca 7", "imagen tv", "imagen television",
+    "tudn", "espn", "fox sports", "disney", "discovery kids", "cartoon network", "cartoon",
+    "golden", "tnt", "warner", "space", "universal", "sony", "axn", "history", "discovery",
+    "nat geo", "national geographic", "distrito comedia", "unicable", "tlnovelas", "telehit", "bandamax",
+    "de pelicula", "hbo", "star channel", "fx", "cinecanal", "foro tv", "forotv", "n+", "milenio", "adn 40", "adn40",
+    "telemundo", "univision", "nickelodeon", "nick", "a&e", "investigation discovery", "lifetime", "paramount",
+    "cinemax", "amc", "comedy central", "mtv", "claro sports", "azteca deportes", "sky sports", "canal 2"],
+  limpiar(t) { return String(t).toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replace(/[^a-z0-9+&! ]/g, " ").replace(/\s+/g, " ").trim(); },
+  _conocidos: null, _demanda: null, _claves: new Map(), _eventos: new Map(),
+  /** El nombre limpio, su lugar por demanda y si es conocido (una vez por nombre). */
+  clave(nombre) {
+    let k = this._claves.get(nombre);
+    if (k) return k;
+    this._conocidos ||= this.nombres.map((x) => ` ${this.limpiar(x)} `);
+    this._demanda ||= this.demanda.map((x) => ` ${this.limpiar(x)} `);
+    const limpio = this.limpiar(nombre), n = ` ${limpio} `;
+    const d = this._demanda.findIndex((x) => n.includes(x));
+    k = { limpio, demanda: d < 0 ? Number.MAX_SAFE_INTEGER : d, conocido: this._conocidos.some((x) => n.includes(x)) ? 0 : 1 };
+    this._claves.set(nombre, k);
+    return k;
+  },
+  /** Por nombre con los números como números («Canal 2» antes que «Canal 11»). */
+  natural(a, b) {
+    let i = 0, j = 0;
+    const dig = (ch) => ch >= "0" && ch <= "9";
+    while (i < a.length && j < b.length) {
+      if (dig(a[i]) && dig(b[j])) {
+        let fi = i, fj = j;
+        while (fi < a.length && dig(a[fi])) fi++;
+        while (fj < b.length && dig(b[fj])) fj++;
+        const na = a.slice(i, fi).replace(/^0+/, ""), nb = b.slice(j, fj).replace(/^0+/, "");
+        if (na.length !== nb.length) return na.length - nb.length;
+        if (na !== nb) return na < nb ? -1 : 1;
+        i = fi; j = fj;
+      } else {
+        if (a[i] !== b[j]) return a.charCodeAt(i) - b.charCodeAt(j);
+        i++; j++;
+      }
+    }
+    return (a.length - i) - (b.length - j);
+  },
+  marca247: /(?<!\d)24\s*[/\-x×]\s*7(?!\d)/i,
+  es247(c, grupo) { return this.marca247.test(c.nombre) || this.marca247.test(grupo || ""); },
+  // Canales de evento (Agenda Sports…): el partido y su hora van en el nombre, como «6: 06:30 | Chelsea vs Liverpool».
+  horaMin: /(?<![\d:/.])([01]?\d|2[0-3])[h:]([0-5]\d)(?![\d:])(?:\s*(a\.?\s?m\.?|p\.?\s?m\.?)(?![a-z]))?/i,
+  horaSola: /(?<![\d:/.])(1[0-2]|0?[1-9])\s?(a\.?\s?m\.?|p\.?\s?m\.?)(?![a-z])/i,
+  zonaTexto: /^\s*\(?\s*(ET|EST|EDT|CT|CST|CDT|MT|MST|PT|PST|PDT|UK|GMT|BST|CET|CEST|ESP|CDMX|MEX|MX|ARG|COL)\b\s*\)?/i,
+  zonas: { ET: "America/New_York", EST: "America/New_York", EDT: "America/New_York", CT: "America/Chicago", CST: "America/Chicago", CDT: "America/Chicago",
+    MT: "America/Denver", MST: "America/Denver", PT: "America/Los_Angeles", PST: "America/Los_Angeles", PDT: "America/Los_Angeles",
+    UK: "Europe/London", GMT: "Europe/London", BST: "Europe/London", CET: "Europe/Madrid", CEST: "Europe/Madrid", ESP: "Europe/Madrid",
+    CDMX: "America/Mexico_City", MEX: "America/Mexico_City", MX: "America/Mexico_City", ARG: "America/Argentina/Buenos_Aires", COL: "America/Bogota" },
+  /** Minutos del día (en la hora de la compu) de una hora escrita en otra zona. */
+  aqui(h, min, zona) {
+    try {
+      const ahora = new Date();
+      const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: zona, hour12: false, hour: "2-digit", minute: "2-digit" }).formatToParts(ahora).map((x) => [x.type, x.value]));
+      let dif = (ahora.getHours() * 60 + ahora.getMinutes()) - ((Number(p.hour) % 24) * 60 + Number(p.minute));
+      if (dif > 720) dif -= 1440; else if (dif < -720) dif += 1440;
+      return (((h * 60 + min + dif) % 1440) + 1440) % 1440;
+    } catch { return h * 60 + min; }
+  },
+  /** La hora del evento del nombre (minutos del día) o null si es un canal normal (o un evento sin hora). */
+  minutoEvento(nombre) {
+    if (this._eventos.has(nombre)) return this._eventos.get(nombre);
+    const n = String(nombre).replace(/\u00A0/g, " ").trim();
+    let r = null;
+    const m1 = n.match(this.horaMin), m2 = m1 ? null : n.match(this.horaSola), m = m1 || m2;
+    if (m) {
+      let h = Number(m[1]);
+      const min = m1 ? Number(m[2]) : 0;
+      const ampm = String((m1 ? m[3] : m[2]) || "").toLowerCase().replace(/[\s.]/g, "");
+      if (ampm === "pm" && h < 12) h += 12;
+      if (ampm === "am" && h === 12) h = 0;
+      let fin = m.index + m[0].length;
+      const z = n.slice(fin).match(this.zonaTexto);
+      const zona = z ? this.zonas[z[1].toUpperCase()] : null;
+      if (z && zona) fin += z.index + z[0].length;
+      const minuto = zona ? this.aqui(h, min, zona) : h * 60 + min;
+      const antes = n.slice(0, m.index);
+      const indice = /^\s*(?:#\s*)?\d{1,3}\s*[.):|\-–]?\s*$/;
+      const alInicio = !antes.trim() || indice.test(antes);
+      const junto = /[|\-–—@(:\[]\s*$/.test(antes) || /^\s*[|\-–—@)\]:]/.test(n.slice(fin));
+      if (alInicio || junto || /\b(vs\.?|v|x|contra)\b/i.test(n)) {
+        let resto = (indice.test(antes) ? "" : antes) + " | " + n.slice(fin);
+        resto = resto.replace(/(?<![\d:])\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?(?![\d:])/g, " ").replace(/[(\[][\s|•·:\-–—]*[)\]]/g, " ")
+          .replace(/\s*[\-–—:]?\s*\|\s*[\-–—:]?\s*/g, " | ").replace(/(\s*[|•·]\s*){2,}/g, " | ").replace(/\s{2,}/g, " ");
+        let previo;
+        do { previo = resto; resto = resto.replace(/^[\s|:\-–—·•@,/]+|[\s|:\-–—·•@,/(\[]+$/g, "").replace(/[(\[][\s|•·:\-–—]*[)\]]/g, "").trim(); } while (resto !== previo);
+        if ((resto.match(/\p{L}/gu) || []).length >= 3) r = minuto;
+      }
+    }
+    this._eventos.set(nombre, r);
+    return r;
+  },
+  /** [lugar, minutos que faltan]: 0 en vivo, 1 todavía no empieza, 2 canal normal, 3 ya pasó. */
+  lugar(nombre, ahoraMin) {
+    const m = this.minutoEvento(nombre);
+    if (m == null) return [2, 0];
+    let d = m - ahoraMin;
+    if (d < 0 && d + 1440 <= 360) d += 1440; else if (d > 1080) d -= 1440;
+    return [d > 0 ? 1 : d > -240 ? 0 : 3, d];
+  },
+  /** Acomoda una lista de canales de la Fuente como la tele. [nombreGrupo] da el grupo de cada canal (para 24/7). */
+  acomodar(a, nombreGrupo) {
+    const t = Date.now() / 1000, f = new Date(), ahoraMin = f.getHours() * 60 + f.getMinutes();
+    const conGuia = (c) => {
+      const p = Guia.progs(c);
+      if (p) return p.some((x) => x[1] > t);
+      if (Orden.es247(c, nombreGrupo(c))) return true;
+      // Mientras no llega la guía de su grupo, cuenta el que dice a qué guía pertenece (como la tele).
+      return !Guia.grupos.get(c.cat)?.c && !!c.tvg;
+    };
+    return a.map((c) => {
+      const k = this.clave(c.nombre);
+      const [lugar, faltan] = this.lugar(c.nombre, ahoraMin);
+      return { c, g: conGuia(c) ? 0 : 1, lugar, faltan, d: k.demanda, k: k.conocido, n: k.limpio };
+    }).sort((x, y) => x.g - y.g || x.lugar - y.lugar || x.faltan - y.faltan || x.d - y.d || x.k - y.k || this.natural(x.n, y.n) || (x.c.num - y.c.num))
+      .map((x) => x.c);
+  },
+};
+
 // Guía: la misma que arma GitHub para las teles (por grupo); si un canal no trae, la corta del proveedor.
 const Guia = {
   grupos: new Map(), // cat -> {c, t} | {falta, t} | {pidiendo}
   cortas: new Map(), // sid -> {progs, t}
   listas: new Map(), // código de lista -> {c, t} | {pidiendo}
+  ver: 0, // sube cada vez que llega guía nueva (el orden de los grupos se rehace con ella)
   alts: new Map(), // sid -> {d, t}: las señales del canal para «Corregir guía» (fuente-<código>/a/<sid>.json)
   familia: { lista: [], t: 0 }, // lo que corrigieron en las teles de la familia (/api/guias)
   /** Carga lo que hace falta para la guía de ese canal (su grupo de la Fuente o su lista). */
@@ -499,7 +640,7 @@ const Guia = {
         if (r.status === 404) break;
         if (!r.ok) continue;
         const d = await r.json();
-        if (d && typeof d.c === "object") { this.listas.set(codigo, { c: d.c, t: Date.now() }); return d.c; }
+        if (d && typeof d.c === "object") { this.listas.set(codigo, { c: d.c, t: Date.now() }); this.ver++; return d.c; }
       } catch {}
     }
     this.listas.set(codigo, { c: null, t: Date.now() });
@@ -573,6 +714,7 @@ const Guia = {
         const d = await r.json();
         if (d && typeof d.c === "object") {
           this.grupos.set(cat, { c: d.c, t: Date.now() });
+          this.ver++;
           return d.c;
         }
       } catch {}
@@ -630,7 +772,7 @@ const Guia = {
       const b64 = (s) => { try { return new TextDecoder().decode(Uint8Array.from(atob(String(s || "")), (c) => c.charCodeAt(0))); } catch { return String(s || ""); } };
       const progs = (d?.epg_listings || []).map((x) => [Number(x.start_timestamp), Number(x.stop_timestamp), b64(x.title).trim(), b64(x.description).trim()])
         .filter((x) => x[0] && x[1] && x[2]).sort((a, b) => a[0] - b[0]);
-      if (progs.length) this.cortas.set(canal.sid, { progs, t: Date.now() });
+      if (progs.length) { this.cortas.set(canal.sid, { progs, t: Date.now() }); this.ver++; }
     } catch {}
   },
 };
@@ -1815,7 +1957,29 @@ function pantallaTV() {
       a = O.cargados();
     }
     if (busqueda) a = (O.todos || a).filter((c) => c.nombre.toLowerCase().includes(busqueda) || String(c.num) === busqueda);
-    return a.filter((c) => !malos.has(c.cat));
+    a = a.filter((c) => !malos.has(c.cat));
+    if (!O.esLista && !busqueda) a = acomodado(a);
+    return a;
+  }
+  // El orden de cada grupo se guarda mientras lo recorres; se rehace si llegó guía nueva o cada 10 minutos
+  // (los partidos van pasando de «más tarde» a «en vivo» y a «ya pasó»).
+  const ordenes = new Map();
+  const nombresGrupo = new Map();
+  function acomodado(a) {
+    if (filtro === "recientes") return a;
+    if (filtro === "favoritos") {
+      // Como en la tele: primero los que traen guía (en el orden en que los guardaste) y al final los que no.
+      const t = Date.now() / 1000;
+      const con = (c) => Guia.progs(c)?.some((x) => x[1] > t) || Orden.es247(c, nombresGrupo.get(c.cat));
+      return [...a.filter(con), ...a.filter((c) => !con(c))];
+    }
+    const clave = `${filtro}|${Guia.ver}|${Math.floor(Date.now() / 600_000)}|${a.length}`;
+    const ya = ordenes.get(filtro);
+    if (ya && ya.clave === clave) return ya.a;
+    if (!nombresGrupo.size) for (const g of O.grupos) nombresGrupo.set(g.id, g.nombre);
+    const r = Orden.acomodar(a, (c) => nombresGrupo.get(c.cat));
+    ordenes.set(filtro, { clave, a: r });
+    return r;
   }
   function filaDe(c) {
     const fila = el("button", { type: "button", class: "fila", role: "listitem", onclick: () => elegirCanal(c) },
@@ -1908,7 +2072,14 @@ function pantallaTV() {
       return;
     }
     const cats = [...new Set(canales.map((c) => c.cat))].slice(0, 8);
+    const verAntes = Guia.ver, filtroAntes = filtro;
     await Promise.all(cats.map((cat) => Guia.grupo(cat)));
+    // Llegó la guía del grupo: si sigues arriba (no has bajado), se acomoda con ella, como en la tele al entrar.
+    if (Guia.ver !== verAntes && filtro === filtroAntes && !busqueda && filtro !== "recientes" && lista.scrollTop < 8 && document.activeElement?.closest?.(".lista") == null) {
+      const antes = canalesVista.slice(0, 12).map((c) => c.sid).join();
+      const nuevo = canalesDelFiltro();
+      if (nuevo && nuevo.slice(0, 12).map((c) => c.sid).join() !== antes) { pintarLista(true); return; }
+    }
     // Los que en «Corregir guía» quedaron con la del proveedor: se le pide a él (de 3 en 3, los primeros 24).
     const delProveedor = canales.filter((c) => Guia.entrada(c)?.p).slice(0, 24);
     (async () => {
