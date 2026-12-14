@@ -600,16 +600,23 @@ const Orden = {
     if (d < 0 && d + 1440 <= 360) d += 1440; else if (d > 1080) d -= 1440;
     return [d > 0 ? 1 : d > -240 ? 0 : 3, d];
   },
+  /**
+   * ¿Trae guía (algo de ahora o de más tarde)? Como en la tele: la armada por GitHub, la del proveedor o un 24/7.
+   * La tele baja la guía completa del proveedor; la web no (pesa mucho), así que un canal sin guía armada cuenta
+   * con guía si el proveedor dice a qué guía pertenece. Los marcados «sin guía» en «Corregir guía», no.
+   */
+  conGuia(c, grupo, t = Date.now() / 1000) {
+    const p = Guia.progs(c);
+    if (p) return p.some((x) => x[1] > t);
+    if (this.es247(c, grupo)) return true;
+    const e = Guia.entrada(c);
+    if (Array.isArray(e) || (e && e.n)) return false;
+    return !!c.tvg;
+  },
   /** Acomoda una lista de canales de la Fuente como la tele. [nombreGrupo] da el grupo de cada canal (para 24/7). */
   acomodar(a, nombreGrupo) {
     const t = Date.now() / 1000, f = new Date(), ahoraMin = f.getHours() * 60 + f.getMinutes();
-    const conGuia = (c) => {
-      const p = Guia.progs(c);
-      if (p) return p.some((x) => x[1] > t);
-      if (Orden.es247(c, nombreGrupo(c))) return true;
-      // Mientras no llega la guía de su grupo, cuenta el que dice a qué guía pertenece (como la tele).
-      return !Guia.grupos.get(c.cat)?.c && !!c.tvg;
-    };
+    const conGuia = (c) => this.conGuia(c, nombreGrupo(c), t);
     return a.map((c) => {
       const k = this.clave(c.nombre);
       const [lugar, faltan] = this.lugar(c.nombre, ahoraMin);
@@ -1970,7 +1977,7 @@ function pantallaTV() {
     if (filtro === "favoritos") {
       // Como en la tele: primero los que traen guía (en el orden en que los guardaste) y al final los que no.
       const t = Date.now() / 1000;
-      const con = (c) => Guia.progs(c)?.some((x) => x[1] > t) || Orden.es247(c, nombresGrupo.get(c.cat));
+      const con = (c) => Orden.conGuia(c, nombresGrupo.get(c.cat), t);
       return [...a.filter(con), ...a.filter((c) => !con(c))];
     }
     const clave = `${filtro}|${Guia.ver}|${Math.floor(Date.now() / 600_000)}|${a.length}`;
