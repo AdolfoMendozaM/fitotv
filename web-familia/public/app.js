@@ -13,6 +13,8 @@ const ESPERA_UNO = 700; // ms antes de abrir un canal que elegiste solo (el prov
 const ESPERA_BRINCANDO = 900; // ms si vienes cambiando rápido (así no se abre nada mientras brincas)
 const SOLTAR_MS = 60_000; // en pausa o con otra pestaña al frente: suelta el lugar al minuto
 const LATIDO_MS = 30_000;
+const RELLENO_SEG = 3; // si se traba viendo, junta estos segundos antes de seguir (un solo alto en vez de muchos)
+const CORTES_MAX = 6; // reconexiones seguidas (en 2 minutos) antes de avisar que el canal se corta mucho
 const GUIAS = [
   "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/",
   "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
@@ -514,9 +516,10 @@ const Player = {
 
   montar(video, ui) {
     this.video = video; this.ui = ui;
-    video.addEventListener("playing", () => { this.reintentos = 0; this.reintentoLleno = false; ui.cargando(false); this.cancelarSoltar(); });
-    video.addEventListener("waiting", () => ui.cargando(true));
-    video.addEventListener("pause", () => { if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
+    video.addEventListener("playing", () => { this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); });
+    video.addEventListener("waiting", () => { ui.cargando(true); this.rellenar(); });
+    // (una pausa de la web para juntar colchón, o el fin de la señal, no es «pausa» tuya)
+    video.addEventListener("pause", () => { if (this.rellenando || video.ended) return; if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
     video.addEventListener("play", () => this.cancelarSoltar());
   },
 
@@ -525,6 +528,8 @@ const Player = {
     this.canal = canal;
     this.motivo = null;
     this.reintentoLleno = false;
+    this.yaSono = false;
+    this.cortes = [];
     this.cortar();
     clearTimeout(this.espera);
     this.ui?.ocultarAviso();
@@ -539,6 +544,7 @@ const Player = {
     if (window.SAGA_DEBUG) console.debug("saga corta", performance.now().toFixed(0));
     this.gen++;
     clearTimeout(this.espera);
+    this.rellenando = false;
     colgarSenales();
     if (this.motor) {
       const m = this.motor;
@@ -592,23 +598,28 @@ const Player = {
         autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
         liveBufferLatencyChasing: false,
         // Si se queda atrás, acelera un poquito (8 %) hasta alcanzar el en vivo, sin brincar.
-        liveSync: !IOS, liveSyncMaxLatency: 8, liveSyncTargetLatency: 4, liveSyncPlaybackRate: 1.08,
+        liveSync: !IOS, liveSyncMaxLatency: 10, liveSyncTargetLatency: 5, liveSyncPlaybackRate: 1.08,
       });
       this.motor = m;
       m.on(mpegts.Events.ERROR, (tipo, detalle, info) => this.error(yo, info?.code || 0, `${tipo}/${detalle}`));
+      // El proveedor terminó la señal (pasa sin avisar, a los segundos o a los minutos): se vuelve a conectar sola.
+      m.on(mpegts.Events.LOADING_COMPLETE, () => this.reconectar(yo, "fin de la señal"));
       m.attachMediaElement(v);
       m.load();
       // Si el propio video marca «Error» (pasa en el iPhone), se reconecta solo una vez.
       v.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
+      v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
     } else if (Fuente.m3u8 && v.canPlayType("application/vnd.apple.mpegurl")) {
       v.src = Fuente.senal(c, "m3u8");
       v.addEventListener("error", () => this.error(yo, 0, "nativo"), { once: true });
+      v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
     } else if (Fuente.m3u8 && window.Hls && Hls.isSupported()) {
       const h = new Hls({ liveSyncDurationCount: 3, maxBufferLength: 20, backBufferLength: 10, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2 });
       this.hls = h;
       h.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) this.error(yo, d.response?.code || 0, d.details); });
       h.loadSource(Fuente.senal(c, "m3u8"));
       h.attachMedia(v);
+      v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
     } else {
       this.ui.falla("Este navegador no puede reproducir TV en vivo. Prueba con Chrome, Edge o Safari actualizados.");
       this.soltar();
@@ -653,10 +664,60 @@ const Player = {
     });
   },
 
+  /** La señal se terminó o se cayó mientras la veías: la misma, otra vez, sola (la anterior ya está cerrada). */
+  reconectar(yo, por) {
+    if (yo !== this.gen || !this.canal) return;
+    if (window.SAGA_DEBUG) console.debug("saga reconecta:", por);
+    this.cortar();
+    this.otraVez(por);
+  },
+  otraVez(por) {
+    const ahora = Date.now();
+    this.cortes = (this.cortes || []).filter((t) => ahora - t < 120_000);
+    this.cortes.push(ahora);
+    if (this.cortes.length > CORTES_MAX) {
+      this.soltar();
+      this.ui.falla("La señal de este canal se corta a cada rato. Prueba otro o vuelve a intentar en un momento.", true);
+      return;
+    }
+    console.warn("señal: se vuelve a conectar", `(${por})`);
+    this.ui.cargando(true);
+    this.espera = setTimeout(() => this.abrir(), ESPERA_UNO);
+  },
+
+  /** Se trabó viendo: en vez de muchos mini-trabones, junta [RELLENO_SEG] segundos y sigue. */
+  rellenar() {
+    const v = this.video;
+    if (IOS || !this.yaSono || this.rellenando || v.paused || !this.motor) return;
+    const yo = this.gen;
+    this.rellenando = true;
+    v.pause();
+    const t0 = Date.now();
+    const revisar = () => {
+      if (yo !== this.gen) return;
+      const b = v.buffered;
+      const hay = b.length ? b.end(b.length - 1) - v.currentTime : 0;
+      if (hay >= RELLENO_SEG || (Date.now() - t0 > 6000 && hay > 0.5)) {
+        this.rellenando = false;
+        v.play().catch(() => {});
+        return;
+      }
+      // 12 s sin que llegue nada: la conexión se quedó muda; se vuelve a conectar.
+      if (Date.now() - t0 > 12_000) { this.rellenando = false; this.reconectar(yo, "sin datos"); return; }
+      setTimeout(revisar, 200);
+    };
+    revisar();
+  },
+
   error(yo, codigo, detalle) {
     if (yo !== this.gen) return;
     console.warn("señal:", codigo || "-", detalle);
     this.cortar();
+    if (this.yaSono && ![401, 403, 404, 429, 509].includes(codigo)) {
+      // Se cayó a media función (no es que el canal no abra): se vuelve a conectar sola.
+      this.otraVez(detalle);
+      return;
+    }
     if ((codigo === 403 || codigo === 509) && !this.reintentoLleno && Date.now() - (this.ultimoClic || 0) < 4000) {
       // Justo después de un cambio, el proveedor a veces todavía cuenta el canal anterior: un solo reintento.
       this.reintentoLleno = true;
