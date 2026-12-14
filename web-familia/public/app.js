@@ -709,6 +709,7 @@ const Player = {
     if (this.cortes.length >= CORTES_MAX) return false;
     this.cortes.push(ahora);
     this.relevando = true;
+    this.tCorte = ahora;
     console.warn("señal: se vuelve a conectar sin cortar la imagen", `(quedan ${queda.toFixed(1)} s guardados)`);
     const c = this.canal;
     this.espera = setTimeout(() => {
@@ -744,8 +745,14 @@ const Player = {
     v2.volume = viejo.volume;
     v2.muted = this.mudoTuyo || (this.mudoNavegador && !this.sonidoPermitido) ? viejo.muted : false;
     v2.controls = true;
+    // El proveedor manda de golpe hasta un minuto de lo ya pasado al conectar: para no repetir lo que ya viste,
+    // el nuevo arranca donde se quedó el anterior (lo guardado de los dos llega hasta el en vivo de su momento).
     const b2 = v2.buffered;
-    if (b2.length && v2.currentTime < b2.start(0)) v2.currentTime = b2.start(0) + 0.05;
+    if (b2.length) {
+      const ini = b2.start(0), fin = b2.end(b2.length - 1);
+      const donde = fin - (Date.now() - (this.tCorte || Date.now())) / 1000;
+      v2.currentTime = Math.max(ini + 0.05, Math.min(donde, fin - 1));
+    }
     this.video = v2;
     this.motor = r.m;
     this.escuchar(v2);
