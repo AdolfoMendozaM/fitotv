@@ -1,0 +1,852 @@
+/* SAGA+ en la web (familia). Mismo portal y mismas reglas que las apps de tele:
+ * - Entrar con el usuario de SAGA+ (la web cuenta como una tele de la cuenta).
+ * - TV en vivo de la Fuente, directo del proveedor al navegador (el video no pasa por Cloudflare).
+ * - Una sola señal a la vez: al cambiar de canal se corta la anterior antes de abrir la nueva, los clics
+ *   rápidos no abren nada hasta que te quedas en un canal, y el portal cuenta el lugar (iniciar, latido, terminar).
+ */
+"use strict";
+
+// ------------------------------------------------------------------ utilidades
+const app = document.getElementById("app");
+const PESTANA = Math.random().toString(36).slice(2);
+const ESPERA_CAMBIO = 800; // ms quieto en un canal antes de abrirlo
+const SOLTAR_MS = 60_000; // en pausa o con otra pestaña al frente: suelta el lugar al minuto
+const LATIDO_MS = 30_000;
+const GUIAS = [
+  "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/",
+  "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
+];
+// El portal se pregunta con candado (https) aunque la página no lo tenga: usuario, contraseña y sesión van cifrados.
+const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/api" : `https://${location.host}/api`;
+const ICONO = (n) => `/img/iconos/${n}.png`;
+const AVATARES = ["abuela", "abuelo", "ajolote", "chava", "chavo", "gatito", "jaguar", "mama", "nina", "nino", "papa", "perrito", "xolo"];
+const avatarDe = (a) => `/img/avatares/${AVATARES.includes(a) ? a : "perrito"}.png`;
+
+function el(tag, props = {}, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const h of hijos.flat()) if (h != null && h !== false) e.append(h.nodeType ? h : document.createTextNode(String(h)));
+  return e;
+}
+const pantalla = (...hijos) => { app.replaceChildren(...hijos); };
+const hhmm = (seg) => { const d = new Date(seg * 1000); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const ahoraSeg = () => Date.now() / 1000;
+const leer = (k, def) => { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let toastT = null;
+function toast(texto) {
+  document.querySelector(".toast")?.remove();
+  const t = el("div", { class: "toast", role: "status" }, texto);
+  document.body.append(t);
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.remove(), 3200);
+}
+
+// ------------------------------------------------------------------ sesión
+const Sesion = {
+  // La sesión siempre se guarda en este navegador. Sin «Recordarme» queda marcada como temporal: al volver a abrir
+  // el navegador se cierra sola en el portal, para que esta compu no ocupe otra tele de la cuenta cada vez.
+  get token() { try { return localStorage.getItem("saga.token") || ""; } catch { return ""; } },
+  poner(token, recordar) {
+    try {
+      localStorage.setItem("saga.token", token);
+      localStorage.setItem("saga.temporal", recordar ? "0" : "1");
+      sessionStorage.setItem("saga.viva", "1");
+    } catch {}
+  },
+  vencida() {
+    try { return localStorage.getItem("saga.temporal") === "1" && !sessionStorage.getItem("saga.viva"); } catch { return false; }
+  },
+  quitar() { try { localStorage.removeItem("saga.token"); localStorage.removeItem("saga.temporal"); sessionStorage.removeItem("saga.perfil"); } catch {} },
+  cuenta: null,
+  perfil: null,
+};
+
+async function api(ruta, { method = "GET", body, keepalive = false } = {}) {
+  const headers = { "content-type": "application/json" };
+  if (Sesion.token) headers.authorization = `Bearer ${Sesion.token}`;
+  let res;
+  try {
+    res = await fetch(`${API}${ruta}`, { method, headers, body: body ? JSON.stringify(body) : undefined, keepalive, cache: "no-store" });
+  } catch {
+    return { ok: false, status: 0, data: { error: "No hay conexión a internet. Revisa tu WiFi y vuelve a intentar." } };
+  }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (res.status === 401 && ruta !== "/entrar") {
+    // La sesión de esta compu se cerró (en el portal o desde otra parte).
+    Player.apagar(false);
+    Sesion.quitar();
+    pantallaEntrar("La sesión de esta compu se cerró. Vuelve a entrar.");
+  }
+  return { ok: res.ok, status: res.status, data: data || {} };
+}
+
+function navegador() {
+  const ua = navigator.userAgent;
+  const n = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "Navegador";
+  const s = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
+  return `Web · ${n}${s ? " · " + s : ""}`;
+}
+
+// ------------------------------------------------------------------ arranque
+async function arrancar() {
+  pantalla(el("div", { class: "cargando" }, el("div", { class: "orbita", "aria-label": "Cargando" })));
+  if (!Sesion.token) return pantallaEntrar();
+  if (Sesion.vencida()) {
+    // Entró sin «Recordarme» en otra visita: esa sesión se cierra y se libera su lugar de tele.
+    await api("/salir", { method: "POST" });
+    Sesion.quitar();
+    return pantallaEntrar();
+  }
+  const r = await api("/cuenta");
+  if (!r.ok) {
+    if (r.status === 401) return;
+    return pantallaEntrar(r.data.error || "No se pudo abrir tu cuenta. Vuelve a intentar.");
+  }
+  seguirConCuenta(r.data);
+}
+
+function seguirConCuenta(cuenta) {
+  Sesion.cuenta = cuenta;
+  if (cuenta.usuario?.cambiarClave) return pantallaClave();
+  const guardado = (() => { try { return sessionStorage.getItem("saga.perfil"); } catch { return null; } })();
+  const p = (cuenta.perfiles || []).find((x) => x.id === guardado && !x.borrado);
+  if (p) return elegirPerfil(p);
+  pantallaPerfiles();
+}
+
+// ------------------------------------------------------------------ Entrar
+function ojo(input) {
+  const svg = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+  const b = el("button", { type: "button", class: "ojo", "aria-label": "Mostrar contraseña" });
+  b.innerHTML = svg;
+  b.addEventListener("click", () => {
+    const ver = input.type === "password";
+    input.type = ver ? "text" : "password";
+    b.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
+  });
+  return b;
+}
+
+function pantallaEntrar(mensaje = "") {
+  const usuario = el("input", { id: "usuario", type: "text", autocomplete: "username", autocapitalize: "none", spellcheck: "false", placeholder: "Tu usuario", required: true });
+  const clave = el("input", { id: "clave", type: "password", autocomplete: "current-password", placeholder: "Tu contraseña", required: true });
+  const recordar = el("input", { type: "checkbox", checked: true });
+  const error = el("p", { class: "error", role: "alert" }, mensaje);
+  const boton = el("button", { type: "submit", class: "boton" }, "Entrar");
+  const form = el("form", {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      error.textContent = "";
+      boton.disabled = true;
+      boton.textContent = "Entrando…";
+      const r = await api("/entrar", { method: "POST", body: { usuario: usuario.value.trim(), clave: clave.value, tele: { nombre: "Compu (web)", modelo: navegador() } } });
+      boton.disabled = false;
+      boton.textContent = "Entrar";
+      if (!r.ok || !r.data.token) {
+        error.textContent = r.data.error || "No se pudo entrar. Vuelve a intentar.";
+        return;
+      }
+      Sesion.poner(r.data.token, recordar.checked);
+      seguirConCuenta(r.data.cuenta);
+    },
+  },
+  el("div", { class: "campo" }, el("label", { for: "usuario" }, "Usuario"), usuario),
+  el("div", { class: "campo" }, el("label", { for: "clave" }, "Contraseña"), el("div", { class: "con-ojo" }, clave, ojo(clave))),
+  el("label", { class: "recordar" }, recordar, "Recordarme en esta compu"),
+  boton, error);
+  pantalla(el("div", { class: "entrar" },
+    el("div", { class: "muro", "aria-hidden": "true" }), el("div", { class: "velo", "aria-hidden": "true" }),
+    el("main", {},
+      el("img", { class: "logo", src: "/img/logo_nombre.png", alt: "SAGA+" }),
+      el("h1", {}, "Entra con tu cuenta"),
+      el("p", { class: "sub" }, "Escribe tu usuario y tu contraseña."),
+      form,
+      el("p", { class: "nota" }, "Es la misma cuenta de SAGA+ que usas en tu tele."))));
+  setTimeout(() => usuario.focus(), 50);
+}
+
+// Cuentas nuevas: el portal pide crear una contraseña propia la primera vez (como en la tele).
+function pantallaClave() {
+  const nueva = el("input", { id: "nueva", type: "password", autocomplete: "new-password", placeholder: "Al menos 6 letras o números", required: true });
+  const otra = el("input", { id: "otra", type: "password", autocomplete: "new-password", placeholder: "Escríbela otra vez", required: true });
+  const error = el("p", { class: "error", role: "alert" });
+  const boton = el("button", { type: "submit", class: "boton" }, "Guardar contraseña");
+  pantalla(el("div", { class: "clave" }, el("main", {},
+    el("h1", {}, "Crea tu contraseña"),
+    el("p", { class: "sub" }, "Es la primera vez que entras. Elige una contraseña que solo tú sepas."),
+    el("form", {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        error.textContent = "";
+        if (nueva.value.length < 6) return (error.textContent = "La contraseña necesita al menos 6 letras o números.");
+        if (nueva.value !== otra.value) return (error.textContent = "Las dos contraseñas no son iguales.");
+        boton.disabled = true;
+        const r = await api("/clave", { method: "POST", body: { nueva: nueva.value } });
+        boton.disabled = false;
+        if (!r.ok) return (error.textContent = r.data.error || "No se pudo guardar. Vuelve a intentar.");
+        Sesion.cuenta.usuario.cambiarClave = false;
+        toast("Listo, ya quedó tu contraseña nueva.");
+        seguirConCuenta(Sesion.cuenta);
+      },
+    },
+    el("div", { class: "campo" }, el("label", { for: "nueva" }, "Contraseña nueva"), el("div", { class: "con-ojo" }, nueva, ojo(nueva))),
+    el("div", { class: "campo" }, el("label", { for: "otra" }, "Repite la contraseña"), otra),
+    boton, error))));
+  setTimeout(() => nueva.focus(), 50);
+}
+
+// ------------------------------------------------------------------ ¿Quién va a ver?
+function pantallaPerfiles() {
+  Player.apagar(true);
+  const perfiles = (Sesion.cuenta?.perfiles || []).filter((p) => !p.borrado);
+  const caras = perfiles.map((p) => el("button", { type: "button", class: "cara", onclick: () => elegirPerfil(p) },
+    el("span", { class: "foto" }, el("img", { src: avatarDe(p.avatar), alt: "" })),
+    el("span", { class: "nombre" }, p.nombre),
+    p.infantil ? el("span", { class: "chica" }, "Solo infantil") : null));
+  pantalla(el("div", { class: "perfiles" },
+    el("img", { class: "logo", src: "/img/logo_nombre.png", alt: "SAGA+" }),
+    el("h1", {}, "¿Quién va a ver?"),
+    caras.length ? el("div", { class: "caras" }, caras)
+      : el("p", { class: "vacio", style: "text-align:center;margin-top:48px" }, "Tu cuenta todavía no tiene perfiles. Crea uno en tu tele y aquí aparece."),
+    el("p", { class: "nota", style: "margin-top:56px" }, "Los perfiles se crean y se cambian desde tu tele.")));
+  setTimeout(() => app.querySelector(".cara")?.focus(), 50);
+}
+
+function elegirPerfil(p) {
+  Sesion.perfil = p;
+  try { sessionStorage.setItem("saga.perfil", p.id); } catch {}
+  pantallaTV();
+}
+
+// ------------------------------------------------------------------ la Fuente (el proveedor)
+const Fuente = {
+  base: "", u: "", p: "", ext: "ts", codigo: "", canales: [], grupos: [], porId: new Map(), listo: false,
+  url(accion, extra = "") {
+    return `${this.base}/player_api.php?username=${encodeURIComponent(this.u)}&password=${encodeURIComponent(this.p)}${accion ? "&action=" + accion : ""}${extra}`;
+  },
+  senal(canal, ext = this.ext) {
+    return `${this.base}/live/${encodeURIComponent(this.u)}/${encodeURIComponent(this.p)}/${canal.sid}.${ext}`;
+  },
+  async pedir(url, ms = 20000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return await r.json();
+    } finally {
+      clearTimeout(t);
+    }
+  },
+  async cargar(f) {
+    this.base = String(f.servidor || "").replace(/\/+$/, "");
+    this.u = f.usuario; this.p = f.clave; this.codigo = f.guia || "";
+    const info = await this.pedir(this.url(""));
+    const ui = info?.user_info || {};
+    if (String(ui.auth) === "0") throw new Error("El proveedor no aceptó la cuenta.");
+    const formatos = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
+    this.ext = !formatos.length || formatos.includes("ts") ? "ts" : "m3u8";
+    this.m3u8 = !formatos.length || formatos.includes("m3u8");
+    const [cats, lista] = await Promise.all([this.pedir(this.url("get_live_categories")), this.pedir(this.url("get_live_streams"), 45000)]);
+    const orden = new Map();
+    (Array.isArray(cats) ? cats : []).forEach((c, i) => orden.set(String(c.category_id), { id: String(c.category_id), nombre: String(c.category_name || "").trim(), i }));
+    this.canales = (Array.isArray(lista) ? lista : []).map((x, i) => ({
+      sid: String(x.stream_id), num: Number(x.num) || i + 1, nombre: String(x.name || "").trim() || "Canal",
+      logo: String(x.stream_icon || ""), cat: String(x.category_id ?? ""),
+    }));
+    this.canales.sort((a, b) => a.num - b.num);
+    this.porId = new Map(this.canales.map((c) => [c.sid, c]));
+    const usados = new Set(this.canales.map((c) => c.cat));
+    this.grupos = [...orden.values()].filter((g) => usados.has(g.id)).sort((a, b) => a.i - b.i);
+    this.listo = true;
+  },
+};
+
+// Guía: la misma que arma GitHub para las teles (por grupo); si un canal no trae, la corta del proveedor.
+const Guia = {
+  grupos: new Map(), // cat -> {c, t} | {falta, t} | {pidiendo}
+  cortas: new Map(), // sid -> {progs, t}
+  async grupo(cat) {
+    const ya = this.grupos.get(cat);
+    if (ya && (ya.pidiendo || Date.now() - ya.t < 30 * 60_000)) return ya.c || null;
+    if (!Fuente.codigo || !cat) return null;
+    this.grupos.set(cat, { pidiendo: true });
+    for (const origen of GUIAS) {
+      try {
+        const r = await fetch(`${origen}fuente-${Fuente.codigo}/g${cat}.json`, { cache: "no-store" });
+        if (r.status === 404) break;
+        if (!r.ok) continue;
+        const d = await r.json();
+        if (d && typeof d.c === "object") {
+          this.grupos.set(cat, { c: d.c, t: Date.now() });
+          return d.c;
+        }
+      } catch {}
+    }
+    this.grupos.set(cat, { falta: true, t: Date.now() });
+    return null;
+  },
+  progs(canal) {
+    const g = this.grupos.get(canal.cat)?.c;
+    const a = (g && Array.isArray(g[canal.sid]) && g[canal.sid]) || this.cortas.get(canal.sid)?.progs || null;
+    return a;
+  },
+  ahora(canal) {
+    const a = this.progs(canal);
+    if (!a) return { ahora: null, sigue: null };
+    const t = ahoraSeg();
+    let i = a.findIndex((x) => Array.isArray(x) && x[0] <= t && t < x[1]);
+    const ahora = i >= 0 ? a[i] : null;
+    const sigue = i >= 0 ? a[i + 1] || null : a.find((x) => x[0] > t) || null;
+    return { ahora, sigue };
+  },
+  async corta(canal) {
+    const ya = this.cortas.get(canal.sid);
+    if (ya && Date.now() - ya.t < 10 * 60_000) return;
+    this.cortas.set(canal.sid, { progs: ya?.progs || null, t: Date.now() });
+    try {
+      const d = await Fuente.pedir(Fuente.url("get_short_epg", `&stream_id=${encodeURIComponent(canal.sid)}&limit=4`), 12000);
+      const b64 = (s) => { try { return new TextDecoder().decode(Uint8Array.from(atob(String(s || "")), (c) => c.charCodeAt(0))); } catch { return String(s || ""); } };
+      const progs = (d?.epg_listings || []).map((x) => [Number(x.start_timestamp), Number(x.stop_timestamp), b64(x.title).trim(), b64(x.description).trim()])
+        .filter((x) => x[0] && x[1] && x[2]).sort((a, b) => a[0] - b[0]);
+      if (progs.length) this.cortas.set(canal.sid, { progs, t: Date.now() });
+    } catch {}
+  },
+};
+
+// ------------------------------------------------------------------ el reproductor (una sola señal)
+// El reproductor de TS, en Chrome, no cuelga la conexión hasta que llega el siguiente pedazo de video. Para colgarla
+// en el acto, cada pedido de señal lleva un corte nuestro que se usa al cambiar de canal o al parar.
+const pedidosSenal = new Set();
+const fetchOriginal = window.fetch.bind(window);
+window.fetch = (entrada, opciones = {}) => {
+  const url = typeof entrada === "string" ? entrada : entrada?.url || "";
+  if (!url.includes("/live/")) return fetchOriginal(entrada, opciones);
+  const corte = new AbortController();
+  const suyo = opciones.signal;
+  if (suyo) {
+    if (suyo.aborted) corte.abort();
+    else suyo.addEventListener("abort", () => corte.abort(), { once: true });
+  }
+  pedidosSenal.add(corte);
+  return fetchOriginal(entrada, { ...opciones, signal: corte.signal });
+};
+function colgarSenales() {
+  for (const c of pedidosSenal) { try { c.abort(); } catch {} }
+  pedidosSenal.clear();
+}
+
+const canalPestanas = "BroadcastChannel" in window ? new BroadcastChannel("saga-tv") : null;
+
+const Player = {
+  video: null, motor: null, hls: null, canal: null, gen: 0, espera: null, latidoT: null, soltarT: null,
+  lugar: false, // el portal ya nos cuenta un lugar
+  reintentos: 0, alSoltar: null, ui: null,
+
+  montar(video, ui) {
+    this.video = video; this.ui = ui;
+    video.addEventListener("playing", () => { this.reintentos = 0; ui.cargando(false); this.cancelarSoltar(); });
+    video.addEventListener("waiting", () => ui.cargando(true));
+    video.addEventListener("pause", () => { if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
+    video.addEventListener("play", () => this.cancelarSoltar());
+  },
+
+  /** Elegir canal: corta la señal de ahora en el acto y abre la nueva cuando te quedas quieto. */
+  elegir(canal) {
+    this.canal = canal;
+    this.motivo = null;
+    this.cortar();
+    clearTimeout(this.espera);
+    this.ui?.ocultarAviso();
+    this.ui?.cargando(true);
+    this.espera = setTimeout(() => this.abrir(), ESPERA_CAMBIO);
+  },
+
+  /** Cierra la conexión con el proveedor ya (sin avisar al portal). */
+  cortar() {
+    if (window.SAGA_DEBUG) console.debug("saga corta", performance.now().toFixed(0));
+    this.gen++;
+    clearTimeout(this.espera);
+    colgarSenales();
+    if (this.motor) {
+      const m = this.motor;
+      this.motor = null;
+      try { m.pause(); } catch {}
+      try { m.unload(); } catch {}
+      try { m.detachMediaElement(); } catch {}
+      try { m.destroy(); } catch {}
+    }
+    if (this.hls) {
+      const h = this.hls;
+      this.hls = null;
+      try { h.destroy(); } catch {}
+    }
+    if (this.video) {
+      this.video.removeAttribute("src");
+      try { this.video.load(); } catch {}
+    }
+  },
+
+  async abrir() {
+    const yo = ++this.gen;
+    const c = this.canal;
+    if (!c) return;
+    // 1) Lugar en el portal (como las teles). Si la cuenta ya está llena, no se abre nada.
+    const r = await api("/reproduccion", { method: "POST", body: { accion: this.lugar ? "latido" : "iniciar", contenido: c.nombre, perfil: Sesion.perfil?.id } });
+    if (yo !== this.gen) return;
+    if (r.status === 409) { this.lugar = false; this.pararLatido(); this.ui.limite(r.data); return; }
+    if (!r.ok) { this.ui.falla(r.data.error || "No se pudo revisar tu cuenta. Vuelve a intentar."); return; }
+    this.lugar = true;
+    this.empezarLatido();
+    canalPestanas?.postMessage({ tipo: "tomo", pestana: PESTANA });
+    recordarReciente(c);
+    // 2) La señal, directo del proveedor.
+    const v = this.video;
+    const quiereTs = Fuente.ext === "ts" && window.mpegts && mpegts.getFeatureList().mseLivePlayback;
+    if (window.SAGA_DEBUG) console.debug("saga abre", c.sid, performance.now().toFixed(0));
+    if (quiereTs) {
+      const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
+        enableWorker: false, lazyLoad: false, enableStashBuffer: true, autoCleanupSourceBuffer: true,
+        liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 8, liveBufferLatencyMinRemain: 2,
+      });
+      this.motor = m;
+      m.on(mpegts.Events.ERROR, (tipo, detalle, info) => this.error(yo, info?.code || 0, `${tipo}/${detalle}`));
+      m.attachMediaElement(v);
+      m.load();
+    } else if (Fuente.m3u8 && v.canPlayType("application/vnd.apple.mpegurl")) {
+      v.src = Fuente.senal(c, "m3u8");
+      v.addEventListener("error", () => this.error(yo, 0, "nativo"), { once: true });
+    } else if (Fuente.m3u8 && window.Hls && Hls.isSupported()) {
+      const h = new Hls({ liveSyncDurationCount: 3, maxBufferLength: 20, backBufferLength: 10, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2 });
+      this.hls = h;
+      h.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) this.error(yo, d.response?.code || 0, d.details); });
+      h.loadSource(Fuente.senal(c, "m3u8"));
+      h.attachMedia(v);
+    } else {
+      this.ui.falla("Este navegador no puede reproducir TV en vivo. Prueba con Chrome, Edge o Safari actualizados.");
+      this.soltar();
+      return;
+    }
+    v.muted = false;
+    v.play().catch(() => {
+      // Algunos navegadores no dejan sonar solo: arranca en silencio y el botón de volumen lo prende.
+      v.muted = true;
+      v.play().catch(() => {});
+      this.ui.sinSonido(true);
+    });
+  },
+
+  error(yo, codigo, detalle) {
+    if (yo !== this.gen) return;
+    console.warn("señal:", codigo || "-", detalle);
+    this.cortar();
+    if (codigo === 403 || codigo === 509 || codigo === 429) {
+      this.soltar();
+      this.ui.falla("Tu proveedor dice que ya están ocupadas todas las conexiones. Cierra otra pantalla y vuelve a intentar.", true);
+      return;
+    }
+    if (codigo === 401 || codigo === 404) {
+      this.soltar();
+      this.ui.falla(codigo === 404 ? "Este canal ya no está en tu proveedor. Prueba otro." : "El proveedor no dio permiso para este canal. Prueba otro.", true);
+      return;
+    }
+    if (this.reintentos < 1) {
+      // Un solo reintento, con la anterior ya cerrada (nunca dos a la vez).
+      this.reintentos++;
+      this.ui.cargando(true);
+      this.espera = setTimeout(() => this.abrir(), 3000);
+      return;
+    }
+    this.soltar();
+    this.ui.falla("Este canal no abrió. Prueba otro o vuelve a intentar.", true);
+  },
+
+  empezarLatido() {
+    if (this.latidoT) return;
+    this.latidoT = setInterval(async () => {
+      if (!this.lugar || !this.canal) return;
+      const r = await api("/reproduccion", { method: "POST", body: { accion: "latido", contenido: this.canal.nombre, perfil: Sesion.perfil?.id } });
+      if (r.status === 409) { this.cortar(); this.lugar = false; this.pararLatido(); this.ui.limite(r.data); }
+    }, LATIDO_MS);
+  },
+  pararLatido() { clearInterval(this.latidoT); this.latidoT = null; },
+
+  /** Deja libre el lugar en el portal. */
+  soltar(salida = false) {
+    this.pararLatido();
+    if (!this.lugar) return;
+    this.lugar = false;
+    api("/reproduccion", { method: "POST", body: { accion: "terminar" }, keepalive: salida });
+  },
+
+  programarSoltar(por) {
+    if (this.soltarT || !this.lugar) return;
+    this.soltarT = setTimeout(() => {
+      this.soltarT = null;
+      this.cortar();
+      this.soltar();
+      this.motivo = por;
+      this.ui?.pausado(por);
+    }, SOLTAR_MS);
+  },
+  cancelarSoltar() { clearTimeout(this.soltarT); this.soltarT = null; },
+
+  /** Todo apagado (al salir de TV, cambiar de perfil o cerrar la página). */
+  apagar(avisar = true, salida = false) {
+    this.cancelarSoltar();
+    this.cortar();
+    if (avisar) this.soltar(salida); else { this.pararLatido(); this.lugar = false; }
+    this.canal = null;
+  },
+};
+
+canalPestanas?.addEventListener("message", (e) => {
+  if (e.data?.tipo !== "tomo" || e.data.pestana === PESTANA || !Player.canal) return;
+  // Otra pestaña de esta compu empezó a ver: esta suelta su señal (la cuenta del portal es la misma).
+  Player.cortar();
+  Player.pararLatido();
+  Player.lugar = false;
+  Player.ui?.otraPestana();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { Player.programarSoltar("oculta"); return; }
+  if (!Player.video?.paused) Player.cancelarSoltar();
+  // Si se soltó por estar en otra pestaña, al regresar vuelve solo al mismo canal.
+  if (Player.motivo === "oculta" && Player.canal && !Player.lugar) { Player.motivo = null; Player.elegir(Player.canal); }
+});
+window.addEventListener("pagehide", () => Player.apagar(true, true));
+
+// ------------------------------------------------------------------ favoritos y recientes (por perfil)
+const claveP = (k) => `saga.${k}.${Sesion.perfil?.id || "x"}`;
+const favoritos = () => new Set(leer(claveP("favs"), []));
+function alternarFavorito(c) {
+  const f = favoritos();
+  f.has(c.sid) ? f.delete(c.sid) : f.add(c.sid);
+  guardar(claveP("favs"), [...f]);
+  return f.has(c.sid);
+}
+function recordarReciente(c) {
+  const r = leer(claveP("recientes"), []).filter((x) => x !== c.sid);
+  r.unshift(c.sid);
+  guardar(claveP("recientes"), r.slice(0, 30));
+  guardar(claveP("ultimo"), c.sid);
+}
+
+// ------------------------------------------------------------------ TV en vivo
+const ADULTO = /adult|xxx|\+ ?18|18 ?\+|para adultos/i;
+
+function pantallaTV() {
+  const cuenta = Sesion.cuenta;
+  const perfil = Sesion.perfil;
+  let filtro = "todos";
+  let busqueda = "";
+  let mostrados = 0;
+  let canalesVista = [];
+
+  // --- riel (compu) y pestañas (cel)
+  const irA = (que) => {
+    if (que === "tv") return;
+    if (que === "buscar") { buscarInput.focus(); return; }
+    if (que === "recientes") { ponerFiltro("recientes"); return; }
+    if (que === "ajustes") { panelAjustes(); return; }
+    toast(que === "inicio" ? "Inicio llega pronto a la web. Por ahora: TV en vivo." : "Películas y Series llegan pronto a la web.");
+  };
+  const itemsRiel = [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["recientes", "clock", "Recientes"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]];
+  const riel = el("aside", { class: "riel" },
+    el("button", { class: "yo", type: "button", "aria-label": `Cambiar perfil (ahora: ${perfil.nombre})`, onclick: () => pantallaPerfiles() }, el("img", { src: avatarDe(perfil.avatar), alt: "" })),
+    el("nav", { "aria-label": "Menú" }, itemsRiel.map(([k, ic, txt]) => el("button", { type: "button", class: "ir" + (k === "tv" ? " on" : ""), "aria-current": k === "tv" ? "page" : null, onclick: () => irA(k) }, el("img", { src: ICONO(ic), alt: "" }), txt))),
+    el("button", { type: "button", class: "ir", onclick: () => irA("ajustes") }, el("img", { src: ICONO("settings"), alt: "" }), "Ajustes"),
+    el("img", { class: "marca", src: "/img/logo_play.png", alt: "SAGA+" }));
+  const tabs = el("nav", { class: "tabs", "aria-label": "Menú" },
+    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["ajustes", "settings", "Ajustes"]]
+      .map(([k, ic, txt]) => el("button", { type: "button", class: k === "tv" ? "on" : "", onclick: () => irA(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
+
+  // --- pantalla del video
+  const video = el("video", { playsinline: true, "webkit-playsinline": true, controls: true, preload: "none" });
+  const hora = el("span", { class: "hora" });
+  const donde = el("span", { class: "donde" });
+  const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
+  const aviso = el("div", { class: "aviso oculto", role: "alert" });
+  const pantallaVideo = el("section", { class: "pantalla", "aria-label": "Reproductor" }, video,
+    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, aviso);
+
+  // --- ficha del canal (debajo del video)
+  const fNum = el("span", { class: "numero" });
+  const fLogo = el("span", { class: "logo-canal" });
+  const fNombre = el("span", { class: "nombre" });
+  const fTitulo = el("h1", {});
+  const fBarra = el("i");
+  const fHoras = el("div", { class: "horas" });
+  const fDespues = el("p", { class: "despues" });
+  const fDesc = el("p", { class: "desc" });
+  const bFav = el("button", { type: "button", class: "pildora redonda", "aria-label": "Agregar a favoritos" }, el("img", { src: ICONO("star"), alt: "" }));
+  const bCompleta = el("button", { type: "button", class: "pildora fuerte", onclick: () => pantallaCompleta() }, el("img", { src: ICONO("play"), alt: "" }), "Pantalla completa");
+  const bSonido = el("button", { type: "button", class: "pildora oculto", onclick: () => { video.muted = false; ui.sinSonido(false); } }, "Activar sonido");
+  const ficha = el("section", { class: "ficha" },
+    el("div", { class: "fila1" }, fNum, fLogo, fNombre), fTitulo, fHoras, fDespues, fDesc,
+    el("div", { class: "botones" }, bCompleta, bFav, bSonido));
+
+  // --- canales (lado derecho)
+  const buscarInput = el("input", { type: "search", placeholder: "Buscar canal", "aria-label": "Buscar canal", oninput: () => { busqueda = buscarInput.value.trim().toLowerCase(); pintarLista(true); } });
+  const chips = el("div", { class: "chips", role: "toolbar", "aria-label": "Grupos" });
+  const ahoraCol = el("div", { class: "ahora-col" }, el("i"), el("span", {}, ""));
+  const lista = el("div", { class: "lista", role: "list" });
+  const centinela = el("div", { style: "height:1px;flex:none" });
+  const lado = el("aside", { class: "lado", "aria-label": "Canales" },
+    el("div", { class: "cabeza" }, el("h2", {}, "Canales"), el("label", { class: "buscar" }, el("img", { src: ICONO("search"), alt: "", style: "width:16px;height:16px;opacity:.7" }), buscarInput)),
+    chips, ahoraCol, lista);
+
+  pantalla(el("div", { class: "tv" }, riel, el("main", { class: "centro" }, pantallaVideo, ficha), lado, tabs));
+
+  // --- interfaz que usa el reproductor
+  const ui = {
+    cargando(si) { cargador.classList.toggle("oculto", !si); },
+    ocultarAviso() { aviso.classList.add("oculto"); aviso.replaceChildren(); },
+    avisar(titulo, texto, boton, accion, extra) {
+      cargador.classList.add("oculto");
+      aviso.replaceChildren(el("h2", {}, titulo), texto ? el("p", {}, texto) : null, extra || null,
+        boton ? el("button", { type: "button", class: "boton", onclick: accion }, boton) : null);
+      aviso.classList.remove("oculto");
+    },
+    falla(texto, reintentar = false) {
+      this.avisar("No se pudo ver este canal", texto, reintentar ? "Volver a intentar" : null, () => Player.canal && Player.elegir(Player.canal));
+    },
+    limite(d) {
+      const viendo = Array.isArray(d.viendo) ? d.viendo : [];
+      this.avisar(`Ya hay ${d.max || viendo.length || 3} pantallas viendo`, "Cierra una para ver aquí. Así nunca se pasa del límite de tu cuenta.", "Volver a intentar", () => Player.canal && Player.elegir(Player.canal),
+        viendo.length ? el("ul", {}, viendo.map((x) => el("li", {}, `${x.tele}${x.contenido ? " · " + x.contenido : ""}`))) : null);
+    },
+    pausado() {
+      this.avisar("Se pausó para no ocupar un lugar", "Pasó un minuto en pausa o en otra pestaña, así que la señal se soltó para que la use otra tele.", "Seguir viendo", () => Player.canal && Player.elegir(Player.canal));
+    },
+    otraPestana() {
+      this.avisar("Se está viendo en otra pestaña", "Para no ocupar dos lugares, aquí se detuvo.", "Ver aquí", () => Player.canal && Player.elegir(Player.canal));
+    },
+    sinSonido(si) { bSonido.classList.toggle("oculto", !si); },
+  };
+  Player.montar(video, ui);
+
+  function pantallaCompleta() {
+    const pide = pantallaVideo.requestFullscreen || pantallaVideo.webkitRequestFullscreen;
+    if (pide) pide.call(pantallaVideo); else video.webkitEnterFullscreen?.();
+  }
+
+  // --- reloj
+  const relojT = setInterval(pintarTiempos, 30_000);
+  function pintarTiempos() {
+    const t = hhmm(ahoraSeg());
+    hora.textContent = t;
+    ahoraCol.lastChild.textContent = `${filtro === "recientes" ? "RECIENTES  ·  " : ""}AHORA · ${t}`;
+    if (Player.canal) pintarFicha(Player.canal);
+    for (const fila of lista.children) if (fila._canal) pintarFila(fila);
+  }
+
+  // --- ficha
+  function pintarLogo(caja, c) {
+    caja.replaceChildren();
+    if (c.logo) {
+      const img = el("img", { src: c.logo, alt: "", loading: "lazy", referrerpolicy: "no-referrer" });
+      img.addEventListener("error", () => { caja.replaceChildren(c.nombre); }, { once: true });
+      caja.append(img);
+    } else caja.append(c.nombre);
+  }
+  function pintarFicha(c) {
+    fNum.textContent = c.num;
+    if (fLogo._sid !== c.sid) { pintarLogo(fLogo, c); fLogo._sid = c.sid; }
+    fNombre.textContent = c.nombre;
+    donde.textContent = `${cuenta.fuente?.nombre || "TV"}${Fuente.grupos.find((g) => g.id === c.cat) ? " · " + Fuente.grupos.find((g) => g.id === c.cat).nombre : ""}`;
+    const { ahora, sigue } = Guia.ahora(c);
+    if (ahora) {
+      const pct = Math.max(0, Math.min(100, ((ahoraSeg() - ahora[0]) / (ahora[1] - ahora[0])) * 100));
+      fTitulo.textContent = ahora[2] || c.nombre;
+      fBarra.style.width = pct.toFixed(0) + "%";
+      fHoras.replaceChildren(el("span", {}, `Ahora, ${hhmm(ahora[0])} a ${hhmm(ahora[1])}`), el("span", { class: "barra" }, fBarra), el("span", { class: "quedan" }, `quedan ${Math.max(1, Math.round((ahora[1] - ahoraSeg()) / 60))} min`));
+      fDesc.textContent = ahora[3] || "";
+    } else {
+      fTitulo.textContent = c.nombre;
+      fHoras.replaceChildren(el("span", {}, "Sin guía por ahora · En vivo"));
+      fDesc.textContent = "";
+    }
+    fDespues.textContent = sigue ? `Después · ${hhmm(sigue[0])} ${sigue[2]}` : "";
+    const esFav = favoritos().has(c.sid);
+    bFav.setAttribute("aria-label", esFav ? "Quitar de favoritos" : "Agregar a favoritos");
+    bFav.firstChild.src = ICONO(esFav ? "star_fill" : "star");
+  }
+  bFav.addEventListener("click", () => {
+    if (!Player.canal) return;
+    const si = alternarFavorito(Player.canal);
+    toast(si ? "Agregado a tus favoritos." : "Quitado de tus favoritos.");
+    pintarFicha(Player.canal);
+    if (filtro === "favoritos") pintarLista(true); else marcarFilas();
+  });
+
+  // --- chips y lista
+  function ponerFiltro(f) {
+    filtro = f;
+    for (const b of chips.children) b.classList.toggle("on", b.dataset.f === f);
+    pintarLista(true);
+    pintarTiempos();
+  }
+  function pintarChips() {
+    const visibles = Fuente.grupos.filter((g) => !(perfil.infantil && ADULTO.test(g.nombre)));
+    const items = [["favoritos", "★ Favoritos"], ["todos", "Todos"], ["recientes", "Recientes"], ...visibles.map((g) => ["g" + g.id, g.nombre])];
+    chips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => ponerFiltro(f) }, t)));
+  }
+  function canalesDelFiltro() {
+    let a = Fuente.canales;
+    if (perfil.infantil) {
+      const malos = new Set(Fuente.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id));
+      a = a.filter((c) => !malos.has(c.cat));
+    }
+    if (filtro === "favoritos") { const f = favoritos(); a = a.filter((c) => f.has(c.sid)); }
+    else if (filtro === "recientes") { a = leer(claveP("recientes"), []).map((s) => Fuente.porId.get(s)).filter(Boolean); }
+    else if (filtro.startsWith("g")) { const g = filtro.slice(1); a = a.filter((c) => c.cat === g); }
+    if (busqueda) a = a.filter((c) => c.nombre.toLowerCase().includes(busqueda) || String(c.num) === busqueda);
+    return a;
+  }
+  function filaDe(c) {
+    const fila = el("button", { type: "button", class: "fila", role: "listitem", onclick: () => elegirCanal(c) },
+      el("span", { class: "logo-canal" }),
+      el("span", { class: "tarjeta" },
+        el("span", { class: "l1" }, el("span", { class: "n" }, c.num), el("span", { class: "t" }), el("img", { class: "fav", src: ICONO("star_fill"), alt: "Favorito" }), el("span", { class: "tag" }, el("i"), "En pantalla")),
+        el("span", { class: "q" }),
+        el("span", { class: "l3" }, el("span", { class: "hr" }), el("span", { class: "dp" }, "DESPUÉS"), el("span", { class: "sg" })),
+        el("span", { class: "av" }, el("i"))));
+    fila._canal = c;
+    pintarLogo(fila.firstChild, c);
+    pintarFila(fila);
+    return fila;
+  }
+  function pintarFila(fila) {
+    const c = fila._canal;
+    const { ahora, sigue } = Guia.ahora(c);
+    const t = fila.querySelector(".t"), q = fila.querySelector(".q"), l3 = fila.querySelector(".l3"), av = fila.querySelector(".av i");
+    if (ahora) {
+      t.textContent = ahora[2] || c.nombre;
+      q.textContent = `${c.nombre} · quedan ${Math.max(1, Math.round((ahora[1] - ahoraSeg()) / 60))} min`;
+      av.parentElement.style.display = "";
+      av.style.width = Math.max(0, Math.min(100, ((ahoraSeg() - ahora[0]) / (ahora[1] - ahora[0])) * 100)).toFixed(0) + "%";
+    } else {
+      t.textContent = c.nombre;
+      q.textContent = "Sin guía por ahora · En vivo";
+      av.parentElement.style.display = "none";
+    }
+    if (sigue) {
+      l3.style.display = "";
+      l3.querySelector(".hr").textContent = hhmm(sigue[0]);
+      l3.querySelector(".sg").textContent = sigue[2];
+    } else l3.style.display = "none";
+  }
+  function marcarFilas() {
+    const f = favoritos();
+    for (const fila of lista.children) {
+      if (!fila._canal) continue;
+      fila.classList.toggle("on", Player.canal?.sid === fila._canal.sid);
+      fila.classList.toggle("es-fav", f.has(fila._canal.sid));
+    }
+  }
+  const POR_VEZ = 60;
+  function pintarLista(desdeCero) {
+    if (desdeCero) {
+      canalesVista = canalesDelFiltro();
+      mostrados = 0;
+      lista.replaceChildren();
+      lista.scrollTop = 0;
+    }
+    const mas = canalesVista.slice(mostrados, mostrados + POR_VEZ);
+    mostrados += mas.length;
+    centinela.remove();
+    lista.append(...mas.map(filaDe));
+    if (mostrados < canalesVista.length) lista.append(centinela);
+    if (!canalesVista.length) {
+      lista.replaceChildren(el("p", { class: "vacio" },
+        filtro === "favoritos" ? "Todavía no tienes favoritos. Elige un canal y dale a la estrella." :
+        filtro === "recientes" ? "Aquí van a aparecer los canales que veas." :
+        busqueda ? "No hay canales con ese nombre." : "No hay canales en este grupo."));
+    }
+    marcarFilas();
+    pedirGuias(mas);
+  }
+  const observador = "IntersectionObserver" in window ? new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) pintarLista(false); }, { root: null, rootMargin: "400px" }) : null;
+  observador?.observe(centinela);
+
+  async function pedirGuias(canales) {
+    const cats = [...new Set(canales.map((c) => c.cat))].slice(0, 8);
+    await Promise.all(cats.map((cat) => Guia.grupo(cat)));
+    for (const fila of lista.children) if (fila._canal && cats.includes(fila._canal.cat)) pintarFila(fila);
+    if (Player.canal && cats.includes(Player.canal.cat)) pintarFicha(Player.canal);
+  }
+
+  function elegirCanal(c) {
+    if (Player.canal?.sid === c.sid && (Player.motor || Player.hls || video.src) && !video.paused) return;
+    Player.elegir(c);
+    pintarFicha(c);
+    marcarFilas();
+    Guia.grupo(c.cat).then(() => {
+      pintarFicha(c);
+      if (!Guia.progs(c)) Guia.corta(c).then(() => { if (Player.canal?.sid === c.sid) pintarFicha(c); });
+    });
+  }
+
+  // --- ajustes
+  function panelAjustes() {
+    const cerrar = () => panel.remove();
+    const panel = el("div", { class: "panel", onclick: (e) => { if (e.target === panel) cerrar(); } },
+      el("div", { class: "caja", role: "dialog", "aria-modal": "true", "aria-label": "Ajustes" },
+        el("h2", {}, "Ajustes"),
+        el("p", { class: "quien" }, `${cuenta.usuario?.nombre || ""} · viendo como ${perfil.nombre}`),
+        el("button", { type: "button", class: "pildora", onclick: () => { cerrar(); pantallaPerfiles(); } }, "Cambiar de perfil"),
+        el("button", { type: "button", class: "pildora", onclick: async () => {
+          cerrar();
+          Player.apagar(true);
+          await api("/salir", { method: "POST" });
+          Sesion.quitar();
+          pantallaEntrar("Se cerró la sesión en esta compu.");
+        } }, "Cerrar sesión en esta compu"),
+        el("button", { type: "button", class: "pildora", onclick: cerrar }, "Listo")));
+    document.body.append(panel);
+    panel.querySelector("button").focus();
+  }
+
+  // --- arranque de la TV
+  hora.textContent = hhmm(ahoraSeg());
+  pintarTiempos();
+  if (!cuenta.acceso?.ok) {
+    ui.avisar("Tu cuenta no tiene acceso en este momento", "Habla con Fito para renovarla.");
+    return;
+  }
+  if (!cuenta.fuente) {
+    ui.avisar("Tu cuenta todavía no tiene TV en vivo en la web", "Por ahora la web solo enseña la TV de la Fuente. Habla con Fito.");
+    return;
+  }
+  ui.cargando(true);
+  Fuente.cargar(cuenta.fuente).then(() => {
+    ui.cargando(false);
+    pintarChips();
+    pintarLista(true);
+    const ultimo = Fuente.porId.get(leer(claveP("ultimo"), "")) || canalesDelFiltro()[0];
+    if (ultimo) elegirCanal(ultimo);
+    else ui.avisar("No hay canales para enseñar", "Tu proveedor no mandó canales en vivo.");
+  }).catch((e) => {
+    console.warn(e);
+    ui.avisar("No se pudieron cargar los canales", String(e?.message || "").startsWith("El proveedor") ? e.message : "Tu proveedor no contestó. Revisa tu internet y vuelve a intentar.", "Volver a intentar", () => pantallaTV());
+  });
+
+  // Al salir de esta pantalla se para el reloj.
+  const yo = app.firstChild;
+  const vigila = new MutationObserver(() => { if (!app.contains(yo)) { clearInterval(relojT); vigila.disconnect(); observador?.disconnect(); } });
+  vigila.observe(app, { childList: true });
+}
+
+arrancar();

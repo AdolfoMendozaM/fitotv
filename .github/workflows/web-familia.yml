@@ -100,6 +100,11 @@ jobs:
           directory = "./web-familia/public"
           binding = "ASSETS"
           run_worker_first = true
+
+          # El portal, por dentro de Cloudflare (sin escribir su dirección): solo para /api/.
+          [[services]]
+          binding = "PORTAL"
+          service = "fitotv-portal"
           EOF
 
       - name: Publicar
@@ -113,14 +118,19 @@ jobs:
             [ "$code" = "200" ] && break
             sleep 10
           done
-          if grep -q "Funciona sin candado" /tmp/r.html; then echo "http: abre la página de prueba"; else echo "http: no salió la página de prueba"; fi
+          if grep -q "<title>SAGA+</title>" /tmp/r.html; then echo "http: abre la web de SAGA+"; else echo "http: no salió la web (revisar)"; fi
           info=$(curl -sS -o /dev/null --max-time 15 -w "%{http_code} %{redirect_url}" "https://$DOMINIO/prueba?x=1" 2>/dev/null || true)
-          if [ -z "$info" ] || [ "${info%% *}" = "000" ]; then
-            echo "https: todavía sin certificado (Universal SSL apagado o en proceso)"
-          else
-            code="${info%% *}"; destino="${info#* }"
-            case "$destino" in
-              "http://$DOMINIO/prueba?x=1") echo "https: $code y manda a la misma dirección sin candado (bien)";;
-              *) echo "https: $code, destino inesperado (revisar)";;
-            esac
-          fi
+          code="${info%% *}"; destino="${info#* }"
+          case "$destino" in
+            "http://$DOMINIO/prueba?x=1") echo "https: $code y manda a la misma dirección sin candado (bien)";;
+            *) echo "https: $code, destino inesperado (revisar)";;
+          esac
+          # El portal por dentro: con candado y solo para la propia web.
+          pre=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://$DOMINIO" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
+          echo "portal (permiso de la web): $pre"
+          otro=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://otro-sitio.example" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
+          echo "portal (otro sitio, debe ser 403): $otro"
+          sinc=$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d "{}" "http://$DOMINIO/api/entrar" || true)
+          echo "portal sin candado (debe ser 403): $sinc"
+          r=$(curl -sS -X POST -H "content-type: application/json" -H "Origin: http://$DOMINIO" -d '{"usuario":"","clave":""}' "https://$DOMINIO/api/entrar" || true)
+          case "$r" in *"Escribe tu usuario"*) echo "portal contesta por dentro (bien)";; *) echo "portal: respuesta inesperada (revisar)";; esac
