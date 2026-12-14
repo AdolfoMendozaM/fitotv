@@ -156,6 +156,8 @@ ok(bn.temporadas === 2 && bn.episodios === 4 && bn.ultimo_episodio, "la lista de
 
 // ---- catálogo para las teles
 r = await req("/admin/api/usuarios", "POST", { nombre: "Tele Vod", telefono: "", acceso: "1m", clave: "vod-prueba-123", listas: "todas" });
+// Las cuentas nuevas empiezan sin «Películas del portal»: se prende para probar el catálogo.
+await req(`/admin/api/usuarios/${r.data.id}/peliculas`, "POST", { on: true });
 r = await req("/api/entrar", "POST", { usuario: r.data.usuario, clave: "vod-prueba-123", tele: { nombre: "Sala" } });
 const tk = r.data.token;
 ok(r.data.cuenta.catalogo?.version > 0, "la cuenta de la tele trae la versión del catálogo");

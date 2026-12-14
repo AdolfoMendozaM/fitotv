@@ -350,6 +350,12 @@ async function teleDe(env, req) {
 export const esRoku = (u) => /^roku\b/i.test(String(u?.tele_modelo || ""));
 /** La plataforma de la tele, para «Dónde se ve» de las películas. */
 const plataformaDe = (u) => (esRoku(u) ? "roku" : "android");
+/**
+ * «Películas del portal» apagado para ese usuario: su catálogo va vacío con esta versión. La onn guarda el último
+ * catálogo que bajó, así que con una versión distinta lo vuelve a bajar (vacío) y deja de enseñar las del portal.
+ */
+const SIN_PELICULAS = -1;
+const catalogoVacio = () => ({ version: SIN_PELICULAS, categorias: [], peliculas: [], series: [] });
 
 async function listasDe(env, u) {
   // A un Roku solo le llegan las listas marcadas «En Roku» (la app de la tienda), salvo con «Listas M3U en Roku»
@@ -376,7 +382,10 @@ async function cuenta(env, u) {
     // Películas y Series: la tele vuelve a bajar /api/catalogo solo cuando cambia esta versión.
     // Cada tele recibe solo lo prendido para su plataforma (en la película, «Dónde se ve»). Al Roku, la app de la
     // tienda, solo si hay películas para Roku, y sin series.
-    catalogo: a.ok && (!esRoku(u) || (await hayPeliculasEn(env, "roku"))) ? { version: await versionCatalogo(env), ...(esRoku(u) ? { soloPeliculas: true } : {}) } : null,
+    // Solo a quien Fito le prendió «Películas del portal»; apagado, a la onn le llega la versión vacía y al Roku nada.
+    catalogo: !a.ok ? null
+      : !u.peliculas ? (esRoku(u) ? null : { version: SIN_PELICULAS })
+      : !esRoku(u) || (await hayPeliculasEn(env, "roku")) ? { version: await versionCatalogo(env), ...(esRoku(u) ? { soloPeliculas: true } : {}) } : null,
     perfiles,
     // La fuente autenticada del usuario: solo con el interruptor general prendido (si no, ni aparece).
     ...(a.ok ? await bloqueFuente(env, u).then((f) => (f ? { fuente: f } : {})) : {}),
@@ -482,6 +491,7 @@ async function api(req, env, url, ip) {
 
   if (p === "/api/catalogo" && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
+    if (!u.peliculas) return json(catalogoVacio(), 200, { "cache-control": "no-store" });
     return json(await catalogo(env, plataformaDe(u)), 200, { "cache-control": "no-store" });
   }
   // Fotos horizontales de TMDB para Novedades (cuando el proveedor no trae la suya).
@@ -505,7 +515,7 @@ async function api(req, env, url, ip) {
   const ms = p.match(/^\/api\/catalogo\/serie\/([\w-]{8,64})$/);
   if (ms && m === "GET") {
     if (!acceso(u, now).ok) return err("Tu cuenta no tiene acceso en este momento.", 403);
-    if (esRoku(u)) return err("Esa serie ya no está.", 404);
+    if (esRoku(u) || !u.peliculas) return err("Esa serie ya no está.", 404);
     const s = await catalogoSerie(env, ms[1]);
     return s ? json(s, 200, { "cache-control": "no-store" }) : err("Esa serie ya no está.", 404);
   }
@@ -651,7 +661,7 @@ function resumenUsuario(u, extra = {}) {
   return {
     id: u.id, nombre: u.nombre, usuario: u.usuario, telefono: u.telefono, avisos: !!u.avisos,
     estado, acceso: a, vence: u.vence, prueba: !!u.prueba, prueba_inicio: u.prueba_inicio, ilimitado: !!u.ilimitado,
-    teles: u.teles, todas_listas: !!u.todas_listas, creado: u.creado, ...extra,
+    teles: u.teles, todas_listas: !!u.todas_listas, peliculas: !!u.peliculas, creado: u.creado, ...extra,
   };
 }
 
@@ -762,7 +772,7 @@ async function admin(req, env, url, ip) {
     const vence = prueba || ilimitado ? null : sumar(now, b.acceso || "1m");
     const todas = b.listas === "todas" || !Array.isArray(b.listas) ? 1 : 0;
     await env.DB.prepare(
-      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, ilimitado, teles, todas_listas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, ilimitado, teles, todas_listas, peliculas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, 0, ?)",
     ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, ilimitado, Number(b.teles) || TELES_NUEVA, todas, now).run();
     if (!todas) for (const l of b.listas) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(id, String(l)).run();
     let u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
@@ -848,7 +858,7 @@ async function admin(req, env, url, ip) {
     return json({ ok: true });
   }
 
-  mm = p.match(/^\/admin\/api\/usuarios\/([\w-]+)\/(acceso|estado|listas|clave)$/);
+  mm = p.match(/^\/admin\/api\/usuarios\/([\w-]+)\/(acceso|estado|listas|peliculas|clave)$/);
   if (mm && m === "POST") {
     const u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(mm[1]).first();
     if (!u) return err("No existe ese usuario.", 404);
@@ -898,6 +908,12 @@ async function admin(req, env, url, ip) {
       await env.DB.prepare("DELETE FROM usuario_listas WHERE usuario_id = ?").bind(u.id).run();
       if (!todas) for (const l of b.listas || []) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(u.id, String(l)).run();
       return json({ ok: true });
+    }
+
+    // «Películas del portal»: prendido, ve en sus teles lo que subes al portal; apagado, no.
+    if (que === "peliculas") {
+      await env.DB.prepare("UPDATE usuarios SET peliculas = ? WHERE id = ?").bind(b.on ? 1 : 0, u.id).run();
+      return json({ ok: true, peliculas: !!b.on });
     }
 
     if (que === "clave") {

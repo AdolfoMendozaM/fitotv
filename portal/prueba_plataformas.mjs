@@ -16,6 +16,8 @@ let r = await req("/admin/api/entrar", "POST", { clave: "prueba-local-123" });
 ok(r.status === 200, "portal: entra");
 r = await req("/admin/api/usuarios", "POST", { nombre: "Prueba Plataformas", telefono: "", acceso: "1m", clave: "lima-nube-734", listas: "todas" });
 const usuario = r.data?.usuario; ok(r.status === 200, `usuario ${usuario}`);
+// Las cuentas nuevas empiezan sin «Películas del portal»: aquí se prende para probar dónde se ve cada una.
+ok((await req(`/admin/api/usuarios/${r.data.id}/peliculas`, "POST", { on: true })).status === 200, "prende «Películas del portal»");
 r = await req("/api/entrar", "POST", { usuario, clave: "lima-nube-734", tele: { nombre: "Sala", modelo: "Roku Express 3930X" } });
 const tokRoku = r.data?.token;
 ok(r.status === 200 && r.data.cuenta.catalogo === null, "sin películas para Roku, al Roku no le llega el catálogo");
