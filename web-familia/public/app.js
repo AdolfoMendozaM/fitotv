@@ -237,13 +237,16 @@ const Fuente = {
   senal(canal, ext = this.ext) {
     return `${this.base}/live/${encodeURIComponent(this.u)}/${encodeURIComponent(this.p)}/${canal.sid}.${ext}`;
   },
-  async pedir(url, ms = 20000) {
+  async pedir(url, ms = 20000, paso = "") {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), ms);
     try {
       const r = await fetch(url, { signal: ctl.signal, cache: "no-store" });
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      return await r.json();
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      try { return await r.json(); } catch { throw new Error("respuesta que no se entiende"); }
+    } catch (e) {
+      const que = e?.name === "AbortError" ? "no contestó a tiempo" : String(e?.message || e || "falla");
+      throw new Error(`${paso || "proveedor"}: ${que}`);
     } finally {
       clearTimeout(t);
     }
@@ -251,13 +254,13 @@ const Fuente = {
   async cargar(f) {
     this.base = String(f.servidor || "").replace(/\/+$/, "");
     this.u = f.usuario; this.p = f.clave; this.codigo = f.guia || "";
-    const info = await this.pedir(this.url(""));
+    const info = await this.pedir(this.url(""), 20000, "cuenta");
     const ui = info?.user_info || {};
     if (String(ui.auth) === "0") throw new Error("El proveedor no aceptó la cuenta.");
     const formatos = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
     this.ext = !formatos.length || formatos.includes("ts") ? "ts" : "m3u8";
     this.m3u8 = !formatos.length || formatos.includes("m3u8");
-    const [cats, lista] = await Promise.all([this.pedir(this.url("get_live_categories")), this.pedir(this.url("get_live_streams"), 45000)]);
+    const [cats, lista] = await Promise.all([this.pedir(this.url("get_live_categories"), 20000, "grupos"), this.pedir(this.url("get_live_streams"), 45000, "canales")]);
     const orden = new Map();
     (Array.isArray(cats) ? cats : []).forEach((c, i) => orden.set(String(c.category_id), { id: String(c.category_id), nombre: String(c.category_name || "").trim(), i }));
     this.canales = (Array.isArray(lista) ? lista : []).map((x, i) => ({
@@ -615,8 +618,8 @@ function pantallaTV() {
     ocultarAviso() { aviso.classList.add("oculto"); aviso.replaceChildren(); },
     avisar(titulo, texto, boton, accion, extra) {
       cargador.classList.add("oculto");
-      aviso.replaceChildren(el("h2", {}, titulo), texto ? el("p", {}, texto) : null, extra || null,
-        boton ? el("button", { type: "button", class: "boton", onclick: accion }, boton) : null);
+      aviso.replaceChildren(...[el("h2", {}, titulo), texto ? el("p", {}, texto) : null, extra || null,
+        boton ? el("button", { type: "button", class: "boton", onclick: accion }, boton) : null].filter(Boolean));
       aviso.classList.remove("oculto");
     },
     falla(texto, reintentar = false) {
@@ -840,7 +843,9 @@ function pantallaTV() {
     else ui.avisar("No hay canales para enseñar", "Tu proveedor no mandó canales en vivo.");
   }).catch((e) => {
     console.warn(e);
-    ui.avisar("No se pudieron cargar los canales", String(e?.message || "").startsWith("El proveedor") ? e.message : "Tu proveedor no contestó. Revisa tu internet y vuelve a intentar.", "Volver a intentar", () => pantallaTV());
+    const msg = String(e?.message || "");
+    ui.avisar("No se pudieron cargar los canales", msg.startsWith("El proveedor") ? msg : "Tu proveedor no contestó. Revisa tu internet y vuelve a intentar.", "Volver a intentar", () => pantallaTV(),
+      el("p", { style: "font-size:12px;color:#8A9BB8" }, `Detalle para Fito: ${msg.slice(0, 80)} · ${navegador()}`));
   });
 
   // Al salir de esta pantalla se para el reloj.
