@@ -40,12 +40,14 @@ jobs:
           import puppeteer from "puppeteer-core";
           const D = process.env.DOMINIO;
           const ocultar = (t) => String(t).split(D).join("(dominio)");
-          const casos = [["con candado", `https://${D}/`], ["sin candado", `http://${D}/`], ["puerto 8080", `http://${D}:8080/`]];
+          const casos = [["puerto 8080", `http://${D}:8080/`], ["con candado", `https://${D}/`], ["puerto 8080 otra vez", `http://${D}:8080/`]];
           const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
           for (const [nombre, url] of casos) {
             const ctx = await b.createBrowserContext();
             const pg = await ctx.newPage();
             const saltos = [];
+            pg.on("requestfailed", (r) => console.log(ocultar(`${nombre}: falló ${r.method()} ${r.url()} -> ${r.failure() && r.failure().errorText}`)));
+            pg.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") console.log(ocultar(`${nombre}: consola: ${m.text()}`)); });
             pg.on("response", (r) => { if (r.request().isNavigationRequest() && r.frame() === pg.mainFrame()) saltos.push(r.status() + " " + new URL(r.url()).protocol + (new URL(r.url()).port || "")); });
             let res = "";
             try { await pg.goto(url, { waitUntil: "networkidle2", timeout: 30000 }); res = "abrió"; }
@@ -54,11 +56,19 @@ jobs:
             const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 120);
             console.log(ocultar(`${nombre}: ${res} | saltos: ${saltos.join(" > ")} | final: ${pg.url()} | título: ${titulo} | ${texto}`));
             if (titulo === "SAGA+") {
-              const api = await pg.evaluate(async () => {
-                try { const r = await fetch(`https://${location.hostname}/api/entrar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ usuario: "", clave: "" }) }); return r.status + " " + (await r.text()).slice(0, 60); }
+              for (const intento of [1, 2, 3]) {
+                const api = await pg.evaluate(async () => {
+                  try { const r = await fetch(`https://${location.hostname}/api/entrar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ usuario: "", clave: "" }) }); return r.status + " " + (await r.text()).slice(0, 60); }
+                  catch (e) { return "falló: " + e.message; }
+                });
+                console.log(ocultar(`${nombre}: portal desde la página (intento ${intento}): ${api}`));
+                await new Promise((r) => setTimeout(r, 1500));
+              }
+              const simple = await pg.evaluate(async () => {
+                try { const r = await fetch(`https://${location.hostname}/api/cuenta`); return r.status + " " + (await r.text()).slice(0, 60); }
                 catch (e) { return "falló: " + e.message; }
               });
-              console.log(ocultar(`${nombre}: portal desde la página: ${api}`));
+              console.log(ocultar(`${nombre}: pregunta simple al portal: ${simple}`));
             }
             await ctx.close();
           }
