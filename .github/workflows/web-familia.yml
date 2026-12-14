@@ -62,7 +62,7 @@ jobs:
                   return json.load(urllib.request.urlopen(req))
               except urllib.error.HTTPError as e:
                   return json.load(e)
-          for nombre, etiqueta in ((dom, "raíz"), ("www." + dom, "www")):
+          for nombre, etiqueta in ((dom, "raíz"), ("www." + dom, "www"), ("web.tv." + dom, "web.tv")):
               r = api("GET", base + "?per_page=100&name=" + nombre)
               regs = [x for x in (r.get("result") or []) if x["type"] in ("A", "AAAA", "CNAME")]
               if not regs:
@@ -94,6 +94,7 @@ jobs:
           routes = [
             { pattern = "$DOMINIO/*", zone_id = "$ZONA" },
             { pattern = "www.$DOMINIO/*", zone_id = "$ZONA" },
+            { pattern = "web.tv.$DOMINIO/*", zone_id = "$ZONA" },
           ]
 
           [assets]
@@ -130,7 +131,11 @@ jobs:
           revisar "$SAFARI" https "http://$DOMINIO/prueba?x=1" iPhone "la dirección normal sin candado"
           revisar "$CHROME" https "http://$DOMINIO:8080/prueba?x=1" Chrome "el 8080"
           revisar "$CHROME" http "http://$DOMINIO:8080/prueba?x=1" Chrome "el 8080"
-          for o in "http://$DOMINIO" "http://$DOMINIO:8080"; do
+          code=$(curl -sS -A "$CHROME" -o /tmp/r3.html -w "%{http_code}" "http://web.tv.$DOMINIO:8080/" || true)
+          grep -q "<title>SAGA+</title>" /tmp/r3.html && echo "web.tv: abre la web de SAGA+ en el 8080 ($code)" || echo "web.tv: no salió la web en el 8080 ($code, revisar)"
+          tls=$(curl -sS -o /dev/null -m 10 -w "%{http_code}" "https://web.tv.$DOMINIO/" 2>&1 | head -c 80 || true)
+          case "$tls" in *SSL*|*ssl*|*TLS*|*000*) echo "web.tv con candado: no hay (bien, así Chrome puede recordar «Ir al sitio»)";; *) echo "web.tv con candado: contestó ($tls)";; esac
+          for o in "http://$DOMINIO" "http://$DOMINIO:8080" "http://web.tv.$DOMINIO:8080"; do
             pre=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: $o" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
             echo "portal (permiso de la web${o##*$DOMINIO}): $pre"
           done

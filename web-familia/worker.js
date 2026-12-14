@@ -10,6 +10,9 @@
 //   nunca pasa por aquí (va directo del proveedor al navegador).
 const LOCAL = /^(localhost|127\.0\.0\.1)$/;
 const PUERTO = "8080";
+// web.tv.<dominio>: la misma web en una dirección SIN candado de ningún tipo. Chrome (en su modo estricto) se
+// olvida de «Ir al sitio» cuando la dirección sí tiene candado; aquí no lo tiene, así que lo recuerda.
+const TV = "web.tv.";
 const CHROMIUM = /\b(Chrome|Chromium|CriOS|EdgiOS|Edg|EdgA|OPR|SamsungBrowser|YaBrowser)\//;
 
 export default {
@@ -43,7 +46,7 @@ export default {
 async function portal(request, env, url) {
   const origen = request.headers.get("origin") || "";
   // Solo la propia web (la misma dirección, en su puerto) puede leer lo que contesta el portal.
-  const propio = [`http://${url.hostname}:${PUERTO}`, `http://${url.hostname}`, `https://${url.hostname}`].includes(origen);
+  const propio = [`http://${url.hostname}:${PUERTO}`, `http://${url.hostname}`, `https://${url.hostname}`, `http://${TV}${url.hostname}:${PUERTO}`].includes(origen);
   const permiso = propio ? {
     "access-control-allow-origin": origen,
     "access-control-allow-methods": "GET, POST, PUT, DELETE",
