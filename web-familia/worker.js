@@ -19,17 +19,17 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return portal(request, env, url);
-    // (prueba temporal: ¿Chrome recuerda «Ir al sitio» en la dirección normal? Con candado contesta error para que
-    // Chrome regrese a la versión sin candado; sin candado, una página mínima sin mandar a otro lado)
-    if (url.pathname === "/prueba-recuerda") {
-      if (url.protocol === "https:") return new Response("sin candado", { status: 503, headers: { "Cache-Control": "no-store" } });
-      return new Response("<!doctype html><title>PRUEBA-RECUERDA</title><p>Prueba de SAGA+: abrió sin aviso.</p>", { headers: { "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
-    }
     if (!LOCAL.test(url.hostname)) {
-      const enPuerto = url.port === PUERTO || (request.headers.get("host") || "").endsWith(":" + PUERTO);
-      const destino = CHROMIUM.test(request.headers.get("user-agent") || "") ? PUERTO : "";
-      if (url.protocol === "https:" || (enPuerto ? PUERTO : "") !== destino) {
+      // Chrome y compañía: web.tv.<dominio> en el 8080 (sin candado posible: Chrome recuerda «Ir al sitio»).
+      // Safari y los demás: la dirección normal, sin candado, como siempre.
+      const puerto = url.port || ((request.headers.get("host") || "").match(/:(\d+)$/) || [])[1] || "";
+      const base = url.hostname.replace(/^web\.tv\./, "").replace(/^www\./, "");
+      const chromium = CHROMIUM.test(request.headers.get("user-agent") || "");
+      const host = chromium ? TV + base : base;
+      const destino = chromium ? PUERTO : "";
+      if (url.protocol === "https:" || url.hostname !== host || puerto !== destino) {
         url.protocol = "http:";
+        url.hostname = host;
         url.port = destino;
         return new Response(null, { status: 302, headers: { Location: url.toString(), "Cache-Control": "no-store", Vary: "User-Agent" } });
       }

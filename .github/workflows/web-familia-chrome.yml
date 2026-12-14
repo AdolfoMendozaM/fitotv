@@ -32,62 +32,49 @@ jobs:
             sleep 10
           done
           echo "todavía no sale la versión nueva (revisar)"
-      - name: Chrome estricto, ¿recuerda «Ir al sitio»?
+      - name: Chrome con cada configuración
         run: |
           google-chrome --version
           sudo apt-get install -y -qq xvfb >/dev/null 2>&1 || true
           mkdir -p /tmp/p && cd /tmp/p && npm init -y >/dev/null && npm i puppeteer-core@23 >/dev/null 2>&1
           cat > p.mjs <<'JS'
           import puppeteer from "puppeteer-core";
-          import fs from "fs";
           const D = process.env.DOMINIO, MODO = process.env.MODO, DIR = "/tmp/perfil-" + MODO;
           const ocultar = (t) => String(t).split(D).join("(dominio)");
           const log = (t) => console.log(ocultar(`[${MODO}] ${t}`));
-          if (MODO === "estricta-usuario") {
-            fs.mkdirSync(DIR + "/Default", { recursive: true });
-            fs.writeFileSync(DIR + "/Default/Preferences", JSON.stringify({ https_only_mode_enabled: true, https_first_balanced_mode: false }));
-          }
-          const lanzar = () => puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: false, userDataDir: DIR, ignoreDefaultArgs: ["--enable-automation"], args: ["--no-sandbox", "--no-first-run", "--no-default-browser-check"] });
-          async function visitar(b, url, nombre, darle) {
+          async function abrir(b, url, nombre) {
             const pg = await b.newPage();
-            try { await pg.goto(url, { waitUntil: "load", timeout: 25000 }); } catch (e) { }
-            await new Promise((r) => setTimeout(r, 2000));
-            let titulo = await pg.title().catch(() => "");
-            const html = await pg.evaluate(() => document.documentElement ? document.documentElement.innerText.replace(/\s+/g, " ").slice(0, 80) : "").catch(() => "");
-            const ids = await pg.evaluate(() => [...document.querySelectorAll("button,a")].map((x) => (x.id || "-") + ":" + (x.innerText || "").trim().slice(0, 18)).join(", ")).catch(() => "");
-            if (titulo === "SAGA+") { log(`${nombre}: SAGA+ sin aviso`); await pg.close(); return; }
-            log(`${nombre}: AVISO | ${pg.url()} | ${html} | ${ids}`);
-            if (darle) {
-              // El aviso no deja tocarlo con código: se usa el teclado, como una persona (Tab hasta «Ir al sitio» y Enter).
-              for (const teclas of [["Shift+Tab"], ["Tab"], ["Tab", "Tab"], ["Shift+Tab", "Shift+Tab"], ["Tab", "Tab", "Tab"]]) {
-                await pg.bringToFront();
-                for (const t of teclas) {
-                  if (t.startsWith("Shift+")) { await pg.keyboard.down("Shift"); await pg.keyboard.press(t.slice(6)); await pg.keyboard.up("Shift"); }
-                  else await pg.keyboard.press(t);
-                  await new Promise((r) => setTimeout(r, 300));
-                }
-                await pg.keyboard.press("Enter");
-                await new Promise((r) => setTimeout(r, 5000));
-                titulo = await pg.title().catch(() => "");
-                log(`   teclas ${teclas.join(" ")} + Enter → ${titulo === "SAGA+" ? "abrió SAGA+ (como «Ir al sitio»)" : "sigue el aviso (" + pg.url().slice(0, 40) + ")"}`);
-                if (titulo === "SAGA+") break;
-                if (!pg.url().startsWith("chrome-error")) { try { await pg.goto(url, { waitUntil: "load", timeout: 20000 }); } catch {} await new Promise((r) => setTimeout(r, 1500)); }
-              }
-            }
-            await pg.close();
+            const saltos = [];
+            pg.on("response", (r) => { try { if (r.request().isNavigationRequest() && r.frame() === pg.mainFrame()) saltos.push(r.status() + " " + new URL(r.url()).protocol + (new URL(r.url()).port || "")); } catch {} });
+            let res = "abrió";
+            try { await pg.goto(url, { waitUntil: "load", timeout: 25000 }); } catch (e) { res = "error " + String(e.message).split("\n")[0].split(" at ")[0]; }
+            await new Promise((r) => setTimeout(r, 1500));
+            const titulo = await pg.title().catch(() => "");
+            const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 90);
+            const botones = await pg.evaluate(() => [...document.querySelectorAll("button, a[id]")].map((x) => x.id + "=" + (x.innerText || "").trim().slice(0, 20))).catch(() => []);
+            const aviso = titulo !== "SAGA+";
+            log(`${nombre}: ${res} | saltos: ${saltos.join(" > ")} | final: ${pg.url()} | título: ${titulo} | ${aviso ? "AVISO: " + texto + " | botones: " + botones.join(", ") : "SAGA+ sin aviso"}`);
+            return { pg, aviso };
           }
-          let b = await lanzar();
-          await visitar(b, `https://${D}/`, "1) escribiendo el dominio, primera vez", true);
-          await visitar(b, `https://${D}/`, "2) escribiendo el dominio otra vez, misma ventana", false);
-          await visitar(b, `http://${D}:8080/`, "3) dirección del 8080 directa", false);
-          await b.close();
-          b = await lanzar();
-          await visitar(b, `https://${D}/`, "4) tras cerrar y abrir Chrome, escribiendo el dominio", false);
-          await visitar(b, `http://${D}:8080/`, "5) tras cerrar y abrir Chrome, el 8080 directo", false);
-          await b.close();
+          for (const ronda of [1, 2]) {
+            const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: false, userDataDir: DIR, args: ["--no-sandbox", "--no-first-run"] });
+            for (const [nombre, url] of [["escribiendo el dominio (con candado)", `https://${D}/`], ["web.tv directo", `http://web.tv.${D}:8080/`], ["dirección normal sin candado", `http://${D}/`]]) {
+              const { pg, aviso } = await abrir(b, url, `ronda ${ronda}, ${nombre}`);
+              if (aviso) {
+                const ok = await pg.evaluate(() => { const x = document.getElementById("proceed-button") || document.getElementById("proceed-link") || [...document.querySelectorAll("button,a")].find((e) => /continuar|ir al sitio|continue|proceed/i.test(e.innerText)); if (x) { x.click(); return x.id || x.innerText; } return ""; }).catch(() => "");
+                await new Promise((r) => setTimeout(r, 4000));
+                log(`   le di «${ok || "(no encontré botón)"}» → final: ${pg.url()} | título: ${await pg.title().catch(() => "")}`);
+              }
+              await pg.close();
+            }
+            await b.close();
+          }
           JS
-          for modo in estricta-usuario; do
+          for modo in fabrica intermedia estricta; do
             sudo mkdir -p /etc/opt/chrome/policies/managed; sudo rm -f /etc/opt/chrome/policies/managed/*.json
-            [ $modo = estricta-empresa ] && echo '{"HttpsOnlyMode":"force_enabled"}' | sudo tee /etc/opt/chrome/policies/managed/p.json >/dev/null
+            case $modo in
+              intermedia) echo '{"HttpsOnlyMode":"force_balanced_enabled"}' | sudo tee /etc/opt/chrome/policies/managed/p.json >/dev/null;;
+              estricta) echo '{"HttpsOnlyMode":"force_enabled"}' | sudo tee /etc/opt/chrome/policies/managed/p.json >/dev/null;;
+            esac
             DOMINIO="$DOMINIO" MODO="$modo" timeout 240 xvfb-run -a node p.mjs || echo "[$modo] terminó con error"
           done
