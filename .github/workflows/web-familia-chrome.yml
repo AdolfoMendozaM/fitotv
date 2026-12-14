@@ -24,14 +24,14 @@ jobs:
               if hashlib.sha256(z["name"].encode()).hexdigest() == os.environ["HUELLA"]:
                   open(os.environ["GITHUB_ENV"], "a").write("DOMINIO=" + z["name"] + "\n")
           PY
-      - name: Puertos
+      - name: Esperar la versión nueva
         run: |
-          for u in "http://$DOMINIO/" "http://$DOMINIO:8080/" "http://$DOMINIO:8880/" "https://$DOMINIO/"; do
-            r=$(curl -sS -o /tmp/b -w "%{http_code} %{redirect_url}" --max-time 15 "$u" 2>&1 || true)
-            t=$(grep -o "<title>[^<]*</title>" /tmp/b 2>/dev/null | head -1)
-            echo "$u -> $r $t"
+          for i in $(seq 1 30); do
+            d=$(curl -sS -o /dev/null -w "%{redirect_url}" --max-time 10 "http://$DOMINIO/" || true)
+            case "$d" in *":8080/"*) echo "ya está la versión del puerto 8080"; exit 0;; esac
+            sleep 10
           done
-          r=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://$DOMINIO:8080/" 2>&1 || true); echo "https en 8080 -> $r"
+          echo "todavía no sale la versión nueva (revisar)"
       - name: Chrome de verdad
         run: |
           google-chrome --version
@@ -39,24 +39,29 @@ jobs:
           cat > p.mjs <<'JS'
           import puppeteer from "puppeteer-core";
           const D = process.env.DOMINIO;
-          const casos = [["puerto 80", `http://${D}/`], ["puerto 8080", `http://${D}:8080/`]];
+          const ocultar = (t) => String(t).split(D).join("(dominio)");
+          const casos = [["con candado", `https://${D}/`], ["sin candado", `http://${D}/`], ["puerto 8080", `http://${D}:8080/`]];
+          const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
           for (const [nombre, url] of casos) {
-            const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
-            const pg = await b.newPage();
+            const ctx = await b.createBrowserContext();
+            const pg = await ctx.newPage();
+            const saltos = [];
+            pg.on("response", (r) => { if (r.request().isNavigationRequest() && r.frame() === pg.mainFrame()) saltos.push(r.status() + " " + new URL(r.url()).protocol + (new URL(r.url()).port || "")); });
             let res = "";
-            try { await pg.goto(url, { waitUntil: "domcontentloaded", timeout: 25000 }); res = "abrió"; }
+            try { await pg.goto(url, { waitUntil: "networkidle2", timeout: 30000 }); res = "abrió"; }
             catch (e) { res = "error: " + String(e.message).split("\n")[0]; }
-            const final = pg.url();
-            const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 260);
             const titulo = await pg.title().catch(() => "");
-            console.log(`${nombre}: ${res} | final: ${final} | título: ${titulo} | texto: ${texto}`);
-            // Si salió el aviso de «preguntar antes de HTTP», intenta continuar.
-            const boton = await pg.$("#proceed-button, #primary-button, button#proceed-link, #proceed-link");
-            if (boton) {
-              try { await Promise.all([pg.waitForNavigation({ timeout: 20000 }).catch(() => null), boton.click()]); } catch {}
-              console.log(`${nombre} tras continuar: final: ${pg.url()} | título: ${await pg.title().catch(() => "")}`);
+            const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 120);
+            console.log(ocultar(`${nombre}: ${res} | saltos: ${saltos.join(" > ")} | final: ${pg.url()} | título: ${titulo} | ${texto}`));
+            if (titulo === "SAGA+") {
+              const api = await pg.evaluate(async () => {
+                try { const r = await fetch(`https://${location.hostname}/api/entrar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ usuario: "", clave: "" }) }); return r.status + " " + (await r.text()).slice(0, 60); }
+                catch (e) { return "falló: " + e.message; }
+              });
+              console.log(ocultar(`${nombre}: portal desde la página: ${api}`));
             }
-            await b.close();
+            await ctx.close();
           }
+          await b.close();
           JS
           DOMINIO="$DOMINIO" node p.mjs

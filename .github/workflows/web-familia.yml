@@ -113,24 +113,26 @@ jobs:
       - name: Revisar sin candado
         run: |
           for i in 1 2 3 4 5 6; do
-            code=$(curl -sS -o /tmp/r.html -w "%{http_code}" "http://$DOMINIO/" || true)
-            echo "http intento $i: $code"
+            code=$(curl -sS -o /tmp/r.html -w "%{http_code}" "http://$DOMINIO:8080/" || true)
+            echo "http (puerto 8080) intento $i: $code"
             [ "$code" = "200" ] && break
             sleep 10
           done
-          if grep -q "<title>SAGA+</title>" /tmp/r.html; then echo "http: abre la web de SAGA+"; else echo "http: no salió la web (revisar)"; fi
-          info=$(curl -sS -o /dev/null --max-time 15 -w "%{http_code} %{redirect_url}" "https://$DOMINIO/prueba?x=1" 2>/dev/null || true)
-          code="${info%% *}"; destino="${info#* }"
-          case "$destino" in
-            "http://$DOMINIO/prueba?x=1") echo "https: $code y manda a la misma dirección sin candado (bien)";;
-            *) echo "https: $code, destino inesperado (revisar)";;
-          esac
+          if grep -q "<title>SAGA+</title>" /tmp/r.html; then echo "http 8080: abre la web de SAGA+"; else echo "http 8080: no salió la web (revisar)"; fi
+          for esquema in http https; do
+            info=$(curl -sS -o /dev/null --max-time 15 -w "%{http_code} %{redirect_url}" "$esquema://$DOMINIO/prueba?x=1" 2>/dev/null || true)
+            code="${info%% *}"; destino="${info#* }"
+            case "$destino" in
+              "http://$DOMINIO:8080/prueba?x=1") echo "$esquema: $code y manda a la web en el puerto 8080 (bien)";;
+              *) echo "$esquema: $code, destino inesperado (revisar)";;
+            esac
+          done
           # El portal por dentro: con candado y solo para la propia web.
-          pre=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://$DOMINIO" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
+          pre=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://$DOMINIO:8080" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
           echo "portal (permiso de la web): $pre"
           otro=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://otro-sitio.example" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
           echo "portal (otro sitio, debe ser 403): $otro"
-          sinc=$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d "{}" "http://$DOMINIO/api/entrar" || true)
+          sinc=$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d "{}" "http://$DOMINIO:8080/api/entrar" || true)
           echo "portal sin candado (debe ser 403): $sinc"
-          r=$(curl -sS -X POST -H "content-type: application/json" -H "Origin: http://$DOMINIO" -d '{"usuario":"","clave":""}' "https://$DOMINIO/api/entrar" || true)
+          r=$(curl -sS -X POST -H "content-type: application/json" -H "Origin: http://$DOMINIO:8080" -d '{"usuario":"","clave":""}' "https://$DOMINIO/api/entrar" || true)
           case "$r" in *"Escribe tu usuario"*) echo "portal contesta por dentro (bien)";; *) echo "portal: respuesta inesperada (revisar)";; esac

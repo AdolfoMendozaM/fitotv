@@ -18,7 +18,7 @@ const GUIAS = [
   "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
 ];
 // El portal se pregunta con candado (https) aunque la página no lo tenga: usuario, contraseña y sesión van cifrados.
-const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/api" : `https://${location.host}/api`;
+const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/api" : `https://${location.hostname}/api`;
 const ICONO = (n) => `/img/iconos/${n}.png`;
 const AVATARES = ["abuela", "abuelo", "ajolote", "chava", "chavo", "gatito", "jaguar", "mama", "nina", "nino", "papa", "perrito", "xolo"];
 const avatarDe = (a) => `/img/avatares/${AVATARES.includes(a) ? a : "perrito"}.png`;
