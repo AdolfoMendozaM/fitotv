@@ -9,7 +9,8 @@
 // ------------------------------------------------------------------ utilidades
 const app = document.getElementById("app");
 const PESTANA = Math.random().toString(36).slice(2);
-const ESPERA_CAMBIO = 800; // ms quieto en un canal antes de abrirlo
+const ESPERA_UNO = 700; // ms antes de abrir un canal que elegiste solo (el proveedor tarda hasta ~0.6 s en notar que se colgó el anterior)
+const ESPERA_BRINCANDO = 900; // ms si vienes cambiando rápido (así no se abre nada mientras brincas)
 const SOLTAR_MS = 60_000; // en pausa o con otra pestaña al frente: suelta el lugar al minuto
 const LATIDO_MS = 30_000;
 const GUIAS = [
@@ -65,7 +66,10 @@ const Sesion = {
   vencida() {
     try { return localStorage.getItem("saga.temporal") === "1" && !sessionStorage.getItem("saga.viva"); } catch { return false; }
   },
-  quitar() { try { localStorage.removeItem("saga.token"); localStorage.removeItem("saga.temporal"); sessionStorage.removeItem("saga.perfil"); } catch {} },
+  quitar() {
+    try { localStorage.removeItem("saga.token"); localStorage.removeItem("saga.temporal"); sessionStorage.removeItem("saga.perfil"); } catch {}
+    Fuente.listo = false;
+  },
   cuenta: null,
   perfil: null,
 };
@@ -208,6 +212,11 @@ function pantallaClave() {
 // ------------------------------------------------------------------ ¿Quién va a ver?
 function pantallaPerfiles() {
   Player.apagar(true);
+  // Mientras eliges quién va a ver, los canales ya se van cargando.
+  if (Sesion.cuenta?.acceso?.ok && Sesion.cuenta?.fuente && !Fuente.listo && !Fuente.cargando) {
+    Fuente.cargando = Fuente.cargar(Sesion.cuenta.fuente).finally(() => { Fuente.cargando = null; });
+    Fuente.cargando.catch(() => {});
+  }
   const perfiles = (Sesion.cuenta?.perfiles || []).filter((p) => !p.borrado);
   const caras = perfiles.map((p) => el("button", { type: "button", class: "cara", onclick: () => elegirPerfil(p) },
     el("span", { class: "foto" }, el("img", { src: avatarDe(p.avatar), alt: "" })),
@@ -233,6 +242,14 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const HORAS6 = 6 * 3600_000;
 function leerCache(k, maxMs) {
   try { const d = JSON.parse(localStorage.getItem(k) || "null"); return d && Date.now() - d.t < maxMs ? d.v : null; } catch { return null; }
+}
+/** Lo guardado (aunque sea viejo, hasta 7 días) y si ya toca renovarlo (más de 6 horas). */
+function leerCacheViejo(k) {
+  try {
+    const d = JSON.parse(localStorage.getItem(k) || "null");
+    if (!d || Date.now() - d.t > 7 * 86_400_000) return { v: null, viejo: true };
+    return { v: d.v, viejo: Date.now() - d.t > HORAS6 };
+  } catch { return { v: null, viejo: true }; }
 }
 function guardarCache(k, v) {
   try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), v })); } catch { /* sin espacio: no pasa nada */ }
@@ -279,35 +296,45 @@ const Fuente = {
     this.base = String(f.servidor || "").replace(/\/+$/, "");
     this.u = f.usuario; this.p = f.clave; this.codigo = f.guia || "";
     this.porGrupo = new Map(); this.porId = new Map(); this.todos = null; this.pidiendoTodos = null;
-    let formatos = leerCache(this.clave("formatos"), HORAS6);
-    if (!formatos) {
+    const fo = leerCacheViejo(this.clave("formatos"));
+    const pedirFormatos = async () => {
       const info = await this.conReintento(() => this.pedir(this.url(""), 30000, "cuenta"));
       const ui = info?.user_info || {};
       if (String(ui.auth) === "0") throw new Error("El proveedor no aceptó la cuenta.");
-      formatos = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
-      guardarCache(this.clave("formatos"), formatos);
-    }
+      const f2 = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
+      guardarCache(this.clave("formatos"), f2);
+      return f2;
+    };
+    const formatos = fo.v || await pedirFormatos();
+    if (fo.v && fo.viejo) pedirFormatos().catch(() => {});
     this.ext = !formatos.length || formatos.includes("ts") ? "ts" : "m3u8";
     this.m3u8 = !formatos.length || formatos.includes("m3u8");
-    let cats = leerCache(this.clave("grupos"), HORAS6);
-    if (!cats) {
+    const gr = leerCacheViejo(this.clave("grupos"));
+    const pedirGrupos = async () => {
       const r = await this.conReintento(() => this.pedir(this.url("get_live_categories"), 45000, "grupos"));
-      cats = (Array.isArray(r) ? r : []).map((c) => ({ id: String(c.category_id), nombre: String(c.category_name || "").trim() })).filter((g) => g.id);
-      if (cats.length) guardarCache(this.clave("grupos"), cats);
-    }
-    this.grupos = cats;
-    const todos = leerCache(this.clave("todos"), HORAS6);
-    if (todos) this.ponerTodos(todos);
+      const c2 = (Array.isArray(r) ? r : []).map((c) => ({ id: String(c.category_id), nombre: String(c.category_name || "").trim() })).filter((g) => g.id);
+      if (c2.length) guardarCache(this.clave("grupos"), c2);
+      return c2;
+    };
+    this.grupos = gr.v || await pedirGrupos();
+    if (gr.v && gr.viejo) pedirGrupos().then((c2) => { if (c2.length) this.grupos = c2; }).catch(() => {});
+    const todos = leerCacheViejo(this.clave("todos"));
+    if (todos.v) this.ponerTodos(todos.v);
+    this.todosViejo = !todos.v || todos.viejo;
     this.listo = true;
   },
   async grupo(cat) {
     if (this.porGrupo.has(cat)) return this.porGrupo.get(cat);
-    let a = leerCache(this.clave("g" + cat), HORAS6);
-    if (!a) {
+    const g = leerCacheViejo(this.clave("g" + cat));
+    const pedirGrupo = async () => {
       const r = await this.conReintento(() => this.pedir(this.url("get_live_streams", `&category_id=${encodeURIComponent(cat)}`), 45000, "canales"));
-      a = this.mapear(r);
-      guardarCache(this.clave("g" + cat), a);
-    }
+      const a2 = this.mapear(r);
+      guardarCache(this.clave("g" + cat), a2);
+      return a2;
+    };
+    let a = g.v;
+    if (!a) a = await pedirGrupo();
+    else if (g.viejo) pedirGrupo().then((a2) => { if (!this.todos) { this.porGrupo.set(cat, a2); for (const c of a2) this.porId.set(c.sid, c); } }).catch(() => {});
     this.porGrupo.set(cat, a);
     for (const c of a) this.porId.set(c.sid, c);
     return a;
@@ -322,11 +349,12 @@ const Fuente = {
     }
   },
   completa() {
-    if (this.todos) return Promise.resolve(this.todos);
+    if (this.todos && !this.todosViejo) return Promise.resolve(this.todos);
     if (!this.pidiendoTodos) {
       this.pidiendoTodos = this.pedir(this.url("get_live_streams"), 120000, "lista completa").then((r) => {
         const a = this.mapear(r);
         this.ponerTodos(a);
+        this.todosViejo = false;
         guardarCache(this.clave("todos"), a);
         return a;
       }).finally(() => { this.pidiendoTodos = null; });
@@ -424,7 +452,7 @@ const Player = {
 
   montar(video, ui) {
     this.video = video; this.ui = ui;
-    video.addEventListener("playing", () => { this.reintentos = 0; ui.cargando(false); this.cancelarSoltar(); });
+    video.addEventListener("playing", () => { this.reintentos = 0; this.reintentoLleno = false; ui.cargando(false); this.cancelarSoltar(); });
     video.addEventListener("waiting", () => ui.cargando(true));
     video.addEventListener("pause", () => { if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
     video.addEventListener("play", () => this.cancelarSoltar());
@@ -434,11 +462,14 @@ const Player = {
   elegir(canal) {
     this.canal = canal;
     this.motivo = null;
+    this.reintentoLleno = false;
     this.cortar();
     clearTimeout(this.espera);
     this.ui?.ocultarAviso();
     this.ui?.cargando(true);
-    this.espera = setTimeout(() => this.abrir(), ESPERA_CAMBIO);
+    const brincando = Date.now() - (this.ultimoClic || 0) < 1500;
+    this.ultimoClic = Date.now();
+    this.espera = setTimeout(() => this.abrir(), brincando ? ESPERA_BRINCANDO : ESPERA_UNO);
   },
 
   /** Cierra la conexión con el proveedor ya (sin avisar al portal). */
@@ -471,10 +502,17 @@ const Player = {
     const c = this.canal;
     if (!c) return;
     // 1) Lugar en el portal (como las teles). Si la cuenta ya está llena, no se abre nada.
-    const r = await api("/reproduccion", { method: "POST", body: { accion: this.lugar ? "latido" : "iniciar", contenido: c.nombre, perfil: Sesion.perfil?.id } });
-    if (yo !== this.gen) return;
-    if (r.status === 409) { this.lugar = false; this.pararLatido(); this.ui.limite(r.data); return; }
-    if (!r.ok) { this.ui.falla(r.data.error || "No se pudo revisar tu cuenta. Vuelve a intentar."); return; }
+    if (this.lugar) {
+      // Ya tienes tu lugar: el portal se entera del canal nuevo sin hacerte esperar.
+      api("/reproduccion", { method: "POST", body: { accion: "latido", contenido: c.nombre, perfil: Sesion.perfil?.id } }).then((r) => {
+        if (r.status === 409 && yo === this.gen) { this.cortar(); this.lugar = false; this.pararLatido(); this.ui.limite(r.data); }
+      });
+    } else {
+      const r = await api("/reproduccion", { method: "POST", body: { accion: "iniciar", contenido: c.nombre, perfil: Sesion.perfil?.id } });
+      if (yo !== this.gen) return;
+      if (r.status === 409) { this.lugar = false; this.pararLatido(); this.ui.limite(r.data); return; }
+      if (!r.ok) { this.ui.falla(r.data.error || "No se pudo revisar tu cuenta. Vuelve a intentar."); return; }
+    }
     this.lugar = true;
     this.empezarLatido();
     canalPestanas?.postMessage({ tipo: "tomo", pestana: PESTANA });
@@ -485,12 +523,14 @@ const Player = {
     if (window.SAGA_DEBUG) console.debug("saga abre", c.sid, performance.now().toFixed(0));
     if (quiereTs) {
       // Fluidez antes que estar al segundo: sin brincos para «alcanzar» el en vivo (los proveedores mandan video
-      // de golpe y eso hacía brincar la imagen), el acomodo del video en un proceso aparte y poca memoria hacia
+      // de golpe y eso hacía brincar la imagen), en el proceso de la página para poder colgar la señal en el acto, y poca memoria hacia
       // atrás (el iPhone corta si se llena).
       const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
-        enableWorker: true, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 512 * 1024,
+        enableWorker: false, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
         autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
-        liveBufferLatencyChasing: false, liveSync: false,
+        liveBufferLatencyChasing: false,
+        // Si se queda atrás, acelera un poquito (8 %) hasta alcanzar el en vivo, sin brincar.
+        liveSync: true, liveSyncMaxLatency: 8, liveSyncTargetLatency: 4, liveSyncPlaybackRate: 1.08,
       });
       this.motor = m;
       m.on(mpegts.Events.ERROR, (tipo, detalle, info) => this.error(yo, info?.code || 0, `${tipo}/${detalle}`));
@@ -510,7 +550,7 @@ const Player = {
       this.soltar();
       return;
     }
-    await this.colchon(yo, 2, 4000);
+    await this.colchon(yo, 1.2, 2500);
     if (yo !== this.gen) return;
     v.muted = false;
     v.play().catch(() => {
@@ -541,6 +581,13 @@ const Player = {
     if (yo !== this.gen) return;
     console.warn("señal:", codigo || "-", detalle);
     this.cortar();
+    if ((codigo === 403 || codigo === 509) && !this.reintentoLleno && Date.now() - (this.ultimoClic || 0) < 4000) {
+      // Justo después de un cambio, el proveedor a veces todavía cuenta el canal anterior: un solo reintento.
+      this.reintentoLleno = true;
+      this.ui.cargando(true);
+      this.espera = setTimeout(() => this.abrir(), 1500);
+      return;
+    }
     if (codigo === 403 || codigo === 509 || codigo === 429) {
       this.soltar();
       this.ui.falla("Tu proveedor dice que ya están ocupadas todas las conexiones. Cierra otra pantalla y vuelve a intentar.", true);
@@ -952,7 +999,7 @@ function pantallaTV() {
     ui.avisar("No se pudieron cargar los canales", msg.startsWith("El proveedor") ? msg : "Tu proveedor está tardando en contestar. Vuelve a intentar en un momento.", "Volver a intentar", () => pantallaTV(),
       el("p", { style: "font-size:12px;color:#8A9BB8" }, `Detalle para Fito: ${msg.slice(0, 80)} · ${navegador()}`));
   };
-  Fuente.cargar(cuenta.fuente).then(async () => {
+  (Fuente.listo ? Promise.resolve() : Fuente.cargando || Fuente.cargar(cuenta.fuente)).then(async () => {
     const malos = malosInfantil();
     const visibles = Fuente.grupos.filter((g) => !malos.has(g.id));
     const u0 = leer(claveP("ultimo"), null);
