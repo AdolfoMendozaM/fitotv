@@ -1,0 +1,59 @@
+name: Web familia · prueba con Chrome
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      HUELLA: 5d62c3f71d5c58190f6450319823e1850975ea9ab93468d5048fe3d804a1ffa1
+    steps:
+      - name: Buscar dominio
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.request
+          req = urllib.request.Request("https://api.cloudflare.com/client/v4/zones?per_page=50", headers={"Authorization": "Bearer " + os.environ["CLOUDFLARE_API_TOKEN"]})
+          for z in json.load(urllib.request.urlopen(req)).get("result") or []:
+              print("::add-mask::" + z["name"])
+              if hashlib.sha256(z["name"].encode()).hexdigest() == os.environ["HUELLA"]:
+                  open(os.environ["GITHUB_ENV"], "a").write("DOMINIO=" + z["name"] + "\n")
+          PY
+      - name: Puertos
+        run: |
+          for u in "http://$DOMINIO/" "http://$DOMINIO:8080/" "http://$DOMINIO:8880/" "https://$DOMINIO/"; do
+            r=$(curl -sS -o /tmp/b -w "%{http_code} %{redirect_url}" --max-time 15 "$u" 2>&1 || true)
+            t=$(grep -o "<title>[^<]*</title>" /tmp/b 2>/dev/null | head -1)
+            echo "$u -> $r $t"
+          done
+          r=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 10 "https://$DOMINIO:8080/" 2>&1 || true); echo "https en 8080 -> $r"
+      - name: Chrome de verdad
+        run: |
+          google-chrome --version
+          mkdir -p /tmp/p && cd /tmp/p && npm init -y >/dev/null && npm i puppeteer-core@23 >/dev/null 2>&1
+          cat > p.mjs <<'JS'
+          import puppeteer from "puppeteer-core";
+          const D = process.env.DOMINIO;
+          const casos = [["puerto 80", `http://${D}/`], ["puerto 8080", `http://${D}:8080/`]];
+          for (const [nombre, url] of casos) {
+            const b = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });
+            const pg = await b.newPage();
+            let res = "";
+            try { await pg.goto(url, { waitUntil: "domcontentloaded", timeout: 25000 }); res = "abrió"; }
+            catch (e) { res = "error: " + String(e.message).split("\n")[0]; }
+            const final = pg.url();
+            const texto = (await pg.evaluate(() => document.body ? document.body.innerText : "").catch(() => "")).replace(/\s+/g, " ").slice(0, 260);
+            const titulo = await pg.title().catch(() => "");
+            console.log(`${nombre}: ${res} | final: ${final} | título: ${titulo} | texto: ${texto}`);
+            // Si salió el aviso de «preguntar antes de HTTP», intenta continuar.
+            const boton = await pg.$("#proceed-button, #primary-button, button#proceed-link, #proceed-link");
+            if (boton) {
+              try { await Promise.all([pg.waitForNavigation({ timeout: 20000 }).catch(() => null), boton.click()]); } catch {}
+              console.log(`${nombre} tras continuar: final: ${pg.url()} | título: ${await pg.title().catch(() => "")}`);
+            }
+            await b.close();
+          }
+          JS
+          DOMINIO="$DOMINIO" node p.mjs
