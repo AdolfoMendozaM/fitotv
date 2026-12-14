@@ -516,11 +516,16 @@ const Player = {
 
   montar(video, ui) {
     this.video = video; this.ui = ui;
-    video.addEventListener("playing", () => { this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); });
-    video.addEventListener("waiting", () => { ui.cargando(true); this.rellenar(); });
+    this.escuchar(video);
+  },
+  escuchar(video) {
+    const ui = this.ui;
+    // (solo cuenta lo que hace el video que está en pantalla, no el de relevo ni el que se va)
+    video.addEventListener("playing", () => { if (video !== this.video) return; this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); });
+    video.addEventListener("waiting", () => { if (video !== this.video || this.relevando) return; ui.cargando(true); this.rellenar(); });
     // (una pausa de la web para juntar colchón, o el fin de la señal, no es «pausa» tuya)
-    video.addEventListener("pause", () => { if (this.rellenando || video.ended) return; if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
-    video.addEventListener("play", () => this.cancelarSoltar());
+    video.addEventListener("pause", () => { if (video !== this.video || this.rellenando || this.relevando || video.ended) return; if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
+    video.addEventListener("play", () => { if (video === this.video) this.cancelarSoltar(); });
   },
 
   /** Elegir canal: corta la señal de ahora en el acto y abre la nueva cuando te quedas quieto. */
@@ -545,7 +550,17 @@ const Player = {
     this.gen++;
     clearTimeout(this.espera);
     this.rellenando = false;
+    this.relevando = false;
     colgarSenales();
+    if (this.relevo) {
+      const r = this.relevo;
+      this.relevo = null;
+      try { r.m.pause(); } catch {}
+      try { r.m.unload(); } catch {}
+      try { r.m.detachMediaElement(); } catch {}
+      try { r.m.destroy(); } catch {}
+      r.v.remove();
+    }
     if (this.motor) {
       const m = this.motor;
       this.motor = null;
@@ -593,19 +608,7 @@ const Player = {
       // Fluidez antes que estar al segundo: sin brincos para «alcanzar» el en vivo (los proveedores mandan video
       // de golpe y eso hacía brincar la imagen), en el proceso de la página para poder colgar la señal en el acto, y poca memoria hacia
       // atrás (el iPhone corta si se llena).
-      const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
-        enableWorker: false, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
-        autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
-        liveBufferLatencyChasing: false,
-        // Si se queda atrás, acelera un poquito (8 %) hasta alcanzar el en vivo, sin brincar.
-        liveSync: !IOS, liveSyncMaxLatency: 10, liveSyncTargetLatency: 5, liveSyncPlaybackRate: 1.08,
-      });
-      this.motor = m;
-      m.on(mpegts.Events.ERROR, (tipo, detalle, info) => this.error(yo, info?.code || 0, `${tipo}/${detalle}`));
-      // El proveedor terminó la señal (pasa sin avisar, a los segundos o a los minutos): se vuelve a conectar sola.
-      m.on(mpegts.Events.LOADING_COMPLETE, () => this.reconectar(yo, "fin de la señal"));
-      m.attachMediaElement(v);
-      m.load();
+      this.motor = this.crearMotor(v, c, yo);
       // Si el propio video marca «Error» (pasa en el iPhone), se reconecta solo una vez.
       v.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
       v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
@@ -648,6 +651,103 @@ const Player = {
     });
   },
 
+  /** El motor de la señal en TS para un video (el de pantalla o el de relevo). */
+  crearMotor(v, c, yo) {
+    const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
+      enableWorker: false, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
+      autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
+      liveBufferLatencyChasing: false,
+      // Si se queda atrás, acelera un poquito (8 %) hasta alcanzar el en vivo, sin brincar.
+      liveSync: !IOS, liveSyncMaxLatency: 10, liveSyncTargetLatency: 5, liveSyncPlaybackRate: 1.08,
+    });
+    const esRelevo = () => this.relevo && this.relevo.m === m;
+    m.on(mpegts.Events.ERROR, (tipo, detalle, info) => {
+      if (esRelevo()) { this.relevando = false; this.reconectar(yo, `relevo ${detalle}`); return; }
+      if (m === this.motor) this.error(yo, info?.code || 0, `${tipo}/${detalle}`);
+    });
+    // El proveedor terminó la señal (pasa sin avisar, a los segundos o a los minutos): se sigue viendo lo guardado
+    // mientras se conecta otra vez por detrás; si no hay suficiente guardado, se vuelve a conectar sola.
+    m.on(mpegts.Events.LOADING_COMPLETE, () => {
+      if (esRelevo()) { this.relevando = false; this.reconectar(yo, "el relevo terminó"); return; }
+      if (m === this.motor && !this.relevar(yo)) this.reconectar(yo, "fin de la señal");
+    });
+    m.attachMediaElement(v);
+    m.load();
+    return m;
+  },
+
+  /** Relevo: el proveedor terminó la señal, pero todavía hay video guardado. Se sigue viendo eso mientras otra
+   *  conexión (la única abierta: la anterior ya la cerró el proveedor) llena un segundo video escondido; cuando
+   *  lo guardado se acaba y el nuevo ya trae imagen, se cambia solo, sin pantalla negra. */
+  relevar(yo) {
+    const v = this.video;
+    if (yo !== this.gen || !this.canal || this.relevando || IOS || !this.motor) return false;
+    const b = v.buffered;
+    const queda = b.length ? b.end(b.length - 1) - v.currentTime : 0;
+    if (queda < 1.5) return false;
+    const ahora = Date.now();
+    this.cortes = (this.cortes || []).filter((t) => ahora - t < 120_000);
+    if (this.cortes.length >= CORTES_MAX) return false;
+    this.cortes.push(ahora);
+    this.relevando = true;
+    console.warn("señal: se vuelve a conectar sin cortar la imagen", `(quedan ${queda.toFixed(1)} s guardados)`);
+    const c = this.canal;
+    this.espera = setTimeout(() => {
+      if (yo !== this.gen || !this.relevando) return;
+      const v2 = el("video", { playsinline: true, "webkit-playsinline": true, preload: "auto", class: "relevo" });
+      v2.muted = true;
+      v.after(v2);
+      this.relevo = { v: v2, m: null };
+      this.relevo.m = this.crearMotor(v2, c, yo);
+      const t0 = Date.now();
+      const revisar = () => {
+        if (yo !== this.gen || !this.relevando || !this.relevo) return;
+        const b2 = v2.buffered;
+        const listo = b2.length > 0 && b2.end(b2.length - 1) - b2.start(0) >= 1;
+        const bv = v.buffered;
+        const quedaViejo = bv.length ? bv.end(bv.length - 1) - v.currentTime : 0;
+        if (listo && (quedaViejo < 0.5 || v.ended)) { this.cambiarAlRelevo(yo); return; }
+        if (!listo && Date.now() - t0 > 15_000) { this.relevando = false; this.reconectar(yo, "el relevo no llegó"); return; }
+        if (!listo && (v.ended || quedaViejo < 0.3)) this.ui.cargando(true);
+        setTimeout(revisar, 150);
+      };
+      revisar();
+    }, ESPERA_UNO);
+    return true;
+  },
+
+  cambiarAlRelevo(yo) {
+    const r = this.relevo, viejo = this.video, mViejo = this.motor;
+    if (!r || yo !== this.gen) return;
+    this.relevo = null;
+    this.relevando = false;
+    const v2 = r.v;
+    v2.muted = viejo.muted;
+    v2.volume = viejo.volume;
+    v2.controls = true;
+    const b2 = v2.buffered;
+    if (b2.length && v2.currentTime < b2.start(0)) v2.currentTime = b2.start(0) + 0.05;
+    this.video = v2;
+    this.motor = r.m;
+    this.escuchar(v2);
+    v2.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
+    v2.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
+    let listo = false;
+    const quitarViejo = () => {
+      if (listo) return;
+      listo = true;
+      v2.classList.remove("relevo");
+      try { mViejo.pause(); } catch {}
+      try { mViejo.unload(); } catch {}
+      try { mViejo.detachMediaElement(); } catch {}
+      try { mViejo.destroy(); } catch {}
+      viejo.remove();
+    };
+    v2.addEventListener("playing", quitarViejo, { once: true });
+    setTimeout(quitarViejo, 4000);
+    v2.play().catch(() => { v2.muted = true; v2.play().catch(() => {}); this.ui.sinSonido(true); });
+  },
+
   /** Espera a tener [seg] segundos de video guardados (o [maxMs]) antes de arrancar: menos trabones al inicio. */
   colchon(yo, seg, maxMs) {
     const v = this.video;
@@ -666,7 +766,7 @@ const Player = {
 
   /** La señal se terminó o se cayó mientras la veías: la misma, otra vez, sola (la anterior ya está cerrada). */
   reconectar(yo, por) {
-    if (yo !== this.gen || !this.canal) return;
+    if (yo !== this.gen || !this.canal || this.relevando) return;
     if (window.SAGA_DEBUG) console.debug("saga reconecta:", por);
     this.cortar();
     this.otraVez(por);
@@ -688,7 +788,7 @@ const Player = {
   /** Se trabó viendo: en vez de muchos mini-trabones, junta [RELLENO_SEG] segundos y sigue. */
   rellenar() {
     const v = this.video;
-    if (IOS || !this.yaSono || this.rellenando || v.paused || !this.motor) return;
+    if (IOS || !this.yaSono || this.rellenando || this.relevando || v.paused || !this.motor) return;
     const yo = this.gen;
     this.rellenando = true;
     v.pause();
@@ -710,8 +810,10 @@ const Player = {
   },
 
   error(yo, codigo, detalle) {
-    if (yo !== this.gen) return;
+    if (yo !== this.gen || this.relevando) return;
     console.warn("señal:", codigo || "-", detalle);
+    // Se cayó la conexión a media función y hay video guardado: relevo sin cortar la imagen.
+    if (this.yaSono && detalle !== "video" && ![401, 403, 404, 429, 509].includes(codigo) && this.relevar(yo)) return;
     this.cortar();
     if (this.yaSono && ![401, 403, 404, 429, 509].includes(codigo)) {
       // Se cayó a media función (no es que el canal no abra): se vuelve a conectar sola.
@@ -856,10 +958,11 @@ function pantallaTV() {
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
   const aviso = el("div", { class: "aviso oculto", role: "alert" });
   const bSonido = el("button", { type: "button", class: "sonido oculto", onclick: () => {
-    video.muted = false;
-    video.removeAttribute("muted");
+    const v = Player.video;
+    v.muted = false;
+    v.removeAttribute("muted");
     Player.sonidoPermitido = true;
-    if (video.paused) video.play().catch(() => {});
+    if (v.paused) v.play().catch(() => {});
     ui.sinSonido(false);
   } }, el("img", { src: ICONO("sound"), alt: "" }), "Activar sonido");
   const pantallaVideo = el("section", { class: "pantalla", "aria-label": "Reproductor" }, video,
@@ -922,7 +1025,7 @@ function pantallaTV() {
 
   function pantallaCompleta() {
     const pide = pantallaVideo.requestFullscreen || pantallaVideo.webkitRequestFullscreen;
-    if (pide) pide.call(pantallaVideo); else video.webkitEnterFullscreen?.();
+    if (pide) pide.call(pantallaVideo); else Player.video.webkitEnterFullscreen?.();
   }
 
   // --- reloj
@@ -1093,7 +1196,7 @@ function pantallaTV() {
   }
 
   function elegirCanal(c) {
-    if (Player.canal?.sid === c.sid && (Player.motor || Player.hls || video.src) && !video.paused) return;
+    if (Player.canal?.sid === c.sid && (Player.motor || Player.hls || Player.video.src) && !Player.video.paused) return;
     Player.elegir(c);
     pintarFicha(c);
     marcarFilas();
