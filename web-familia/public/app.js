@@ -675,19 +675,19 @@ const Player = {
     const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
       enableWorker: false, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
       autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
-      liveBufferLatencyChasing: false,
-      // Si se queda atrás, acelera un poquito (8 %) hasta alcanzar el en vivo, sin brincar.
-      liveSync: !IOS, liveSyncMaxLatency: 10, liveSyncTargetLatency: 5, liveSyncPlaybackRate: 1.08,
+      // Sin brincos ni acelerar para alcanzar el en vivo: el proveedor manda hasta un minuto de golpe y ese
+      // colchón es lo que esconde sus cortes (con el relevo). Se va como un minuto atrás del en vivo, a propósito.
+      liveBufferLatencyChasing: false, liveSync: false,
     });
     const esRelevo = () => this.relevo && this.relevo.m === m;
     m.on(mpegts.Events.ERROR, (tipo, detalle, info) => {
-      if (esRelevo()) { this.relevando = false; this.reconectar(yo, `relevo ${detalle}`); return; }
+      if (esRelevo()) { this.otroRelevo(yo, `relevo ${detalle}`); return; }
       if (m === this.motor) this.error(yo, info?.code || 0, `${tipo}/${detalle}`);
     });
     // El proveedor terminó la señal (pasa sin avisar, a los segundos o a los minutos): se sigue viendo lo guardado
     // mientras se conecta otra vez por detrás; si no hay suficiente guardado, se vuelve a conectar sola.
     m.on(mpegts.Events.LOADING_COMPLETE, () => {
-      if (esRelevo()) { this.relevando = false; this.reconectar(yo, "el relevo terminó"); return; }
+      if (esRelevo()) { this.otroRelevo(yo, "el relevo también se cortó"); return; }
       if (m === this.motor && !this.relevar(yo)) this.reconectar(yo, "fin de la señal");
     });
     m.attachMediaElement(v);
@@ -711,29 +711,74 @@ const Player = {
     this.relevando = true;
     this.tCorte = ahora;
     console.warn("señal: se vuelve a conectar sin cortar la imagen", `(quedan ${queda.toFixed(1)} s guardados)`);
-    const c = this.canal;
-    this.espera = setTimeout(() => {
-      if (yo !== this.gen || !this.relevando) return;
+    this.espera = setTimeout(() => this.abrirRelevo(yo), ESPERA_UNO);
+    return true;
+  },
+
+  /** El video escondido del relevo: una conexión nueva que se llena mientras se ve lo guardado. */
+  abrirRelevo(yo) {
+      const v = this.video, c = this.canal;
+      if (yo !== this.gen || !this.relevando || !c) return;
       const v2 = el("video", { playsinline: true, "webkit-playsinline": true, preload: "auto", class: "relevo" });
       v2.muted = true;
       v.after(v2);
-      this.relevo = { v: v2, m: null };
-      this.relevo.m = this.crearMotor(v2, c, yo);
+      const r = { v: v2, m: null };
+      this.relevo = r;
+      r.m = this.crearMotor(v2, c, yo);
       const t0 = Date.now();
       const revisar = () => {
-        if (yo !== this.gen || !this.relevando || !this.relevo) return;
+        if (yo !== this.gen || !this.relevando || this.relevo !== r) return;
         const b2 = v2.buffered;
         const listo = b2.length > 0 && b2.end(b2.length - 1) - b2.start(0) >= 1;
         const bv = v.buffered;
         const quedaViejo = bv.length ? bv.end(bv.length - 1) - v.currentTime : 0;
-        if (listo && (quedaViejo < 0.5 || v.ended)) { this.cambiarAlRelevo(yo); return; }
+        if (listo && (quedaViejo < 2.5 || v.ended)) { this.prepararCambio(yo, quedaViejo); return; }
         if (!listo && Date.now() - t0 > 15_000) { this.relevando = false; this.reconectar(yo, "el relevo no llegó"); return; }
         if (!listo && (v.ended || quedaViejo < 0.3)) this.ui.cargando(true);
         setTimeout(revisar, 150);
       };
       revisar();
-    }, ESPERA_UNO);
-    return true;
+  },
+
+  /** La conexión del relevo también se cortó antes de cambiar: se tira ese video escondido y se abre otro,
+   *  mientras lo que se ve siga teniendo guardado (nunca dos conexiones: la que se cortó ya está cerrada). */
+  otroRelevo(yo, por) {
+    if (yo !== this.gen || !this.relevando) return;
+    const r = this.relevo;
+    this.relevo = null;
+    if (r) {
+      try { r.m.pause(); } catch {}
+      try { r.m.unload(); } catch {}
+      try { r.m.detachMediaElement(); } catch {}
+      try { r.m.destroy(); } catch {}
+      r.v.remove();
+    }
+    const v = this.video, b = v.buffered;
+    const queda = b.length ? b.end(b.length - 1) - v.currentTime : 0;
+    const ahora = Date.now();
+    this.cortes = (this.cortes || []).filter((t) => ahora - t < 120_000);
+    if (queda < 1.5 || this.cortes.length >= CORTES_MAX) { this.relevando = false; this.reconectar(yo, por); return; }
+    this.cortes.push(ahora);
+    console.warn("señal: el relevo se cortó, se abre otro", `(quedan ${queda.toFixed(1)} s guardados)`);
+    this.espera = setTimeout(() => this.abrirRelevo(yo), ESPERA_UNO);
+  },
+
+  /** Coloca el video nuevo en el mismo momento que va el que se ve (lo guardado de los dos llega hasta el en
+   *  vivo de su momento) y, cuando ya está ahí, cambia. Mientras, el anterior sigue con lo que le queda. */
+  prepararCambio(yo, quedaViejo) {
+    const r = this.relevo;
+    if (!r || yo !== this.gen) return;
+    const v2 = r.v, b2 = v2.buffered;
+    if (b2.length) {
+      const ini = b2.start(0), fin = b2.end(b2.length - 1);
+      const donde = fin - (Date.now() - (this.tCorte || Date.now())) / 1000 - quedaViejo + 0.3;
+      v2.currentTime = Math.max(ini + 0.05, Math.min(donde, fin - 1));
+    }
+    r.colocado = true;
+    let hecho = false;
+    const ya = () => { if (hecho || this.relevo !== r) return; hecho = true; this.cambiarAlRelevo(yo); };
+    v2.addEventListener("seeked", () => setTimeout(ya, 60), { once: true });
+    setTimeout(ya, Math.max(300, Math.min(1500, (quedaViejo - 0.2) * 1000)));
   },
 
   cambiarAlRelevo(yo) {
@@ -748,7 +793,7 @@ const Player = {
     // El proveedor manda de golpe hasta un minuto de lo ya pasado al conectar: para no repetir lo que ya viste,
     // el nuevo arranca donde se quedó el anterior (lo guardado de los dos llega hasta el en vivo de su momento).
     const b2 = v2.buffered;
-    if (b2.length) {
+    if (b2.length && !r.colocado) {
       const ini = b2.start(0), fin = b2.end(b2.length - 1);
       const donde = fin - (Date.now() - (this.tCorte || Date.now())) / 1000;
       v2.currentTime = Math.max(ini + 0.05, Math.min(donde, fin - 1));
