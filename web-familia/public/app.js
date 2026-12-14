@@ -422,6 +422,17 @@ const Guia = {
 };
 
 // ------------------------------------------------------------------ el reproductor (una sola señal)
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// En el iPhone el video llega por «ManagedMediaSource», que le avisa al reproductor «ya tengo suficiente» y el
+// reproductor deja de recibir la señal: en TV en vivo eso hace que se pare a los ~30 s. Aquí sigue recibiendo siempre
+// (con poca memoria hacia atrás para no llenarse).
+if (window.ManagedMediaSource && !window.MediaSource) {
+  const agregar = window.ManagedMediaSource.prototype.addEventListener;
+  window.ManagedMediaSource.prototype.addEventListener = function (tipo, fn, opciones) {
+    if (tipo === "endstreaming" || tipo === "startstreaming") return;
+    return agregar.call(this, tipo, fn, opciones);
+  };
+}
 // El reproductor de TS, en Chrome, no cuelga la conexión hasta que llega el siguiente pedazo de video. Para colgarla
 // en el acto, cada pedido de señal lleva un corte nuestro que se usa al cambiar de canal o al parar.
 const pedidosSenal = new Set();
@@ -530,12 +541,14 @@ const Player = {
         autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
         liveBufferLatencyChasing: false,
         // Si se queda atrás, acelera un poquito (8 %) hasta alcanzar el en vivo, sin brincar.
-        liveSync: true, liveSyncMaxLatency: 8, liveSyncTargetLatency: 4, liveSyncPlaybackRate: 1.08,
+        liveSync: !IOS, liveSyncMaxLatency: 8, liveSyncTargetLatency: 4, liveSyncPlaybackRate: 1.08,
       });
       this.motor = m;
       m.on(mpegts.Events.ERROR, (tipo, detalle, info) => this.error(yo, info?.code || 0, `${tipo}/${detalle}`));
       m.attachMediaElement(v);
       m.load();
+      // Si el propio video marca «Error» (pasa en el iPhone), se reconecta solo una vez.
+      v.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
     } else if (Fuente.m3u8 && v.canPlayType("application/vnd.apple.mpegurl")) {
       v.src = Fuente.senal(c, "m3u8");
       v.addEventListener("error", () => this.error(yo, 0, "nativo"), { once: true });
@@ -550,6 +563,17 @@ const Player = {
       this.soltar();
       return;
     }
+    if (IOS && !this.sonidoPermitido) {
+      // El iPhone no deja arrancar con sonido sin tocar: arranca en silencio ya, y «Activar sonido» lo prende.
+      v.muted = true;
+      v.setAttribute("muted", "");
+      this.ui.sinSonido(true);
+      v.play().catch(() => {});
+      const otraVez = () => { if (yo === this.gen && v.paused) v.play().catch(() => {}); };
+      v.addEventListener("canplay", otraVez, { once: true });
+      v.addEventListener("loadeddata", otraVez, { once: true });
+      return;
+    }
     await this.colchon(yo, 1.2, 2500);
     if (yo !== this.gen) return;
     v.muted = false;
@@ -558,6 +582,7 @@ const Player = {
       v.muted = true;
       v.play().catch(() => {});
       this.ui.sinSonido(true);
+      v.addEventListener("canplay", () => { if (yo === this.gen && v.paused) v.play().catch(() => {}); }, { once: true });
     });
   },
 
@@ -718,8 +743,15 @@ function pantallaTV() {
   const donde = el("span", { class: "donde" });
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
   const aviso = el("div", { class: "aviso oculto", role: "alert" });
+  const bSonido = el("button", { type: "button", class: "sonido oculto", onclick: () => {
+    video.muted = false;
+    video.removeAttribute("muted");
+    Player.sonidoPermitido = true;
+    if (video.paused) video.play().catch(() => {});
+    ui.sinSonido(false);
+  } }, el("img", { src: ICONO("sound"), alt: "" }), "Activar sonido");
   const pantallaVideo = el("section", { class: "pantalla", "aria-label": "Reproductor" }, video,
-    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, aviso);
+    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, bSonido, aviso);
 
   // --- ficha del canal (debajo del video)
   const fNum = el("span", { class: "numero" });
@@ -732,10 +764,9 @@ function pantallaTV() {
   const fDesc = el("p", { class: "desc" });
   const bFav = el("button", { type: "button", class: "pildora redonda", "aria-label": "Agregar a favoritos" }, el("img", { src: ICONO("star"), alt: "" }));
   const bCompleta = el("button", { type: "button", class: "pildora fuerte", onclick: () => pantallaCompleta() }, el("img", { src: ICONO("play"), alt: "" }), "Pantalla completa");
-  const bSonido = el("button", { type: "button", class: "pildora oculto", onclick: () => { video.muted = false; ui.sinSonido(false); } }, "Activar sonido");
   const ficha = el("section", { class: "ficha" },
     el("div", { class: "fila1" }, fNum, fLogo, fNombre), fTitulo, fHoras, fDespues, fDesc,
-    el("div", { class: "botones" }, bCompleta, bFav, bSonido));
+    el("div", { class: "botones" }, bCompleta, bFav));
 
   // --- canales (lado derecho)
   const buscarInput = el("input", { type: "search", placeholder: "Buscar canal", "aria-label": "Buscar canal", oninput: () => { busqueda = buscarInput.value.trim().toLowerCase(); pintarLista(true); } });

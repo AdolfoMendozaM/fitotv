@@ -105,6 +105,8 @@ a { color: var(--aqua); }
 .aviso ul { margin: 0; padding: 0; list-style: none; color: var(--muted2); font-size: 14px; }
 .aviso .boton { width: auto; padding: 0 28px; height: 50px; margin-top: 6px; font-size: 17px; }
 .cargador { position: absolute; inset: 0; display: grid; place-items: center; z-index: 1; pointer-events: none; }
+.sonido { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3; height: 48px; padding: 0 22px 0 18px; border: 0; border-radius: 999px; background: var(--aqua); color: #07131F; font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.sonido img { width: 18px; height: 18px; filter: invert(1); }
 
 .ficha { margin-top: 22px; }
 .ficha .fila1 { display: flex; align-items: center; gap: 14px; }
