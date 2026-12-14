@@ -15,6 +15,11 @@ const SOLTAR_MS = 60_000; // en pausa o con otra pestaña al frente: suelta el l
 const LATIDO_MS = 30_000;
 const RELLENO_SEG = 3; // si se traba viendo, junta estos segundos antes de seguir (un solo alto en vez de muchos)
 const CORTES_MAX = 6; // reconexiones seguidas (en 2 minutos) antes de avisar que el canal se corta mucho
+// Colchón: si lo guardado por delante baja de COLCHON_MIN, el video va un pelito más lento (no se nota) hasta juntar
+// COLCHON_OK; así, cuando el proveedor corta la señal, alcanza para conectar otra vez sin que se trabe.
+const COLCHON_MIN = 8, COLCHON_OK = 14, COLCHON_LENTO = 0.95;
+// La barra propia del reproductor (sin línea de tiempo, con EN VIVO como botón). En false, la del navegador.
+const BARRA_PROPIA = true;
 const GUIAS = [
   "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/",
   "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
@@ -22,6 +27,18 @@ const GUIAS = [
 // El portal se pregunta con candado (https) aunque la página no lo tenga: usuario, contraseña y sesión van cifrados.
 const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/api" : `https://${location.hostname.replace(/^web\.tv\./, "")}/api`;
 const ICONO = (n) => `/img/iconos/${n}.png`;
+/** Ícono de trazo (o relleno) para los botones del reproductor. */
+function icoSvg(d, w = 2.2, relleno = false) {
+  const s = document.createElement("span");
+  s.className = "g-ico";
+  s.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="${relleno ? "currentColor" : "none"}" stroke="${relleno ? "none" : "currentColor"}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
+  return s;
+}
+const TRAZO = {
+  play: "M7 4.5v15l12.5-7.5z", pausa: "M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z",
+  sonidoSi: "M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11", sonidoNo: "M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6",
+  completa: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", salir: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+};
 const AVATARES = ["abuela", "abuelo", "ajolote", "chava", "chavo", "gatito", "jaguar", "mama", "nina", "nino", "papa", "perrito", "xolo"];
 const avatarDe = (a) => `/img/avatares/${AVATARES.includes(a) ? a : "perrito"}.png`;
 
@@ -446,10 +463,24 @@ const Guia = {
     this.grupos.set(cat, { falta: true, t: Date.now() });
     return null;
   },
-  progs(canal) {
+  /** Lo que dice la guía armada de ese canal: una lista de programas, {p:1,m} (usar la del proveedor, corrida m
+   *  minutos: así lo eligieron en «Corregir guía») o {n:1} (sin guía a propósito: la que trae el proveedor es de otro canal). */
+  entrada(canal) {
     const g = this.grupos.get(canal.cat)?.c;
-    const a = (g && Array.isArray(g[canal.sid]) && g[canal.sid]) || this.cortas.get(canal.sid)?.progs || null;
-    return a;
+    return g ? g[canal.sid] : undefined;
+  },
+  progs(canal) {
+    const e = this.entrada(canal);
+    if (Array.isArray(e)) return e;
+    if (e && e.n) return null;
+    const corta = this.cortas.get(canal.sid)?.progs || null;
+    const m = e && e.p ? Number(e.m) || 0 : 0;
+    return corta && m ? corta.map((x) => [x[0] + m * 60, x[1] + m * 60, x[2], x[3]]) : corta;
+  },
+  /** ¿Hay que pedirle la guía al proveedor? (no trae la armada, o en «Corregir guía» eligieron la del proveedor). */
+  pideCorta(canal) {
+    const e = this.entrada(canal);
+    return !Array.isArray(e) && !(e && e.n);
   },
   ahora(canal) {
     const a = this.progs(canal);
@@ -461,6 +492,7 @@ const Guia = {
     return { ahora, sigue };
   },
   async corta(canal) {
+    if (!this.pideCorta(canal)) return;
     const ya = this.cortas.get(canal.sid);
     if (ya && Date.now() - ya.t < 10 * 60_000) return;
     this.cortas.set(canal.sid, { progs: ya?.progs || null, t: Date.now() });
@@ -517,6 +549,51 @@ const Player = {
   montar(video, ui) {
     this.video = video; this.ui = ui;
     this.escuchar(video);
+    clearInterval(this.colchonT);
+    this.colchonT = setInterval(() => this.cuidarColchon(), 1000);
+  },
+  cuidarColchon() {
+    const v = this.video;
+    if (!v || IOS || !this.motor || v.paused || this.rellenando || this.relevando) { if (v && v.playbackRate !== 1 && !this.relevando) v.playbackRate = 1; return; }
+    const b = v.buffered;
+    const hay = b.length ? b.end(b.length - 1) - v.currentTime : 0;
+    if (hay < COLCHON_MIN && v.playbackRate === 1) { v.preservesPitch = true; v.playbackRate = COLCHON_LENTO; if (window.SAGA_DEBUG) console.debug("colchón: juntando", hay.toFixed(1)); }
+    else if (hay >= COLCHON_OK && v.playbackRate !== 1) v.playbackRate = 1;
+  },
+  /** Lo más actual que hay de la señal (segundos del video). */
+  posVivo() {
+    const v = this.video;
+    if (!v) return null;
+    if (this.hls && Number.isFinite(this.hls.liveSyncPosition)) return this.hls.liveSyncPosition + 3;
+    const r = this.motor || this.hls ? v.buffered : v.seekable.length ? v.seekable : v.buffered;
+    return r.length ? r.end(r.length - 1) : null;
+  },
+  /** Segundos que vas atrás de lo más actual (0 si no se sabe). */
+  atraso() {
+    const fin = this.posVivo();
+    return fin == null ? 0 : Math.max(0, fin - this.video.currentTime);
+  },
+  /** El botón EN VIVO: te lleva a lo más actual (unos segundos antes, para que no se trabe). */
+  irAlVivo() {
+    const v = this.video, fin = this.posVivo();
+    if (!v || fin == null || this.relevando) return;
+    const b = v.buffered;
+    const ini = b.length ? b.start(b.length - 1) : 0;
+    v.currentTime = Math.max(ini, fin - 3);
+    if (v.paused) this.reproducir(v, this.gen);
+  },
+  /** El reloj del proveedor (ms) donde arranca lo que trae ese motor: con él se empalma exacto (null si no se sabe). */
+  relojDe(m) {
+    try { const r = m?._player_engine?._transmuxer?._controller?._remuxer; return r && r._dtsBaseInited && Number.isFinite(r._dtsBase) ? r._dtsBase : null; } catch { return null; }
+  },
+  /** Dónde va en el video del relevo lo que ahora se ve en el de pantalla (más [adelanto] s), por el reloj del
+   *  propio video. null si no se puede saber o si cae fuera de lo que ya llegó (entonces se usa la cuenta por tiempo). */
+  empalme(r, adelanto = 0) {
+    const a = this.relojDe(this.motor), b = this.relojDe(r.m), b2 = r.v.buffered;
+    if (a == null || b == null || !b2.length) return null;
+    const donde = this.video.currentTime + adelanto + (a - b) / 1000;
+    const ini = b2.start(0), fin = b2.end(b2.length - 1);
+    return donde >= ini - 0.1 && donde <= fin - 0.2 ? Math.max(ini + 0.02, donde) : null;
   },
   escuchar(video) {
     const ui = this.ui;
@@ -769,11 +846,15 @@ const Player = {
     const r = this.relevo;
     if (!r || yo !== this.gen) return;
     const v2 = r.v, b2 = v2.buffered;
-    if (b2.length) {
+    // Lo exacto: el reloj del propio video (el mismo en las dos conexiones). Si no se sabe, la cuenta por tiempo.
+    const exacto = this.empalme(r, 0.35);
+    if (exacto != null) { v2.currentTime = exacto; r.exacto = true; }
+    else if (b2.length) {
       const ini = b2.start(0), fin = b2.end(b2.length - 1);
       const donde = fin - (Date.now() - (this.tCorte || Date.now())) / 1000 - quedaViejo + 0.3;
       v2.currentTime = Math.max(ini + 0.05, Math.min(donde, fin - 1));
     }
+    if (window.SAGA_DEBUG) console.debug("saga empalme:", exacto != null ? "por el reloj del video" : "por tiempo");
     r.colocado = true;
     let hecho = false;
     const ya = () => { if (hecho || this.relevo !== r) return; hecho = true; this.cambiarAlRelevo(yo); };
@@ -784,12 +865,15 @@ const Player = {
   cambiarAlRelevo(yo) {
     const r = this.relevo, viejo = this.video, mViejo = this.motor;
     if (!r || yo !== this.gen) return;
+    // Justo al cambiar, se afina con el reloj del video (lo que pasó mientras se colocaba).
+    const fino = r.exacto ? this.empalme(r, 0.04) : null;
+    if (fino != null && Math.abs(r.v.currentTime - fino) > 0.12) r.v.currentTime = fino;
     this.relevo = null;
     this.relevando = false;
     const v2 = r.v;
     v2.volume = viejo.volume;
     v2.muted = this.mudoTuyo || (this.mudoNavegador && !this.sonidoPermitido) ? viejo.muted : false;
-    v2.controls = true;
+    v2.controls = !BARRA_PROPIA && !v2.closest(".completa-guia");
     // El proveedor manda de golpe hasta un minuto de lo ya pasado al conectar: para no repetir lo que ya viste,
     // el nuevo arranca donde se quedó el anterior (lo guardado de los dos llega hasta el en vivo de su momento).
     const b2 = v2.buffered;
@@ -1023,7 +1107,7 @@ function pantallaTV() {
       .map(([k, ic, txt]) => el("button", { type: "button", class: k === "tv" ? "on" : "", onclick: () => irA(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
 
   // --- pantalla del video
-  const video = el("video", { playsinline: true, "webkit-playsinline": true, controls: true, preload: "auto" });
+  const video = el("video", { playsinline: true, "webkit-playsinline": true, controls: !BARRA_PROPIA, preload: "auto" });
   const hora = el("span", { class: "hora" });
   const donde = el("span", { class: "donde" });
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
@@ -1036,8 +1120,17 @@ function pantallaTV() {
     if (v.paused) v.play().catch(() => {});
     ui.sinSonido(false);
   } }, el("img", { src: ICONO("sound"), alt: "" }), "Activar sonido");
-  const pantallaVideo = el("section", { class: "pantalla", "aria-label": "Reproductor" }, video,
-    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, bSonido, aviso);
+  // Sin línea de tiempo: es TV en vivo. Arriba, el letrero rojo de siempre; abajo, como en YouTube, «EN VIVO»
+  // te lleva a lo más actual (el puntito va rojo cuando estás al día y gris cuando te atrasaste).
+  const bVivo = el("button", { type: "button", class: "c-vivo", title: "Ir a lo más actual", "aria-label": "En vivo: ir a lo más actual", onclick: () => { Player.irAlVivo(); pintarVivo(); } }, el("i"), "EN VIVO");
+  const cPlay = el("button", { type: "button", class: "c-btn", "aria-label": "Pausar", onclick: () => alternarPausa() }, icoSvg(TRAZO.pausa, 0, true));
+  const cSonido = el("button", { type: "button", class: "c-btn", "aria-label": "Silenciar", onclick: () => alternarSonido() }, icoSvg(TRAZO.sonidoSi));
+  const cVol = el("input", { type: "range", class: "c-vol", min: "0", max: "1", step: "0.05", value: "1", "aria-label": "Volumen",
+    oninput: () => { const v = Player.video; v.volume = Number(cVol.value); if (v.muted && v.volume > 0) alternarSonido(); pintarControles(); } });
+  const cCompleta = el("button", { type: "button", class: "c-btn", "aria-label": "Pantalla completa", onclick: () => alternarCompleta() }, icoSvg(TRAZO.completa));
+  const controles = el("div", { class: "controles" }, cPlay, cSonido, cVol, bVivo, el("span", { class: "c-espacio" }), cCompleta);
+  const pantallaVideo = el("section", { class: "pantalla" + (BARRA_PROPIA ? " barra-propia" : ""), "aria-label": "Reproductor" }, video,
+    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, bSonido, aviso, controles);
 
   // --- ficha del canal (debajo del video)
   const fNum = el("span", { class: "numero" });
@@ -1130,6 +1223,230 @@ function pantallaTV() {
     const pide = pantallaVideo.requestFullscreen || pantallaVideo.webkitRequestFullscreen;
     if (pide) pide.call(pantallaVideo); else Player.video.webkitEnterFullscreen?.();
   }
+  function alternarCompleta() {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else pantallaCompleta();
+  }
+  function alternarPausa() {
+    const v = Player.video;
+    if (v.paused) { if (Player.canal) Player.reproducir(v, Player.gen); }
+    else v.pause();
+  }
+  function alternarSonido() {
+    const v = Player.video;
+    v.muted = !v.muted;
+    if (!v.muted) { v.removeAttribute("muted"); Player.sonidoPermitido = true; ui.sinSonido(false); if (v.paused && Player.canal) v.play().catch(() => {}); }
+    pintarControles();
+  }
+  function pintarControles() {
+    const v = Player.video;
+    if (!v) return;
+    const pausa = v.paused;
+    cPlay.setAttribute("aria-label", pausa ? "Reproducir" : "Pausar");
+    cPlay.replaceChildren(icoSvg(pausa ? TRAZO.play : TRAZO.pausa, 0, true));
+    const mudo = v.muted || v.volume === 0;
+    cSonido.setAttribute("aria-label", mudo ? "Activar sonido" : "Silenciar");
+    cSonido.replaceChildren(icoSvg(mudo ? TRAZO.sonidoNo : TRAZO.sonidoSi));
+    cVol.value = String(v.muted ? 0 : v.volume);
+    const completa = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    cCompleta.setAttribute("aria-label", completa ? "Salir de pantalla completa" : "Pantalla completa");
+    cCompleta.replaceChildren(icoSvg(completa ? TRAZO.salir : TRAZO.completa));
+    pantallaVideo.classList.toggle("en-pausa", pausa && !!Player.canal);
+  }
+  /** El EN VIVO de abajo: puntito rojo cuando vas al día; gris cuando te atrasaste (dale y regresas a lo más actual). */
+  function pintarVivo() {
+    const atras = Player.canal && Player.atraso() > 25;
+    bVivo.classList.toggle("atrasado", !!atras);
+    gVivo?.classList.toggle("atrasado", !!atras);
+    bVivo.title = atras ? `Vas ${Math.round(Player.atraso())} s atrás: dale para ir a lo más actual` : "Estás en lo más actual";
+  }
+  const vivoT = setInterval(pintarVivo, 2000);
+  // La barra sale al mover el mouse o tocar el video, y se esconde a los 3 segundos (en pausa se queda).
+  let barraT = 0;
+  const verBarra = () => {
+    pantallaVideo.classList.add("ver-controles");
+    clearTimeout(barraT);
+    barraT = setTimeout(() => { if (!controles.matches(":hover")) pantallaVideo.classList.remove("ver-controles"); }, 3000);
+  };
+  pantallaVideo.addEventListener("mousemove", verBarra);
+  pantallaVideo.addEventListener("touchstart", verBarra, { passive: true });
+  for (const ev of ["play", "pause", "playing", "volumechange"]) pantallaVideo.addEventListener(ev, (e) => { if (e.target === Player.video) { pintarControles(); pintarVivo(); } }, true);
+  document.addEventListener("fullscreenchange", pintarControles);
+  document.addEventListener("webkitfullscreenchange", pintarControles);
+  // Barra espaciadora: pausa o sigue (si no estás escribiendo ni sobre un botón).
+  const teclaPausa = (e) => {
+    if (e.code !== "Space" || !Player.canal) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a !== video && /^(INPUT|TEXTAREA|BUTTON|SELECT)$/.test(a.tagName)) return;
+    e.preventDefault();
+    alternarPausa();
+    verBarra();
+  };
+  document.addEventListener("keydown", teclaPausa);
+
+  // --- pantalla completa con la guía abajo (compu): el video sigue casi completo y abajo pasas los canales.
+  // Sale al entrar y cada vez que mueves el mouse o una tecla; se esconde sola a los 5 segundos.
+  const svg = (d, w = 2.2) => icoSvg(d, w);
+  const SONIDO_SI = TRAZO.sonidoSi, SONIDO_NO = TRAZO.sonidoNo;
+  const gNum = el("span", { class: "g-num" }), gNombre = el("span", { class: "g-nombre" });
+  const gTitulo = el("h2", { class: "g-titulo" }), gHoras = el("div", { class: "g-horas" });
+  const gChips = el("div", { class: "g-chips", role: "toolbar", "aria-label": "Grupos" });
+  const gFav = el("button", { type: "button", class: "g-redondo", "aria-label": "Agregar a favoritos", onclick: () => bFav.click() }, el("img", { src: ICONO("star"), alt: "" }));
+  const gSonido = el("button", { type: "button", class: "g-redondo", "aria-label": "Silenciar", onclick: () => {
+    const v = Player.video;
+    v.muted = !v.muted;
+    if (!v.muted) { v.removeAttribute("muted"); Player.sonidoPermitido = true; ui.sinSonido(false); if (v.paused) v.play().catch(() => {}); }
+    pintarSonido();
+  } }, svg(SONIDO_SI));
+  let cerradaHasta = 0;
+  const gCerrar = el("button", { type: "button", class: "g-cerrar", onclick: () => { cerradaHasta = Date.now() + 1500; ocultarGuia(true); } }, svg("M6 6l12 12M18 6L6 18"), "Cerrar guía");
+  const gTira = el("div", { class: "g-tira", role: "list", "aria-label": "Canales" });
+  const gVivo = el("button", { type: "button", class: "g-cerrar c-vivo g-vivo", title: "Ir a lo más actual", "aria-label": "En vivo: ir a lo más actual", onclick: () => { Player.irAlVivo(); pintarVivo(); mostrarGuia(); } }, el("i"), "EN VIVO");
+  const flechaTira = (lado) => el("button", { type: "button", class: "g-flecha", "aria-label": lado < 0 ? "Canales anteriores" : "Más canales",
+    onclick: () => gTira.scrollBy({ left: lado * gTira.clientWidth, behavior: "smooth" }) }, svg(lado < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6", 2.4));
+  const gAtras = flechaTira(-1), gAdelante = flechaTira(1);
+  const guiaCompleta = el("div", { class: "g-capa" },
+    el("section", { class: "g-info", "aria-live": "polite" }, el("div", { class: "g-fila1" }, gNum, gNombre), gTitulo, gHoras),
+    el("div", { class: "g-barra" }, gChips, el("span", { class: "g-acciones" }, gVivo, gFav, gSonido, gCerrar)),
+    el("div", { class: "g-canales" }, gAtras, gTira, gAdelante));
+  pantallaVideo.append(guiaCompleta);
+
+  let enCompleta = false, ocultarT = 0, tiraLista = [], tiraMostrados = 0;
+  const conGuia = () => matchMedia("(min-width: 861px) and (min-height: 560px)").matches;
+  const guiaVisible = () => enCompleta && pantallaVideo.classList.contains("con-guia");
+  function mostrarGuia() {
+    if (!enCompleta || !conGuia() || Date.now() < cerradaHasta) return;
+    if (!pantallaVideo.classList.contains("con-guia")) { pantallaVideo.classList.add("con-guia"); pintarTira(false); }
+    clearTimeout(ocultarT);
+    ocultarT = setTimeout(() => ocultarGuia(false), 5000);
+  }
+  function ocultarGuia(forzar) {
+    clearTimeout(ocultarT);
+    // Mientras te mueves con el teclado por la guía, se queda (mover el mouse ya la mantiene).
+    if (!forzar && guiaCompleta.querySelector(":focus-visible")) { ocultarT = setTimeout(() => ocultarGuia(false), 3000); return; }
+    if (guiaCompleta.contains(document.activeElement)) document.activeElement.blur();
+    pantallaVideo.classList.remove("con-guia");
+  }
+  function pintarSonido() {
+    const mudo = Player.video?.muted;
+    gSonido.setAttribute("aria-label", mudo ? "Activar sonido" : "Silenciar");
+    gSonido.replaceChildren(svg(mudo ? SONIDO_NO : SONIDO_SI));
+  }
+  const cambioCompleta = () => {
+    enCompleta = (document.fullscreenElement || document.webkitFullscreenElement) === pantallaVideo;
+    pantallaVideo.classList.toggle("completa", enCompleta);
+    // En la compu, en pantalla completa, la guía reemplaza a la barra (si no, se encimarían).
+    const guia = enCompleta && conGuia();
+    pantallaVideo.classList.toggle("completa-guia", guia);
+    if (!BARRA_PROPIA) Player.video.controls = !guia;
+    if (guia) { pintarSonido(); if (Player.canal) pintarGuiaInfo(Player.canal); pintarTira(true); cerradaHasta = 0; mostrarGuia(); }
+    else { clearTimeout(ocultarT); pantallaVideo.classList.remove("con-guia"); }
+  };
+  document.addEventListener("fullscreenchange", cambioCompleta);
+  document.addEventListener("webkitfullscreenchange", cambioCompleta);
+  pantallaVideo.addEventListener("mousemove", mostrarGuia);
+  pantallaVideo.addEventListener("click", (e) => { if (enCompleta && !guiaCompleta.contains(e.target)) mostrarGuia(); });
+  pantallaVideo.addEventListener("dblclick", (e) => { if (!guiaCompleta.contains(e.target) && !controles.contains(e.target)) alternarCompleta(); });
+  Player.video.addEventListener("volumechange", () => { if (enCompleta) pintarSonido(); });
+  const teclaCompleta = (e) => {
+    if (!enCompleta || !conGuia()) return;
+    const antes = guiaVisible();
+    mostrarGuia();
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    // ← → pasan de canal en la tira (Enter lo pone).
+    const tarjetas = [...gTira.children];
+    if (!tarjetas.length) return;
+    e.preventDefault();
+    let i = tarjetas.indexOf(document.activeElement);
+    if (i < 0) i = Math.max(0, tarjetas.findIndex((t) => t.classList.contains("on")));
+    else if (antes) i = Math.max(0, Math.min(tarjetas.length - 1, i + (e.key === "ArrowRight" ? 1 : -1)));
+    tarjetas[i].focus();
+    tarjetas[i].scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+  };
+  document.addEventListener("keydown", teclaCompleta);
+
+  function pintarGuiaInfo(c) {
+    gNum.textContent = c.num;
+    gNombre.textContent = c.nombre;
+    const { ahora, sigue } = Guia.ahora(c);
+    gTitulo.textContent = ahora ? ahora[2] || c.nombre : c.nombre;
+    const partes = [];
+    if (ahora) {
+      const pct = Math.max(0, Math.min(100, ((ahoraSeg() - ahora[0]) / (ahora[1] - ahora[0])) * 100));
+      partes.push(el("span", {}, `Ahora, ${hhmm(ahora[0])} a ${hhmm(ahora[1])}`), el("span", { class: "g-av" }, el("i", { style: `width:${pct.toFixed(0)}%` })),
+        el("span", { class: "g-tenue" }, `quedan ${Math.max(1, Math.round((ahora[1] - ahoraSeg()) / 60))} min`));
+    } else partes.push(el("span", {}, "Sin guía por ahora · En vivo"));
+    if (sigue) partes.push(el("span", { class: "g-punto" }, "·"), el("span", { class: "g-tenue" }, `Después, ${hhmm(sigue[0])} ${sigue[2]}`));
+    gHoras.replaceChildren(...partes);
+    const esFav = favoritos().has(c.sid);
+    gFav.setAttribute("aria-label", esFav ? "Quitar de favoritos" : "Agregar a favoritos");
+    gFav.firstChild.src = ICONO(esFav ? "star_fill" : "star");
+  }
+  function tarjetaDe(c) {
+    const logo = el("span", { class: "logo-canal" });
+    const t = el("button", { type: "button", class: "g-card", role: "listitem", onclick: () => { elegirCanal(c); mostrarGuia(); } },
+      el("span", { class: "g-cab" }, logo, el("span", { class: "g-n" }, c.num), el("span", { class: "g-nom" }, c.nombre), el("span", { class: "tag" }, el("i"), "En pantalla")),
+      el("span", { class: "g-cuerpo" }, el("span", { class: "g-prog" }), el("span", { class: "g-av" }, el("i")), el("span", { class: "g-sig" })));
+    t._canal = c;
+    pintarLogo(logo, c);
+    pintarTarjeta(t);
+    return t;
+  }
+  function pintarTarjeta(t) {
+    const c = t._canal;
+    const { ahora, sigue } = Guia.ahora(c);
+    t.querySelector(".g-prog").textContent = ahora ? ahora[2] || c.nombre : "Sin guía por ahora · En vivo";
+    const av = t.querySelector(".g-av");
+    av.style.visibility = ahora ? "" : "hidden";
+    if (ahora) av.firstChild.style.width = Math.max(0, Math.min(100, ((ahoraSeg() - ahora[0]) / (ahora[1] - ahora[0])) * 100)).toFixed(0) + "%";
+    t.querySelector(".g-sig").textContent = sigue ? `Después, ${hhmm(sigue[0])} ${sigue[2]}` : "";
+    t.classList.toggle("on", Player.canal?.sid === c.sid);
+  }
+  const TIRA_POR_VEZ = 40;
+  function pintarTira(desdeCero) {
+    if (!enCompleta || !conGuia()) return;
+    if (desdeCero || !gTira.children.length) {
+      const a = canalesDelFiltro();
+      gTira.replaceChildren();
+      gTira.scrollLeft = 0;
+      tiraMostrados = 0;
+      tiraLista = a || [];
+      if (!a) { gTira.append(el("p", { class: "g-vacio" }, "Cargando canales…")); return; }
+      if (!a.length) { gTira.append(el("p", { class: "g-vacio" }, filtro === "favoritos" ? "Todavía no tienes favoritos." : "No hay canales aquí.")); revisarFlechasTira(); return; }
+      // Empieza en el canal que estás viendo.
+      const i = Player.canal ? a.findIndex((c) => c.sid === Player.canal.sid) : -1;
+      masTira(Math.max(TIRA_POR_VEZ, i + 8));
+      const on = gTira.querySelector(".g-card.on");
+      if (on) gTira.scrollLeft = Math.max(0, on.offsetLeft - gTira.offsetLeft - 8);
+      Promise.all([...new Set(tiraLista.slice(0, tiraMostrados).map((c) => c.cat))].slice(0, 8).map((cat) => Guia.grupo(cat)))
+        .then(() => { for (const t of gTira.children) if (t._canal) pintarTarjeta(t); });
+    } else for (const t of gTira.children) if (t._canal) pintarTarjeta(t);
+    revisarFlechasTira();
+  }
+  function masTira(n = TIRA_POR_VEZ) {
+    const mas = tiraLista.slice(tiraMostrados, tiraMostrados + n);
+    tiraMostrados += mas.length;
+    gTira.append(...mas.map(tarjetaDe));
+  }
+  function revisarFlechasTira() {
+    gAtras.disabled = gTira.scrollLeft <= 2;
+    gAdelante.disabled = gTira.scrollLeft + gTira.clientWidth >= gTira.scrollWidth - 2 && tiraMostrados >= tiraLista.length;
+  }
+  gTira.addEventListener("scroll", () => {
+    if (gTira.scrollLeft + gTira.clientWidth > gTira.scrollWidth - gTira.clientWidth && tiraMostrados < tiraLista.length) masTira();
+    revisarFlechasTira();
+    mostrarGuia();
+  }, { passive: true });
+  gTira.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    gTira.scrollLeft += e.deltaY;
+  }, { passive: false });
+  gChips.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || gChips.scrollWidth <= gChips.clientWidth) return;
+    e.preventDefault();
+    gChips.scrollLeft += e.deltaY;
+  }, { passive: false });
 
   // --- reloj
   const relojT = setInterval(pintarTiempos, 30_000);
@@ -1139,6 +1456,7 @@ function pantallaTV() {
     ahoraCol.lastChild.textContent = `${filtro === "recientes" ? "RECIENTES  ·  " : ""}AHORA · ${t}`;
     if (Player.canal) pintarFicha(Player.canal);
     for (const fila of lista.children) if (fila._canal) pintarFila(fila);
+    if (guiaVisible()) pintarTira(false);
   }
 
   // --- ficha
@@ -1171,6 +1489,7 @@ function pantallaTV() {
     const esFav = favoritos().has(c.sid);
     bFav.setAttribute("aria-label", esFav ? "Quitar de favoritos" : "Agregar a favoritos");
     bFav.firstChild.src = ICONO(esFav ? "star_fill" : "star");
+    if (enCompleta) pintarGuiaInfo(c);
   }
   bFav.addEventListener("click", () => {
     if (!Player.canal) return;
@@ -1185,14 +1504,17 @@ function pantallaTV() {
     filtro = f;
     guardar(claveP("filtro"), f);
     for (const b of chips.children) b.classList.toggle("on", b.dataset.f === f);
+    for (const b of gChips.children) b.classList.toggle("on", b.dataset.f === f);
     chips.querySelector(".chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
     pintarLista(true);
+    pintarTira(true);
     pintarTiempos();
   }
   function pintarChips() {
     const visibles = Fuente.grupos.filter((g) => !(perfil.infantil && ADULTO.test(g.nombre)));
     const items = [["favoritos", "★ Favoritos"], ["todos", "Todos"], ["recientes", "Recientes"], ...visibles.map((g) => ["g" + g.id, g.nombre])];
     chips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => ponerFiltro(f) }, t)));
+    gChips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => { ponerFiltro(f); mostrarGuia(); } }, t)));
     requestAnimationFrame(() => { chips.querySelector(".chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" }); revisarFlechas(); });
   }
   const malosInfantil = () => new Set(perfil.infantil ? Fuente.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id) : []);
@@ -1252,6 +1574,7 @@ function pantallaTV() {
       fila.classList.toggle("on", Player.canal?.sid === fila._canal.sid);
       fila.classList.toggle("es-fav", f.has(fila._canal.sid));
     }
+    for (const t of gTira.children) if (t._canal) t.classList.toggle("on", Player.canal?.sid === t._canal.sid);
   }
   const POR_VEZ = 60;
   function pintarLista(desdeCero) {
@@ -1296,8 +1619,18 @@ function pantallaTV() {
   async function pedirGuias(canales) {
     const cats = [...new Set(canales.map((c) => c.cat))].slice(0, 8);
     await Promise.all(cats.map((cat) => Guia.grupo(cat)));
+    // Los que en «Corregir guía» quedaron con la del proveedor: se le pide a él (de 3 en 3, los primeros 24).
+    const delProveedor = canales.filter((c) => Guia.entrada(c)?.p).slice(0, 24);
+    (async () => {
+      for (let i = 0; i < delProveedor.length; i += 3) {
+        await Promise.all(delProveedor.slice(i, i + 3).map((c) => Guia.corta(c)));
+        for (const fila of lista.children) if (fila._canal && delProveedor.includes(fila._canal)) pintarFila(fila);
+        if (Player.canal && delProveedor.some((c) => c.sid === Player.canal.sid)) pintarFicha(Player.canal);
+      }
+    })();
     for (const fila of lista.children) if (fila._canal && cats.includes(fila._canal.cat)) pintarFila(fila);
     if (Player.canal && cats.includes(Player.canal.cat)) pintarFicha(Player.canal);
+    if (guiaVisible()) for (const t of gTira.children) if (t._canal && cats.includes(t._canal.cat)) pintarTarjeta(t);
   }
 
   function elegirCanal(c) {
@@ -1381,7 +1714,12 @@ function pantallaTV() {
 
   // Al salir de esta pantalla se para el reloj.
   const yo = app.firstChild;
-  const vigila = new MutationObserver(() => { if (!app.contains(yo)) { clearInterval(relojT); vigila.disconnect(); observador?.disconnect(); } });
+  const vigila = new MutationObserver(() => { if (!app.contains(yo)) {
+    clearInterval(relojT); clearInterval(vivoT); clearTimeout(ocultarT); clearTimeout(barraT); vigila.disconnect(); observador?.disconnect();
+    document.removeEventListener("fullscreenchange", cambioCompleta); document.removeEventListener("webkitfullscreenchange", cambioCompleta);
+    document.removeEventListener("keydown", teclaCompleta); document.removeEventListener("keydown", teclaPausa);
+    document.removeEventListener("fullscreenchange", pintarControles); document.removeEventListener("webkitfullscreenchange", pintarControles);
+  } });
   vigila.observe(app, { childList: true });
 }
 
