@@ -16,6 +16,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return portal(request, env, url);
+    // (prueba temporal: ¿Chrome recuerda «Ir al sitio» en la dirección normal? Con candado contesta error para que
+    // Chrome regrese a la versión sin candado; sin candado, una página mínima sin mandar a otro lado)
+    if (url.pathname === "/prueba-recuerda") {
+      if (url.protocol === "https:") return new Response("sin candado", { status: 503, headers: { "Cache-Control": "no-store" } });
+      return new Response("<!doctype html><title>PRUEBA-RECUERDA</title><p>Prueba de SAGA+: abrió sin aviso.</p>", { headers: { "content-type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+    }
     if (!LOCAL.test(url.hostname)) {
       const enPuerto = url.port === PUERTO || (request.headers.get("host") || "").endsWith(":" + PUERTO);
       const destino = CHROMIUM.test(request.headers.get("user-agent") || "") ? PUERTO : "";
