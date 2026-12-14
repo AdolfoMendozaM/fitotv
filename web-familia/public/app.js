@@ -1354,9 +1354,101 @@ const favoritos = () => new Set(deLista("favs").map((x) => x.sid));
 function alternarFavorito(c) {
   const f = deLista("favs");
   const ya = f.some((x) => x.sid === c.sid);
-  guardar(claveO("favs"), ya ? f.filter((x) => x.sid !== c.sid) : [...f, mini(c)]);
+  // (lo más nuevo primero, como en la tele)
+  guardar(claveO("favs"), ya ? f.filter((x) => x.sid !== c.sid) : [mini(c), ...f]);
+  SyncFavs.anotar(c, !ya);
   return !ya;
 }
+
+// ---------------------------------------------------------------- favoritos con la cuenta (como la onn y el Roku)
+// Los favoritos de cada perfil viven en el portal con el formato de la onn: «favorites» (ids de canal, lo más nuevo
+// primero), «favAt» (cuándo se agregó cada uno) y «quitados» («f:id» y cuándo, para que otra tele no lo regrese).
+// Se mezclan igual que en la onn (gana lo más nuevo) y lo demás del perfil (Seguir viendo, Mi lista…) no se toca.
+function hashJava(t) {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+/** El id del canal en la onn: «xl» + número de la Fuente, o el de su lista M3U (por dirección y nombre). */
+const oidDe = (c) => (c.url ? hashJava(c.url) + hashJava(c.nombre) : "xl" + c.sid);
+const RECUERDA_QUITADOS = 90 * 86_400_000;
+const SyncFavs = {
+  estado() { const e = leer(claveP("favSync"), {}) || {}; return { favAt: e.favAt || {}, quitados: e.quitados || {} }; },
+  anotar(c, agregado) {
+    const e = this.estado(), oid = oidDe(c), t = Date.now();
+    if (agregado) { e.favAt[oid] = t; delete e.quitados["f:" + oid]; } else { e.quitados["f:" + oid] = t; delete e.favAt[oid]; }
+    guardar(claveP("favSync"), e);
+    clearTimeout(this.pronto);
+    this.pronto = setTimeout(() => this.sincronizar(), 1500);
+  },
+  /** Los favoritos que hay en esta compu (de la Fuente y de cada lista): id de la onn → {c, clave}. */
+  locales() {
+    const m = new Map();
+    const claves = [claveP("favs"), ...[...Listas.values()].map((L) => claveP(`favs.l${L.id}`))];
+    for (const k of claves) for (const c of (leer(k, []) || [])) if (c && c.sid) m.set(oidDe(c), { c, clave: k });
+    return m;
+  },
+  async sincronizar() {
+    const pid = Sesion.perfil?.id;
+    if (!pid || !Sesion.token) return false;
+    if (this.corriendo) { this.otra = true; return false; }
+    this.corriendo = true;
+    try {
+      const r = await api(`/perfiles/${encodeURIComponent(pid)}/datos`);
+      if (!r.ok || Sesion.perfil?.id !== pid) return false;
+      let remoto = {};
+      if (r.data?.datos) { try { remoto = JSON.parse(r.data.datos); } catch { return false; } }
+      // Si la cuenta trae algo que no se entiende, no se pisa.
+      if (!remoto || typeof remoto !== "object" || Array.isArray(remoto)) return false;
+      const at = Number(r.data?.cambiado) || 0, ahora = Date.now(), e = this.estado(), loc = this.locales();
+      const mezclar = (conLocal) => {
+        const quit = {};
+        for (const q of conLocal ? [remoto.quitados || {}, e.quitados] : [remoto.quitados || {}])
+          for (const [k, t] of Object.entries(q)) if (ahora - t < RECUERDA_QUITADOS && (quit[k] ?? -Infinity) < t) quit[k] = t;
+        const favAt = { ...(remoto.favAt || {}) };
+        if (conLocal) for (const id of loc.keys()) { const t = e.favAt[id] || 1; if ((favAt[id] ?? -Infinity) < t) favAt[id] = t; }
+        const ids = [...new Set([...(remoto.favorites || []), ...(conLocal ? loc.keys() : [])])];
+        const favs = ids.filter((id) => (quit["f:" + id] ?? -Infinity) < (favAt[id] ?? 0)).sort((a, b) => (favAt[b] ?? 0) - (favAt[a] ?? 0));
+        return { quit, favs, favAt: Object.fromEntries(favs.map((id) => [id, favAt[id] ?? 0])) };
+      };
+      const firma = (x) => JSON.stringify([x.favs, Object.entries(x.favAt).sort(), Object.entries(x.quit).filter(([k]) => k.startsWith("f:")).sort()]);
+      const con = mezclar(true), solo = mezclar(false);
+      if (firma(con) !== firma(solo)) {
+        const cambiado = Math.max(ahora, at + 1);
+        const nuevo = { ...remoto, favorites: con.favs, favAt: con.favAt, quitados: con.quit, updatedAt: cambiado };
+        const u = await api(`/perfiles/${encodeURIComponent(pid)}/datos`, { method: "PUT", body: { datos: JSON.stringify(nuevo), cambiado } });
+        if (!u.ok) return false;
+      }
+      // Aquí: los favoritos de cada lista en el orden de la cuenta (lo que no se encuentra todavía se queda en la cuenta).
+      const porClave = new Map();
+      const fuenteK = claveP("favs");
+      for (const id of con.favs) {
+        let x = loc.get(id) ? { ...loc.get(id) } : null;
+        if (id.startsWith("xl") && Sesion.cuenta?.fuente) {
+          const sid = id.slice(2);
+          x = { c: Fuente.porId.get(sid) || x?.c || { sid, num: "", nombre: "Canal", logo: "", cat: "" }, clave: fuenteK };
+        } else if (!x) {
+          for (const L of Listas.values()) {
+            if (!L.listo) continue;
+            L._oids ||= new Map(L.todos.map((c) => [oidDe(c), c]));
+            const c = L._oids.get(id);
+            if (c) { x = { c, clave: claveP(`favs.l${L.id}`) }; break; }
+          }
+        }
+        if (!x) continue;
+        if (!porClave.has(x.clave)) porClave.set(x.clave, []);
+        porClave.get(x.clave).push(mini(x.c));
+      }
+      for (const k of new Set([fuenteK, ...[...Listas.values()].filter((L) => L.listo).map((L) => claveP(`favs.l${L.id}`)), ...porClave.keys()])) guardar(k, porClave.get(k) || []);
+      // Lo de aquí ya quedó en la cuenta.
+      guardar(claveP("favSync"), { favAt: con.favAt, quitados: Object.fromEntries(Object.entries(con.quit).filter(([k]) => k.startsWith("f:"))) });
+      return true;
+    } finally {
+      this.corriendo = false;
+      if (this.otra) { this.otra = false; setTimeout(() => this.sincronizar(), 500); }
+    }
+  },
+};
 function recordarReciente(c) {
   const r = deLista("recientes").filter((x) => x.sid !== c.sid);
   r.unshift(mini(c));
@@ -1879,6 +1971,15 @@ function pantallaTV() {
       el("p", { class: "cg-pie" }, "Lo que elijas se arregla para toda la familia: en la web, la onn y el Roku."));
   }
 
+  // --- favoritos con la cuenta: al entrar y cada minuto
+  async function traerFavoritos() {
+    if (!(await SyncFavs.sincronizar().catch(() => false))) return;
+    if (!app.contains(yo)) return;
+    if (filtro === "favoritos") pintarLista(true); else marcarFilas();
+    if (Player.canal) pintarFicha(Player.canal);
+  }
+  const favsT = setInterval(traerFavoritos, 60_000);
+
   // --- reloj
   const relojT = setInterval(pintarTiempos, 30_000);
   function pintarTiempos() {
@@ -2172,6 +2273,7 @@ function pantallaTV() {
     if (grupoInicial && !O.porGrupo.has(grupoInicial)) await O.grupo(grupoInicial);
     ui.cargando(false);
     pintarLista(true);
+    traerFavoritos();
     if (!Player.canal) {
       const primero = (canalesDelFiltro() || O.porGrupo.get(grupoInicial) || [])[0];
       if (primero) elegirCanal(primero);
@@ -2179,13 +2281,14 @@ function pantallaTV() {
     // La lista completa, sin prisa (para Todos y el buscador).
     O.completa().then(() => {
       if (filtro === "todos" || busqueda || filtro === "favoritos" || filtro === "recientes") pintarLista(true);
+      traerFavoritos(); // (ya con todos los canales, los favoritos de la tele traen su nombre y logo)
     }).catch((e) => console.warn(e));
   }).catch(fallaCarga);
 
   // Al salir de esta pantalla se para el reloj.
   const yo = app.firstChild;
   const vigila = new MutationObserver(() => { if (!app.contains(yo)) {
-    clearInterval(relojT); clearInterval(vivoT); clearTimeout(ocultarT); clearTimeout(barraT); vigila.disconnect(); observador?.disconnect();
+    clearInterval(relojT); clearInterval(vivoT); clearInterval(favsT); clearTimeout(ocultarT); clearTimeout(barraT); vigila.disconnect(); observador?.disconnect();
     document.removeEventListener("fullscreenchange", cambioCompleta); document.removeEventListener("webkitfullscreenchange", cambioCompleta);
     document.removeEventListener("keydown", teclaCompleta); document.removeEventListener("keydown", teclaPausa);
     document.removeEventListener("keydown", teclaEsc); document.removeEventListener("click", cerrarMenuFuera);
