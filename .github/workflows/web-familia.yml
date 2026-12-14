@@ -112,24 +112,29 @@ jobs:
 
       - name: Revisar sin candado
         run: |
+          SAFARI="Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1"
+          CHROME="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
           for i in 1 2 3 4 5 6; do
-            code=$(curl -sS -o /tmp/r.html -w "%{http_code}" "http://$DOMINIO:8080/" || true)
-            echo "http (puerto 8080) intento $i: $code"
-            [ "$code" = "200" ] && break
+            code=$(curl -sS -A "$SAFARI" -o /tmp/r.html -w "%{http_code}" "http://$DOMINIO/" || true)
+            echo "iPhone, dirección normal, intento $i: $code"
+            [ "$code" = "200" ] && grep -q "<title>SAGA+</title>" /tmp/r.html && break
             sleep 10
           done
-          if grep -q "<title>SAGA+</title>" /tmp/r.html; then echo "http 8080: abre la web de SAGA+"; else echo "http 8080: no salió la web (revisar)"; fi
-          for esquema in http https; do
-            info=$(curl -sS -o /dev/null --max-time 15 -w "%{http_code} %{redirect_url}" "$esquema://$DOMINIO/prueba?x=1" 2>/dev/null || true)
-            code="${info%% *}"; destino="${info#* }"
-            case "$destino" in
-              "http://$DOMINIO:8080/prueba?x=1") echo "$esquema: $code y manda a la web en el puerto 8080 (bien)";;
-              *) echo "$esquema: $code, destino inesperado (revisar)";;
-            esac
+          grep -q "<title>SAGA+</title>" /tmp/r.html && echo "iPhone: abre la web de SAGA+ en la dirección normal" || echo "iPhone: no salió la web (revisar)"
+          code=$(curl -sS -A "$CHROME" -o /tmp/r2.html -w "%{http_code}" "http://$DOMINIO:8080/" || true)
+          grep -q "<title>SAGA+</title>" /tmp/r2.html && echo "Chrome: abre la web de SAGA+ en el 8080 ($code)" || echo "Chrome: no salió la web en el 8080 (revisar)"
+          revisar() { # quién, esquema, destino esperado
+            info=$(curl -sS -A "$1" -o /dev/null --max-time 15 -w "%{http_code} %{redirect_url}" "$2://$DOMINIO/prueba?x=1" 2>/dev/null || true)
+            [ "${info#* }" = "$3" ] && echo "$4 $2: ${info%% *} y manda a $5 (bien)" || echo "$4 $2: ${info%% *}, destino inesperado (revisar)"
+          }
+          revisar "$SAFARI" https "http://$DOMINIO/prueba?x=1" iPhone "la dirección normal sin candado"
+          revisar "$CHROME" https "http://$DOMINIO:8080/prueba?x=1" Chrome "el 8080"
+          revisar "$CHROME" http "http://$DOMINIO:8080/prueba?x=1" Chrome "el 8080"
+          for o in "http://$DOMINIO" "http://$DOMINIO:8080"; do
+            pre=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: $o" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
+            echo "portal (permiso de la web${o##*$DOMINIO}): $pre"
           done
           # El portal por dentro: con candado y solo para la propia web.
-          pre=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://$DOMINIO:8080" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
-          echo "portal (permiso de la web): $pre"
           otro=$(curl -sS -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: http://otro-sitio.example" -H "Access-Control-Request-Method: POST" "https://$DOMINIO/api/entrar" || true)
           echo "portal (otro sitio, debe ser 403): $otro"
           sinc=$(curl -sS -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d "{}" "http://$DOMINIO:8080/api/entrar" || true)

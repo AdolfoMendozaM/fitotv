@@ -2,22 +2,28 @@
 // - Las páginas van SIN candado (http) para que el navegador deje ver los canales del proveedor, que son http.
 //   Viven en el puerto 8080: desde Chrome 154 el navegador le pone candado a toda dirección http normal y, si
 //   la web lo regresa a http, ya no lo deja pasar (ERR_TOO_MANY_REDIRECTS o «¿continuar sin candado?»).
-//   A un puerto que no es el normal no le pone candado. Por eso, con candado o sin él, todo se manda ahí.
+//   A un puerto que no es el normal no le pone candado. Por eso, a Chrome (y Edge, Opera…), con candado o sin
+//   él, se le manda ahí. Safari (iPhone, iPad, Mac) y los demás se quedan en la dirección normal, como antes:
+//   ahí sí abren y el 8080 en el iPhone se quedaba cargando.
 // - /api/ va CON candado (https) al portal por dentro de Cloudflare (enlace PORTAL, sin escribir su dirección):
 //   así el usuario, la contraseña y la sesión siempre viajan cifrados. Solo pasan preguntas del portal; el video
 //   nunca pasa por aquí (va directo del proveedor al navegador).
 const LOCAL = /^(localhost|127\.0\.0\.1)$/;
 const PUERTO = "8080";
+const CHROMIUM = /\b(Chrome|Chromium|CriOS|EdgiOS|Edg|EdgA|OPR|SamsungBrowser|YaBrowser)\//;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/api/")) return portal(request, env, url);
-    const enPuerto = url.port === PUERTO || (request.headers.get("host") || "").endsWith(":" + PUERTO);
-    if (!LOCAL.test(url.hostname) && (url.protocol === "https:" || !enPuerto)) {
-      url.protocol = "http:";
-      url.port = PUERTO;
-      return new Response(null, { status: 302, headers: { Location: url.toString(), "Cache-Control": "no-store" } });
+    if (!LOCAL.test(url.hostname)) {
+      const enPuerto = url.port === PUERTO || (request.headers.get("host") || "").endsWith(":" + PUERTO);
+      const destino = CHROMIUM.test(request.headers.get("user-agent") || "") ? PUERTO : "";
+      if (url.protocol === "https:" || (enPuerto ? PUERTO : "") !== destino) {
+        url.protocol = "http:";
+        url.port = destino;
+        return new Response(null, { status: 302, headers: { Location: url.toString(), "Cache-Control": "no-store", Vary: "User-Agent" } });
+      }
     }
     const r = await env.ASSETS.fetch(request);
     const out = new Response(r.body, r);
