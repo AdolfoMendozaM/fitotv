@@ -526,6 +526,11 @@ const Player = {
     // (una pausa de la web para juntar colchón, o el fin de la señal, no es «pausa» tuya)
     video.addEventListener("pause", () => { if (video !== this.video || this.rellenando || this.relevando || video.ended) return; if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
     video.addEventListener("play", () => { if (video === this.video) this.cancelarSoltar(); });
+    video.addEventListener("volumechange", () => {
+      if (video !== this.video) return;
+      if (!video.muted) { this.mudoTuyo = false; this.mudoNavegador = false; }
+      else if (!this.mudoNavegador) this.mudoTuyo = true;
+    });
   },
 
   /** Elegir canal: corta la señal de ahora en el acto y abre la nueva cuando te quedas quieto. */
@@ -630,6 +635,7 @@ const Player = {
     }
     if (IOS && !this.sonidoPermitido) {
       // El iPhone no deja arrancar con sonido sin tocar: arranca en silencio ya, y «Activar sonido» lo prende.
+      this.mudoNavegador = true;
       v.muted = true;
       v.setAttribute("muted", "");
       this.ui.sinSonido(true);
@@ -641,9 +647,22 @@ const Player = {
     }
     await this.colchon(yo, 1.2, 2500);
     if (yo !== this.gen) return;
-    v.muted = false;
-    v.play().catch(() => {
-      // Algunos navegadores no dejan sonar solo: arranca en silencio y el botón de volumen lo prende.
+    // Con sonido, salvo que tú lo hayas silenciado con el botón del video (eso se respeta al reconectar).
+    if (!this.mudoTuyo) v.muted = false;
+    this.reproducir(v, yo);
+  },
+
+  /** play() con sonido. Solo si el navegador de verdad no deja sonar solo (NotAllowedError) arranca en silencio
+   *  con «Activar sonido»; si el play solo se interrumpió (pasa al reconectar), se vuelve a intentar con sonido. */
+  reproducir(v, yo) {
+    v.play().catch((e) => {
+      if (yo !== this.gen) return;
+      if (e?.name !== "NotAllowedError") {
+        v.addEventListener("canplay", () => { if (yo === this.gen && v.paused) v.play().catch(() => {}); }, { once: true });
+        setTimeout(() => { if (yo === this.gen && v.paused && !this.rellenando) v.play().catch(() => {}); }, 800);
+        return;
+      }
+      this.mudoNavegador = true;
       v.muted = true;
       v.play().catch(() => {});
       this.ui.sinSonido(true);
@@ -722,8 +741,8 @@ const Player = {
     this.relevo = null;
     this.relevando = false;
     const v2 = r.v;
-    v2.muted = viejo.muted;
     v2.volume = viejo.volume;
+    v2.muted = this.mudoTuyo || (this.mudoNavegador && !this.sonidoPermitido) ? viejo.muted : false;
     v2.controls = true;
     const b2 = v2.buffered;
     if (b2.length && v2.currentTime < b2.start(0)) v2.currentTime = b2.start(0) + 0.05;
@@ -745,7 +764,7 @@ const Player = {
     };
     v2.addEventListener("playing", quitarViejo, { once: true });
     setTimeout(quitarViejo, 4000);
-    v2.play().catch(() => { v2.muted = true; v2.play().catch(() => {}); this.ui.sinSonido(true); });
+    this.reproducir(v2, yo);
   },
 
   /** Espera a tener [seg] segundos de video guardados (o [maxMs]) antes de arrancar: menos trabones al inicio. */
