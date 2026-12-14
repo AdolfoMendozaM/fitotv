@@ -58,10 +58,21 @@ jobs:
             if (titulo === "SAGA+") { log(`${nombre}: SAGA+ sin aviso`); await pg.close(); return; }
             log(`${nombre}: AVISO | ${pg.url()} | ${html} | ${ids}`);
             if (darle) {
-              const ok = await pg.evaluate(() => { const x = document.getElementById("proceed-button") || [...document.querySelectorAll("button,a")].find((e) => /continu|ir al sitio|proceed|go to site/i.test(e.innerText)); if (x) { x.click(); return x.id || x.innerText; } return ""; }).catch(() => "");
-              await new Promise((r) => setTimeout(r, 5000));
-              titulo = await pg.title().catch(() => "");
-              log(`   le di «${ok || "(no hay botón)"}» → ${titulo === "SAGA+" ? "abrió SAGA+" : "no abrió (" + titulo + ")"}`);
+              // El aviso no deja tocarlo con código: se usa el teclado, como una persona (Tab hasta «Ir al sitio» y Enter).
+              for (const teclas of [["Shift+Tab"], ["Tab"], ["Tab", "Tab"], ["Shift+Tab", "Shift+Tab"], ["Tab", "Tab", "Tab"]]) {
+                await pg.bringToFront();
+                for (const t of teclas) {
+                  if (t.startsWith("Shift+")) { await pg.keyboard.down("Shift"); await pg.keyboard.press(t.slice(6)); await pg.keyboard.up("Shift"); }
+                  else await pg.keyboard.press(t);
+                  await new Promise((r) => setTimeout(r, 300));
+                }
+                await pg.keyboard.press("Enter");
+                await new Promise((r) => setTimeout(r, 5000));
+                titulo = await pg.title().catch(() => "");
+                log(`   teclas ${teclas.join(" ")} + Enter → ${titulo === "SAGA+" ? "abrió SAGA+ (como «Ir al sitio»)" : "sigue el aviso (" + pg.url().slice(0, 40) + ")"}`);
+                if (titulo === "SAGA+") break;
+                if (!pg.url().startsWith("chrome-error")) { try { await pg.goto(url, { waitUntil: "load", timeout: 20000 }); } catch {} await new Promise((r) => setTimeout(r, 1500)); }
+              }
             }
             await pg.close();
           }
@@ -75,7 +86,7 @@ jobs:
           await visitar(b, `http://${D}:8080/`, "5) tras cerrar y abrir Chrome, el 8080 directo", false);
           await b.close();
           JS
-          for modo in estricta-usuario estricta-empresa; do
+          for modo in estricta-usuario; do
             sudo mkdir -p /etc/opt/chrome/policies/managed; sudo rm -f /etc/opt/chrome/policies/managed/*.json
             [ $modo = estricta-empresa ] && echo '{"HttpsOnlyMode":"force_enabled"}' | sudo tee /etc/opt/chrome/policies/managed/p.json >/dev/null
             DOMINIO="$DOMINIO" MODO="$modo" timeout 240 xvfb-run -a node p.mjs || echo "[$modo] terminó con error"
