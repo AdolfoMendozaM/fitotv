@@ -1,0 +1,41 @@
+name: Revisar películas por usuario (solo lectura)
+
+# Antes de agregar «Películas del portal» por usuario: cuántas cuentas tienen Fuente, listas elegidas o
+# todas las listas, y cómo queda la cuenta de revisión (por su huella, sin nombre). Solo conteos.
+on:
+  push:
+    branches: [revisar-peliculas-usuarios]
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      HUELLA: ea5062feac2cbfba496f272e642b140e4356dfaceeb7ceb7b46b63a4a303816b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Revisar
+        working-directory: portal
+        run: |
+          npm install --no-audit --no-fund --loglevel=error >/dev/null
+          id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const l=JSON.parse(s);const d=l.find(x=>x.name==="fitotv");console.log(d?d.uuid:"")})')
+          sed -i "s/^database_id = .*/database_id = \"$id\"/" wrangler.toml
+          npx wrangler d1 execute fitotv --remote --json --command "SELECT u.usuario AS n, u.todas_listas AS todas, CASE WHEN u.cuenta_externa_id IS NULL THEN 0 ELSE 1 END AS fuente, (SELECT COUNT(*) FROM usuario_listas ul WHERE ul.usuario_id = u.id) AS listas, (SELECT COUNT(*) FROM teles t WHERE t.usuario_id = u.id AND t.modelo LIKE 'Roku%') AS rokus FROM usuarios u" > /tmp/u.json 2>/dev/null
+          node -e '
+            const crypto = require("crypto");
+            const r = JSON.parse(require("fs").readFileSync("/tmp/u.json", "utf8"))[0].results;
+            const h = (s) => crypto.createHash("sha256").update(String(s)).digest("hex");
+            const A = (u) => u.fuente || u.listas > 0;
+            const B = (u) => A(u) || u.todas;
+            console.log("usuarios:", r.length, "· con Fuente:", r.filter((u) => u.fuente).length, "· con listas elegidas:", r.filter((u) => u.listas > 0).length, "· con todas las listas:", r.filter((u) => u.todas).length);
+            console.log("regla A (Fuente o listas elegidas) apaga a:", r.filter(A).length, "· se quedan con películas:", r.length - r.filter(A).length);
+            console.log("regla B (A o todas las listas) apaga a:", r.filter(B).length, "· se quedan con películas:", r.length - r.filter(B).length);
+            const rev = r.find((u) => h(u.n) === process.env.HUELLA);
+            if (!rev) console.log("cuenta de revisión: no está");
+            else console.log("cuenta de revisión: fuente", rev.fuente ? "sí" : "no", "· listas elegidas", rev.listas, "· todas", rev.todas ? "sí" : "no", "· rokus", rev.rokus, "· regla A la apaga:", A(rev) ? "SÍ" : "no", "· regla B la apaga:", B(rev) ? "SÍ" : "no");
+          '
