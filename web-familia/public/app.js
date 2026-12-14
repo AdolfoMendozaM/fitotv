@@ -484,9 +484,13 @@ const Player = {
     const quiereTs = Fuente.ext === "ts" && window.mpegts && mpegts.getFeatureList().mseLivePlayback;
     if (window.SAGA_DEBUG) console.debug("saga abre", c.sid, performance.now().toFixed(0));
     if (quiereTs) {
+      // Fluidez antes que estar al segundo: sin brincos para «alcanzar» el en vivo (los proveedores mandan video
+      // de golpe y eso hacía brincar la imagen), el acomodo del video en un proceso aparte y poca memoria hacia
+      // atrás (el iPhone corta si se llena).
       const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
-        enableWorker: false, lazyLoad: false, enableStashBuffer: true, autoCleanupSourceBuffer: true,
-        liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 8, liveBufferLatencyMinRemain: 2,
+        enableWorker: true, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 512 * 1024,
+        autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
+        liveBufferLatencyChasing: false, liveSync: false,
       });
       this.motor = m;
       m.on(mpegts.Events.ERROR, (tipo, detalle, info) => this.error(yo, info?.code || 0, `${tipo}/${detalle}`));
@@ -506,12 +510,30 @@ const Player = {
       this.soltar();
       return;
     }
+    await this.colchon(yo, 2, 4000);
+    if (yo !== this.gen) return;
     v.muted = false;
     v.play().catch(() => {
       // Algunos navegadores no dejan sonar solo: arranca en silencio y el botón de volumen lo prende.
       v.muted = true;
       v.play().catch(() => {});
       this.ui.sinSonido(true);
+    });
+  },
+
+  /** Espera a tener [seg] segundos de video guardados (o [maxMs]) antes de arrancar: menos trabones al inicio. */
+  colchon(yo, seg, maxMs) {
+    const v = this.video;
+    return new Promise((listo) => {
+      const t0 = Date.now();
+      const revisar = () => {
+        if (yo !== this.gen) return listo();
+        const b = v.buffered;
+        const hay = b.length ? b.end(b.length - 1) - (b.start(0) > v.currentTime ? b.start(0) : v.currentTime) : 0;
+        if (hay >= seg || Date.now() - t0 > maxMs) return listo();
+        setTimeout(revisar, 200);
+      };
+      revisar();
     });
   },
 
@@ -644,7 +666,7 @@ function pantallaTV() {
       .map(([k, ic, txt]) => el("button", { type: "button", class: k === "tv" ? "on" : "", onclick: () => irA(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
 
   // --- pantalla del video
-  const video = el("video", { playsinline: true, "webkit-playsinline": true, controls: true, preload: "none" });
+  const video = el("video", { playsinline: true, "webkit-playsinline": true, controls: true, preload: "auto" });
   const hora = el("span", { class: "hora" });
   const donde = el("span", { class: "donde" });
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
