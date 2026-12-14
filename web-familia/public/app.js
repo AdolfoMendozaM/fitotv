@@ -27,6 +27,12 @@ const GUIAS = [
 // El portal se pregunta con candado (https) aunque la página no lo tenga: usuario, contraseña y sesión van cifrados.
 const API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "/api" : `https://${location.hostname.replace(/^web\.tv\./, "")}/api`;
 const ICONO = (n) => `/img/iconos/${n}.png`;
+/** «Igual», «+20 min», «−1 h 15 min» (Corregir guía). */
+function corrimientoTxt(min) {
+  if (!min) return "Igual";
+  const a = Math.abs(min);
+  return (min > 0 ? "+" : "−") + [a >= 60 ? `${Math.floor(a / 60)} h` : "", a % 60 ? `${a % 60} min` : ""].filter(Boolean).join(" ");
+}
 /** Ícono de trazo (o relleno) para los botones del reproductor. */
 function icoSvg(d, w = 2.2, relleno = false) {
   const s = document.createElement("span");
@@ -314,7 +320,7 @@ const Fuente = {
   mapear(lista) {
     const a = (Array.isArray(lista) ? lista : []).map((x, i) => ({
       sid: String(x.stream_id), num: Number(x.num) || i + 1, nombre: String(x.name || "").trim() || "Canal",
-      logo: String(x.stream_icon || ""), cat: String(x.category_id ?? ""),
+      logo: String(x.stream_icon || ""), cat: String(x.category_id ?? ""), tvg: String(x.epg_channel_id || "").trim(),
     })).filter((c) => c.sid && c.sid !== "undefined");
     a.sort((x, y) => x.num - y.num);
     return a;
@@ -439,10 +445,121 @@ const Fuente = {
   },
 };
 
+// Una lista M3U de tu cuenta (como «Canales»): la web la lee por /api/lista (su servidor no deja leerla directo).
+// Tiene la misma forma que Fuente para que la pantalla de TV la use igual.
+const Listas = new Map();
+function listaDe(l) {
+  if (Listas.has(l.id)) return Listas.get(l.id);
+  const o = {
+    id: String(l.id), nombre: l.nombre, esLista: true, codigo: "", grupos: [], porGrupo: new Map(), porId: new Map(), todos: null, listo: false, cargando: null,
+    cargar() {
+      if (this.cargando) return this.cargando;
+      this.cargando = (async () => {
+        const r = await api(`/lista/${encodeURIComponent(this.id)}`);
+        if (!r.ok) throw new Error(r.data?.error || "La lista no respondió.");
+        const d = r.data || {};
+        this.codigo = String(d.codigo || "");
+        this.grupos = (d.grupos || []).map((g) => ({ id: String(g.id), nombre: String(g.nombre || "") }));
+        const pre = this.id.slice(0, 8) + ":";
+        const a = (d.canales || []).map((c, i) => ({ sid: pre + c.sid, num: Number(c.num) || i + 1, nombre: String(c.nombre || "Canal"), logo: String(c.logo || ""),
+          cat: String(c.cat || ""), url: String(c.url || ""), gk: String(c.gk || ""), lc: this.codigo })).filter((c) => c.url);
+        this.todos = a;
+        this.porId = new Map(a.map((c) => [c.sid, c]));
+        this.porGrupo = new Map();
+        for (const c of a) { if (!this.porGrupo.has(c.cat)) this.porGrupo.set(c.cat, []); this.porGrupo.get(c.cat).push(c); }
+        this.listo = true;
+      })().finally(() => { this.cargando = null; });
+      return this.cargando;
+    },
+    cargados() { return this.todos || []; },
+    completa() { return this.listo ? Promise.resolve(this.todos) : this.cargar().then(() => this.todos); },
+    grupo(cat) { return this.listo ? Promise.resolve(this.porGrupo.get(cat) || []) : this.cargar().then(() => this.porGrupo.get(cat) || []); },
+  };
+  Listas.set(l.id, o);
+  return o;
+}
+
 // Guía: la misma que arma GitHub para las teles (por grupo); si un canal no trae, la corta del proveedor.
 const Guia = {
   grupos: new Map(), // cat -> {c, t} | {falta, t} | {pidiendo}
   cortas: new Map(), // sid -> {progs, t}
+  listas: new Map(), // código de lista -> {c, t} | {pidiendo}
+  alts: new Map(), // sid -> {d, t}: las señales del canal para «Corregir guía» (fuente-<código>/a/<sid>.json)
+  familia: { lista: [], t: 0 }, // lo que corrigieron en las teles de la familia (/api/guias)
+  /** Carga lo que hace falta para la guía de ese canal (su grupo de la Fuente o su lista). */
+  de(canal) { return canal.url ? this.lista(canal.lc) : this.grupo(canal.cat); },
+  async lista(codigo) {
+    const ya = this.listas.get(codigo);
+    if (ya && (ya.pidiendo || Date.now() - ya.t < 30 * 60_000)) return ya.c || null;
+    if (!codigo) return null;
+    this.listas.set(codigo, { pidiendo: true });
+    for (const origen of GUIAS) {
+      try {
+        const r = await fetch(`${origen}lista-${codigo}.json`, { cache: "no-store" });
+        if (r.status === 404) break;
+        if (!r.ok) continue;
+        const d = await r.json();
+        if (d && typeof d.c === "object") { this.listas.set(codigo, { c: d.c, t: Date.now() }); return d.c; }
+      } catch {}
+    }
+    this.listas.set(codigo, { c: null, t: Date.now() });
+    return null;
+  },
+  /** Las señales del canal en las guías (para «Corregir guía»), o null si GitHub no las tiene. */
+  async alt(canal) {
+    if (canal.url || !Fuente.codigo) return null;
+    const ya = this.alts.get(canal.sid);
+    if (ya && (ya.pidiendo || Date.now() - ya.t < 30 * 60_000)) return ya.d || null;
+    this.alts.set(canal.sid, { pidiendo: true });
+    for (const origen of GUIAS) {
+      try {
+        const r = await fetch(`${origen}fuente-${Fuente.codigo}/a/${encodeURIComponent(canal.sid)}.json`, { cache: "no-store" });
+        if (r.status === 404) break;
+        if (!r.ok) continue;
+        const d = await r.json();
+        if (d && Array.isArray(d.a)) { this.alts.set(canal.sid, { d, t: Date.now() }); return d; }
+      } catch {}
+    }
+    this.alts.set(canal.sid, { d: null, t: Date.now() });
+    return null;
+  },
+  /** Lo que corrigió la familia en sus teles (se revisa cada 10 minutos). */
+  async bajarFamilia(forzar = false) {
+    if (!forzar && Date.now() - this.familia.t < 10 * 60_000) return this.familia.lista;
+    const r = await api("/guias?desde=0");
+    if (r.ok && Array.isArray(r.data?.guias)) this.familia = { lista: r.data.guias, t: Date.now() };
+    return this.familia.lista;
+  },
+  /** Lo elegido en esta compu en «Corregir guía» (se recuerda 24 h, hasta que GitHub la vuelve a armar). */
+  fixLocal() { const f = leer("saga.guiaFix", {}); return f && typeof f === "object" ? f : {}; },
+  guardarFixLocal(sid, alt, m) {
+    const f = this.fixLocal();
+    const ahora = Date.now();
+    for (const k of Object.keys(f)) if (!f[k] || ahora - (f[k].t || 0) > 86_400_000) delete f[k];
+    f[sid] = { alt, m, t: ahora };
+    guardar("saga.guiaFix", f);
+  },
+  /** La corrección que manda para este canal: la de esta compu, o la de la familia más nueva que la guía armada. */
+  fixDe(canal) {
+    if (canal.url) return null;
+    const l = this.fixLocal()[canal.sid];
+    if (l && Date.now() - (l.t || 0) < 86_400_000) return { alt: String(l.alt || ""), m: Number(l.m) || 0 };
+    const d = this.alts.get(canal.sid)?.d;
+    if (!d?.k) return null;
+    const fam = this.familia.lista.find((x) => x.clave === d.k);
+    if (fam && fam.cambiada > (d.at || 0)) return { alt: String(fam.alt || ""), m: Number(fam.correr) || 0 };
+    return null;
+  },
+  /** Los programas según una corrección: «proveedor», una lista, o null (se queda la armada). */
+  progsDeFix(canal, fx) {
+    if (fx.alt.startsWith("proveedor|")) return "proveedor";
+    const d = this.alts.get(canal.sid)?.d;
+    if (!d) return null;
+    const a = fx.alt ? d.a.find((x) => x[0] === fx.alt) : d.a.find((x) => x[0] !== (d.f || ""));
+    if (!a || !Array.isArray(a[2])) return null;
+    const s = (fx.m || 0) * 60;
+    return a[2].map((p) => [p[0] + s, p[1] + s, p[2], ""]);
+  },
   async grupo(cat) {
     const ya = this.grupos.get(cat);
     if (ya && (ya.pidiendo || Date.now() - ya.t < 30 * 60_000)) return ya.c || null;
@@ -466,10 +583,20 @@ const Guia = {
   /** Lo que dice la guía armada de ese canal: una lista de programas, {p:1,m} (usar la del proveedor, corrida m
    *  minutos: así lo eligieron en «Corregir guía») o {n:1} (sin guía a propósito: la que trae el proveedor es de otro canal). */
   entrada(canal) {
+    if (canal.url) { const l = this.listas.get(canal.lc)?.c; return l && canal.gk ? l[canal.gk] : undefined; }
     const g = this.grupos.get(canal.cat)?.c;
     return g ? g[canal.sid] : undefined;
   },
   progs(canal) {
+    const fx = this.fixDe(canal);
+    if (fx) {
+      const r = this.progsDeFix(canal, fx);
+      if (r === "proveedor") {
+        const c = this.cortas.get(canal.sid)?.progs;
+        return c ? c.map((x) => [x[0] + fx.m * 60, x[1] + fx.m * 60, x[2], x[3]]) : null;
+      }
+      if (r) return r;
+    }
     const e = this.entrada(canal);
     if (Array.isArray(e)) return e;
     if (e && e.n) return null;
@@ -479,6 +606,8 @@ const Guia = {
   },
   /** ¿Hay que pedirle la guía al proveedor? (no trae la armada, o en «Corregir guía» eligieron la del proveedor). */
   pideCorta(canal) {
+    if (canal.url) return false;
+    if (this.fixDe(canal)?.alt.startsWith("proveedor|")) return true;
     const e = this.entrada(canal);
     return !Array.isArray(e) && !(e && e.n);
   },
@@ -491,8 +620,8 @@ const Guia = {
     const sigue = i >= 0 ? a[i + 1] || null : a.find((x) => x[0] > t) || null;
     return { ahora, sigue };
   },
-  async corta(canal) {
-    if (!this.pideCorta(canal)) return;
+  async corta(canal, forzar = false) {
+    if (canal.url || (!forzar && !this.pideCorta(canal))) return;
     const ya = this.cortas.get(canal.sid);
     if (ya && Date.now() - ya.t < 10 * 60_000) return;
     this.cortas.set(canal.sid, { progs: ya?.progs || null, t: Date.now() });
@@ -666,8 +795,12 @@ const Player = {
     const yo = ++this.gen;
     const c = this.canal;
     if (!c) return;
+    const esDeLista = !!c.url;
     // 1) Lugar en el portal (como las teles). Si la cuenta ya está llena, no se abre nada.
-    if (this.lugar) {
+    // (Los canales de una lista M3U no son de la Fuente: no ocupan lugar; si tenías uno, se suelta.)
+    if (esDeLista) {
+      if (this.lugar) this.soltar();
+    } else if (this.lugar) {
       // Ya tienes tu lugar: el portal se entera del canal nuevo sin hacerte esperar.
       api("/reproduccion", { method: "POST", body: { accion: "latido", contenido: c.nombre, perfil: Sesion.perfil?.id } }).then((r) => {
         if (r.status === 409 && yo === this.gen) { this.cortar(); this.lugar = false; this.pararLatido(); this.ui.limite(r.data); }
@@ -678,13 +811,14 @@ const Player = {
       if (r.status === 409) { this.lugar = false; this.pararLatido(); this.ui.limite(r.data); return; }
       if (!r.ok) { this.ui.falla(r.data.error || "No se pudo revisar tu cuenta. Vuelve a intentar."); return; }
     }
-    this.lugar = true;
-    this.empezarLatido();
+    if (!esDeLista) { this.lugar = true; this.empezarLatido(); }
     canalPestanas?.postMessage({ tipo: "tomo", pestana: PESTANA });
     recordarReciente(c);
     // 2) La señal, directo del proveedor.
     const v = this.video;
-    const quiereTs = Fuente.ext === "ts" && window.mpegts && mpegts.getFeatureList().mseLivePlayback;
+    const esHls = esDeLista ? /\.m3u8(\?|$)/i.test(c.url) : Fuente.m3u8;
+    const senalHls = esDeLista ? c.url : Fuente.senal(c, "m3u8");
+    const quiereTs = (esDeLista ? !esHls : Fuente.ext === "ts") && window.mpegts && mpegts.getFeatureList().mseLivePlayback;
     if (window.SAGA_DEBUG) console.debug("saga abre", c.sid, performance.now().toFixed(0));
     if (quiereTs) {
       // Fluidez antes que estar al segundo: sin brincos para «alcanzar» el en vivo (los proveedores mandan video
@@ -694,15 +828,16 @@ const Player = {
       // Si el propio video marca «Error» (pasa en el iPhone), se reconecta solo una vez.
       v.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
       v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
-    } else if (Fuente.m3u8 && v.canPlayType("application/vnd.apple.mpegurl")) {
-      v.src = Fuente.senal(c, "m3u8");
+    } else if (esHls && (IOS || !(window.Hls && Hls.isSupported())) && v.canPlayType("application/vnd.apple.mpegurl")) {
+      // (el iPhone, o un navegador sin hls.js: el reproductor del propio navegador)
+      v.src = senalHls;
       v.addEventListener("error", () => this.error(yo, 0, "nativo"), { once: true });
       v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
-    } else if (Fuente.m3u8 && window.Hls && Hls.isSupported()) {
+    } else if (esHls && window.Hls && Hls.isSupported()) {
       const h = new Hls({ liveSyncDurationCount: 3, maxBufferLength: 20, backBufferLength: 10, manifestLoadingMaxRetry: 0, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 2 });
       this.hls = h;
       h.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) this.error(yo, d.response?.code || 0, d.details); });
-      h.loadSource(Fuente.senal(c, "m3u8"));
+      h.loadSource(senalHls);
       h.attachMedia(v);
       v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
     } else {
@@ -749,7 +884,7 @@ const Player = {
 
   /** El motor de la señal en TS para un video (el de pantalla o el de relevo). */
   crearMotor(v, c, yo) {
-    const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: Fuente.senal(c, "ts") }, {
+    const m = mpegts.createPlayer({ type: "mpegts", isLive: true, url: c.url || Fuente.senal(c, "ts") }, {
       enableWorker: false, lazyLoad: false, enableStashBuffer: true, stashInitialSize: 128 * 1024,
       autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 30, autoCleanupMinBackwardDuration: 15,
       // Sin brincos ni acelerar para alcanzar el en vivo: el proveedor manda hasta un minuto de golpe y ese
@@ -1061,20 +1196,23 @@ window.addEventListener("pagehide", () => Player.apagar(true, true));
 
 // ------------------------------------------------------------------ favoritos y recientes (por perfil)
 const claveP = (k) => `saga.${k}.${Sesion.perfil?.id || "x"}`;
-const mini = (c) => ({ sid: c.sid, num: c.num, nombre: c.nombre, logo: c.logo, cat: c.cat });
-const deLista = (k) => leer(claveP(k), []).filter((x) => x && typeof x === "object" && x.sid);
+// La lista que estás viendo («fuente» o «l<id>»): favoritos, recientes y el último canal van por lista.
+let origenActual = "fuente";
+const claveO = (k) => (origenActual === "fuente" ? claveP(k) : claveP(`${k}.${origenActual}`));
+const mini = (c) => ({ sid: c.sid, num: c.num, nombre: c.nombre, logo: c.logo, cat: c.cat, ...(c.url ? { url: c.url, gk: c.gk, lc: c.lc } : {}) });
+const deLista = (k) => leer(claveO(k), []).filter((x) => x && typeof x === "object" && x.sid);
 const favoritos = () => new Set(deLista("favs").map((x) => x.sid));
 function alternarFavorito(c) {
   const f = deLista("favs");
   const ya = f.some((x) => x.sid === c.sid);
-  guardar(claveP("favs"), ya ? f.filter((x) => x.sid !== c.sid) : [...f, mini(c)]);
+  guardar(claveO("favs"), ya ? f.filter((x) => x.sid !== c.sid) : [...f, mini(c)]);
   return !ya;
 }
 function recordarReciente(c) {
   const r = deLista("recientes").filter((x) => x.sid !== c.sid);
   r.unshift(mini(c));
-  guardar(claveP("recientes"), r.slice(0, 30));
-  guardar(claveP("ultimo"), mini(c));
+  guardar(claveO("recientes"), r.slice(0, 30));
+  guardar(claveO("ultimo"), mini(c));
 }
 
 // ------------------------------------------------------------------ TV en vivo
@@ -1083,7 +1221,14 @@ const ADULTO = /adult|xxx|\+ ?18|18 ?\+|para adultos/i;
 function pantallaTV() {
   const cuenta = Sesion.cuenta;
   const perfil = Sesion.perfil;
-  let filtro = leer(claveP("filtro"), "") || "";
+  // Tus listas, como en la tele: la Fuente Autorizada y las listas M3U de tu cuenta (como «Canales»).
+  const origenes = [];
+  if (cuenta.fuente) origenes.push({ id: "fuente", nombre: cuenta.fuente.nombre || "Fuente Autorizada", tipo: "Tu proveedor", src: Fuente });
+  for (const l of cuenta.listas || []) if (l && l.id) origenes.push({ id: "l" + l.id, nombre: l.nombre || "Lista", tipo: "Lista M3U", src: listaDe(l) });
+  const origen = origenes.find((o) => o.id === leer(claveP("origen"), "")) || origenes[0] || null;
+  origenActual = origen?.id || "fuente";
+  const O = origen?.src || Fuente;
+  let filtro = leer(claveO("filtro"), "") || "";
   let busqueda = "";
   let mostrados = 0;
   let canalesVista = [];
@@ -1143,9 +1288,11 @@ function pantallaTV() {
   const fDesc = el("p", { class: "desc" });
   const bFav = el("button", { type: "button", class: "pildora redonda", "aria-label": "Agregar a favoritos" }, el("img", { src: ICONO("star"), alt: "" }));
   const bCompleta = el("button", { type: "button", class: "pildora fuerte", onclick: () => pantallaCompleta() }, el("img", { src: ICONO("play"), alt: "" }), "Pantalla completa");
+  const bCorregir = el("button", { type: "button", class: "pildora", hidden: true, onclick: () => (corrigiendo ? cerrarCorregir() : abrirCorregir()) },
+    icoSvg("M4 6h10M4 12h7M4 18h6M15.5 19.5l5-5-2.5-2.5-5 5-.5 3z", 2), "Corregir guía");
   const ficha = el("section", { class: "ficha" },
     el("div", { class: "info" }, el("div", { class: "fila1" }, fNum, fLogo, fNombre), fTitulo, fHoras, fDespues, fDesc),
-    el("div", { class: "botones" }, bCompleta, bFav));
+    el("div", { class: "botones" }, bCompleta, bFav, bCorregir));
 
   // --- canales (lado derecho)
   const buscarInput = el("input", { type: "search", placeholder: "Buscar canal", "aria-label": "Buscar canal", oninput: () => { busqueda = buscarInput.value.trim().toLowerCase(); pintarLista(true); } });
@@ -1185,9 +1332,17 @@ function pantallaTV() {
   const ahoraCol = el("div", { class: "ahora-col" }, el("i"), el("span", {}, ""));
   const lista = el("div", { class: "lista", role: "list" });
   const centinela = el("div", { style: "height:1px;flex:none" });
+  // Con más de una lista (Fuente Autorizada y tus listas M3U), el título de Canales es un menú para cambiar.
+  const menuOrigen = el("div", { class: "origen-menu", role: "menu", hidden: true });
+  const bOrigen = el("button", { type: "button", class: "origen-btn", "aria-haspopup": "menu", "aria-expanded": "false", onclick: (e) => { e.stopPropagation(); alternarMenuOrigen(); } },
+    el("span", { class: "origen-txt" }, el("small", {}, "Viendo la lista"), el("span", { class: "origen-nombre" }, origen?.nombre || "Canales")),
+    el("span", { class: "origen-chev" }, icoSvg("M6 9l6 6 6-6", 2.4)));
+  const tituloLado = origenes.length > 1 ? el("div", { class: "origen" }, bOrigen, menuOrigen) : el("h2", {}, "Canales");
   const lado = el("aside", { class: "lado", "aria-label": "Canales" },
-    el("div", { class: "cabeza" }, el("h2", {}, "Canales"), el("label", { class: "buscar" }, el("img", { src: ICONO("search"), alt: "", style: "width:16px;height:16px;opacity:.7" }), buscarInput)),
+    el("div", { class: "cabeza" }, tituloLado, el("label", { class: "buscar" }, el("img", { src: ICONO("search"), alt: "", style: "width:16px;height:16px;opacity:.7" }), buscarInput)),
     chipsCaja, ahoraCol, lista);
+  const corregir = el("section", { class: "corregir", "aria-label": "Corregir guía", hidden: true });
+  lado.append(corregir);
 
   pantalla(el("div", { class: "tv" }, riel, el("main", { class: "centro" }, pantallaVideo, ficha), lado, tabs));
 
@@ -1418,7 +1573,7 @@ function pantallaTV() {
       masTira(Math.max(TIRA_POR_VEZ, i + 8));
       const on = gTira.querySelector(".g-card.on");
       if (on) gTira.scrollLeft = Math.max(0, on.offsetLeft - gTira.offsetLeft - 8);
-      Promise.all([...new Set(tiraLista.slice(0, tiraMostrados).map((c) => c.cat))].slice(0, 8).map((cat) => Guia.grupo(cat)))
+      (O.esLista ? Guia.lista(O.codigo) : Promise.all([...new Set(tiraLista.slice(0, tiraMostrados).map((c) => c.cat))].slice(0, 8).map((cat) => Guia.grupo(cat))))
         .then(() => { for (const t of gTira.children) if (t._canal) pintarTarjeta(t); });
     } else for (const t of gTira.children) if (t._canal) pintarTarjeta(t);
     revisarFlechasTira();
@@ -1448,6 +1603,133 @@ function pantallaTV() {
     gChips.scrollLeft += e.deltaY;
   }, { passive: false });
 
+  // --- cambiar de lista (Fuente Autorizada o una lista M3U)
+  function alternarMenuOrigen(abrir) {
+    const ab = abrir ?? menuOrigen.hidden;
+    if (ab) pintarMenuOrigen();
+    menuOrigen.hidden = !ab;
+    bOrigen.setAttribute("aria-expanded", String(ab));
+  }
+  function pintarMenuOrigen() {
+    menuOrigen.replaceChildren(...origenes.map((o) => {
+      const n = o.src.todos?.length;
+      return el("button", { type: "button", class: "origen-op" + (o === origen ? " on" : ""), role: "menuitemradio", "aria-checked": String(o === origen), onclick: () => cambiarOrigen(o) },
+        el("span", { class: "origen-op-txt" }, el("b", {}, o.nombre), el("small", {}, `${o.tipo}${n ? ` · ${n.toLocaleString("es-MX")} canales` : ""}`)),
+        o === origen ? icoSvg("M5 12.5l4.5 4.5L19 7.5", 2.6) : null);
+    }));
+  }
+  function cambiarOrigen(o) {
+    alternarMenuOrigen(false);
+    if (o === origen) return;
+    guardar(claveP("origen"), o.id);
+    Player.cortar();
+    Player.soltar();
+    Player.canal = null;
+    pantallaTV();
+  }
+  const cerrarMenuFuera = (e) => { if (!menuOrigen.hidden && !menuOrigen.contains(e.target) && !bOrigen.contains(e.target)) alternarMenuOrigen(false); };
+  document.addEventListener("click", cerrarMenuFuera);
+  const teclaEsc = (e) => {
+    if (e.key !== "Escape") return;
+    if (!menuOrigen.hidden) alternarMenuOrigen(false);
+    else if (corrigiendo) cerrarCorregir();
+  };
+  document.addEventListener("keydown", teclaEsc);
+
+  // --- Corregir guía (como en la tele): las señales del canal en las guías, la del proveedor y «Correr la hora».
+  // Lo que eliges se ve al momento en esta compu y, al cerrar, se guarda en el portal para toda la familia.
+  let corrigiendo = null; // { c, fix: {alt, m}, cambio, cargado }
+  async function revisarCorregir(c) {
+    bCorregir.hidden = true;
+    if (corrigiendo && corrigiendo.c.sid !== c.sid) cerrarCorregir();
+    if (c.url || !Fuente.codigo) return;
+    const [d] = await Promise.all([Guia.alt(c), Guia.bajarFamilia().catch(() => [])]);
+    if (Player.canal?.sid !== c.sid) return;
+    bCorregir.hidden = !(d || c.tvg);
+    pintarFicha(c);
+    for (const fila of lista.children) if (fila._canal?.sid === c.sid) pintarFila(fila);
+  }
+  const fixInicial = (c) => { const d = Guia.alts.get(c.sid)?.d; return Guia.fixDe(c) || { alt: String(d?.f || ""), m: Number(d?.m) || 0 }; };
+  async function abrirCorregir() {
+    const c = Player.canal;
+    if (!c || c.url) return;
+    corrigiendo = { c, fix: fixInicial(c), cambio: false, cargado: false };
+    corregir.hidden = false;
+    bCorregir.classList.add("fuerte");
+    pintarCorregir();
+    await Promise.all([Guia.alt(c), Guia.bajarFamilia(true).catch(() => []), c.tvg ? Guia.corta(c, true) : null]);
+    if (corrigiendo?.c !== c) return;
+    if (!corrigiendo.cambio) corrigiendo.fix = fixInicial(c);
+    corrigiendo.cargado = true;
+    pintarCorregir();
+  }
+  function cerrarCorregir() {
+    const k = corrigiendo;
+    corrigiendo = null;
+    corregir.hidden = true;
+    bCorregir.classList.remove("fuerte");
+    if (!k || !k.cambio) return;
+    const d = Guia.alts.get(k.c.sid)?.d;
+    const clave = d?.k || (k.c.tvg ? k.c.tvg.toLowerCase() : "");
+    if (!clave) return;
+    const nombreGuia = !k.fix.alt ? "Automática" : k.fix.alt.startsWith("proveedor|") ? "Del proveedor" : (d?.a.find((a) => a[0] === k.fix.alt)?.[1] || "");
+    api("/guias", { method: "POST", body: { clave, alt: k.fix.alt, guia: nombreGuia, correr: k.fix.m, canal: k.c.nombre, num: k.c.num } })
+      .then((r) => toast(r.ok ? "Listo: la guía quedó corregida para toda la familia." : (r.data?.error || "No se pudo guardar la corrección.")));
+  }
+  function elegirFix(alt, m) {
+    const k = corrigiendo;
+    if (!k) return;
+    k.fix = { alt, m };
+    k.cambio = true;
+    Guia.guardarFixLocal(k.c.sid, alt, m);
+    pintarCorregir();
+    pintarFicha(k.c);
+    for (const fila of lista.children) if (fila._canal?.sid === k.c.sid) pintarFila(fila);
+  }
+  function pintarCorregir() {
+    const k = corrigiendo;
+    if (!k) return;
+    const c = k.c, d = Guia.alts.get(c.sid)?.d;
+    const alts = d ? d.a.filter((a) => Array.isArray(a) && a.length >= 3).map((a) => ({ key: String(a[0]), n: String(a[1]), progs: a[2] })) : [];
+    const corta = Guia.cortas.get(c.sid)?.progs;
+    const prov = c.tvg && corta?.length ? { key: "proveedor|" + c.tvg, n: "Del proveedor", progs: corta } : null;
+    const todas = prov ? [...alts, prov] : alts;
+    const fam = d?.k ? Guia.familia.lista.find((x) => x.clave === d.k) : null;
+    const quien = fam?.quien ? String(fam.quien).split(" · ")[0] : "";
+    const usada = Number.isInteger(d?.u) && d.u >= 0 && Array.isArray(d.a[d.u]) ? String(d.a[d.u][0]) : "";
+    const sh = k.fix.m * 60;
+    const ahoraDe = (progs) => {
+      const t = ahoraSeg();
+      const x = progs.find((p) => p[0] + sh <= t && t < p[1] + sh);
+      return x ? `Ahora: ${x[2]} · ${hhmm(x[0] + sh)} a ${hhmm(x[1] + sh)}` : "Ahora: sin información";
+    };
+    const opcion = (key, titulo, linea) => {
+      const on = k.fix.alt === key;
+      const reco = !!quien && String(fam.alt || "") === key;
+      const tag = on ? (reco ? "Recomendada" : "Elegida") : k.fix.alt === "" && key && key === usada ? "La que usas" : reco ? "Recomendada" : "";
+      return el("button", { type: "button", role: "radio", "aria-checked": String(on), class: "cg-op" + (on ? " on" : ""), onclick: () => elegirFix(key, k.fix.m) },
+        el("span", { class: "cg-radio" }, el("i")),
+        el("span", { class: "cg-txt" },
+          el("span", { class: "cg-t" }, el("b", {}, titulo), tag ? el("span", { class: "cg-tag" + (tag === "Recomendada" ? " reco" : "") }, tag) : null),
+          el("span", { class: "cg-l" }, linea + (reco ? ` · la eligió ${quien}` : ""))));
+    };
+    const autoLinea = usada ? `Ahora usa: ${alts.find((a) => a.key === usada)?.n || ""}` : "SAGA+ elige la que mejor coincide";
+    corregir.replaceChildren(
+      el("div", { class: "cg-cab" },
+        el("div", {}, el("h2", {}, `Guía de ${c.nombre}`), el("p", {}, "Elige la que coincida con lo que ves en el video de la izquierda")),
+        el("button", { type: "button", class: "cg-cerrar", "aria-label": "Cerrar", onclick: cerrarCorregir }, icoSvg("M6 6l12 12M18 6L6 18", 2.4))),
+      el("div", { class: "cg-ops", role: "radiogroup", "aria-label": "Guías del canal" },
+        opcion("", "Automático", autoLinea),
+        ...todas.map((a) => opcion(a.key, a.n, ahoraDe(a.progs))),
+        !todas.length ? el("p", { class: "cg-nada" }, k.cargado ? "Este canal no trae otras señales en las guías." : "Buscando las señales de este canal…") : null),
+      el("div", { class: "cg-correr" },
+        el("span", {}, el("b", {}, "Correr la hora"), el("small", {}, "Si la guía va adelantada o atrasada")),
+        el("button", { type: "button", "aria-label": "Menos 5 minutos", onclick: () => elegirFix(k.fix.alt, Math.max(-180, k.fix.m - 5)) }, "−"),
+        el("b", { class: "cg-min" }, corrimientoTxt(k.fix.m)),
+        el("button", { type: "button", "aria-label": "Más 5 minutos", onclick: () => elegirFix(k.fix.alt, Math.min(180, k.fix.m + 5)) }, "+")),
+      el("p", { class: "cg-pie" }, "Lo que elijas se arregla para toda la familia: en la web, la onn y el Roku."));
+  }
+
   // --- reloj
   const relojT = setInterval(pintarTiempos, 30_000);
   function pintarTiempos() {
@@ -1472,7 +1754,8 @@ function pantallaTV() {
     fNum.textContent = c.num;
     if (fLogo._sid !== c.sid) { pintarLogo(fLogo, c); fLogo._sid = c.sid; }
     fNombre.textContent = c.nombre;
-    donde.textContent = `${cuenta.fuente?.nombre || "TV"}${Fuente.grupos.find((g) => g.id === c.cat) ? " · " + Fuente.grupos.find((g) => g.id === c.cat).nombre : ""}`;
+    const grupoC = O.grupos.find((g) => g.id === c.cat);
+    donde.textContent = `${origen?.nombre || "TV"}${grupoC ? " · " + grupoC.nombre : ""}`;
     const { ahora, sigue } = Guia.ahora(c);
     if (ahora) {
       const pct = Math.max(0, Math.min(100, ((ahoraSeg() - ahora[0]) / (ahora[1] - ahora[0])) * 100));
@@ -1502,7 +1785,7 @@ function pantallaTV() {
   // --- chips y lista
   function ponerFiltro(f) {
     filtro = f;
-    guardar(claveP("filtro"), f);
+    guardar(claveO("filtro"), f);
     for (const b of chips.children) b.classList.toggle("on", b.dataset.f === f);
     for (const b of gChips.children) b.classList.toggle("on", b.dataset.f === f);
     chips.querySelector(".chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
@@ -1511,27 +1794,27 @@ function pantallaTV() {
     pintarTiempos();
   }
   function pintarChips() {
-    const visibles = Fuente.grupos.filter((g) => !(perfil.infantil && ADULTO.test(g.nombre)));
+    const visibles = O.grupos.filter((g) => !(perfil.infantil && ADULTO.test(g.nombre)));
     const items = [["favoritos", "★ Favoritos"], ["todos", "Todos"], ["recientes", "Recientes"], ...visibles.map((g) => ["g" + g.id, g.nombre])];
     chips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => ponerFiltro(f) }, t)));
     gChips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => { ponerFiltro(f); mostrarGuia(); } }, t)));
     requestAnimationFrame(() => { chips.querySelector(".chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" }); revisarFlechas(); });
   }
-  const malosInfantil = () => new Set(perfil.infantil ? Fuente.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id) : []);
+  const malosInfantil = () => new Set(perfil.infantil ? O.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id) : []);
   /** Los canales del filtro, o null si todavía no llegan del proveedor. */
   function canalesDelFiltro() {
     const malos = malosInfantil();
     let a;
-    if (filtro === "favoritos") a = deLista("favs").map((x) => Fuente.porId.get(x.sid) || x);
-    else if (filtro === "recientes") a = deLista("recientes").map((x) => Fuente.porId.get(x.sid) || x);
+    if (filtro === "favoritos") a = deLista("favs").map((x) => O.porId.get(x.sid) || x);
+    else if (filtro === "recientes") a = deLista("recientes").map((x) => O.porId.get(x.sid) || x);
     else if (filtro.startsWith("g")) {
-      a = Fuente.porGrupo.get(filtro.slice(1));
+      a = O.porGrupo.get(filtro.slice(1));
       if (!a) return null;
     } else {
       // Todos (y la búsqueda): con la lista completa; mientras llega, lo que ya se tiene.
-      a = Fuente.cargados();
+      a = O.cargados();
     }
-    if (busqueda) a = (Fuente.todos || a).filter((c) => c.nombre.toLowerCase().includes(busqueda) || String(c.num) === busqueda);
+    if (busqueda) a = (O.todos || a).filter((c) => c.nombre.toLowerCase().includes(busqueda) || String(c.num) === busqueda);
     return a.filter((c) => !malos.has(c.cat));
   }
   function filaDe(c) {
@@ -1587,7 +1870,7 @@ function pantallaTV() {
         // El grupo todavía no llega: se pide y se pinta cuando llegue (si sigues en ese grupo).
         const pedido = filtro;
         lista.append(el("p", { class: "vacio" }, "Cargando canales…"));
-        Fuente.grupo(pedido.slice(1)).then(() => { if (filtro === pedido) pintarLista(true); }).catch((e) => {
+        O.grupo(pedido.slice(1)).then(() => { if (filtro === pedido) pintarLista(true); }).catch((e) => {
           if (filtro !== pedido) return;
           lista.replaceChildren(el("p", { class: "vacio" }, "Tu proveedor tardó en mandar este grupo. ",
             el("button", { type: "button", class: "chip", onclick: () => pintarLista(true) }, "Volver a intentar"),
@@ -1602,7 +1885,7 @@ function pantallaTV() {
     centinela.remove();
     lista.append(...mas.map(filaDe));
     if (mostrados < canalesVista.length) lista.append(centinela);
-    const faltaCompleta = !Fuente.todos && (filtro === "todos" || busqueda);
+    const faltaCompleta = !O.todos && (filtro === "todos" || busqueda);
     if (faltaCompleta && mostrados >= canalesVista.length) lista.append(el("p", { class: "vacio" }, "Cargando el resto de los canales…"));
     if (!canalesVista.length && !faltaCompleta) {
       lista.replaceChildren(el("p", { class: "vacio" },
@@ -1617,6 +1900,13 @@ function pantallaTV() {
   observador?.observe(centinela);
 
   async function pedirGuias(canales) {
+    if (O.esLista) {
+      await Guia.lista(O.codigo);
+      for (const fila of lista.children) if (fila._canal) pintarFila(fila);
+      if (Player.canal) pintarFicha(Player.canal);
+      if (guiaVisible()) pintarTira(false);
+      return;
+    }
     const cats = [...new Set(canales.map((c) => c.cat))].slice(0, 8);
     await Promise.all(cats.map((cat) => Guia.grupo(cat)));
     // Los que en «Corregir guía» quedaron con la del proveedor: se le pide a él (de 3 en 3, los primeros 24).
@@ -1638,10 +1928,12 @@ function pantallaTV() {
     Player.elegir(c);
     pintarFicha(c);
     marcarFilas();
-    Guia.grupo(c.cat).then(() => {
+    Guia.de(c).then(() => {
       pintarFicha(c);
       if (!Guia.progs(c)) Guia.corta(c).then(() => { if (Player.canal?.sid === c.sid) pintarFicha(c); });
     });
+    // «Corregir guía»: sus señales y lo que corrigió la familia (para que salga como en la tele).
+    revisarCorregir(c);
   }
 
   // --- ajustes
@@ -1671,8 +1963,8 @@ function pantallaTV() {
     ui.avisar("Tu cuenta no tiene acceso en este momento", "Habla con Fito para renovarla.");
     return;
   }
-  if (!cuenta.fuente) {
-    ui.avisar("Tu cuenta todavía no tiene TV en vivo en la web", "Por ahora la web solo enseña la TV de la Fuente. Habla con Fito.");
+  if (!origen) {
+    ui.avisar("Tu cuenta todavía no tiene TV en vivo", "Habla con Fito para que te agregue la Fuente o una lista.");
     return;
   }
   ui.cargando(true);
@@ -1680,34 +1972,34 @@ function pantallaTV() {
   const fallaCarga = (e) => {
     console.warn(e);
     const msg = String(e?.message || "");
-    ui.avisar("No se pudieron cargar los canales", msg.startsWith("El proveedor") ? msg : "Tu proveedor está tardando en contestar. Vuelve a intentar en un momento.", "Volver a intentar", () => pantallaTV(),
+    ui.avisar("No se pudieron cargar los canales", O.esLista ? `La lista «${origen.nombre}» no respondió. Vuelve a intentar en un momento.` : msg.startsWith("El proveedor") ? msg : "Tu proveedor está tardando en contestar. Vuelve a intentar en un momento.", "Volver a intentar", () => pantallaTV(),
       el("p", { style: "font-size:12px;color:#8A9BB8" }, `Detalle para Fito: ${msg.slice(0, 80)} · ${navegador()}`));
   };
-  (Fuente.listo ? Promise.resolve() : Fuente.cargando || Fuente.cargar(cuenta.fuente)).then(async () => {
+  (O.listo ? Promise.resolve() : O.esLista ? O.cargar() : Fuente.cargando || Fuente.cargar(cuenta.fuente)).then(async () => {
     const malos = malosInfantil();
-    const visibles = Fuente.grupos.filter((g) => !malos.has(g.id));
-    const u0 = leer(claveP("ultimo"), null);
+    const visibles = O.grupos.filter((g) => !malos.has(g.id));
+    const u0 = leer(claveO("ultimo"), null);
     const ultimo = u0 && typeof u0 === "object" && u0.sid ? u0 : null;
     const valido = (f) => f === "favoritos" || f === "recientes" || f === "todos" || (f.startsWith("g") && visibles.some((g) => "g" + g.id === f));
     if (!valido(filtro)) filtro = ultimo?.cat && visibles.some((g) => g.id === ultimo.cat) ? "g" + ultimo.cat : visibles[0] ? "g" + visibles[0].id : "todos";
     pintarChips();
-    if (!visibles.length && !Fuente.todos) {
+    if (!visibles.length && !O.todos) {
       ui.cargando(false);
-      ui.avisar("No hay canales para enseñar", "Tu proveedor no mandó grupos de canales en vivo.");
+      ui.avisar("No hay canales para enseñar", O.esLista ? "Esta lista no trae canales en vivo." : "Tu proveedor no mandó grupos de canales en vivo.");
       return;
     }
     // El canal con el que se abre: el último que viste (ya se sabe todo de él) o el primero del grupo.
-    if (ultimo && ultimo.sid && !malos.has(ultimo.cat)) elegirCanal(Fuente.porId.get(ultimo.sid) || ultimo);
+    if (ultimo && ultimo.sid && !malos.has(ultimo.cat) && (O.porId.get(ultimo.sid) || !O.esLista)) elegirCanal(O.porId.get(ultimo.sid) || ultimo);
     const grupoInicial = filtro.startsWith("g") ? filtro.slice(1) : ultimo?.cat || visibles[0]?.id;
-    if (grupoInicial && !Fuente.porGrupo.has(grupoInicial)) await Fuente.grupo(grupoInicial);
+    if (grupoInicial && !O.porGrupo.has(grupoInicial)) await O.grupo(grupoInicial);
     ui.cargando(false);
     pintarLista(true);
     if (!Player.canal) {
-      const primero = (canalesDelFiltro() || Fuente.porGrupo.get(grupoInicial) || [])[0];
+      const primero = (canalesDelFiltro() || O.porGrupo.get(grupoInicial) || [])[0];
       if (primero) elegirCanal(primero);
     }
     // La lista completa, sin prisa (para Todos y el buscador).
-    Fuente.completa().then(() => {
+    O.completa().then(() => {
       if (filtro === "todos" || busqueda || filtro === "favoritos" || filtro === "recientes") pintarLista(true);
     }).catch((e) => console.warn(e));
   }).catch(fallaCarga);
@@ -1718,6 +2010,7 @@ function pantallaTV() {
     clearInterval(relojT); clearInterval(vivoT); clearTimeout(ocultarT); clearTimeout(barraT); vigila.disconnect(); observador?.disconnect();
     document.removeEventListener("fullscreenchange", cambioCompleta); document.removeEventListener("webkitfullscreenchange", cambioCompleta);
     document.removeEventListener("keydown", teclaCompleta); document.removeEventListener("keydown", teclaPausa);
+    document.removeEventListener("keydown", teclaEsc); document.removeEventListener("click", cerrarMenuFuera);
     document.removeEventListener("fullscreenchange", pintarControles); document.removeEventListener("webkitfullscreenchange", pintarControles);
   } });
   vigila.observe(app, { childList: true });
