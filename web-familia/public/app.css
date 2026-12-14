@@ -74,7 +74,9 @@ a { color: var(--aqua); }
 .cara:hover .nombre, .cara:focus-visible .nombre { font-weight: 700; }
 
 /* ------------------------------------------------------------ TV */
-.tv { position: relative; height: 100%; display: grid; grid-template-columns: 96px minmax(0, 1fr) 392px; grid-template-rows: minmax(0, 1fr); gap: 0 28px; padding: 28px 28px 0 0;
+/* El video se hace del tamaño que deja ver la ficha completa sin deslizar; lo que sobra a lo ancho es para los canales. */
+.tv { --ficha-alto: 236px; position: relative; height: 100%; display: grid;
+  grid-template-columns: 96px min(calc(100vw - 96px - 84px - 392px), calc((100vh - 28px - var(--ficha-alto)) * 16 / 9)) minmax(392px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0 28px; padding: 28px 28px 0 0;
   background: radial-gradient(70% 50% at 30% 0%, #10204A 0%, var(--noche) 70%); overflow: hidden; }
 .riel { grid-row: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 0 0 20px; margin-top: 0; }
 .riel .yo { width: 46px; height: 46px; border-radius: 50%; padding: 0; border: 0; background: none; }
@@ -89,7 +91,7 @@ a { color: var(--aqua); }
 .riel .ir.on::before { content: ""; position: absolute; left: -6px; top: 10px; width: 4px; height: 25px; border-radius: 3px; background: #fff; }
 .riel .marca { width: 38px; height: 38px; margin-top: 14px; }
 
-.centro { grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 32px; scrollbar-width: none; }
+.centro { grid-row: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; padding-bottom: 16px; scrollbar-width: none; }
 .centro::-webkit-scrollbar { display: none; }
 .pantalla { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #050A16; box-shadow: 0 24px 60px rgba(0,0,0,0.5); flex: none; }
 .pantalla video { width: 100%; height: 100%; display: block; background: #000; object-fit: contain; }
@@ -109,21 +111,23 @@ a { color: var(--aqua); }
 .sonido { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 3; height: 48px; padding: 0 22px 0 18px; border: 0; border-radius: 999px; background: var(--aqua); color: #07131F; font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
 .sonido img { width: 18px; height: 18px; filter: invert(1); }
 
-.ficha { margin-top: 22px; }
+.ficha { margin-top: 18px; display: flex; align-items: flex-start; gap: 28px; }
+.ficha .info { flex: 1; min-width: 0; }
 .ficha .fila1 { display: flex; align-items: center; gap: 14px; }
 .ficha .numero { font-family: var(--display); font-weight: 800; font-size: 32px; color: var(--num); }
 .logo-canal { border-radius: 10px; background: var(--s2); display: grid; place-items: center; overflow: hidden; text-align: center; font-weight: 800; line-height: 1.1; flex: none; }
 .logo-canal img { width: 86%; height: 86%; object-fit: contain; }
 .ficha .logo-canal { width: 64px; height: 42px; font-size: 11px; padding: 2px; }
 .ficha .nombre { font-size: 20px; font-weight: 500; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ficha h1 { margin: 10px 0 0; font-family: var(--display); font-weight: 800; font-size: clamp(26px, 2.5vw, 36px); line-height: 1.08; }
+.ficha h1 { margin: 10px 0 0; font-family: var(--display); font-weight: 800; font-size: clamp(26px, 2.5vw, 36px); line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ficha .horas { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 16px; font-weight: 500; color: var(--muted); flex-wrap: wrap; }
 .barra { width: 135px; height: 5px; background: var(--linea); }
 .barra i { display: block; height: 100%; background: var(--aqua); }
 .ficha .quedan { color: var(--muted2); }
 .ficha .despues { margin: 6px 0 0; font-size: 15px; font-weight: 500; color: var(--muted2); }
-.ficha .desc { margin: 10px 0 0; max-width: 760px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.ficha .desc { margin: 10px 0 0; max-width: 760px; font-size: 15px; line-height: 1.5; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.ficha .botones { margin-top: 0; flex: none; flex-wrap: nowrap; }
 .pildora { height: 48px; padding: 0 20px; border-radius: 999px; border: 0; background: var(--s2); font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 10px; }
 .pildora.fuerte { background: var(--azul); font-weight: 700; font-size: 17px; }
 .pildora img { width: 20px; height: 20px; }
@@ -136,7 +140,15 @@ a { color: var(--aqua); }
 .buscar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--linea); background: #0C1628; color: var(--muted2); flex: 1; max-width: 220px; }
 .buscar input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 14px; color: var(--texto); }
 .buscar input::placeholder { color: var(--dim); }
-.chips { display: flex; gap: 8px; margin: 14px 0 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; flex: none; }
+.chips-caja { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; flex: none; }
+.chips-caja .flecha { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--linea); background: var(--s2); color: #F5F7FF; display: grid; place-items: center; cursor: pointer; }
+.chips-caja .flecha:disabled { color: #4A5878; cursor: default; }
+.chips-caja .flecha:not(:disabled):hover { background: var(--s3); }
+.chips { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 1px 0; cursor: grab; user-select: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 46px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 46px), transparent 100%); }
+.chips.al-inicio { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent 100%); }
+.chips.al-final { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px); mask-image: linear-gradient(90deg, transparent 0, #000 36px); }
+.chips.al-inicio.al-final { -webkit-mask-image: none; mask-image: none; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; height: 34px; padding: 0 13px; border-radius: 999px; border: 0; background: var(--s2); color: var(--muted); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .chip.on { background: #F5F7FF; color: #07131F; }
@@ -185,7 +197,7 @@ a { color: var(--aqua); }
 
 /* ------------------------------------------------------------ tabletas */
 @media (max-width: 1180px) {
-  .tv { grid-template-columns: 96px minmax(0, 1fr) 330px; gap: 0 22px; }
+  .tv { grid-template-columns: 96px min(calc(100vw - 96px - 66px - 330px), calc((100vh - 28px - var(--ficha-alto)) * 16 / 9)) minmax(330px, 1fr); gap: 0 22px; }
 }
 
 /* ------------------------------------------------------------ celular */
@@ -196,7 +208,11 @@ a { color: var(--aqua); }
   .pantalla { border-radius: 0; position: sticky; top: 0; z-index: 5; box-shadow: none; }
   .pantalla .donde { font-size: 13px; }
   .envivo { height: 26px; font-size: 12px; }
-  .ficha { margin: 14px 16px 0; }
+  .ficha { margin: 14px 16px 0; display: block; }
+  .ficha h1 { white-space: normal; }
+  .ficha .botones { margin-top: 12px; }
+  .chips-caja .flecha { display: none; }
+  .chips { cursor: auto; }
   .ficha .numero { font-size: 24px; }
   .ficha .logo-canal { width: 50px; height: 32px; font-size: 9px; }
   .ficha .nombre { font-size: 15px; }

@@ -1051,18 +1051,50 @@ function pantallaTV() {
   const bFav = el("button", { type: "button", class: "pildora redonda", "aria-label": "Agregar a favoritos" }, el("img", { src: ICONO("star"), alt: "" }));
   const bCompleta = el("button", { type: "button", class: "pildora fuerte", onclick: () => pantallaCompleta() }, el("img", { src: ICONO("play"), alt: "" }), "Pantalla completa");
   const ficha = el("section", { class: "ficha" },
-    el("div", { class: "fila1" }, fNum, fLogo, fNombre), fTitulo, fHoras, fDespues, fDesc,
+    el("div", { class: "info" }, el("div", { class: "fila1" }, fNum, fLogo, fNombre), fTitulo, fHoras, fDespues, fDesc),
     el("div", { class: "botones" }, bCompleta, bFav));
 
   // --- canales (lado derecho)
   const buscarInput = el("input", { type: "search", placeholder: "Buscar canal", "aria-label": "Buscar canal", oninput: () => { busqueda = buscarInput.value.trim().toLowerCase(); pintarLista(true); } });
   const chips = el("div", { class: "chips", role: "toolbar", "aria-label": "Grupos" });
+  const flecha = (lado) => {
+    const b = el("button", { type: "button", class: "flecha", "aria-label": lado < 0 ? "Grupos anteriores" : "Más grupos",
+      onclick: () => chips.scrollBy({ left: lado * Math.max(160, chips.clientWidth * 0.7), behavior: "smooth" }) });
+    b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${lado < 0 ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"}"></path></svg>`;
+    return b;
+  };
+  const bAtras = flecha(-1), bAdelante = flecha(1);
+  const chipsCaja = el("div", { class: "chips-caja" }, bAtras, chips, bAdelante);
+  // Las flechas se apagan en los extremos; la rueda del mouse y arrastrar también los mueven.
+  const revisarFlechas = () => {
+    const ini = chips.scrollLeft <= 2, fin = chips.scrollLeft + chips.clientWidth >= chips.scrollWidth - 2;
+    bAtras.disabled = ini; bAdelante.disabled = fin;
+    chips.classList.toggle("al-inicio", ini); chips.classList.toggle("al-final", fin);
+  };
+  chips.addEventListener("scroll", revisarFlechas, { passive: true });
+  chips.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || chips.scrollWidth <= chips.clientWidth) return;
+    e.preventDefault();
+    chips.scrollLeft += e.deltaY;
+  }, { passive: false });
+  let arrastre = null;
+  chips.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse" && e.button === 0) arrastre = { x: e.clientX, sl: chips.scrollLeft, movio: false }; });
+  chips.addEventListener("pointermove", (e) => {
+    if (!arrastre) return;
+    const dx = e.clientX - arrastre.x;
+    if (Math.abs(dx) > 5) arrastre.movio = true;
+    if (arrastre.movio) chips.scrollLeft = arrastre.sl - dx;
+  });
+  const soltarArrastre = () => { if (arrastre?.movio) chips.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); arrastre = null; };
+  chips.addEventListener("pointerup", soltarArrastre);
+  chips.addEventListener("pointerleave", () => { arrastre = null; });
+  if ("ResizeObserver" in window) new ResizeObserver(revisarFlechas).observe(chips);
   const ahoraCol = el("div", { class: "ahora-col" }, el("i"), el("span", {}, ""));
   const lista = el("div", { class: "lista", role: "list" });
   const centinela = el("div", { style: "height:1px;flex:none" });
   const lado = el("aside", { class: "lado", "aria-label": "Canales" },
     el("div", { class: "cabeza" }, el("h2", {}, "Canales"), el("label", { class: "buscar" }, el("img", { src: ICONO("search"), alt: "", style: "width:16px;height:16px;opacity:.7" }), buscarInput)),
-    chips, ahoraCol, lista);
+    chipsCaja, ahoraCol, lista);
 
   pantalla(el("div", { class: "tv" }, riel, el("main", { class: "centro" }, pantallaVideo, ficha), lado, tabs));
 
@@ -1153,6 +1185,7 @@ function pantallaTV() {
     filtro = f;
     guardar(claveP("filtro"), f);
     for (const b of chips.children) b.classList.toggle("on", b.dataset.f === f);
+    chips.querySelector(".chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
     pintarLista(true);
     pintarTiempos();
   }
@@ -1160,6 +1193,7 @@ function pantallaTV() {
     const visibles = Fuente.grupos.filter((g) => !(perfil.infantil && ADULTO.test(g.nombre)));
     const items = [["favoritos", "★ Favoritos"], ["todos", "Todos"], ["recientes", "Recientes"], ...visibles.map((g) => ["g" + g.id, g.nombre])];
     chips.replaceChildren(...items.map(([f, t]) => el("button", { type: "button", class: "chip" + (f === filtro ? " on" : ""), "data-f": f, onclick: () => ponerFiltro(f) }, t)));
+    requestAnimationFrame(() => { chips.querySelector(".chip.on")?.scrollIntoView({ inline: "nearest", block: "nearest" }); revisarFlechas(); });
   }
   const malosInfantil = () => new Set(perfil.infantil ? Fuente.grupos.filter((g) => ADULTO.test(g.nombre)).map((g) => g.id) : []);
   /** Los canales del filtro, o null si todavía no llegan del proveedor. */
