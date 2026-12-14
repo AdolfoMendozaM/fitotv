@@ -2,6 +2,9 @@ name: Web familia · prueba con Chrome
 
 on:
   workflow_dispatch:
+  push:
+    branches: [web-familia]
+    paths: [".github/workflows/web-familia-chrome.yml"]
 
 jobs:
   probar:
