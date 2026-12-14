@@ -217,6 +217,14 @@ function pantallaPerfiles() {
     Fuente.cargando = Fuente.cargar(Sesion.cuenta.fuente).finally(() => { Fuente.cargando = null; });
     Fuente.cargando.catch(() => {});
   }
+  if (location.hash.includes("candado") && Sesion.cuenta?.fuente && !document.querySelector(".prueba-candado")) {
+    const caja = el("pre", { class: "prueba-candado", style: "position:fixed;left:12px;right:12px;bottom:12px;z-index:99;margin:0;padding:12px 14px;border-radius:12px;background:#0F1A30;border:1px solid #6FE3D0;color:#fff;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap" }, "Probando si el proveedor tiene candado…");
+    document.body.append(caja);
+    (Fuente.listo ? Promise.resolve() : Fuente.cargando || Fuente.cargar(Sesion.cuenta.fuente))
+      .then(() => Fuente.probarCandado())
+      .then((t) => { caja.textContent = "Prueba de candado (para Fito):\n" + t; })
+      .catch((e) => { caja.textContent = "Prueba de candado: " + (e?.message || e); });
+  }
   const perfiles = (Sesion.cuenta?.perfiles || []).filter((p) => !p.borrado);
   const caras = perfiles.map((p) => el("button", { type: "button", class: "cara", onclick: () => elegirPerfil(p) },
     el("span", { class: "foto" }, el("img", { src: avatarDe(p.avatar), alt: "" })),
@@ -322,6 +330,49 @@ const Fuente = {
     if (todos.v) this.ponerTodos(todos.v);
     this.todosViejo = !todos.v || todos.viejo;
     this.listo = true;
+  },
+  // Solo para Fito (dirección con #candado): ¿el proveedor también contesta con candado (https)? Si sí, la web
+  // podría ir con candado y Chrome no pediría «Ir al sitio». No enseña direcciones; abre una sola señal un
+  // instante (en «¿Quién va a ver?», cuando nada se está viendo) y la cierra.
+  async probarCandado() {
+    const linea = [];
+    let host = "";
+    try { host = new URL(this.base).hostname; } catch { return "No pude leer la dirección del proveedor."; }
+    let si = {};
+    try { si = (await this.pedir(this.url(""), 20000, "cuenta"))?.server_info || {}; } catch (e) { linea.push("cuenta: " + e.message); }
+    linea.push(`El proveedor dice: protocolo ${si.server_protocol || "?"}, puerto con candado ${si.https_port || "ninguno"}`);
+    const puertos = [...new Set([String(si.https_port || ""), "443"].filter(Boolean))];
+    for (const puerto of puertos) {
+      const base = `https://${host}${puerto === "443" ? "" : ":" + puerto}`;
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 10000);
+      try {
+        const r = await fetch(`${base}/player_api.php?username=${encodeURIComponent(this.u)}&password=${encodeURIComponent(this.p)}`, { signal: ctl.signal, cache: "no-store", redirect: "manual" });
+        if (r.type === "opaqueredirect") { linea.push(`Puerto ${puerto}: contesta, pero manda a otra dirección`); continue; }
+        const j = await r.json().catch(() => null);
+        if (!j?.user_info) { linea.push(`Puerto ${puerto}: contesta (${r.status}) pero no con la cuenta`); continue; }
+        linea.push(`Puerto ${puerto}: la cuenta SÍ contesta con candado`);
+        const g = this.grupos[0];
+        const lista = g ? await this.grupo(g.id).catch(() => []) : [];
+        const canal = lista[0];
+        if (!canal) { linea.push("No encontré un canal para probar el video."); continue; }
+        for (const ext of ["ts", "m3u8"]) {
+          const c2 = new AbortController();
+          const t2 = setTimeout(() => c2.abort(), 10000);
+          try {
+            const v = await fetch(`${base}/live/${encodeURIComponent(this.u)}/${encodeURIComponent(this.p)}/${canal.sid}.${ext}`, { signal: c2.signal, cache: "no-store", redirect: "manual" });
+            if (v.type === "opaqueredirect") linea.push(`  video .${ext}: manda a otra dirección (posiblemente sin candado)`);
+            else if (!v.ok) linea.push(`  video .${ext}: HTTP ${v.status}`);
+            else { const rd = v.body?.getReader(); const pz = rd ? await rd.read() : null; linea.push(`  video .${ext}: SÍ llega con candado (${pz?.value?.length || 0} bytes)`); }
+          } catch (e) { linea.push(`  video .${ext}: no (${e?.name === "AbortError" ? "no contestó a tiempo" : "bloqueado o sin candado válido"})`); }
+          finally { clearTimeout(t2); c2.abort(); }
+          await esperar(1500);
+        }
+      } catch (e) {
+        linea.push(`Puerto ${puerto}: no (${e?.name === "AbortError" ? "no contestó a tiempo" : "sin candado válido o no deja"})`);
+      } finally { clearTimeout(t); }
+    }
+    return linea.join("\n");
   },
   async grupo(cat) {
     if (this.porGrupo.has(cat)) return this.porGrupo.get(cat);
