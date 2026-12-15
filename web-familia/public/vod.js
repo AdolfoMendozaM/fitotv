@@ -310,6 +310,7 @@ function rielVod(activo) {
   const perfil = Sesion.perfil;
   const ir = (k) => {
     if (k === activo) return;
+    if (k === "buscar" && window.pantallaBuscar) return pantallaBuscar();
     if (k === "tv" || k === "recientes" || k === "buscar") return pantallaTV();
     if (k === "peliculas") return pantallaVod("peli");
     if (k === "series") return pantallaVod("serie");
@@ -323,7 +324,7 @@ function rielVod(activo) {
     el("button", { type: "button", class: "ir", onclick: () => ir("ajustes") }, el("img", { src: ICONO("settings"), alt: "" }), "Ajustes"),
     el("img", { class: "marca", src: "/img/logo_play.png", alt: "SAGA+" }));
   const tabs = el("nav", { class: "tabs", "aria-label": "Menú" },
-    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"]]
+    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]]
       .map(([k, ic, txt]) => el("button", { type: "button", class: k === activo ? "on" : "", onclick: () => ir(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
   return { riel, tabs };
 }
@@ -629,6 +630,8 @@ async function pantallaFicha(it) {
   const fondo = el("div", { class: "f-fondo", "aria-hidden": "true" }, fondoImg, fondoPortada);
   const ruta = vodRegreso === "inicio" && window.pantallaInicio
     ? el("button", { type: "button", class: "f-ruta", onclick: () => pantallaInicio() }, svgVod(ICO_VOD.atras, 2.4, 18), "Inicio")
+    : vodRegreso === "buscar" && window.pantallaBuscar
+    ? el("button", { type: "button", class: "f-ruta", onclick: () => pantallaBuscar() }, svgVod(ICO_VOD.atras, 2.4, 18), "Buscar")
     : el("button", { type: "button", class: "f-ruta", onclick: () => pantallaVod(it.tipo) }, svgVod(ICO_VOD.atras, 2.4, 18), `${serie ? "Series" : "Películas"} · ${it.cat}`);
   const nombre = el("h1", { class: "f-titulo" }, it.nombre);
   const logo = el("img", { class: "f-logo", alt: it.nombre, hidden: true });

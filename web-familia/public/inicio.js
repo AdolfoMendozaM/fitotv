@@ -153,6 +153,26 @@ function filaQueSeAbre(items, nombre, opciones) {
   return fila;
 }
 
+/** Una tira de canal (como «Viste hace poco» de la tele): logo, lo que pasa ahora con su avance, cuánto falta y qué sigue. */
+function tiraCanal(c, onclick, conNumero = false) {
+  const { ahora, sigue } = Guia.ahora(c);
+  const t = ahoraSeg();
+  const logo = el("span", { class: "i-tira-logo" });
+  if (c.logo) {
+    const i = el("img", { src: c.logo, alt: "", loading: "lazy" });
+    i.addEventListener("error", () => logo.replaceChildren(el("span", {}, c.nombre)), { once: true });
+    logo.append(i);
+  } else logo.append(el("span", {}, c.nombre));
+  const txt = el("span", { class: "i-tira-txt" }, el("small", {}, conNumero && c.num ? `${c.num} · ${c.nombre}` : c.nombre), el("b", {}, ahora ? ahora[2] : "En vivo"));
+  if (ahora) {
+    const p = Math.min(1, Math.max(0, (t - ahora[0]) / Math.max(1, ahora[1] - ahora[0])));
+    const falta = Math.max(1, Math.round((ahora[1] - t) / 60));
+    txt.append(el("span", { class: "i-barrita" }, el("span", {}, el("i", { style: `width:${Math.round(p * 100)}%` })), el("small", {}, falta >= 60 ? `Faltan ${Math.floor(falta / 60)} h ${falta % 60} min` : `Faltan ${falta} min`)));
+  }
+  if (sigue) txt.append(el("small", { class: "i-sigue-prog" }, `Sigue: ${sigue[2]}`));
+  return el("button", { type: "button", class: "i-tira", "aria-label": `${c.nombre}${ahora ? ", ahora: " + ahora[2] : ""}`, onclick }, logo, txt);
+}
+
 async function pantallaInicio() {
   Player.apagar(true);
   try { sessionStorage.setItem("saga.pantalla", "inicio"); } catch {}
@@ -200,24 +220,7 @@ async function pantallaInicio() {
   contenido.append(barra, secNov, secEventos, secRecientes, secSigue, secMiLista, secTopPelis, secPelis, secTopSeries, secSeries, avisoVod);
 
   // --- Viste hace poco: tus últimos canales con lo que pasan ahora (de la lista elegida arriba)
-  const tira = (c) => {
-    const { ahora, sigue } = Guia.ahora(c);
-    const t = ahoraSeg();
-    const logo = el("span", { class: "i-tira-logo" });
-    if (c.logo) {
-      const i = el("img", { src: c.logo, alt: "", loading: "lazy" });
-      i.addEventListener("error", () => logo.replaceChildren(el("span", {}, c.nombre)), { once: true });
-      logo.append(i);
-    } else logo.append(el("span", {}, c.nombre));
-    const txt = el("span", { class: "i-tira-txt" }, el("small", {}, c.nombre), el("b", {}, ahora ? ahora[2] : "En vivo"));
-    if (ahora) {
-      const p = Math.min(1, Math.max(0, (t - ahora[0]) / Math.max(1, ahora[1] - ahora[0])));
-      const falta = Math.max(1, Math.round((ahora[1] - t) / 60));
-      txt.append(el("span", { class: "i-barrita" }, el("span", {}, el("i", { style: `width:${Math.round(p * 100)}%` })), el("small", {}, falta >= 60 ? `Faltan ${Math.floor(falta / 60)} h ${falta % 60} min` : `Faltan ${falta} min`)));
-    }
-    if (sigue) txt.append(el("small", { class: "i-sigue-prog" }, `Sigue: ${sigue[2]}`));
-    return el("button", { type: "button", class: "i-tira", "aria-label": `${c.nombre}${ahora ? ", ahora: " + ahora[2] : ""}`, onclick: () => verCanalDesdeInicio(c, origen.id) }, logo, txt);
-  };
+  const tira = (c) => tiraCanal(c, () => verCanalDesdeInicio(c, origen.id));
   let recientesGen = 0;
   const pintarRecientes = async () => {
     const gen = ++recientesGen;
