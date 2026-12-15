@@ -60,6 +60,10 @@ main{flex:1;min-width:0;padding:30px 36px 60px;display:flex;flex-direction:colum
 .tabla .cab,.tabla .fila{display:grid;gap:12px;padding:14px 20px;align-items:center}
 .tabla .cab{background:var(--sup2);font-size:12.5px;font-weight:800;color:var(--gris2)}
 .tabla .fila{border-top:1px solid var(--linea2);cursor:pointer}
+main.ancho{max-width:1720px}
+main.ancho .buscar{width:380px}
+main.ancho .tabla .cab,main.ancho .tabla .fila{gap:20px;padding:16px 24px}
+main.ancho .tabla .fila{min-height:76px}
 .tabla .fila:hover{background:var(--sup2)}
 .tabla .fila small{display:block;font-size:12.5px;color:var(--gris2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tabla .vacio{padding:28px 20px;color:var(--gris);border-top:1px solid var(--linea2)}
@@ -931,7 +935,7 @@ async function vistaUsuarios() {
   const vencen = us.filter((u) => !u.prueba && u.vence && u.vence > Date.now() && u.vence < Date.now() + 30 * 864e5 && !["baja", "pausado"].includes(u.estado)).sort((a, b) => a.vence - b.vence);
   const fuera = us.filter((u) => ["vencido", "prueba_terminada", "pausado"].includes(u.estado)).length;
   armazon("usuarios", `
-    <div class="top"><div><h1>Usuarios</h1><div class="sub">Amigos y familia con acceso a FitoTV</div></div>
+    <div class="top"><div><h1>Usuarios</h1><div class="sub">Amigos y familia con acceso a SAGA+</div></div>
       <a class="btn" href="#/usuarios/nuevo">${ico("plus", 18)}Agregar usuario</a></div>
     ${datos.listas.length ? "" : `<div class="aviso amarillo">Todavía no hay listas. Agrega al menos una en <a href="#/listas">Listas</a> para que tus usuarios vean algo.</div>`}
     <div class="tarjetas">
@@ -942,6 +946,7 @@ async function vistaUsuarios() {
     </div>
     <div class="top" style="justify-content:flex-end"><input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre, usuario o teléfono" aria-label="Buscar"></div>
     <div class="tabla" id="tabla"></div>`);
+  $("main").classList.add("ancho");
   const conFuente = us.some((u) => u.contenido);
   const cols = conFuente ? "minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,1.35fr) minmax(0,.95fr) minmax(0,.75fr)"
     : "minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.6fr) minmax(0,.9fr) minmax(0,1.1fr)";
