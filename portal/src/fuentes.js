@@ -103,13 +103,14 @@ const entero = (v, min, max, porOmision) => {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : porOmision;
 };
 
-/** "2026-12-31" (fin de ese día en México) o un número en ms; null si viene vacío. */
+/** "2026-12-31" (fin de ese día en México), "2026-12-31T20:09" (esa hora en México) o un número en ms; null si viene vacío. */
 function venceDe(v) {
   if (v == null || v === "") return null;
   if (typeof v === "number") return v > 0 ? v : null;
-  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return undefined;
-  return Date.UTC(+m[1], +m[2] - 1, +m[3], 23 + 6, 59); // 23:59 en Ciudad de México (UTC-6)
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?$/);
+  if (!m || (m[4] != null && (+m[4] > 23 || +m[5] > 59))) return undefined;
+  // Sin hora: 23:59 en Ciudad de México (UTC-6).
+  return m[4] == null ? Date.UTC(+m[1], +m[2] - 1, +m[3], 23 + 6, 59) : Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] + 6, +m[5]);
 }
 
 /** Lo que contesta el proveedor (player_api) a nuestro estado. */
@@ -262,7 +263,8 @@ export async function guardarContenido(env, u, v, now = Date.now()) {
   const id = actual?.id || crypto.randomUUID();
   const clave = v.clave ? await cifrar(env, v.clave, id) : actual.clave_cifrada;
   const mismaFuente = actual && actual.fuente_id === v.f.id && actual.usuario.toLowerCase() === v.usuario.toLowerCase();
-  const venceSinCambio = mismaFuente && v.vence === actual.vence;
+  const venceSinCambio = mismaFuente && (v.vence === actual.vence || (!!v.vence && !!actual.vence && Math.floor(v.vence / 60_000) === Math.floor(actual.vence / 60_000)));
+  if (venceSinCambio) v.vence = actual.vence;
   const vencePor = venceSinCambio ? actual.vence_por : v.leido ? "portal" : v.vence ? "a mano" : null;
   const estado = mismaFuente && !v.clave ? actual.estado : v.leido?.estado || "sin revisar";
   if (actual) {

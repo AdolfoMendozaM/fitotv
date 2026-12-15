@@ -526,7 +526,7 @@ function cuandoTermina(ms) {
 /** Cuándo vence la línea del proveedor; si es en menos de 2 días, con la hora y lo que le queda. */
 function venceLinea(ms) {
   const falta = ms - Date.now();
-  if (falta > 2 * 864e5) return larga(ms);
+  if (falta > 2 * 864e5) return `${larga(ms)}, ${hora(ms)}`;
   if (falta <= 0) return `Venció ${cuandoTermina(ms)}`;
   const t = cuandoTermina(ms);
   return `${t[0].toUpperCase()}${t.slice(1)} · quedan ${quedaPrueba(ms)}`;
@@ -1341,7 +1341,7 @@ function formContenido(el, fz, actual = null, usuarioId = null) {
     <div class="fila2"><label class="campo">Usuario de reproducción<input name="xusuario" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(actual?.usuario || "")}"></label>
       <label class="campo">Contraseña de reproducción<span style="display:flex;gap:8px"><input name="xclave" type="password" autocomplete="new-password" spellcheck="false" placeholder="${actual ? "Vacía: no cambia" : ""}"><button type="button" class="btn sec chico" data-mostrar style="height:46px">${ico("lock", 16)}Mostrar</button></span></label></div>
     <div class="fila2"><div class="campo2">Máximo de conexiones simultáneas<span class="contador"><button type="button" class="chip" data-menos aria-label="Menos conexiones">−</button><b data-max></b><button type="button" class="chip" data-mas aria-label="Más conexiones">+</button></span><span class="ayuda" data-maxayuda></span></div>
-      <label class="campo">Vencimiento del acceso externo<span style="display:flex;gap:8px"><input name="xvence" type="date" value="${fechaInput(actual?.vence)}"><button type="button" class="btn sec chico" data-leer style="height:46px">${ico("refresh", 16)}Leer</button></span><span class="ayuda" data-venceayuda>Lo puedes escribir o leer de la fuente.</span></label></div>
+      <label class="campo">Vencimiento del acceso externo<span style="display:flex;gap:8px"><input name="xvence" type="date" value="${fechaInput(actual?.vence)}"><input name="xhora" type="time" aria-label="Hora en que vence" value="${actual?.vence ? horaInput(actual.vence) : ""}" style="width:150px;flex:none"><button type="button" class="btn sec chico" data-leer style="height:46px">${ico("refresh", 16)}Leer</button></span><span class="ayuda" data-venceayuda>Lo puedes escribir o leer de la fuente.</span></label></div>
     <div class="aviso" style="font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("escudo", 18)}</span><span>Estos datos no llegan por WhatsApp y el usuario nunca los escribe: solo su tele los usa para reproducir. Se guardan cifrados.</span></div>`;
   const q = (n) => el.querySelector(`[name="${n}"]`);
   const pintar = () => {
@@ -1373,7 +1373,7 @@ function formContenido(el, fz, actual = null, usuarioId = null) {
       if (r.porFuera) ayudaVence.textContent = "Este servidor usa IP o puerto propio y el portal no lo puede abrir: lo confirma la primera tele o compu que entre con su cuenta.";
       else {
         st.leido = { estado: r.estado };
-        if (r.vence) q("xvence").value = fechaInput(r.vence);
+        if (r.vence) { q("xvence").value = fechaInput(r.vence); q("xhora").value = horaInput(r.vence); }
         ayudaVence.textContent = `Leído de la fuente: ${r.vence ? "vence el " + larga(r.vence) : "no tiene fecha de vencimiento"}${r.max ? ` · permite ${r.max} ${r.max === 1 ? "conexión" : "conexiones"}` : ""}${r.estado && r.estado !== "funciona" ? " · " + (ESTADO_FUENTE[r.estado]?.[0] || r.estado).toLowerCase() : ""}.`;
       }
     } catch (er) { ayudaVence.textContent = er.message; }
@@ -1386,7 +1386,7 @@ function formContenido(el, fz, actual = null, usuarioId = null) {
       const usuario = q("xusuario").value.trim();
       if (!usuario) { q("xusuario").focus(); throw new Error("Escribe el usuario de reproducción."); }
       if (!q("xclave").value && !actual) { q("xclave").focus(); throw new Error("Escribe la contraseña de reproducción."); }
-      return { fuente_id: st.fuente.id, usuario, clave: q("xclave").value, max_conexiones: st.max, vence: q("xvence").value || null, leido: st.leido };
+      return { fuente_id: st.fuente.id, usuario, clave: q("xclave").value, max_conexiones: st.max, vence: q("xvence").value ? q("xvence").value + (q("xhora").value ? "T" + q("xhora").value : "") : null, leido: st.leido };
     },
   };
 }
