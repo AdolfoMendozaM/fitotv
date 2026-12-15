@@ -11,6 +11,7 @@
 //                                     no en el código (el código es público).
 
 import CODIGO from "./hoja.gs";
+import PINTOR from "./hoja_pintor.gs";
 import { cifrar, descifrar } from "./fuentes.js";
 
 const MIN = 60_000;
@@ -262,7 +263,9 @@ async function armar(env, origen, now, acceso) {
 
   const proveedor = prov || "línea";
   return {
-    v: 1,
+    v: 2,
+    // Cómo se pintan las pestañas: va con los datos, así un cambio de diseño no obliga a pegar otra vez el código.
+    pintor: PINTOR,
     generado: now,
     proveedor,
     fecha_txt: (() => { const d = mx(now); return `${DIAS[d.getUTCDay()][0].toUpperCase()}${DIAS[d.getUTCDay()].slice(1)} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; })(),
@@ -372,9 +375,19 @@ async function resumen(env, q, us, vivos, teles, cuentas, now, hoy, proveedor) {
     .sort((a, b) => a.linea.vence - b.linea.vence)
     .map((u) => ({ usuario: u.linea.usuario, vence: fechaHora(u.linea.vence, now), faltan: falta(u.linea.vence, now), tono: u.linea.vence <= now ? "rojo" : "amarillo", de: u.nombre }));
 
-  const top = (await q(
-    "SELECT clave, MAX(nombre) AS nombre, COUNT(DISTINCT perfil) AS n, MAX(dia) AS ultimo FROM top_vistas WHERE dia >= ? GROUP BY clave ORDER BY n DESC, ultimo DESC LIMIT 5", hoy - 6,
-  ).catch(() => [])).map((r) => ({ titulo: limpio(r.nombre) || limpio(String(r.clave).split(":")[1]) || "Sin nombre", n: r.n }));
+  // Lo más visto: un mismo título puede venir con dos claves (peli y serie, o con y sin año): se juntan por nombre.
+  const vistas = await q("SELECT clave, nombre, perfil, dia FROM top_vistas WHERE dia >= ? LIMIT 5000", hoy - 6).catch(() => []);
+  const porTitulo = new Map();
+  for (const v of vistas) {
+    const titulo = limpio(v.nombre) || limpio(String(v.clave).split(":")[1]) || "Sin nombre";
+    const k = titulo.toLowerCase();
+    const x = porTitulo.get(k) || { titulo, perfiles: new Set(), ultimo: 0 };
+    x.perfiles.add(v.perfil);
+    x.ultimo = Math.max(x.ultimo, v.dia);
+    porTitulo.set(k, x);
+  }
+  const top = [...porTitulo.values()].sort((a, b) => b.perfiles.size - a.perfiles.size || b.ultimo - a.ultimo).slice(0, 5)
+    .map((x) => ({ titulo: x.titulo, n: x.perfiles.size }));
 
   const cuenta = {};
   for (const t of conTeles) cuenta[lugar(t.modelo)] = (cuenta[lugar(t.modelo)] || 0) + 1;
