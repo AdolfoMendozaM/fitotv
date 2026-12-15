@@ -193,6 +193,7 @@ async function leerDeFuente(servidor, usuario, clave) {
   const u = `${servidor}/player_api.php?username=${encodeURIComponent(usuario)}&password=${encodeURIComponent(clave)}`;
   try {
     const { status, d } = await pedirJson(servidor, u);
+    if ([401, 403, 404].includes(status)) return { error: "Tu proveedor ya no reconoce esta cuenta: puede que ya haya vencido o que se haya borrado. Revísala en tu panel." };
     if (status < 200 || status >= 300) return { error: `El servidor contestó ${status}.` };
     const ui = d?.user_info;
     if (!ui) return { error: "El servidor no contestó como una fuente con usuario y contraseña." };
