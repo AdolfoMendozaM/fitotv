@@ -138,8 +138,11 @@ internal class VivoSinCortes(
             return false
         }
         cortes.addLast(ahora)
-        val porBytes = colaLlena >= MUESTRA
         val busco = muestra()
+        // Si lo último que llegó es casi puro relleno (bytes 0xFF de los canales que mandan parejo), esos mismos bytes
+        // están en muchos lugares: no sirven para encontrar dónde iba y se sigue por el reloj del video.
+        val relleno = busco.count { it == 0xFF.toByte() } > busco.size * 7 / 10
+        val porBytes = colaLlena >= MUESTRA && !(relleno && ultimoCuadro >= 0)
         val porReloj = if (ultimoCuadro >= 0) BuscaClave(ultimoCuadro) else null
         runCatching { upstream.close() }
         // La misma pausa de siempre entre cerrar y volver a pedir (hay proveedores que rechazan si es al instante).
