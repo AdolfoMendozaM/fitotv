@@ -9,6 +9,7 @@
 
 import { porFuera, urlPublica } from "./canales.js";
 import { codigoFuente } from "./fuente_guia.js";
+import { getPorSocket } from "./socket_http.js";
 
 export const LATIDO_MS = 30_000;
 export const CADUCA_MS = 90_000;
@@ -16,6 +17,7 @@ export const MENSAJE_LIMITE = "Has alcanzado el máximo de reproducciones simult
 const AUTORIZACIONES = ["prueba", "propia", "contrato"];
 const MAX_FUENTE = 10;
 const LEER_MS = 8_000;
+const HORA_MS = 3_600_000;
 
 // ---------------------------------------------------------------- ajustes
 
@@ -161,16 +163,37 @@ function alcanzable(servidor) {
   return !!urlPublica(servidor) && !porFuera(servidor);
 }
 
-/** Lee el vencimiento, las conexiones y el estado directo del servidor (si el portal lo alcanza). */
-async function leerDeFuente(servidor, usuario, clave) {
-  if (!alcanzable(servidor)) return { porFuera: true };
-  const u = `${servidor}/player_api.php?username=${encodeURIComponent(usuario)}&password=${encodeURIComponent(clave)}`;
+/** ¿Se le puede preguntar por socket? Los públicos con IP o puerto propio (fetch no los abre). */
+const porSocket = (servidor) => !alcanzable(servidor) && !!urlPublica(servidor);
+
+/**
+ * El JSON de player_api (solo la cuenta: nunca video). Con fetch si Cloudflare lo deja; con IP o puerto propio,
+ * por socket. Contesta { status, d } o lanza un Error si no contesta.
+ */
+async function pedirJson(servidor, url) {
+  if (porSocket(servidor)) {
+    const r = await getPorSocket(url, LEER_MS);
+    let d = null;
+    try { d = JSON.parse(r.texto); } catch {}
+    return { status: r.status, d };
+  }
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), LEER_MS);
   try {
-    const res = await fetch(u, { signal: ctl.signal, redirect: "manual", headers: { "user-agent": "FitoTV" } });
-    if (!res.ok) return { error: `El servidor contestó ${res.status}.` };
-    const d = await res.json().catch(() => null);
+    const res = await fetch(url, { signal: ctl.signal, redirect: "manual", headers: { "user-agent": "FitoTV" } });
+    return { status: res.status, d: await res.json().catch(() => null) };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Lee el vencimiento, las conexiones y el estado directo del servidor (si el portal lo alcanza). */
+async function leerDeFuente(servidor, usuario, clave) {
+  if (!alcanzable(servidor) && !porSocket(servidor)) return { porFuera: true };
+  const u = `${servidor}/player_api.php?username=${encodeURIComponent(usuario)}&password=${encodeURIComponent(clave)}`;
+  try {
+    const { status, d } = await pedirJson(servidor, u);
+    if (status < 200 || status >= 300) return { error: `El servidor contestó ${status}.` };
     const ui = d?.user_info;
     if (!ui) return { error: "El servidor no contestó como una fuente con usuario y contraseña." };
     if (String(ui.auth) === "0") return { error: "El servidor no aceptó ese usuario y contraseña." };
@@ -183,8 +206,6 @@ async function leerDeFuente(servidor, usuario, clave) {
     };
   } catch {
     return { error: "El servidor no respondió." };
-  } finally {
-    clearTimeout(t);
   }
 }
 
@@ -399,19 +420,14 @@ export async function fuentesApi(req, env, url, now, { json, err, body }) {
     const f = await fuente(env, mm[1]);
     if (!f) return err("No existe esa fuente.", 404);
     let estado;
-    if (!alcanzable(f.servidor)) estado = "por fuera";
+    if (!alcanzable(f.servidor) && !porSocket(f.servidor)) estado = "por fuera";
     else {
       // Sin usuario: basta con ver que contesta como una fuente con usuario y contraseña.
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), LEER_MS);
       try {
-        const res = await fetch(`${f.servidor}/player_api.php`, { signal: ctl.signal, redirect: "manual", headers: { "user-agent": "FitoTV" } });
-        const d = await res.json().catch(() => null);
+        const { d } = await pedirJson(f.servidor, `${f.servidor}/player_api.php`);
         estado = d && typeof d === "object" && "user_info" in d ? "funciona" : "no responde";
       } catch {
         estado = "no responde";
-      } finally {
-        clearTimeout(t);
       }
     }
     await env.DB.prepare("UPDATE fuentes SET estado = ?, revisada = ? WHERE id = ?").bind(estado, now, f.id).run();
@@ -536,6 +552,32 @@ export async function estadoDesdeTele(req, env, u, now, { json, body }) {
   await env.DB.prepare("UPDATE cuentas_externas SET estado = ?, vence = ?, vence_por = ?, vence_confirmado = ?, revisada = ? WHERE id = ?")
     .bind(b.estado != null ? estadoDe(b.estado) : c.estado, vence, `tele:${tele}`.slice(0, 60), now, now, c.id).run();
   return json({ ok: true });
+}
+
+/**
+ * Cada 15 minutos: el portal le pregunta a la fuente cómo está cada cuenta (vencimiento con hora, estado),
+ * sin esperar a que una tele o la web la usen. Cada una cada 6 horas; las que vencen en menos de un día
+ * (o acaban de vencer), cada 15 minutos. Unas cuantas por vuelta. Solo el JSON de la cuenta: nunca video.
+ */
+export async function revisarCuentas(env, now = Date.now()) {
+  if (!env.FUENTES_LLAVE) return;
+  const cs = (await env.DB.prepare(
+    `SELECT c.*, f.servidor FROM cuentas_externas c JOIN fuentes f ON f.id = c.fuente_id
+     WHERE f.activa = 1 AND (c.revisada IS NULL OR c.revisada < ? OR (c.vence BETWEEN ? AND ? AND c.revisada < ?))
+     ORDER BY c.revisada LIMIT 5`,
+  ).bind(now - 6 * HORA_MS, now - 2 * HORA_MS, now + 24 * HORA_MS, now - 14 * 60_000).all()).results;
+  for (const c of cs) {
+    const clave = await descifrar(env, c.clave_cifrada, c.id).catch(() => null);
+    if (!clave) continue;
+    const r = await leerDeFuente(c.servidor, c.usuario, clave);
+    if (r.porFuera) continue;
+    if (r.error) {
+      await env.DB.prepare("UPDATE cuentas_externas SET revisada = ? WHERE id = ?").bind(now, c.id).run();
+      continue;
+    }
+    await env.DB.prepare("UPDATE cuentas_externas SET estado = ?, vence = ?, vence_por = 'portal', vence_confirmado = ?, revisada = ? WHERE id = ?")
+      .bind(r.estado, r.vence, now, now, c.id).run();
+  }
 }
 
 /** Cada 15 minutos: se borran las reproducciones que ya no mandan latido. */

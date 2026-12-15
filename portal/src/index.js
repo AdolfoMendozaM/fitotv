@@ -6,7 +6,7 @@
 import { canalesApi, porFuera, asegurarListaCanales } from "./canales.js";
 import { vodApi, vodImagen, catalogo, catalogoSerie, versionCatalogo, hayPeliculasEn } from "./vod.js";
 import { senalTele } from "./senal.js";
-import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, fuentesActivas, menuPropio, fuentesRoku, listasRoku } from "./fuentes.js";
+import { fuentesApi, bloqueFuente, reproduccion, estadoDesdeTele, resumenContenido, resumenesContenido, validarContenido, guardarContenido, limpiarReproducciones, revisarCuentas, fuentesActivas, menuPropio, fuentesRoku, listasRoku } from "./fuentes.js";
 import { dispararGuias, guiasEnTareas } from "./guias.js";
 import { eventosApi, eventosParaTele, eventosAutomaticos, limpiarEventos } from "./eventos.js";
 import { fondosTmdb, repartoTmdb } from "./tmdb.js";
@@ -1116,6 +1116,8 @@ export async function tareas(env, now = Date.now()) {
   await env.DB.prepare("DELETE FROM codigos_tele WHERE creado < ?").bind(now - HORA).run();
   // Las teles que dejaron de mandar su latido ya no cuentan como reproduciendo.
   await limpiarReproducciones(env, now);
+  // Las cuentas de las fuentes: vencimiento con hora y estado, sin esperar a la tele.
+  await revisarCuentas(env, now).catch(() => {});
 
   // Guías al día: cada 30 min, o ya si cambiaste canales hace poco.
   await guiasEnTareas(env, now);
