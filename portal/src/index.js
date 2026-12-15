@@ -22,7 +22,7 @@ import { canalesDeFuente, fuentesParaGuias } from "./fuente_guia.js";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
-const PRUEBA = HORA;
+const PRUEBA = 3 * HORA; // la prueba dura 3 horas desde que entra por primera vez
 // Como en la página de FitoTV: hasta 4 perfiles y 3 teles por cuenta.
 const MAX_PERFILES = 4;
 const TELES_NUEVA = 3;
@@ -72,7 +72,7 @@ export const AVISOS = {
     campos: ["nombre"],
   },
   fin_prueba: {
-    titulo: "Fin de la prueba", cuando: "Cuando se acaba su hora de prueba",
+    titulo: "Fin de la prueba", cuando: "Cuando se acaban sus 3 horas de prueba",
     texto: (d) => `Hola ${d.nombre}, terminó tu hora de prueba de FitoTV y tu acceso ya no está activo.`,
     campos: ["nombre"],
   },
@@ -146,7 +146,7 @@ function codigoTele() {
   return [...r].map((b) => CODIGO[b % CODIGO.length]).join("");
 }
 
-/** Suma meses o una hora a una fecha. */
+/** Suma meses o las 3 horas de prueba a una fecha. */
 function sumar(desde, cuanto) {
   if (cuanto === "prueba") return desde + PRUEBA;
   const m = { "1m": 1, "3m": 3, "6m": 6, "9m": 9, "1a": 12 }[cuanto];
@@ -406,7 +406,7 @@ async function abrirTele(env, u, tele) {
   const now = Date.now();
   await env.DB.prepare("INSERT INTO teles (id, usuario_id, token_hash, nombre, modelo, creada, vista) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(crypto.randomUUID(), u.id, await sha256(token), String(tele?.nombre || "Tele").slice(0, 40), String(tele?.modelo || "").slice(0, 60), now, now).run();
-  // La hora de prueba empieza cuando entra por primera vez.
+  // Las 3 horas de prueba empiezan cuando entra por primera vez.
   if (u.prueba && !u.prueba_inicio) {
     await env.DB.prepare("UPDATE usuarios SET prueba_inicio = ? WHERE id = ?").bind(now, u.id).run();
     u.prueba_inicio = now;
@@ -670,7 +670,7 @@ async function datosAviso(env, u, tipo, extra = {}) {
   const d = { nombre: u.nombre.split(" ")[0], usuario: u.usuario, ...extra };
   if (tipo === "bienvenida") {
     d.acceso = u.ilimitado ? "Tu acceso no tiene fecha de vencimiento"
-      : u.prueba ? "Tienes una hora de prueba desde que entres" : `Tu acceso es hasta el ${fecha(u.vence)}`;
+      : u.prueba ? "Tienes 3 horas de prueba desde que entres" : `Tu acceso es hasta el ${fecha(u.vence)}`;
   }
   if (tipo === "renovacion" || tipo === "recordatorio") d.fecha = fecha(a.hasta || u.vence);
   return d;

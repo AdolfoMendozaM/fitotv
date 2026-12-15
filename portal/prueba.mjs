@@ -124,9 +124,10 @@ await req(`/admin/api/usuarios/${ana}/listas`, "POST", { todas: false, listas: [
 r = await req("/api/cuenta", "GET", null, tele(t1));
 ok(r.data.listas.length === 1 && r.data.listas[0].nombre === "TV abierta México", "solo ve la lista que le dejaste");
 
-// Prueba de 1 hora
+// Prueba de 3 horas
 r = await req(`/admin/api/usuarios/${ana2}`);
 ok(r.data.usuario.prueba_inicio > 0 && r.data.usuario.estado === "prueba", "la prueba empezó al entrar por primera vez");
+ok(r.data.usuario.acceso.hasta - r.data.usuario.prueba_inicio === 3 * 3600_000, "la prueba dura 3 horas desde que entra");
 
 // Contraseña nueva desde el portal: cierra sus teles
 r = await req(`/admin/api/usuarios/${ana}/clave`, "POST");

@@ -510,11 +510,16 @@ const cuando = (ms) => {
   if (dif < 2 * 86400e3) return `ayer ${hora(ms)}`;
   return corta(ms);
 };
-const TIEMPOS = [["prueba", "Prueba 1 h"], ["1m", "1 mes"], ["3m", "3 meses"], ["6m", "6 meses"], ["9m", "9 meses"], ["1a", "1 año"], ["ilimitado", "Ilimitado"]];
+const TIEMPOS = [["prueba", "Prueba 3 h"], ["1m", "1 mes"], ["3m", "3 meses"], ["6m", "6 meses"], ["9m", "9 meses"], ["1a", "1 año"], ["ilimitado", "Ilimitado"]];
+/** Lo que le queda a una prueba: "2 h 15 min", "3 h", "40 min". */
+function quedaPrueba(hasta) {
+  const min = Math.max(1, Math.round((hasta - Date.now()) / 60e3)), h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`;
+}
 /** En un usuario que ya existe los plazos se suman ("+1 mes"); la prueba y el ilimitado no. */
 const etiquetaTiempo = (k, t) => (k === "prueba" || k === "ilimitado" ? t : "+" + t);
 function sumar(desde, c) {
-  if (c === "prueba") return desde + 3600e3;
+  if (c === "prueba") return desde + 3 * 3600e3;
   const m = { "1m": 1, "3m": 3, "6m": 6, "9m": 9, "1a": 12 }[c];
   const d = new Date(desde), dia = d.getUTCDate();
   d.setUTCMonth(d.getUTCMonth() + m);
@@ -858,14 +863,14 @@ const ESTADOS = {
 };
 function pillEstado(u) {
   let [t, k] = ESTADOS[u.estado] || [u.estado, "off"];
-  if (u.estado === "prueba" && u.acceso?.hasta) t = `Quedan ${Math.max(1, Math.round((u.acceso.hasta - Date.now()) / 60e3))} min`;
+  if (u.estado === "prueba" && u.acceso?.hasta) t = `Quedan ${quedaPrueba(u.acceso.hasta)}`;
   if (u.estado === "activo" && u.ilimitado) [t, k] = ["Ilimitado", "azul"];
   return `<span class="pill ${k}">${esc(t)}</span>`;
 }
 function textoAcceso(u) {
   if (u.estado === "baja") return "De baja";
   if (u.ilimitado) return "Ilimitado";
-  if (u.prueba) return u.prueba_inicio ? "Prueba de 1 h" : "Prueba de 1 h (sin empezar)";
+  if (u.prueba) return u.prueba_inicio ? "Prueba de 3 h" : "Prueba de 3 h (sin empezar)";
   if (!u.vence) return "—";
   return (u.vence < Date.now() ? "Venció el " : "Hasta ") + corta(u.vence);
 }
@@ -950,7 +955,7 @@ async function vistaNuevo() {
           <span class="t" style="margin-top:6px">${conFuentes ? "Acceso a FitoTV" : "Acceso"}</span>
           <div class="chips" id="tiempos"></div>
           <b id="hasta"></b>
-          <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 1 hora empieza cuando entra por primera vez en su tele. Ilimitado no vence.</span>
+          <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 3 horas empieza cuando entra por primera vez en su tele. Ilimitado no vence.</span>
         </div>
       </div>
       <div class="col">
@@ -966,11 +971,11 @@ async function vistaNuevo() {
   const pintarTiempos = () => {
     $("#tiempos").innerHTML = TIEMPOS.map(([k, t]) => `<button type="button" class="chip ${k === st.acceso ? "on" : ""}" data-k="${k}" aria-pressed="${k === st.acceso}">${t}</button>`).join("");
     for (const b of document.querySelectorAll("#tiempos .chip")) b.onclick = () => { st.acceso = b.dataset.k; pintarTiempos(); pintarMsg(); };
-    $("#hasta").textContent = st.acceso === "prueba" ? "Una hora desde que entre" : st.acceso === "ilimitado" ? "Sin fecha de vencimiento" : "Hasta el " + larga(sumar(Date.now(), st.acceso));
+    $("#hasta").textContent = st.acceso === "prueba" ? "3 horas desde que entre" : st.acceso === "ilimitado" ? "Sin fecha de vencimiento" : "Hasta el " + larga(sumar(Date.now(), st.acceso));
   };
   const pintarMsg = () => {
     const n = (f.nombre.value.trim().split(" ")[0]) || "Ana";
-    const acc = st.acceso === "prueba" ? "Tienes una hora de prueba desde que entres" : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
+    const acc = st.acceso === "prueba" ? "Tienes 3 horas de prueba desde que entres" : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
     const conWa = f.avisos.checked && f.telefono.value.trim();
     const modo = conWa ? comoSaleBienvenida(datos.bienvenida, f.clave.value) : null;
     const usu = f.usuario.value || "…";
@@ -1046,8 +1051,8 @@ async function vistaUsuario(id) {
     accesoTxt = "Acceso ilimitado";
     accesoSub = "No vence y no le llegan recordatorios. Si eliges un plazo, cuenta desde hoy.";
   } else if (u.prueba) {
-    accesoTxt = !u.prueba_inicio ? "Prueba de 1 hora" : u.acceso.ok ? `Prueba: quedan ${Math.max(1, Math.round((u.acceso.hasta - Date.now()) / 60e3))} min` : "Su prueba terminó";
-    accesoSub = !u.prueba_inicio ? "La hora empieza cuando entre por primera vez en su tele." : "Dale tiempo con los botones para que siga viendo.";
+    accesoTxt = !u.prueba_inicio ? "Prueba de 3 horas" : u.acceso.ok ? `Prueba: quedan ${quedaPrueba(u.acceso.hasta)}` : "Su prueba terminó";
+    accesoSub = !u.prueba_inicio ? "Las 3 horas empiezan cuando entre por primera vez en su tele." : "Dale tiempo con los botones para que siga viendo.";
   } else {
     accesoTxt = u.vence ? (u.vence < Date.now() ? `Venció el ${larga(u.vence)}` : `Hasta el ${larga(u.vence)}`) : "Sin acceso";
     accesoSub = "Lo que elijas se suma a su fecha actual (si ya venció, desde hoy). Cada cambio le llega por WhatsApp.";

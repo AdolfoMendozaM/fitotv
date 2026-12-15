@@ -588,7 +588,7 @@ function estadoAcceso() {
   if (a.ilimitado) return { chip: ["menta", "Activa"], linea: "Tu acceso", grande: "Sin fecha de vencimiento", nota: "", boton: null };
   if (a.prueba && a.ok) return a.hasta
     ? { chip: ["ambar", "Prueba"], linea: "Tu prueba termina a las", grande: hora(a.hasta), nota: "Si te gustó, elige tu plan y Fito te escribe.", boton: "Quiero mi cuenta" }
-    : { chip: ["ambar", "Prueba"], linea: "Tu prueba", grande: "Empieza al entrar en tu tele", nota: "Tienes una hora desde que entres.", boton: "Quiero mi cuenta" };
+    : { chip: ["ambar", "Prueba"], linea: "Tu prueba", grande: "Empieza al entrar en tu tele", nota: "Tienes 3 horas desde que entres.", boton: "Quiero mi cuenta" };
   if (a.motivo === "prueba_terminada") return { chip: ["rosa", "Prueba terminada"], linea: "Tu prueba", grande: "Ya terminó", nota: "Si te gustó, elige tu plan y Fito te escribe.", boton: "Quiero mi cuenta" };
   if (!a.ok) return { chip: ["rosa", "Vencida"], linea: "Venció el", grande: a.hasta ? fechaCorta(a.hasta) : "—", barra: 0, quedan: "Ya no está activa", nota: "", boton: "Renovar" };
   const dias = Math.max(0, Math.ceil((a.hasta - ahora) / DIA));
