@@ -339,12 +339,21 @@ const ICO_EPIS = '<rect x="3" y="4" width="18" height="12" rx="2" fill="none" st
 const ICO_SIG = '<path d="M5.5 5.5L15 12l-9.5 6.5z" fill="currentColor"></path><rect x="17" y="5" width="2.4" height="14" rx="1" fill="currentColor"></rect>';
 const playSvg = (tam = 22) => { const s = document.createElement("span"); s.className = "v-ico"; s.innerHTML = `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg>`; return s; };
 /** Una foto que, si no carga, deja el recuadro con el nombre (sin icono roto). */
-function foto(src, alt = "") {
-  const i = el("img", { src: src || "", alt, loading: "lazy", decoding: "async" });
-  if (!src) i.classList.add("sin");
-  i.addEventListener("error", () => { i.removeAttribute("src"); i.classList.add("sin"); }, { once: true });
+function foto(src, alt = "", respaldo = "") {
+  const i = el("img", { src: src || respaldo || "", alt, loading: "lazy", decoding: "async" });
+  if (!src && !respaldo) i.classList.add("sin");
+  // Si la foto no abre (a veces el proveedor la tiene rota), la de respaldo; si tampoco, nada.
+  const fallo = () => {
+    if (respaldo && i.getAttribute("src") !== respaldo) { i.src = respaldo; return; }
+    i.removeEventListener("error", fallo);
+    i.removeAttribute("src");
+    i.classList.add("sin");
+  };
+  i.addEventListener("error", fallo);
   return i;
 }
+/** La foto de la serie, para los capítulos que no traen la suya o la tienen rota. */
+const fotoDeSerie = (it) => { const f = Extras.fondo(it); return f ? tmdbTam(f, 780) : Vod.info.get(it.id)?.fondo || it.portada || ""; };
 /**
  * Una tarjeta de «Sigue viendo» como en la tele (estilo Disney+): la foto sin letras del título con su logo a la
  * izquierda (de un capítulo, la foto y el logo de su serie). Sin logo, el nombre abajo; si solo hay portada vertical,
@@ -747,7 +756,7 @@ async function pantallaFicha(it) {
         const a = avance.get(c.id) || 0;
         const visto = (vistos[`${vodLista()}|${c.id}`] || 0) > 0 && !(a > 0);
         return el("button", { type: "button", class: "f-cap", "aria-label": `${c.episodio}. ${c.titulo}`, onclick: () => pantallaVer(it, c, a > 0 ? ((d.recents || []).find((r) => r.channelId === c.id)?.positionMs || 0) / 1000 : 0, todos) },
-          el("span", { class: "f-cap-foto" }, foto(c.img, ""), ...(a > 0 ? [el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round(a * 100)}%` }))] : [])),
+          el("span", { class: "f-cap-foto" }, foto(c.img, "", fotoDeSerie(it)), ...(a > 0 ? [el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round(a * 100)}%` }))] : [])),
           el("b", {}, `${c.episodio ? c.episodio + ". " : ""}${c.titulo.replace(new RegExp("^" + it.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:]?\\s*", "i"), "")}`),
           el("small", {}, visto ? "Visto" : a > 0 ? quedanTxt(((d.recents || []).find((r) => r.channelId === c.id)?.positionMs || 0), ((d.recents || []).find((r) => r.channelId === c.id)?.durationMs || 0)) : c.minutos ? minTxt(c.minutos) : ""));
       }), t.nombre));
@@ -900,7 +909,7 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
     raiz.classList.add("en-final");
     finalEp.replaceChildren(
       el("small", { class: "r-final-eti" }, "Siguiente episodio"),
-      el("button", { type: "button", class: "r-final-foto", "aria-label": `Ver ya el episodio ${sig.episodio || ""}: ${nomCap(sig)}`, onclick: () => siguiente() }, foto(sig.img, ""), el("span", { class: "r-final-barra" }, finalBarra)),
+      el("button", { type: "button", class: "r-final-foto", "aria-label": `Ver ya el episodio ${sig.episodio || ""}: ${nomCap(sig)}`, onclick: () => siguiente() }, foto(sig.img, "", fotoDeSerie(it)), el("span", { class: "r-final-barra" }, finalBarra)),
       el("b", { class: "r-final-titulo" }, `E${sig.episodio || "?"} · ${nomCap(sig)}`),
       sig.trama ? el("p", { class: "r-final-trama" }, sig.trama) : null,
       el("div", { class: "r-final-botones" }, finalYa, finalCred));
@@ -952,7 +961,7 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
       const a = viendo ? (isFinite(video.duration) && video.duration > 0 ? video.currentTime / video.duration : 0) : r ? r.positionMs / r.durationMs : 0;
       return el("button", { type: "button", class: "r-ep" + (viendo ? " viendo" : ""), "aria-label": `Episodio ${c.episodio || ""}: ${nomCap(c)}${viendo ? ", viendo" : visto ? ", visto" : ""}`,
         onclick: () => (viendo ? cerrarEpisodios() : irACap(c, r ? r.positionMs / 1000 : 0)) },
-        el("span", { class: "r-ep-foto" }, foto(c.img, ""),
+        el("span", { class: "r-ep-foto" }, foto(c.img, "", fotoDeSerie(it)),
           viendo ? el("span", { class: "r-ep-marca viendo" }, "Viendo") : visto ? el("span", { class: "r-ep-marca" }, "Visto") : null,
           c.episodio ? el("span", { class: "r-ep-num" }, String(c.episodio)) : null,
           a > 0.01 ? el("span", { class: "r-ep-avance" }, el("i", { style: `width:${Math.round(Math.min(1, a) * 100)}%` })) : null),
