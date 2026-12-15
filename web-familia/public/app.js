@@ -905,13 +905,14 @@ const Player = {
   escuchar(video) {
     const ui = this.ui;
     // (solo cuenta lo que hace el video que está en pantalla, no el de relevo ni el que se va)
-    video.addEventListener("playing", () => { if (video !== this.video) return; this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); });
+    video.addEventListener("playing", () => { if (video !== this.video) return; this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); this.cuidarOculta(); });
     video.addEventListener("waiting", () => { if (video !== this.video || this.relevando) return; ui.cargando(true); this.rellenar(); });
     // (una pausa de la web para juntar colchón, o el fin de la señal, no es «pausa» tuya)
     video.addEventListener("pause", () => { if (video !== this.video || this.rellenando || this.relevando || video.ended) return; if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
     video.addEventListener("play", () => { if (video === this.video) this.cancelarSoltar(); });
     video.addEventListener("volumechange", () => {
       if (video !== this.video) return;
+      this.cuidarOculta();
       if (!video.muted) { this.mudoTuyo = false; this.mudoNavegador = false; }
       else if (!this.mudoNavegador) this.mudoTuyo = true;
     });
@@ -1345,6 +1346,16 @@ const Player = {
     }, SOLTAR_MS);
   },
   cancelarSoltar() { clearTimeout(this.soltarT); this.soltarT = null; },
+  /** ¿Se está oyendo? (corriendo y con sonido) */
+  seOye() { const v = this.video; return !!v && !v.paused && !v.muted && v.volume > 0; },
+  /**
+   * Con la página atrás de otra ventana: si sigue sonando no se suelta (la estás oyendo); en pausa o sin sonido,
+   * se suelta al minuto para no ocupar un lugar de la cuenta.
+   */
+  cuidarOculta() {
+    if (!document.hidden) return;
+    if (this.seOye()) this.cancelarSoltar(); else this.programarSoltar("oculta");
+  },
 
   /** Todo apagado (al salir de TV, cambiar de perfil o cerrar la página). */
   apagar(avisar = true, salida = false) {
@@ -1365,7 +1376,7 @@ canalPestanas?.addEventListener("message", (e) => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { Player.programarSoltar("oculta"); return; }
+  if (document.hidden) { Player.cuidarOculta(); return; }
   if (!Player.video?.paused) Player.cancelarSoltar();
   // Si se soltó por estar en otra pestaña, al regresar vuelve solo al mismo canal.
   if (Player.motivo === "oculta" && Player.canal && !Player.lugar) { Player.motivo = null; Player.elegir(Player.canal); }
