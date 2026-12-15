@@ -43,14 +43,18 @@ const Vod = {
       const nombreCat = new Map((Array.isArray(cats) ? cats : []).map((c) => [String(c.category_id), String(c.category_name || "").trim()]));
       const ninos = !!Sesion.perfil?.infantil;
       const items = [];
+      // El proveedor repite la misma película en cada categoría donde está: va una sola vez (en todas sus categorías).
+      const vistos = new Map();
       for (const x of Array.isArray(lista) ? lista : []) {
         const sid = String(peli ? x.stream_id : x.series_id ?? "");
         if (!sid || sid === "undefined") continue;
         const cat = nombreCat.get(String(x.category_id)) || "Otras";
         if (ninos && !VOD_PALABRAS_NINOS.some((w) => plegar(cat).includes(w))) continue;
+        const ya = vistos.get(sid);
+        if (ya) { if (!ya.cats.includes(cat)) ya.cats.push(cat); continue; }
         const fondo = Array.isArray(x.backdrop_path) ? String(x.backdrop_path[0] || "") : "";
-        items.push({
-          id: (peli ? "xm" : "xs") + sid, sid, tipo, cat,
+        const it = {
+          id: (peli ? "xm" : "xs") + sid, sid, tipo, cat, cats: [cat],
           nombre: String(x.name || x.title || "").trim() || (peli ? `Película ${sid}` : `Serie ${sid}`),
           portada: String((peli ? x.stream_icon : x.cover) || ""),
           fondoProv: fondo,
@@ -60,14 +64,18 @@ const Vod = {
           trama: String(x.plot || "").trim(), genero: String(x.genre || "").trim(), rating: String(x.rating || ""),
           reparto: String(x.cast || "").trim(), direccion: String(x.director || "").trim(),
           reciente: Number(peli ? x.added : (x.last_modified || x.added)) || Number(sid) || 0,
-        });
+        };
+        vistos.set(sid, it);
+        items.push(it);
       }
       items.sort((a, b) => b.reciente - a.reciente);
       const porCat = new Map(), porId = new Map();
       for (const it of items) {
         porId.set(it.id, it);
-        if (!porCat.has(it.cat)) porCat.set(it.cat, []);
-        porCat.get(it.cat).push(it);
+        for (const c of it.cats) {
+          if (!porCat.has(c)) porCat.set(c, []);
+          porCat.get(c).push(it);
+        }
       }
       this[tipo] = { items, cats: [...porCat.keys()], porCat, porId };
       return this[tipo];
@@ -467,7 +475,8 @@ async function pantallaVod(tipo, catInicial = null) {
         return show ? { r, it: show, img: r.snapshot.logo || show.portada, nombre: `${show.nombre} · T${r.snapshot.season} E${r.snapshot.episode}` } : null;
       }
       const it = cat.porId.get(r.channelId);
-      return it ? { r, it, img: Extras.fondo(it) || it.portada, nombre: it.nombre } : null;
+      if (it) Extras.quiere(it);
+      return it ? { r, it, img: Extras.fondo(it) ? tmdbTam(Extras.fondo(it), 780) : it.portada, nombre: it.nombre, ancha: !r.snapshot } : null;
     }).filter(Boolean).slice(0, 20);
     if (sigue.length) {
       bloques.push(el("section", { class: "v-fila", "aria-label": "Sigue viendo" }, el("h3", {}, "Sigue viendo"),
@@ -477,7 +486,7 @@ async function pantallaVod(tipo, catInicial = null) {
             const cap = { id: sn.id, eid: sn.id.slice(2), ext: String(sn.url || "").split(".").pop() || "mp4", titulo: sn.name, temporada: sn.season, episodio: sn.episode, img: sn.logo };
             pantallaVer(s.it, cap, s.r.positionMs / 1000);
           } else pantallaVer(s.it, null, s.r.positionMs / 1000);
-        } }, el("span", { class: "v-sigue-foto" }, foto(s.img, ""), el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round((s.r.positionMs / Math.max(1, s.r.durationMs)) * 100)}%` }))),
+        } }, el("span", { class: "v-sigue-foto" }, (() => { const i = foto(s.img, ""); if (s.ancha) i.dataset.ancha = s.it.id; return i; })(), el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round((s.r.positionMs / Math.max(1, s.r.durationMs)) * 100)}%` }))),
           el("span", { class: "v-sigue-nombre" }, s.nombre), el("small", {}, quedanTxt(s.r.positionMs, s.r.durationMs)))), "Sigue viendo")));
     }
     // Una fila por categoría (se llenan cuando llegan a la vista).
