@@ -1,1 +1,2 @@
-• «Corregir guía»: lo que eliges se queda en ese canal (antes, en algunos canales de la Fuente, se pasaba a otros).
+• Cuando un canal se corta, la tele se reconecta por dentro y sigue donde ibas, sin quedarse «cargando».
+• «Corregir guía»: ahora también trae la guía de Venezuela.
