@@ -949,6 +949,16 @@ const Player = {
   },
   escuchar(video) {
     const ui = this.ui;
+    // iPhone: su pantalla completa es la del propio video y al salir (con «Listo» o deslizando hacia abajo) lo pausa.
+    // Si lo estabas viendo, sigue solo.
+    video.addEventListener("webkitbeginfullscreen", () => { if (video === this.video) this.veniaViendo = !video.paused || this.rellenando; });
+    video.addEventListener("webkitendfullscreen", () => {
+      if (video !== this.video || !this.veniaViendo) return;
+      this.veniaViendo = false;
+      const seguir = () => { if (video === this.video && video.paused && this.canal) video.play().catch(() => {}); };
+      setTimeout(seguir, 60);
+      setTimeout(seguir, 500);
+    });
     // AirPlay: al conectar o desconectar la tele. Al dejar de mandarlo, el cel vuelve a su señal de siempre.
     video.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
       if (video !== this.video) return;
