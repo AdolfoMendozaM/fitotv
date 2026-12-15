@@ -337,6 +337,22 @@ async function pantallaInicio() {
   secNov.addEventListener("mouseleave", () => { novPausa = false; });
   secNov.addEventListener("focusin", () => { novPausa = true; });
   secNov.addEventListener("focusout", () => { novPausa = false; });
+  // En el cel y la tableta: se desliza con el dedo a la siguiente o a la anterior.
+  let dedoX = null, dedoY = 0;
+  banner.addEventListener("touchstart", (e) => { if (e.touches.length !== 1) return; dedoX = e.touches[0].clientX; dedoY = e.touches[0].clientY; novPausa = true; }, { passive: true });
+  banner.addEventListener("touchend", (e) => {
+    novPausa = false;
+    if (dedoX == null || novs.length < 2) { dedoX = null; return; }
+    const t = e.changedTouches[0], dx = t.clientX - dedoX, dy = t.clientY - dedoY;
+    dedoX = null;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    banner.classList.remove("entra-izq", "entra-der");
+    void banner.offsetWidth;
+    banner.classList.add(dx < 0 ? "entra-der" : "entra-izq");
+    irNov(novI + (dx < 0 ? 1 : -1));
+    setTimeout(() => banner.classList.remove("entra-izq", "entra-der"), 400);
+  }, { passive: true });
+  banner.addEventListener("touchcancel", () => { dedoX = null; novPausa = false; }, { passive: true });
 
   let candidatas = [];
   const armarNov = () => {

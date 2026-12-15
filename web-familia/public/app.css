@@ -1013,3 +1013,24 @@ img.sin { visibility: hidden; }
   .pe-av { width: 100%; height: auto; aspect-ratio: 1; }
   .pe-boton { flex: 1 1 auto; }
 }
+/* Novedades: al deslizar con el dedo, la nueva entra por el lado */
+.i-nov.entra-der .i-nov-info, .i-nov.entra-der .i-nov-foto { animation: i-entra-der .32s ease-out; }
+.i-nov.entra-izq .i-nov-info, .i-nov.entra-izq .i-nov-foto { animation: i-entra-izq .32s ease-out; }
+@keyframes i-entra-der { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@keyframes i-entra-izq { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .i-nov.entra-der .i-nov-info, .i-nov.entra-der .i-nov-foto, .i-nov.entra-izq .i-nov-info, .i-nov.entra-izq .i-nov-foto { animation: none; } }
+.i-nov { touch-action: pan-y; }
+/* TV en el cel: el video se queda fijo arriba mientras bajas por los canales, y los botones en una sola línea */
+@media (max-width: 860px) {
+  .tv .centro { display: contents; }
+  .tv .pantalla { position: -webkit-sticky; position: sticky; top: 0; }
+  .ficha .botones { gap: 8px; flex-wrap: nowrap; }
+  .ficha .botones .pildora { white-space: nowrap; flex: 0 1 auto; min-width: 0; height: 46px; padding: 0 13px; gap: 7px; font-size: 14px; }
+  .ficha .botones .pildora.fuerte { font-size: 14px; }
+  .ficha .botones .pildora img, .ficha .botones .pildora svg { width: 18px; height: 18px; flex: none; }
+  .ficha .botones .pildora.redonda { width: 46px; flex: none; padding: 0; }
+}
+@media (max-width: 380px) {
+  .ficha .botones .pildora { padding: 0 10px; gap: 6px; font-size: 13px; }
+  .ficha .botones .pildora.fuerte { font-size: 13px; }
+}
