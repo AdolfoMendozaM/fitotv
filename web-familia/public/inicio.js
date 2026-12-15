@@ -167,7 +167,7 @@ async function pantallaInicio() {
   // --- arriba: tus listas y la hora (como en la tele)
   const origenes = [];
   if (cuenta.fuente) origenes.push({ id: "fuente", nombre: cuenta.fuente.nombre || "Fuente Autorizada", src: Fuente });
-  for (const l of cuenta.listas || []) if (l && l.id) origenes.push({ id: "l" + l.id, nombre: l.nombre || "Lista", src: listaDe(l) });
+  for (const l of listasDeLaWeb()) origenes.push({ id: "l" + l.id, nombre: l.nombre || "Lista", src: listaDe(l) });
   let origen = origenes.find((o) => o.id === leer(claveP("origen"), "")) || origenes[0] || null;
   const reloj = el("span", { class: "i-reloj" });
   const pintarReloj = () => {

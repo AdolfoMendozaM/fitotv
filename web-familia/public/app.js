@@ -455,6 +455,16 @@ const Fuente = {
 // Una lista M3U de tu cuenta (como «Canales»): la web la lee por /api/lista (su servidor no deja leerla directo).
 // Tiene la misma forma que Fuente para que la pantalla de TV la use igual.
 const Listas = new Map();
+/**
+ * Las listas M3U de tu cuenta que la web sí puede abrir. Las que están en una dirección de puros números (IP) no:
+ * su servidor no deja que la página la lea y Cloudflare no deja leer direcciones así. Esas se quedan solo en las teles.
+ */
+function listasDeLaWeb() {
+  return (Sesion.cuenta?.listas || []).filter((l) => {
+    if (!l || !l.id) return false;
+    try { const h = new URL(l.url).hostname; return !(/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":") || h.startsWith("[")); } catch { return true; }
+  });
+}
 function listaDe(l) {
   if (Listas.has(l.id)) return Listas.get(l.id);
   const o = {
@@ -1485,7 +1495,7 @@ function pantallaTV() {
   // Tus listas, como en la tele: la Fuente Autorizada y las listas M3U de tu cuenta (como «Canales»).
   const origenes = [];
   if (cuenta.fuente) origenes.push({ id: "fuente", nombre: cuenta.fuente.nombre || "Fuente Autorizada", tipo: "Tu proveedor", src: Fuente });
-  for (const l of cuenta.listas || []) if (l && l.id) origenes.push({ id: "l" + l.id, nombre: l.nombre || "Lista", tipo: "Lista M3U", src: listaDe(l) });
+  for (const l of listasDeLaWeb()) origenes.push({ id: "l" + l.id, nombre: l.nombre || "Lista", tipo: "Lista M3U", src: listaDe(l) });
   const origen = origenes.find((o) => o.id === leer(claveP("origen"), "")) || origenes[0] || null;
   origenActual = origen?.id || "fuente";
   const O = origen?.src || Fuente;
