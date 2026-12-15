@@ -48,6 +48,7 @@ const TRAZO = {
   play: "M7 4.5v15l12.5-7.5z", pausa: "M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z",
   sonidoSi: "M4 9v6h4l5 4V5L8 9H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11", sonidoNo: "M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6",
   completa: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", salir: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+  airplay: "M6 17H4.5A1.5 1.5 0 0 1 3 15.5v-10A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5v10a1.5 1.5 0 0 1-1.5 1.5H18M12 14.5l5 6H7z",
 };
 const AVATARES = ["abuela", "abuelo", "ajolote", "chava", "chavo", "gatito", "jaguar", "mama", "nina", "nino", "papa", "perrito", "xolo"];
 const avatarDe = (a) => `/img/avatares/${AVATARES.includes(a) ? a : "perrito"}.png`;
@@ -940,6 +941,14 @@ const Player = {
   },
   escuchar(video) {
     const ui = this.ui;
+    // AirPlay: al conectar o desconectar la tele. Al dejar de mandarlo, el cel vuelve a su señal de siempre.
+    video.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
+      if (video !== this.video) return;
+      const enTele = this.enTele();
+      ui.enTele?.(enTele);
+      if (enTele) { clearTimeout(this.airplayT); this.cancelarSoltar(); }
+      else if (this.porAirplay) this.dejarAirplay();
+    });
     // (solo cuenta lo que hace el video que está en pantalla, no el de relevo ni el que se va)
     video.addEventListener("playing", () => { if (video !== this.video) return; this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); this.cuidarOculta(); });
     video.addEventListener("waiting", () => { if (video !== this.video || this.relevando) return; ui.cargando(true); this.rellenar(); });
@@ -1036,7 +1045,10 @@ const Player = {
     const senalHls = esDeLista ? c.url : Fuente.senal(c, "m3u8");
     const quiereTs = (esDeLista ? !esHls : Fuente.ext === "ts") && window.mpegts && mpegts.getFeatureList().mseLivePlayback;
     if (window.SAGA_DEBUG) console.debug("saga abre", c.sid, performance.now().toFixed(0));
-    if (quiereTs) {
+    if (this.porAirplay && this.hlsDe(c)) {
+      // Lo estás mandando a una tele por AirPlay: sigue en HLS (es lo que la tele recibe).
+      this.ponerNativo(v, this.hlsDe(c), yo);
+    } else if (quiereTs) {
       // Fluidez antes que estar al segundo: sin brincos para «alcanzar» el en vivo (los proveedores mandan video
       // de golpe y eso hacía brincar la imagen), en el proceso de la página para poder colgar la señal en el acto, y poca memoria hacia
       // atrás (el iPhone corta si se llena).
@@ -1392,7 +1404,7 @@ const Player = {
   },
   cancelarSoltar() { clearTimeout(this.soltarT); this.soltarT = null; },
   /** ¿Se está oyendo? (corriendo y con sonido) */
-  seOye() { const v = this.video; return !!v && !v.paused && !v.muted && v.volume > 0; },
+  seOye() { const v = this.video; return !!v && !v.paused && (this.enTele() || (!v.muted && v.volume > 0)); },
   /**
    * Con la página atrás de otra ventana: si sigue sonando no se suelta (la estás oyendo); en pausa o sin sonido,
    * se suelta al minuto para no ocupar un lugar de la cuenta.
@@ -1400,6 +1412,45 @@ const Player = {
   cuidarOculta() {
     if (!document.hidden) return;
     if (this.seOye()) this.cancelarSoltar(); else this.programarSoltar("oculta");
+  },
+
+  /**
+   * AirPlay (iPhone, iPad y Safari en Mac). La señal en TS no se puede mandar por AirPlay: se cambia a la de HLS
+   * (sigue siendo una sola conexión) y se abre el menú para escoger la tele, que la recibe directo del proveedor.
+   */
+  hlsDe(c) { return c?.url ? (/\.m3u8(\?|$)/i.test(c.url) ? c.url : "") : Fuente.m3u8 && c ? Fuente.senal(c, "m3u8") : ""; },
+  puedeAirplay() { return !!this.video && typeof this.video.webkitShowPlaybackTargetPicker === "function"; },
+  enTele() { return !!this.video?.webkitCurrentPlaybackTargetIsWireless; },
+  airplay() {
+    const v = this.video, c = this.canal;
+    if (!this.puedeAirplay() || !c) return;
+    const hls = this.hlsDe(c);
+    if (!hls) { toast("Este canal no se puede mandar por AirPlay: tu proveedor no lo da en el formato que usa AirPlay."); return; }
+    if (!this.porAirplay) {
+      this.porAirplay = true;
+      if (v.srcObject || this.motor || this.hls) {
+        this.cortar();
+        this.ponerNativo(v, hls, this.gen);
+      }
+    }
+    try { v.webkitShowPlaybackTargetPicker(); } catch {}
+    // Si no escogiste ninguna tele, a los 12 s deja de mandar a la tele (se sigue viendo en el cel).
+    clearTimeout(this.airplayT);
+    this.airplayT = setTimeout(() => { if (this.porAirplay && !this.enTele()) this.dejarAirplay(); }, 12000);
+  },
+  ponerNativo(v, url, yo) {
+    v.disableRemotePlayback = false;
+    v.srcObject = null;
+    v.src = url;
+    v.addEventListener("error", () => this.error(yo, 0, "nativo"), { once: true });
+    v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
+    v.play().catch(() => {});
+  },
+  dejarAirplay() {
+    clearTimeout(this.airplayT);
+    // Se sigue viendo en el cel con la misma conexión (no se abre otra: el proveedor tarda en soltar la anterior y
+    // podría decir que ya están ocupadas). Al cambiar de canal vuelve a la señal de siempre.
+    this.porAirplay = false;
   },
 
   /** Todo apagado (al salir de TV, cambiar de perfil o cerrar la página). */
@@ -1603,7 +1654,9 @@ function pantallaTV() {
   const cVol = el("input", { type: "range", class: "c-vol", min: "0", max: "1", step: "0.05", value: "1", "aria-label": "Volumen",
     oninput: () => { const v = Player.video; v.volume = Number(cVol.value); if (v.muted && v.volume > 0) alternarSonido(); pintarControles(); } });
   const cCompleta = el("button", { type: "button", class: "c-btn", "aria-label": "Pantalla completa", onclick: () => alternarCompleta() }, icoSvg(TRAZO.completa));
-  const controles = el("div", { class: "controles" }, cPlay, cSonido, cVol, bVivo, el("span", { class: "c-espacio" }), cCompleta);
+  const cAirplay = el("button", { type: "button", class: "c-btn c-airplay", "aria-label": "Ver en la tele con AirPlay", title: "AirPlay", hidden: !window.WebKitPlaybackTargetAvailabilityEvent,
+    onclick: () => Player.airplay() }, icoSvg(TRAZO.airplay, 2));
+  const controles = el("div", { class: "controles" }, cPlay, cSonido, cVol, bVivo, el("span", { class: "c-espacio" }), cAirplay, cCompleta);
   const pantallaVideo = el("section", { class: "pantalla" + (BARRA_PROPIA ? " barra-propia" : ""), "aria-label": "Reproductor" }, video,
     el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, bSonido, aviso, controles);
 
@@ -1701,6 +1754,11 @@ function pantallaTV() {
       this.avisar("Se está viendo en otra pestaña", "Para no ocupar dos lugares, aquí se detuvo.", "Ver aquí", () => Player.canal && Player.elegir(Player.canal));
     },
     sinSonido(si) { bSonido.classList.toggle("oculto", !si); },
+    enTele(si) {
+      cAirplay.classList.toggle("on", si);
+      cAirplay.setAttribute("aria-label", si ? "Se está viendo en la tele (AirPlay)" : "Ver en la tele con AirPlay");
+      if (si) toast("Listo: se está viendo en la tele.");
+    },
   };
   Player.montar(video, ui);
 

@@ -1127,3 +1127,6 @@ img.sin { visibility: hidden; }
   .i-nov .i-boton { padding: 0 14px; gap: 7px; font-size: 14.5px; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 }
 @media (max-width: 360px) { .i-nov .i-boton { padding: 0 11px; font-size: 13.5px; } }
+/* AirPlay (iPhone, iPad y Safari en Mac) */
+.c-airplay[hidden] { display: none; }
+.c-airplay.on { color: var(--aqua); }
