@@ -159,16 +159,29 @@ internal class VivoSinCortes(
         val buf = ByteArray(64 * 1024)
         var estado = 0
         var leidos = 0L
+        // El reloj de lo que va llegando por la conexión nueva: los mismos bytes en otro lugar (relleno, paquetes vacíos)
+        // no cuentan; en el lugar bueno, el último cuadro que pasó es el mismo último cuadro que ya se vio.
+        val relojNuevo = RelojTs()
+        var falsos = 0
         val t0 = SystemClock.elapsedRealtime()
         while (true) {
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
             val r = upstream.read(buf, 0, buf.size)
             if (r == C.RESULT_END_OF_INPUT) break
+            var alimentado = 0
             if (porBytes) for (i in 0 until r) {
                 val b = buf[i]
                 while (estado > 0 && busco[estado] != b) estado = falla[estado - 1]
                 if (busco[estado] == b) estado++
                 if (estado == busco.size) {
+                    relojNuevo.ver(buf, alimentado, i + 1 - alimentado)
+                    alimentado = i + 1
+                    if (ultimoCuadro >= 0 && relojNuevo.ultimo != ultimoCuadro) {
+                        // Mismos bytes pero en otro momento del video: se sigue buscando.
+                        falsos++
+                        estado = falla[estado - 1]
+                        continue
+                    }
                     val resto = r - (i + 1)
                     if (resto > 0) {
                         pendiente = buf.copyOfRange(i + 1, r)
@@ -181,11 +194,12 @@ internal class VivoSinCortes(
                     Log.i(
                         TAG,
                         "empalme: $motivo; se volvió a pedir y sigue justo donde iba (se brincaron ${repetidos / 1024} KB repetidos, " +
-                            "${SystemClock.elapsedRealtime() - ahora} ms sin datos)",
+                            "${SystemClock.elapsedRealtime() - ahora} ms sin datos${if (falsos > 0) ", $falsos parecidos descartados" else ""})",
                     )
                     return true
                 }
             }
+            if (porBytes) relojNuevo.ver(buf, alimentado, r - alimentado)
             // Los bytes no aparecieron en este pedazo: ¿ya viene un cuadro clave después del último cuadro que se vio?
             // (si el servidor repite los mismos bytes, lo de arriba los encuentra antes de llegar a ese cuadro)
             porReloj?.ver(buf, 0, r)?.let { h ->
