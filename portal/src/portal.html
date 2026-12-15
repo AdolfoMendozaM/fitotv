@@ -882,9 +882,9 @@ const ESTADOS = {
   activo: ["Activo", "ok"], prueba: ["En prueba", "azul"], vence_pronto: ["Vence pronto", "warn"],
   vencido: ["Vencido", "mal"], prueba_terminada: ["Prueba terminada", "mal"], pausado: ["En pausa", "off"], baja: ["De baja", "off"],
 };
-function pillEstado(u) {
+function pillEstado(u, enLista = false) {
   let [t, k] = ESTADOS[u.estado] || [u.estado, "off"];
-  if (u.estado === "prueba" && u.acceso?.hasta) t = `Quedan ${quedaPrueba(u.acceso.hasta)}`;
+  if (u.estado === "prueba" && u.acceso?.hasta && !enLista) t = `Quedan ${quedaPrueba(u.acceso.hasta)}`;
   if (u.estado === "activo" && u.ilimitado) [t, k] = ["Ilimitado", "azul"];
   return `<span class="pill ${k}">${esc(t)}</span>`;
 }
@@ -893,16 +893,25 @@ function textoAcceso(u) {
   if (u.ilimitado) return "Ilimitado";
   if (u.prueba) return !u.prueba_inicio ? "Prueba de 3 h (sin empezar)" : u.acceso?.ok ? "Prueba de 3 h" : "Su prueba terminó";
   if (!u.vence) return "—";
-  if (Math.abs(u.vence - Date.now()) < 2 * 864e5) return (u.vence < Date.now() ? "Venció " : "Hasta ") + cuandoTermina(u.vence);
-  return (u.vence < Date.now() ? "Venció el " : "") + corta(u.vence) + ", " + hora(u.vence);
+  return (u.vence < Date.now() ? "Venció " : "Hasta ") + diaLista(u.vence);
 }
-/** Debajo del acceso en la lista: su línea (con hora) o si su acceso la sigue. */
-function textoLinea(u) {
-  const lv = u.contenido?.vence;
-  if (!lv || u.estado === "baja") return null;
-  if (u.sigue_linea && !u.ilimitado) return ["Igual que su línea", false];
-  if (Math.abs(lv - Date.now()) < 2 * 864e5) return [lv < Date.now() ? `Línea: venció ${cuandoTermina(lv)}` : `Línea: quedan ${quedaPrueba(lv)}`, lv < Date.now()];
-  return [`Línea: ${corta(lv)}, ${hora(lv)}`, lv < Date.now()];
+/** "hoy", "mañana", "ayer" o "7 ene 2027" (en México). */
+function diaLista(ms) {
+  const d = fechaInput(ms);
+  return d === fechaInput(Date.now()) ? "hoy" : d === fechaInput(Date.now() + 864e5) ? "mañana" : d === fechaInput(Date.now() - 864e5) ? "ayer" : corta(ms);
+}
+/** La columna «Hora» de la lista: a qué hora vence su acceso y, si es pronto, cuánto le queda. */
+function horaAcceso(u) {
+  const fin = u.estado === "baja" || u.ilimitado ? null : u.prueba ? (u.prueba_inicio ? u.acceso?.hasta : null) : u.vence;
+  if (!fin) return ["—", ""];
+  return [hora(fin), fin > Date.now() && fin - Date.now() < 2 * 864e5 ? `quedan ${quedaPrueba(fin)}` : ""];
+}
+/** La columna «Fuente autenticada»: cuál tiene, su usuario y cuándo vence su línea. */
+function fuenteDe(u) {
+  const c = u.contenido;
+  if (!c) return `<span class="opc" style="color:var(--gris2)">No tiene</span>`;
+  const lv = c.vence, mal = lv && lv < Date.now();
+  return `<span class="opc" style="min-width:0">${esc(c.fuente)}<small>${esc(c.usuario)}</small>${lv ? `<small${mal ? ' style="color:var(--mal)"' : ""}>${mal ? "Venció" : "Vence"} ${esc(diaLista(lv))}, ${hora(lv)}</small>` : ""}</span>`;
 }
 function textoListas(u) {
   if (!u.listas) return "Todas";
@@ -934,14 +943,15 @@ async function vistaUsuarios() {
     <div class="top" style="justify-content:flex-end"><input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre, usuario o teléfono" aria-label="Buscar"></div>
     <div class="tabla" id="tabla"></div>`);
   const conFuente = us.some((u) => u.contenido);
-  const cols = "minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.1fr)" + (conFuente ? " minmax(0,.8fr)" : "");
+  const cols = conFuente ? "minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,1.35fr) minmax(0,.95fr) minmax(0,.75fr)"
+    : "minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.6fr) minmax(0,.9fr) minmax(0,1.1fr)";
   const pintar = (q = "") => {
     const f = q.trim().toLowerCase();
     const lista = us.filter((u) => !f || [u.nombre, u.usuario, u.telefono].some((x) => String(x).toLowerCase().includes(f)));
-    $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Estado</span><span>Teles</span>${conFuente ? "<span>Reproduciendo</span>" : ""}</div>` +
+    $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Hora</span><span>Estado</span>${conFuente ? "<span>Fuente autenticada</span>" : ""}<span>Teles</span>${conFuente ? "<span>Reproduciendo</span>" : ""}</div>` +
       (lista.length ? lista.map((u) => `<div class="fila" tabindex="0" role="link" data-id="${u.id}" style="grid-template-columns:${cols}">
         <span style="min-width:0"><b>${esc(u.nombre)}</b><small>${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""}</small></span>
-        <span class="opc">${textoListas(u)}</span><span class="opc" style="min-width:0">${esc(textoAcceso(u))}${(() => { const l = textoLinea(u); return l ? `<small${l[1] ? ' style="color:var(--mal)"' : ""}>${esc(l[0])}</small>` : ""; })()}</span>${pillEstado(u)}
+        <span class="opc">${textoListas(u)}</span><span class="opc" style="min-width:0">${esc(textoAcceso(u))}${u.sigue_linea && u.contenido && !u.ilimitado ? "<small>Igual que su línea</small>" : ""}</span>${(() => { const [h, q] = horaAcceso(u); return `<span class="opc">${esc(h)}${q ? `<small style="white-space:normal">${esc(q)}</small>` : ""}</span>`; })()}${pillEstado(u, true)}${conFuente ? fuenteDe(u) : ""}
         <span class="opc">${u.viendo.length ? `Viendo en ${esc(u.viendo[0])}` : u.conectadas ? `${u.conectadas} ${u.conectadas === 1 ? "tele conectada" : "teles conectadas"}` : "Sin teles"}</span>${conFuente ? `<span class="opc">${u.contenido ? `${u.contenido.usadas} de ${u.contenido.max}` : "—"}</span>` : ""}</div>`).join("")
         : `<div class="vacio">${us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios. Agrega el primero con “Agregar usuario”."}</div>`);
     for (const el of document.querySelectorAll(".fila[data-id]")) {

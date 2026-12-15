@@ -236,7 +236,7 @@ export async function resumenContenido(env, u, now = Date.now()) {
 
 /** Para la lista de Usuarios y Vigencias: reproducciones (2 de 3) y vencimiento externo. */
 export async function resumenesContenido(env, now = Date.now()) {
-  const cs = (await env.DB.prepare("SELECT id, usuario_id, fuente_id, usuario, max_conexiones, vence, estado FROM cuentas_externas").all()).results;
+  const cs = (await env.DB.prepare("SELECT c.id, c.usuario_id, c.fuente_id, c.usuario, c.max_conexiones, c.vence, c.estado, f.nombre AS fuente_nombre FROM cuentas_externas c LEFT JOIN fuentes f ON f.id = c.fuente_id").all()).results;
   if (!cs.length) return {};
   const usos = (await env.DB.prepare("SELECT r.cuenta_externa_id FROM reproducciones r JOIN teles t ON t.id = r.tele_id WHERE r.latido > ?").bind(now - CADUCA_MS).all()).results;
   const porCuenta = {};
@@ -245,7 +245,7 @@ export async function resumenesContenido(env, now = Date.now()) {
   for (const c of cs) {
     // Si la cuenta se comparte, cuenta lo de todas las filas de esa misma cuenta.
     const usadas = cs.filter((o) => o.fuente_id === c.fuente_id && o.usuario.toLowerCase() === c.usuario.toLowerCase()).reduce((a, o) => a + (porCuenta[o.id] || 0), 0);
-    out[c.usuario_id] = { usadas, max: c.max_conexiones, vence: c.vence, estado: c.estado };
+    out[c.usuario_id] = { usadas, max: c.max_conexiones, vence: c.vence, estado: c.estado, usuario: c.usuario, fuente: c.fuente_nombre || "Fuente borrada" };
   }
   return out;
 }
