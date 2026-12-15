@@ -153,7 +153,7 @@ function seguirConCuenta(cuenta) {
   if (cuenta.usuario?.cambiarClave) return pantallaClave();
   const guardado = (() => { try { return sessionStorage.getItem("saga.perfil"); } catch { return null; } })();
   const p = (cuenta.perfiles || []).find((x) => x.id === guardado && !x.borrado);
-  if (p) return elegirPerfil(p);
+  if (p) return elegirPerfil(p, true);
   pantallaPerfiles();
 }
 
@@ -268,9 +268,12 @@ function pantallaPerfiles() {
   setTimeout(() => app.querySelector(".cara")?.focus(), 50);
 }
 
-function elegirPerfil(p) {
+function elegirPerfil(p, alAbrir = false) {
   Sesion.perfil = p;
   try { sessionStorage.setItem("saga.perfil", p.id); } catch {}
+  // Como en la tele: se empieza en Inicio. Si recargas la página mientras ves TV, sigues en TV.
+  const enTv = alAbrir && (() => { try { return sessionStorage.getItem("saga.pantalla") === "tv"; } catch { return false; } })();
+  if (!enTv && window.pantallaInicio) return pantallaInicio();
   pantallaTV();
 }
 
@@ -1476,6 +1479,7 @@ function recordarReciente(c) {
 const ADULTO = /adult|xxx|\+ ?18|18 ?\+|para adultos/i;
 
 function pantallaTV() {
+  try { sessionStorage.setItem("saga.pantalla", "tv"); } catch {}
   const cuenta = Sesion.cuenta;
   const perfil = Sesion.perfil;
   // Tus listas, como en la tele: la Fuente Autorizada y las listas M3U de tu cuenta (como «Canales»).
@@ -1498,6 +1502,7 @@ function pantallaTV() {
     if (que === "ajustes") { panelAjustes(); return; }
     if (que === "peliculas" && window.pantallaVod) return pantallaVod("peli");
     if (que === "series" && window.pantallaVod) return pantallaVod("serie");
+    if (que === "inicio" && window.pantallaInicio) return pantallaInicio();
     toast(que === "inicio" ? "Inicio llega pronto a la web. Por ahora: TV en vivo." : "Películas y Series llegan pronto a la web.");
   };
   const itemsRiel = [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["recientes", "clock", "Recientes"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]];

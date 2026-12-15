@@ -9,6 +9,8 @@
 const VOD_PALABRAS_NINOS = ["infantil", "kids", "nino", "ninos", "children", "cartoon", "caricatura", "animad", "familia"];
 const plegar = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const vodLista = () => "a" + (Sesion.cuenta?.fuente?.id || "");
+// «inicio» si a la ficha se llegó desde Inicio (su botón de regresar vuelve ahí).
+let vodRegreso = null;
 const anioDe = (...v) => v.map((x) => String(x || "").trim().slice(0, 4)).find((x) => /^(19|20)\d\d$/.test(x)) || "";
 const tmdbTam = (url, w) => String(url || "").replace(/\/t\/p\/(original|w\d+)\//, `/t/p/w${w}/`);
 const minTxt = (min) => (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min` : `${min} min`);
@@ -311,6 +313,7 @@ function rielVod(activo) {
     if (k === "tv" || k === "recientes" || k === "buscar") return pantallaTV();
     if (k === "peliculas") return pantallaVod("peli");
     if (k === "series") return pantallaVod("serie");
+    if (k === "inicio" && window.pantallaInicio) return pantallaInicio();
     toast(k === "inicio" ? "Inicio llega pronto a la web." : "Ajustes está en TV, abajo del menú.");
   };
   const items = [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["recientes", "clock", "Recientes"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]];
@@ -357,6 +360,8 @@ function filaConFlechas(contenido, nombre) {
 // ------------------------------------------------------------------ Películas / Series
 async function pantallaVod(tipo, catInicial = null) {
   Player.apagar(true);
+  vodRegreso = null;
+  try { sessionStorage.setItem("saga.pantalla", "vod"); } catch {}
   const serie = tipo === "serie";
   const titulo = serie ? "Series" : "Películas";
   const { riel, tabs } = rielVod(serie ? "series" : "peliculas");
@@ -562,7 +567,9 @@ async function pantallaFicha(it) {
   const fondoImg = el("img", { alt: "", class: "f-fondo-img" });
   const fondoPortada = el("img", { alt: "", class: "f-fondo-portada" });
   const fondo = el("div", { class: "f-fondo", "aria-hidden": "true" }, fondoImg, fondoPortada);
-  const ruta = el("button", { type: "button", class: "f-ruta", onclick: () => pantallaVod(it.tipo) }, svgVod(ICO_VOD.atras, 2.4, 18), `${serie ? "Series" : "Películas"} · ${it.cat}`);
+  const ruta = vodRegreso === "inicio" && window.pantallaInicio
+    ? el("button", { type: "button", class: "f-ruta", onclick: () => pantallaInicio() }, svgVod(ICO_VOD.atras, 2.4, 18), "Inicio")
+    : el("button", { type: "button", class: "f-ruta", onclick: () => pantallaVod(it.tipo) }, svgVod(ICO_VOD.atras, 2.4, 18), `${serie ? "Series" : "Películas"} · ${it.cat}`);
   const nombre = el("h1", { class: "f-titulo" }, it.nombre);
   const logo = el("img", { class: "f-logo", alt: it.nombre, hidden: true });
   const meta = el("div", { class: "f-meta" });
