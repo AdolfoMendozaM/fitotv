@@ -1052,20 +1052,23 @@ img.sin { visibility: hidden; }
 .menu-yo button { height: 46px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--texto); font: 600 15px var(--cuerpo); text-align: left; cursor: pointer; }
 .menu-yo button:hover, .menu-yo button:focus-visible { background: var(--s3); outline: none; }
 
-/* Inicio en el cel: novedades más compactas, con la siguiente asomándose */
+/* Inicio en el cel: las novedades como antes, pero el cuadro mide siempre lo mismo (en iPhone y en Android):
+   la foto arriba y abajo un espacio fijo, con los botones siempre en el mismo lugar. */
 @media (max-width: 860px) {
-  .i-nov-fila { gap: 10px; }
-  .i-asoma { display: block; width: 30px; margin: 14px 0; border-radius: 14px 0 0 14px; }
-  .i-asoma[hidden] { display: none; }
-  .i-novedades { margin-right: 0; }
-  .i-nov { min-height: 0; border-radius: 20px; }
-  .i-nov-info { margin-top: -30px; padding: 0 16px 16px; gap: 8px; }
-  .i-nov-titulo { font-size: 26px; }
-  .i-nov-logo { max-height: 56px; }
-  .i-nov-trama { display: none; }
-  .i-boton { height: 42px; padding: 0 16px; font-size: 15px; }
-  .i-botones { gap: 8px; margin-top: 4px; }
-  .i-puntos { padding-right: 16px; }
+  .i-nov { display: flex; flex-direction: column; min-height: 0; height: calc((100vw - 36px) * 0.5625 + 238px); }
+  .i-nov.cargando { height: calc((100vw - 36px) * 0.5625 + 238px); }
+  .i-nov-foto { flex: none; }
+  .i-nov-info { flex: 1; min-height: 0; margin-top: -36px; padding: 0 18px 18px; gap: 8px; justify-content: flex-start; overflow: hidden; }
+  .i-nov-info > * { flex: none; }
+  .i-nov-info .i-botones { margin-top: auto; }
+  .i-nov-titulo { font-size: 26px; line-height: 29px; }
+  .i-nov-logo { max-height: 60px; }
+  .i-nov-info .v-a-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .i-nov-trama { font-size: 15px; line-height: 21px; -webkit-line-clamp: 2; }
+  .i-nov-canal { flex: none; position: relative; right: auto; top: auto; transform: none; width: auto; height: calc((100vw - 36px) * 0.5625 - 36px); margin: 0; aspect-ratio: auto; border-radius: 0; background: transparent; box-shadow: none; display: grid; place-items: center; }
+  .i-nov-canal img { max-width: 48%; max-height: 64%; padding: 14px 22px; border-radius: 18px; background: #F5F7FF; box-sizing: border-box; }
+  .i-nov-canal span { max-width: 70%; padding: 14px 18px; border-radius: 18px; background: #F5F7FF; font-size: 26px; }
+  .i-nov-canal ~ .i-nov-info { margin-top: 0; }
   .i-tira { width: 262px; height: 84px; }
   .s-tarjeta { width: 230px; gap: 8px; }
   .s-foto { width: 230px; height: 129px; }
@@ -1120,7 +1123,7 @@ img.sin { visibility: hidden; }
   .tv .lado .cabeza:has(.origen) .buscar { flex: 1 1 auto; max-width: 150px; }
 }
 @media (max-width: 860px) {
-  .i-botones { flex-wrap: nowrap; }
-  .i-boton { padding: 0 14px; gap: 7px; font-size: 14.5px; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+  .i-nov .i-botones { flex-wrap: nowrap; }
+  .i-nov .i-boton { padding: 0 14px; gap: 7px; font-size: 14.5px; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
 }
-@media (max-width: 360px) { .i-boton { padding: 0 11px; font-size: 13.5px; } }
+@media (max-width: 360px) { .i-nov .i-boton { padding: 0 11px; font-size: 13.5px; } }

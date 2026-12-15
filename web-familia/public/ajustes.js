@@ -110,7 +110,7 @@ function pantallaAjustes() {
       Fuente.cargando = Fuente.cargar(cuenta.fuente).finally(() => { Fuente.cargando = null; });
       await Fuente.cargando;
       Vod.peli = null; Vod.serie = null; Vod.info.clear();
-      await Promise.all([Vod.cargar("peli"), Vod.cargar("serie")]);
+      await Promise.all([Vod.cargar("peli", true), Vod.cargar("serie", true)]);
       for (const o of origenes) if (o.l) { const s = listaDe(o.l); s.listo = false; s.todos = null; }
       bAct.textContent = "Listo";
       toast("Listo: el catálogo ya está al día.");

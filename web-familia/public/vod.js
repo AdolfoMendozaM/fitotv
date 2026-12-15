@@ -30,60 +30,137 @@ const ICO_VOD = {
 };
 
 // ------------------------------------------------------------------ catálogo de la Fuente
+/** El catálogo guardado en este navegador (IndexedDB: cabe completo y funciona también sin https). */
+const CacheVod = {
+  db: null,
+  abrir() {
+    if (this.db) return this.db;
+    this.db = new Promise((ok) => {
+      try {
+        const r = indexedDB.open("saga", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("cache");
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => ok(null);
+        r.onblocked = () => ok(null);
+      } catch { ok(null); }
+    });
+    return this.db;
+  },
+  async leer(k) {
+    const db = await this.abrir();
+    if (!db) return null;
+    return new Promise((ok) => {
+      try { const q = db.transaction("cache").objectStore("cache").get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); } catch { ok(null); }
+    });
+  },
+  async guardar(k, v) {
+    const db = await this.abrir();
+    if (!db) return;
+    try { db.transaction("cache", "readwrite").objectStore("cache").put(v, k); } catch { /* sin espacio: no pasa nada */ }
+  },
+  async borrar(prefijo) {
+    const db = await this.abrir();
+    if (!db) return;
+    await new Promise((ok) => {
+      try {
+        const st = db.transaction("cache", "readwrite").objectStore("cache");
+        const q = st.openCursor();
+        q.onsuccess = () => { const c = q.result; if (!c) return ok(); if (String(c.key).startsWith(prefijo)) c.delete(); c.continue(); };
+        q.onerror = () => ok();
+      } catch { ok(); }
+    });
+  },
+};
 const Vod = {
   peli: null, serie: null, pidiendo: {},
-  /** Películas o series de la Fuente: { items, cats, porCat, porId } (de lo más nuevo a lo más viejo, como la tele). */
-  cargar(tipo) {
-    if (this[tipo]) return Promise.resolve(this[tipo]);
+  /** Películas o series de la Fuente: { items, cats, porCat, porId } (de lo más nuevo a lo más viejo, como la tele).
+   *  El catálogo se guarda en este navegador: abre al instante y, si ya tiene más de 6 horas, se renueva solo
+   *  en segundo plano. [fresco] = pedirlo otra vez al proveedor (Ajustes › Actualizar catálogo). */
+  cargar(tipo, fresco = false) {
+    if (this[tipo] && !fresco) return Promise.resolve(this[tipo]);
     if (this.pidiendo[tipo]) return this.pidiendo[tipo];
-    const peli = tipo === "peli";
+    const clave = "vod." + Fuente.clave(tipo);
     this.pidiendo[tipo] = (async () => {
-      const [cats, lista] = await Promise.all([
-        Fuente.conReintento(() => Fuente.pedir(Fuente.url(peli ? "get_vod_categories" : "get_series_categories"), 45000, "categorías")),
-        Fuente.conReintento(() => Fuente.pedir(Fuente.url(peli ? "get_vod_streams" : "get_series"), 150000, peli ? "películas" : "series")),
-      ]);
-      const nombreCat = new Map((Array.isArray(cats) ? cats : []).map((c) => [String(c.category_id), String(c.category_name || "").trim()]));
       const ninos = !!Sesion.perfil?.infantil;
-      this.armadoNinos = ninos;
-      const items = [];
-      // El proveedor repite la misma película en cada categoría donde está: va una sola vez (en todas sus categorías).
-      const vistos = new Map();
-      for (const x of Array.isArray(lista) ? lista : []) {
-        const sid = String(peli ? x.stream_id : x.series_id ?? "");
-        if (!sid || sid === "undefined") continue;
-        const cat = nombreCat.get(String(x.category_id)) || "Otras";
-        if (ninos && !VOD_PALABRAS_NINOS.some((w) => plegar(cat).includes(w))) continue;
-        const ya = vistos.get(sid);
-        if (ya) { if (!ya.cats.includes(cat)) ya.cats.push(cat); continue; }
-        const fondo = Array.isArray(x.backdrop_path) ? String(x.backdrop_path[0] || "") : "";
-        const it = {
-          id: (peli ? "xm" : "xs") + sid, sid, tipo, cat, cats: [cat],
-          nombre: String(x.name || x.title || "").trim() || (peli ? `Película ${sid}` : `Serie ${sid}`),
-          portada: String((peli ? x.stream_icon : x.cover) || ""),
-          fondoProv: fondo,
-          ext: String(x.container_extension || "mp4"),
-          anio: anioDe(x.year, x.release_date, x.releaseDate, x.releasedate),
-          tmdb: /^\d{1,9}$/.test(String(x.tmdb || x.tmdb_id || "")) ? String(x.tmdb || x.tmdb_id) : "",
-          trama: String(x.plot || "").trim(), genero: String(x.genre || "").trim(), rating: String(x.rating || ""),
-          reparto: String(x.cast || "").trim(), direccion: String(x.director || "").trim(),
-          reciente: Number(peli ? x.added : (x.last_modified || x.added)) || Number(sid) || 0,
-        };
-        vistos.set(sid, it);
-        items.push(it);
-      }
-      items.sort((a, b) => b.reciente - a.reciente);
-      const porCat = new Map(), porId = new Map();
-      for (const it of items) {
-        porId.set(it.id, it);
-        for (const c of it.cats) {
-          if (!porCat.has(c)) porCat.set(c, []);
-          porCat.get(c).push(it);
+      if (!fresco) {
+        const g = await CacheVod.leer(clave);
+        if (g && Array.isArray(g.items) && g.items.length && Date.now() - g.t < 7 * 86_400_000) {
+          if (Date.now() - g.t > HORAS6) this.renovar(tipo, clave);
+          this.armadoNinos = ninos;
+          this[tipo] = this.armar(g.items, ninos);
+          return this[tipo];
         }
       }
-      this[tipo] = { items, cats: [...porCat.keys()], porCat, porId };
+      const base = await this.pedirBase(tipo);
+      CacheVod.guardar(clave, { t: Date.now(), items: base });
+      this.armadoNinos = ninos;
+      this[tipo] = this.armar(base, ninos);
       return this[tipo];
     })().finally(() => { this.pidiendo[tipo] = null; });
     return this.pidiendo[tipo];
+  },
+  /** Lo renueva sin que lo notes (para la próxima vez). */
+  renovar(tipo, clave) {
+    if (this.renovando?.[tipo]) return;
+    (this.renovando ||= {})[tipo] = true;
+    this.pedirBase(tipo).then((base) => {
+      CacheVod.guardar(clave, { t: Date.now(), items: base });
+      if (this[tipo]) this[tipo] = this.armar(base, !!this.armadoNinos);
+    }).catch(() => {}).finally(() => { this.renovando[tipo] = false; });
+  },
+  /** El catálogo como lo da el proveedor, una vez cada título (con todas sus categorías). */
+  async pedirBase(tipo) {
+    const peli = tipo === "peli";
+    const [cats, lista] = await Promise.all([
+      Fuente.conReintento(() => Fuente.pedir(Fuente.url(peli ? "get_vod_categories" : "get_series_categories"), 45000, "categorías")),
+      Fuente.conReintento(() => Fuente.pedir(Fuente.url(peli ? "get_vod_streams" : "get_series"), 150000, peli ? "películas" : "series")),
+    ]);
+    const nombreCat = new Map((Array.isArray(cats) ? cats : []).map((c) => [String(c.category_id), String(c.category_name || "").trim()]));
+    const items = [];
+    // El proveedor repite la misma película en cada categoría donde está: va una sola vez (en todas sus categorías).
+    const vistos = new Map();
+    for (const x of Array.isArray(lista) ? lista : []) {
+      const sid = String(peli ? x.stream_id : x.series_id ?? "");
+      if (!sid || sid === "undefined") continue;
+      const cat = nombreCat.get(String(x.category_id)) || "Otras";
+      const ya = vistos.get(sid);
+      if (ya) { if (!ya.cats.includes(cat)) ya.cats.push(cat); continue; }
+      const fondo = Array.isArray(x.backdrop_path) ? String(x.backdrop_path[0] || "") : "";
+      const it = {
+        id: (peli ? "xm" : "xs") + sid, sid, tipo, cat, cats: [cat],
+        nombre: String(x.name || x.title || "").trim() || (peli ? `Película ${sid}` : `Serie ${sid}`),
+        portada: String((peli ? x.stream_icon : x.cover) || ""),
+        fondoProv: fondo,
+        ext: String(x.container_extension || "mp4"),
+        anio: anioDe(x.year, x.release_date, x.releaseDate, x.releasedate),
+        tmdb: /^\d{1,9}$/.test(String(x.tmdb || x.tmdb_id || "")) ? String(x.tmdb || x.tmdb_id) : "",
+        trama: String(x.plot || "").trim(), genero: String(x.genre || "").trim(), rating: String(x.rating || ""),
+        reparto: String(x.cast || "").trim(), direccion: String(x.director || "").trim(),
+        reciente: Number(peli ? x.added : (x.last_modified || x.added)) || Number(sid) || 0,
+      };
+      vistos.set(sid, it);
+      items.push(it);
+    }
+    items.sort((a, b) => b.reciente - a.reciente);
+    return items;
+  },
+  /** Las filas por categoría. En un perfil infantil, solo las categorías para niños. */
+  armar(base, ninos) {
+    const items = [];
+    for (const b of base) {
+      if (!ninos) { items.push({ ...b, cats: [...b.cats] }); continue; }
+      const cats = b.cats.filter((c) => VOD_PALABRAS_NINOS.some((w) => plegar(c).includes(w)));
+      if (cats.length) items.push({ ...b, cat: cats[0], cats });
+    }
+    const porCat = new Map(), porId = new Map();
+    for (const it of items) {
+      porId.set(it.id, it);
+      for (const c of it.cats) {
+        if (!porCat.has(c)) porCat.set(c, []);
+        porCat.get(c).push(it);
+      }
+    }
+    return { items, cats: [...porCat.keys()], porCat, porId };
   },
   info: new Map(),
   /** Lo que el proveedor sabe de una película (o las temporadas y capítulos de una serie). */
