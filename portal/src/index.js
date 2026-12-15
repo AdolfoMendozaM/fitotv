@@ -80,6 +80,12 @@ export const AVISOS = {
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
+/** "15:58", en hora de México. */
+export function horaMx(ms) {
+  const d = new Date(ms - 6 * HORA);
+  return `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
 /** "29 de diciembre de 2026", en hora de México. */
 export function fecha(ms) {
   const d = new Date(ms - 6 * HORA);
@@ -406,7 +412,7 @@ async function abrirTele(env, u, tele) {
   const now = Date.now();
   await env.DB.prepare("INSERT INTO teles (id, usuario_id, token_hash, nombre, modelo, creada, vista) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .bind(crypto.randomUUID(), u.id, await sha256(token), String(tele?.nombre || "Tele").slice(0, 40), String(tele?.modelo || "").slice(0, 60), now, now).run();
-  // Las 3 horas de prueba empiezan cuando entra por primera vez.
+  // La prueba corre desde que se crea (15 dic 2026); las de antes, sin hora de inicio, empiezan al entrar por primera vez.
   if (u.prueba && !u.prueba_inicio) {
     await env.DB.prepare("UPDATE usuarios SET prueba_inicio = ? WHERE id = ?").bind(now, u.id).run();
     u.prueba_inicio = now;
@@ -670,7 +676,7 @@ async function datosAviso(env, u, tipo, extra = {}) {
   const d = { nombre: u.nombre.split(" ")[0], usuario: u.usuario, ...extra };
   if (tipo === "bienvenida") {
     d.acceso = u.ilimitado ? "Tu acceso no tiene fecha de vencimiento"
-      : u.prueba ? "Tienes 3 horas de prueba desde que entres" : `Tu acceso es hasta el ${fecha(u.vence)}`;
+      : u.prueba ? (a.hasta ? `Tu prueba de 3 horas es hasta las ${horaMx(a.hasta)}` : "Tienes 3 horas de prueba desde que entres") : `Tu acceso es hasta el ${fecha(u.vence)}`;
   }
   if (tipo === "renovacion" || tipo === "recordatorio") d.fecha = fecha(a.hasta || u.vence);
   return d;
@@ -772,8 +778,8 @@ async function admin(req, env, url, ip) {
     const vence = prueba || ilimitado ? null : sumar(now, b.acceso || "1m");
     const todas = b.listas === "todas" || !Array.isArray(b.listas) ? 1 : 0;
     await env.DB.prepare(
-      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, vence, ilimitado, teles, todas_listas, peliculas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, 0, ?)",
-    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, vence, ilimitado, Number(b.teles) || TELES_NUEVA, todas, now).run();
+      "INSERT INTO usuarios (id, nombre, usuario, telefono, avisos, clave_hash, clave_sal, cambiar_clave, estado, prueba, prueba_inicio, vence, ilimitado, teles, todas_listas, peliculas, creado) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'activo', ?, ?, ?, ?, ?, ?, 0, ?)",
+    ).bind(id, nombre, usuario, telefono(b.telefono), b.avisos === false ? 0 : 1, await hashClave(clave, sal), sal, prueba, prueba ? now : null, vence, ilimitado, Number(b.teles) || TELES_NUEVA, todas, now).run();
     if (!todas) for (const l of b.listas) await env.DB.prepare("INSERT OR IGNORE INTO usuario_listas (usuario_id, lista_id) VALUES (?, ?)").bind(id, String(l)).run();
     let u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
     if (externa) {
@@ -876,7 +882,7 @@ async function admin(req, env, url, ip) {
         if (a.ok && !a.prueba && a.hasta) {
           await env.DB.prepare("UPDATE usuarios SET vence = ? WHERE id = ?").bind(a.hasta + PRUEBA, u.id).run();
         } else {
-          await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = NULL, vence = NULL, ilimitado = 0, estado = 'activo' WHERE id = ?").bind(u.id).run();
+          await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = ?, vence = NULL, ilimitado = 0, estado = 'activo' WHERE id = ?").bind(now, u.id).run();
         }
       } else if (b.fecha != null) {
         // La fecha exacta, escrita a mano (para corregir o quitar días): hasta las 23:59 de ese día en México.

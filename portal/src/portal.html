@@ -514,6 +514,22 @@ const cuando = (ms) => {
   return corta(ms);
 };
 const TIEMPOS = [["prueba", "Prueba 3 h"], ["1m", "1 mes"], ["3m", "3 meses"], ["6m", "6 meses"], ["9m", "9 meses"], ["1a", "1 año"], ["ilimitado", "Ilimitado"]];
+/** "hoy a las 15:58", "mañana a las 9:05" o "20 de diciembre de 2026, 15:58" (en México). */
+function cuandoTermina(ms) {
+  const dia = (x) => fechaInput(x), hoy = Date.now();
+  if (dia(ms) === dia(hoy)) return `hoy a las ${hora(ms)}`;
+  if (dia(ms) === dia(hoy + 864e5)) return `mañana a las ${hora(ms)}`;
+  if (dia(ms) === dia(hoy - 864e5)) return `ayer a las ${hora(ms)}`;
+  return `el ${larga(ms)}, ${hora(ms)}`;
+}
+/** Cuándo vence la línea del proveedor; si es en menos de 2 días, con la hora y lo que le queda. */
+function venceLinea(ms) {
+  const falta = ms - Date.now();
+  if (falta > 2 * 864e5) return larga(ms);
+  if (falta <= 0) return `Venció ${cuandoTermina(ms)}`;
+  const t = cuandoTermina(ms);
+  return `${t[0].toUpperCase()}${t.slice(1)} · quedan ${quedaPrueba(ms)}`;
+}
 /** Lo que le queda a una prueba: "2 h 15 min", "3 h", "40 min". */
 function quedaPrueba(hasta) {
   const min = Math.max(1, Math.round((hasta - Date.now()) / 60e3)), h = Math.floor(min / 60), m = min % 60;
@@ -873,7 +889,7 @@ function pillEstado(u) {
 function textoAcceso(u) {
   if (u.estado === "baja") return "De baja";
   if (u.ilimitado) return "Ilimitado";
-  if (u.prueba) return u.prueba_inicio ? "Prueba de 3 h" : "Prueba de 3 h (sin empezar)";
+  if (u.prueba) return !u.prueba_inicio ? "Prueba de 3 h (sin empezar)" : u.acceso?.ok ? "Prueba de 3 h" : "Su prueba terminó";
   if (!u.vence) return "—";
   return (u.vence < Date.now() ? "Venció el " : "Hasta ") + corta(u.vence);
 }
@@ -914,7 +930,7 @@ async function vistaUsuarios() {
     $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Estado</span><span>Teles</span>${conFuente ? "<span>Reproduciendo</span>" : ""}</div>` +
       (lista.length ? lista.map((u) => `<div class="fila" tabindex="0" role="link" data-id="${u.id}" style="grid-template-columns:${cols}">
         <span style="min-width:0"><b>${esc(u.nombre)}</b><small>${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""}</small></span>
-        <span class="opc">${textoListas(u)}</span><span class="opc">${esc(textoAcceso(u))}</span>${pillEstado(u)}
+        <span class="opc">${textoListas(u)}</span><span class="opc" style="min-width:0">${esc(textoAcceso(u))}${u.contenido?.vence && u.contenido.vence - Date.now() < 2 * 864e5 ? `<small${u.contenido.vence < Date.now() ? ' style="color:var(--mal)"' : ""}>Línea: ${esc(u.contenido.vence < Date.now() ? "venció" : "quedan " + quedaPrueba(u.contenido.vence))}</small>` : ""}</span>${pillEstado(u)}
         <span class="opc">${u.viendo.length ? `Viendo en ${esc(u.viendo[0])}` : u.conectadas ? `${u.conectadas} ${u.conectadas === 1 ? "tele conectada" : "teles conectadas"}` : "Sin teles"}</span>${conFuente ? `<span class="opc">${u.contenido ? `${u.contenido.usadas} de ${u.contenido.max}` : "—"}</span>` : ""}</div>`).join("")
         : `<div class="vacio">${us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios. Agrega el primero con “Agregar usuario”."}</div>`);
     for (const el of document.querySelectorAll(".fila[data-id]")) {
@@ -958,7 +974,7 @@ async function vistaNuevo() {
           <span class="t" style="margin-top:6px">${conFuentes ? "Acceso a FitoTV" : "Acceso"}</span>
           <div class="chips" id="tiempos"></div>
           <b id="hasta"></b>
-          <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 3 horas empieza cuando entra por primera vez en su tele. Ilimitado no vence.</span>
+          <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 3 horas empieza a correr en cuanto lo creas, como en tu proveedor. Ilimitado no vence.</span>
         </div>
       </div>
       <div class="col">
@@ -974,11 +990,11 @@ async function vistaNuevo() {
   const pintarTiempos = () => {
     $("#tiempos").innerHTML = TIEMPOS.map(([k, t]) => `<button type="button" class="chip ${k === st.acceso ? "on" : ""}" data-k="${k}" aria-pressed="${k === st.acceso}">${t}</button>`).join("");
     for (const b of document.querySelectorAll("#tiempos .chip")) b.onclick = () => { st.acceso = b.dataset.k; pintarTiempos(); pintarMsg(); };
-    $("#hasta").textContent = st.acceso === "prueba" ? "3 horas desde que entre" : st.acceso === "ilimitado" ? "Sin fecha de vencimiento" : "Hasta el " + larga(sumar(Date.now(), st.acceso));
+    $("#hasta").textContent = st.acceso === "prueba" ? "Hasta las " + hora(Date.now() + 3 * 3600e3) : st.acceso === "ilimitado" ? "Sin fecha de vencimiento" : "Hasta el " + larga(sumar(Date.now(), st.acceso));
   };
   const pintarMsg = () => {
     const n = (f.nombre.value.trim().split(" ")[0]) || "Ana";
-    const acc = st.acceso === "prueba" ? "Tienes 3 horas de prueba desde que entres" : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
+    const acc = st.acceso === "prueba" ? `Tu prueba de 3 horas es hasta las ${hora(Date.now() + 3 * 3600e3)}` : st.acceso === "ilimitado" ? "Tu acceso no tiene fecha de vencimiento" : `Tu acceso es hasta el ${larga(sumar(Date.now(), st.acceso))}`;
     const conWa = f.avisos.checked && f.telefono.value.trim();
     const modo = conWa ? comoSaleBienvenida(datos.bienvenida, f.clave.value) : null;
     const usu = f.usuario.value || "…";
@@ -1055,7 +1071,7 @@ async function vistaUsuario(id) {
     accesoSub = "No vence y no le llegan recordatorios. Si eliges un plazo, cuenta desde hoy.";
   } else if (u.prueba) {
     accesoTxt = !u.prueba_inicio ? "Prueba de 3 horas" : u.acceso.ok ? `Prueba: quedan ${quedaPrueba(u.acceso.hasta)}` : "Su prueba terminó";
-    accesoSub = !u.prueba_inicio ? "Las 3 horas empiezan cuando entre por primera vez en su tele." : "Dale tiempo con los botones para que siga viendo.";
+    accesoSub = !u.prueba_inicio ? "Las 3 horas empiezan cuando entre por primera vez en su tele." : u.acceso.ok ? `Termina ${cuandoTermina(u.acceso.hasta)}. Dale tiempo con los botones para que siga viendo.` : "Dale tiempo con los botones para que siga viendo.";
   } else {
     accesoTxt = u.vence ? (u.vence < Date.now() ? `Venció el ${larga(u.vence)}` : `Hasta el ${larga(u.vence)}`) : "Sin acceso";
     accesoSub = "Los botones suman a su fecha actual (si ya venció, desde hoy) y le avisan por WhatsApp. Para corregirla, usa «Cambiar la fecha».";
@@ -1410,7 +1426,7 @@ function tarjetaContenido(c, fz) {
     <span class="grande">${esc(c.fuente?.nombre || "Fuente borrada")}</span>
     <div class="datos-acceso"><span class="k">Usuario</span><b style="min-width:0;overflow-wrap:anywhere">${esc(c.usuario)}</b>
       <span class="k">Contraseña</span><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0"><b id="xClave" style="letter-spacing:1px;overflow-wrap:anywhere">••••••••</b><button type="button" class="btn sec chico" id="xVer">${ico("lock", 16)}Mostrar</button></span>
-      <span class="k">Vence</span><span>${c.vence ? `<b>${larga(c.vence)}${c.vence - Date.now() < 2 * 864e5 ? ", " + hora(c.vence) : ""}</b>` : "<b>Sin fecha</b>"}${confirmo ? `<span class="ayuda"> · ${esc(confirmo)}</span>` : ""}</span></div>
+      <span class="k">Vence</span><span>${c.vence ? `<b${c.vence < Date.now() ? ' style="color:var(--mal)"' : ""}>${esc(venceLinea(c.vence))}</b>` : "<b>Sin fecha</b>"}${confirmo ? `<span class="ayuda"> · ${esc(confirmo)}</span>` : ""}</span></div>
     ${fz && !fz.activas ? `<div class="aviso amarillo" style="font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 18)}</span><span>Sus teles todavía no la usan: «Mandar las fuentes a las teles» está apagado en <a href="#/listas/fuentes">Listas</a>.</span></div>` : ""}
     <div class="cabeza" style="margin-top:4px"><span class="t">Reproduciendo ahora · ${rep.length} de ${c.max_conexiones}</span><span class="ayuda">Una tele que se apaga de golpe libera su lugar en 90 s</span></div>
     <div>${rep.map((r) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center;min-width:0">${ico("tv", 18)}<span style="min-width:0"><b>${esc(r.tele)}${r.modelo ? " · " + esc(r.modelo) : ""}</b><small>${esc(r.contenido || "Reproduciendo")}${r.perfil ? " · perfil " + esc(r.perfil) : ""}</small></span></span><span class="ayuda" style="white-space:nowrap">desde ${hora(r.desde)}</span></div>`).join("")}
