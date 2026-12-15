@@ -22,7 +22,7 @@ import { canalesDeFuente, fuentesParaGuias } from "./fuente_guia.js";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
-const PRUEBA = 3 * HORA; // la prueba dura 3 horas desde que entra por primera vez
+const PRUEBA = 3 * HORA; // la prueba dura 3 horas desde que se crea
 // Como en la página de FitoTV: hasta 4 perfiles y 3 teles por cuenta.
 const MAX_PERFILES = 4;
 const TELES_NUEVA = 3;
@@ -885,12 +885,19 @@ async function admin(req, env, url, ip) {
           await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = ?, vence = NULL, ilimitado = 0, estado = 'activo' WHERE id = ?").bind(now, u.id).run();
         }
       } else if (b.fecha != null) {
-        // La fecha exacta, escrita a mano (para corregir o quitar días): hasta las 23:59 de ese día en México.
+        // La fecha exacta, escrita a mano (para corregir o quitar días): hasta esa hora de ese día en México (sin hora, 23:59).
         // No manda WhatsApp; los recordatorios se acomodan solos a la fecha nueva.
         const f = String(b.fecha).match(/^(\d{4})-(\d{2})-(\d{2})$/);
         if (!f) return err("Escribe una fecha válida.");
-        const vence = Date.UTC(+f[1], +f[2] - 1, +f[3], 23 + 6, 59);
-        await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(vence, u.id).run();
+        const h = String(b.hora || "23:59").match(/^(\d{1,2}):(\d{2})$/);
+        if (!h || +h[1] > 23 || +h[2] > 59) return err("Escribe una hora válida.");
+        const vence = Date.UTC(+f[1], +f[2] - 1, +f[3], +h[1] + 6, +h[2]);
+        if (u.prueba) {
+          // Si está a prueba sigue a prueba: solo cambia la hora en que termina.
+          await env.DB.prepare("UPDATE usuarios SET prueba_inicio = ?, estado = 'activo' WHERE id = ?").bind(vence - PRUEBA, u.id).run();
+        } else {
+          await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(vence, u.id).run();
+        }
       } else {
         // Se suma a lo que ya tiene; si ya venció (o estaba a prueba o era ilimitado), desde hoy.
         const desde = a.ok && !a.prueba && a.hasta ? a.hasta : now;
