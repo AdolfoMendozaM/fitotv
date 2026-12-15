@@ -575,3 +575,27 @@ img.sin { visibility: hidden; }
   .r-botones .c-vol { display: none; }
 }
 @media (max-width: 860px) { .vod .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Sin foto horizontal (como en la tele): la portada se ve nítida sobre su versión difuminada. */
+.v-fondo-portada, .f-fondo-portada { display: none; }
+.v-fondo.borroso .v-fondo-portada { display: block; position: absolute; z-index: 1; right: 9%; top: 40px; height: min(300px, 46%); aspect-ratio: 2 / 3; object-fit: cover; border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.55); }
+.f-fondo.borroso .f-fondo-portada { display: block; position: absolute; z-index: 1; right: 7%; top: 8%; height: 62%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 18px; box-shadow: 0 28px 70px rgba(0,0,0,0.6); }
+.f-fondo::before { z-index: 1; }
+.f-fondo.borroso::before { z-index: 0; }
+.f-fondo::after { z-index: 2; }
+.v-ancha-portada { display: none; }
+.v-ancha.sin-ancha .v-ancha-portada { display: block; position: absolute; left: 0; top: 0; height: 100%; width: auto; aspect-ratio: 2 / 3; object-fit: cover; box-shadow: 8px 0 24px rgba(0,0,0,0.45); filter: none; transform: none; opacity: 1; z-index: 1; }
+.v-ancha.sin-ancha .v-ancha-nombre, .v-ancha .v-cinta { z-index: 2; }
+.v-ancha.sin-ancha .v-ancha-nombre { left: calc(153px * 2 / 3 + 14px); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* iPhone: abrir en VLC */
+.ver.vlc { display: grid; place-items: center; padding: 24px; background: var(--noche); }
+.vlc-fondo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(28px) saturate(1.2); opacity: 0.45; transform: scale(1.1); }
+.vlc-caja { position: relative; z-index: 1; width: min(520px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 26px 24px; border-radius: 22px; background: rgba(12,22,40,0.92); border: 1px solid #22314F; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+.vlc-caja h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 26px; line-height: 1.15; }
+.vlc-caja p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
+.vlc-abrir { justify-content: center; text-decoration: none; }
+.vlc-instalar { color: var(--aqua); font-size: 15px; font-weight: 600; text-align: center; }
+.vlc-caja .vlc-nota { font-size: 13px; color: var(--dim); text-align: center; }
+@media (max-width: 860px) {
+  .v-ancha.sin-ancha .v-ancha-nombre { left: calc(124px * 2 / 3 + 12px); }
+  .v-fondo.borroso .v-fondo-portada { right: 16px; top: 24px; height: 160px; }
+}

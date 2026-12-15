@@ -386,7 +386,8 @@ async function pantallaVod(tipo, catInicial = null) {
 
   // --- arriba: lo que tienes enfrente, en grande (cambia cuando te detienes un instante en una portada)
   const fondoImg = el("img", { alt: "", class: "v-fondo-img" });
-  const fondo = el("div", { class: "v-fondo", "aria-hidden": "true" }, fondoImg);
+  const fondoPortada = el("img", { alt: "", class: "v-fondo-portada" });
+  const fondo = el("div", { class: "v-fondo", "aria-hidden": "true" }, fondoImg, fondoPortada);
   const aTitulo = el("h2", { class: "v-a-titulo" });
   const aLogo = el("img", { class: "v-a-logo", alt: "" });
   const aTags = el("div", { class: "v-a-tags" });
@@ -399,7 +400,7 @@ async function pantallaVod(tipo, catInicial = null) {
     const x = Extras.datos.get(it.id) || {};
     const f = Extras.fondo(it);
     if (f) { fondoImg.src = tmdbTam(f, 1280); fondo.classList.remove("borroso"); }
-    else { fondoImg.src = it.portada || ""; fondo.classList.add("borroso"); }
+    else { fondoImg.src = it.portada || ""; fondoPortada.src = it.portada || ""; fondo.classList.add("borroso"); }
     aTitulo.textContent = it.nombre;
     if (x.logo) { aLogo.src = tmdbTam(x.logo, 500); aLogo.alt = it.nombre; aLogo.hidden = false; aTitulo.hidden = true; }
     else { aLogo.hidden = true; aTitulo.hidden = false; }
@@ -435,7 +436,7 @@ async function pantallaVod(tipo, catInicial = null) {
     img.dataset.ancha = it.id;
     const a = el("button", { type: "button", class: "v-ancha" + (f ? "" : " sin-ancha"), "aria-label": it.nombre, onclick: () => abrir(it),
       onmouseenter: () => quiereArriba(it, puesto), onfocus: () => quiereArriba(it, puesto) },
-      img, el("span", { class: "v-sombra" }),
+      img, el("img", { class: "v-ancha-portada", src: it.portada || "", alt: "", loading: "lazy" }), el("span", { class: "v-sombra" }),
       ...(Date.now() / 1000 - it.reciente < 21 * 86400 && it.reciente > 1e9 ? [el("span", { class: "v-cinta chica" }, "Nuevo")] : []),
       el("span", { class: "v-ancha-nombre" }, it.nombre));
     Extras.quiere(it);
@@ -559,7 +560,8 @@ async function pantallaFicha(it) {
   const serie = it.tipo === "serie";
   const { riel, tabs } = rielVod(serie ? "series" : "peliculas");
   const fondoImg = el("img", { alt: "", class: "f-fondo-img" });
-  const fondo = el("div", { class: "f-fondo", "aria-hidden": "true" }, fondoImg);
+  const fondoPortada = el("img", { alt: "", class: "f-fondo-portada" });
+  const fondo = el("div", { class: "f-fondo", "aria-hidden": "true" }, fondoImg, fondoPortada);
   const ruta = el("button", { type: "button", class: "f-ruta", onclick: () => pantallaVod(it.tipo) }, svgVod(ICO_VOD.atras, 2.4, 18), `${serie ? "Series" : "Películas"} · ${it.cat}`);
   const nombre = el("h1", { class: "f-titulo" }, it.nombre);
   const logo = el("img", { class: "f-logo", alt: it.nombre, hidden: true });
@@ -577,7 +579,7 @@ async function pantallaFicha(it) {
   const pintarFondo = (det) => {
     const f = Extras.fondo(it) || det?.fondo;
     if (f) { fondoImg.src = tmdbTam(f, 1280); fondo.classList.remove("borroso"); }
-    else { fondoImg.src = it.portada || ""; fondo.classList.add("borroso"); }
+    else { fondoImg.src = it.portada || ""; fondoPortada.src = it.portada || ""; fondo.classList.add("borroso"); }
   };
   pintarFondo(null);
   let det = null, d = {};
@@ -694,8 +696,30 @@ async function pantallaFicha(it) {
 }
 
 // ------------------------------------------------------------------ ver una película o un capítulo
+/**
+ * En iPhone y iPad: Safari no abre las películas que manda el proveedor (vienen en MKV y no hay otro formato).
+ * Se abren en VLC (gratis), directo del proveedor; ahí también se cambia el idioma y los subtítulos.
+ */
+function pantallaVlc(it, cap) {
+  const url = Vod.senal(it, cap);
+  const nombre = cap ? `${it.nombre} · T${cap.temporada} E${cap.episodio || 1}` : it.nombre;
+  const fondo = Extras.fondo(it);
+  const raiz = el("div", { class: "ver vlc" },
+    el("img", { class: "vlc-fondo", src: fondo ? tmdbTam(fondo, 780) : it.portada || "", alt: "" }),
+    el("div", { class: "vlc-caja" },
+      el("button", { type: "button", class: "r-atras", "aria-label": "Regresar", onclick: () => pantallaFicha(it) }, svgVod(ICO_VOD.atras, 2.4, 20)),
+      el("h2", {}, "En iPhone, las películas se ven en VLC"),
+      el("p", {}, `«${nombre}» viene en un formato que Safari no abre. VLC es gratis y sí la abre, directo de tu proveedor. Ahí también puedes cambiar el idioma y los subtítulos.`),
+      el("a", { class: "f-boton principal vlc-abrir", href: `vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(url)}` }, playSvg(), el("span", { class: "f-boton-txt" }, el("b", {}, "Abrir en VLC"))),
+      el("a", { class: "vlc-instalar", href: "https://apps.apple.com/app/vlc-media-player/id650377962", target: "_blank", rel: "noopener" }, "¿No tienes VLC? Instálalo gratis desde la App Store"),
+      el("p", { class: "vlc-nota" }, "Al terminar, regresa a SAGA+ con el botón de arriba a la izquierda de tu iPhone.")));
+  pantalla(raiz);
+}
+
 async function pantallaVer(it, cap, desde = 0, caps = null) {
   Player.apagar(true);
+  const extension = String((cap ? cap.ext : it.ext) || "").toLowerCase();
+  if (IOS && ["mkv", "avi", "wmv", "flv"].includes(extension)) return pantallaVlc(it, cap);
   const titulo = cap ? it.nombre : it.nombre;
   const sub = cap ? `T${cap.temporada} E${cap.episodio || 1} · ${cap.titulo.replace(new RegExp("^" + it.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:]?\\s*", "i"), "")}` : [it.anio, it.genero.split(",")[0]].filter(Boolean).join(" · ");
   const video = el("video", { playsinline: true, preload: "auto" });
@@ -810,9 +834,29 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
     else if (e.key === "ArrowLeft" && e.target !== linea) brincar(-10);
     else if (e.key === "ArrowRight" && e.target !== linea) brincar(10);
     else if (e.key === "f") completa();
-    else if (e.key === "Escape" && !document.fullscreenElement) salir();
   };
   document.addEventListener("keydown", teclas);
+  // Al entrar o salir de pantalla completa la película sigue igual (y si se quedó parada, se empuja).
+  const alCambiarCompleta = () => setTimeout(() => {
+    if (!app.contains(raiz)) return;
+    if (!video.paused) video.play().catch(() => {});
+    mostrar(); pintar();
+  }, 300);
+  document.addEventListener("fullscreenchange", alCambiarCompleta);
+  document.addEventListener("webkitfullscreenchange", alCambiarCompleta);
+  // Vigilante: si la imagen se queda parada 4 s sin estar en pausa (y sin estar cargando), se empuja un poquito.
+  let relojVisto = -1, quieto = 0;
+  const vigilaT = setInterval(() => {
+    if (video.paused || video.seeking || video.readyState < 2 || video.ended) { quieto = 0; relojVisto = video.currentTime; return; }
+    if (Math.abs(video.currentTime - relojVisto) < 0.01) quieto++;
+    else { quieto = 0; relojVisto = video.currentTime; }
+    if (quieto >= 4) {
+      quieto = 0;
+      console.warn("película: la imagen se quedó parada; se empuja");
+      try { video.currentTime = video.currentTime + 0.1; } catch {}
+      video.play().catch(() => {});
+    }
+  }, 1000);
   for (const ev of ["timeupdate", "progress", "play", "pause", "durationchange", "volumechange"]) video.addEventListener(ev, pintar);
   video.addEventListener("waiting", () => cargador.classList.remove("oculto"));
   video.addEventListener("playing", () => { cargador.classList.add("oculto"); aviso.classList.add("oculto"); });
@@ -844,8 +888,11 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   const vigila = new MutationObserver(() => {
     if (app.contains(raiz)) return;
     vigila.disconnect();
-    clearInterval(guardaT); clearTimeout(ocultarT);
+    clearInterval(guardaT); clearTimeout(ocultarT); clearInterval(vigilaT);
     document.removeEventListener("keydown", teclas);
+    document.removeEventListener("fullscreenchange", alCambiarCompleta);
+    document.removeEventListener("webkitfullscreenchange", alCambiarCompleta);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     if (!termino) anotar();
     cortar();
     soltar();
