@@ -894,7 +894,15 @@ function textoAcceso(u) {
   if (u.prueba) return !u.prueba_inicio ? "Prueba de 3 h (sin empezar)" : u.acceso?.ok ? "Prueba de 3 h" : "Su prueba terminó";
   if (!u.vence) return "—";
   if (Math.abs(u.vence - Date.now()) < 2 * 864e5) return (u.vence < Date.now() ? "Venció " : "Hasta ") + cuandoTermina(u.vence);
-  return (u.vence < Date.now() ? "Venció el " : "Hasta ") + corta(u.vence);
+  return (u.vence < Date.now() ? "Venció el " : "") + corta(u.vence) + ", " + hora(u.vence);
+}
+/** Debajo del acceso en la lista: su línea (con hora) o si su acceso la sigue. */
+function textoLinea(u) {
+  const lv = u.contenido?.vence;
+  if (!lv || u.estado === "baja") return null;
+  if (u.sigue_linea && !u.ilimitado) return ["Igual que su línea", false];
+  if (Math.abs(lv - Date.now()) < 2 * 864e5) return [lv < Date.now() ? `Línea: venció ${cuandoTermina(lv)}` : `Línea: quedan ${quedaPrueba(lv)}`, lv < Date.now()];
+  return [`Línea: ${corta(lv)}, ${hora(lv)}`, lv < Date.now()];
 }
 function textoListas(u) {
   if (!u.listas) return "Todas";
@@ -933,7 +941,7 @@ async function vistaUsuarios() {
     $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Estado</span><span>Teles</span>${conFuente ? "<span>Reproduciendo</span>" : ""}</div>` +
       (lista.length ? lista.map((u) => `<div class="fila" tabindex="0" role="link" data-id="${u.id}" style="grid-template-columns:${cols}">
         <span style="min-width:0"><b>${esc(u.nombre)}</b><small>${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""}</small></span>
-        <span class="opc">${textoListas(u)}</span><span class="opc" style="min-width:0">${esc(textoAcceso(u))}${u.contenido?.vence && u.contenido.vence - Date.now() < 2 * 864e5 ? `<small${u.contenido.vence < Date.now() ? ' style="color:var(--mal)"' : ""}>Línea: ${esc(u.contenido.vence < Date.now() ? "venció" : "quedan " + quedaPrueba(u.contenido.vence))}</small>` : ""}</span>${pillEstado(u)}
+        <span class="opc">${textoListas(u)}</span><span class="opc" style="min-width:0">${esc(textoAcceso(u))}${(() => { const l = textoLinea(u); return l ? `<small${l[1] ? ' style="color:var(--mal)"' : ""}>${esc(l[0])}</small>` : ""; })()}</span>${pillEstado(u)}
         <span class="opc">${u.viendo.length ? `Viendo en ${esc(u.viendo[0])}` : u.conectadas ? `${u.conectadas} ${u.conectadas === 1 ? "tele conectada" : "teles conectadas"}` : "Sin teles"}</span>${conFuente ? `<span class="opc">${u.contenido ? `${u.contenido.usadas} de ${u.contenido.max}` : "—"}</span>` : ""}</div>`).join("")
         : `<div class="vacio">${us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios. Agrega el primero con “Agregar usuario”."}</div>`);
     for (const el of document.querySelectorAll(".fila[data-id]")) {
