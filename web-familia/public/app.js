@@ -951,13 +951,26 @@ const Player = {
     const ui = this.ui;
     // iPhone: su pantalla completa es la del propio video y al salir (con «Listo» o deslizando hacia abajo) lo pausa.
     // Si lo estabas viendo, sigue solo.
-    video.addEventListener("webkitbeginfullscreen", () => { if (video === this.video) this.veniaViendo = !video.paused || this.rellenando; });
+    // Para que no se note: se sigue en el mismo instante en que el iPhone avisa que sale (o que pausó al salir).
+    const seguir = () => { if (video === this.video && video.paused && this.canal) video.play().catch(() => {}); };
+    video.addEventListener("webkitbeginfullscreen", () => { if (video === this.video) { this.veniaViendo = !video.paused || this.rellenando; this.salioCompleta = 0; } });
+    video.addEventListener("webkitpresentationmodechanged", () => {
+      if (video !== this.video) return;
+      if (video.webkitPresentationMode === "fullscreen") { this.veniaViendo = !video.paused || this.rellenando; this.salioCompleta = 0; return; }
+      if (video.webkitPresentationMode === "inline" && this.veniaViendo) { this.salioCompleta = Date.now(); seguir(); }
+    });
+    video.addEventListener("pause", () => {
+      if (video === this.video && this.veniaViendo && (video.webkitDisplayingFullscreen || Date.now() - (this.salioCompleta || 0) < 1500)) {
+        // La pausa que mete el iPhone al salir de su pantalla completa: se sigue en el acto.
+        if (!video.webkitDisplayingFullscreen) seguir();
+      }
+    });
     video.addEventListener("webkitendfullscreen", () => {
       if (video !== this.video || !this.veniaViendo) return;
-      this.veniaViendo = false;
-      const seguir = () => { if (video === this.video && video.paused && this.canal) video.play().catch(() => {}); };
+      this.salioCompleta = Date.now();
+      seguir();
       setTimeout(seguir, 60);
-      setTimeout(seguir, 500);
+      setTimeout(() => { seguir(); this.veniaViendo = false; }, 500);
     });
     // AirPlay: al conectar o desconectar la tele. Al dejar de mandarlo, el cel vuelve a su señal de siempre.
     video.addEventListener("webkitcurrentplaybacktargetiswirelesschanged", () => {
