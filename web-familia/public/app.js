@@ -1712,9 +1712,9 @@ function pantallaTV() {
   const donde = el("span", { class: "donde" });
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
   const aviso = el("div", { class: "aviso oculto", role: "alert" });
-  // «Activar sonido» (solo en la compu): por si el navegador no dejó arrancar con sonido. En el cel no va: ahí se prende
-  // solo con tu primer toque.
-  const bSonido = el("button", { type: "button", class: "sonido oculto", "data-sonido": "1", onclick: () => {
+  // «Activar sonido»: por si el navegador no dejó arrancar con sonido (al recargar). Con un solo toque: no se mueve
+  // cuando salen los controles, y el primer toque (en él o en cualquier parte) ya prende el sonido.
+  const bSonido = el("button", { type: "button", class: "sonido oculto", onclick: () => {
     const v = Player.video;
     v.muted = false;
     v.removeAttribute("muted");
@@ -1831,7 +1831,7 @@ function pantallaTV() {
       this.avisar("Se está viendo en otra pestaña", "Para no ocupar dos lugares, aquí se detuvo.", "Ver aquí", () => Player.canal && Player.elegir(Player.canal));
     },
     // Sin botón «Activar sonido»: si el navegador no dejó sonar, el sonido se prende solo al primer toque o tecla.
-    sinSonido(si) { bSonido.classList.toggle("oculto", !si || ES_CEL); if (si) Player.esperarToque(); pintarControles(); },
+    sinSonido(si) { bSonido.classList.toggle("oculto", !si); if (si) Player.esperarToque(); pintarControles(); },
     enTele(si) {
       cAirplay.classList.toggle("on", si);
       cAirplay.setAttribute("aria-label", si ? "Se está viendo en la tele (AirPlay)" : "Ver en la tele con AirPlay");
