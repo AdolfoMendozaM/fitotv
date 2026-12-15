@@ -887,7 +887,7 @@ const Player = {
     this.video = video; this.ui = ui;
     // Si llegaste a TV con un toque, este video ya queda listo para sonar (el iPhone lo pide por cada video).
     this.sonidoPermitido = this.conToque();
-    if (this.sonidoPermitido) { try { video.load(); } catch {} }
+    if (this.sonidoPermitido) this.desbloquear(video);
     this.escuchar(video);
     clearInterval(this.colchonT);
     this.colchonT = setInterval(() => this.cuidarColchon(), 1000);
@@ -992,8 +992,8 @@ const Player = {
     this.fallosSeguidos = 0;
     this.primerFallo = 0;
     this.cortar();
-    // Elegiste el canal con un toque: el video ya puede sonar (en el iPhone, cortar() lo dejó listo con ese toque).
-    if (this.conToque()) this.sonidoPermitido = true;
+    // Elegiste el canal con un toque: el video queda listo para sonar desde ya (el iPhone lo pide en ese mismo toque).
+    if (this.conToque()) { this.sonidoPermitido = true; this.desbloquear(this.video); }
     clearTimeout(this.espera);
     this.ui?.ocultarAviso();
     this.ui?.cargando(true);
@@ -1118,8 +1118,16 @@ const Player = {
    * El navegador no dejó arrancar con sonido (pasa si no has tocado la página, y en el iPhone la primera vez): se ve en
    * silencio y el sonido se prende solo con tu primer toque, clic o tecla en cualquier parte (sin botón encima del video).
    */
-  /** ¿Esto pasa justo después de que tocaste o hiciste clic? (los navegadores dejan sonar solo así). */
-  conToque() { return !!navigator.userActivation?.isActive; },
+  /** ¿Esto pasa justo después de que tocaste o hiciste clic? (los navegadores dejan sonar solo así). Si el navegador
+   *  no sabe decirlo (iPhone viejo), se supone que sí: si no deja sonar, igual arranca en silencio. */
+  conToque() { return navigator.userActivation ? !!navigator.userActivation.isActive : IOS; },
+  /** En el iPhone, un video puede sonar solo si se le dio «play» en el mismo toque: se le da (vacío) y se pausa. Así,
+   *  cuando llega la señal un segundo después, ya arranca con sonido. */
+  desbloquear(v) {
+    if (!v) return;
+    try { const p = v.play(); if (p) p.catch(() => {}); } catch {}
+    try { v.pause(); } catch {}
+  },
   esperarToque() {
     if (this.toqueEspera) return;
     const tipos = ["pointerup", "touchend", "click", "keydown"];
