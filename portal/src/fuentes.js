@@ -559,9 +559,12 @@ export async function estadoDesdeTele(req, env, u, now, { json, body }) {
  * sin esperar a que una tele o la web la usen. Cada una cada 6 horas; las que vencen en menos de un día
  * (o acaban de vencer), cada 15 minutos. Unas cuantas por vuelta. Solo el JSON de la cuenta: nunca video.
  */
-export async function revisarCuentas(env, now = Date.now()) {
+export async function revisarCuentas(env, now = Date.now(), usuarioId = null) {
   if (!env.FUENTES_LLAVE) return;
-  const cs = (await env.DB.prepare(
+  // Con [usuarioId]: solo la de ese usuario, ya (al darlo de alta).
+  const cs = usuarioId ? (await env.DB.prepare(
+    "SELECT c.*, f.servidor FROM cuentas_externas c JOIN fuentes f ON f.id = c.fuente_id JOIN usuarios u ON u.cuenta_externa_id = c.id WHERE u.id = ?",
+  ).bind(usuarioId).all()).results : (await env.DB.prepare(
     `SELECT c.*, f.servidor FROM cuentas_externas c JOIN fuentes f ON f.id = c.fuente_id
      WHERE f.activa = 1 AND (c.revisada IS NULL OR c.revisada < ? OR (c.vence BETWEEN ? AND ? AND c.revisada < ?))
      ORDER BY c.revisada LIMIT 5`,

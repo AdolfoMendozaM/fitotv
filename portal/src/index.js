@@ -552,7 +552,9 @@ async function api(req, env, url, ip) {
   // Lo que la fuente le contestó a la tele (vencimiento y estado).
   if (p === "/api/fuente/estado" && m === "POST") {
     if (!(await fuentesActivas(env))) return json({ ok: true });
-    return estadoDesdeTele(req, env, u, now, { json, body });
+    const r = await estadoDesdeTele(req, env, u, now, { json, body });
+    await alinearConLinea(env, u.id, now).catch(() => {});
+    return r;
   }
   // La lista de canales de la Fuente (solo nombres e ids de guía), para armar su guía del Roku en GitHub.
   if (p === "/api/fuente/canales" && m === "POST") {
@@ -666,7 +668,7 @@ function resumenUsuario(u, extra = {}) {
   else if (a.ok && a.hasta && a.hasta - Date.now() < 7 * DIA) estado = "vence_pronto";
   return {
     id: u.id, nombre: u.nombre, usuario: u.usuario, telefono: u.telefono, avisos: !!u.avisos,
-    estado, acceso: a, vence: u.vence, prueba: !!u.prueba, prueba_inicio: u.prueba_inicio, ilimitado: !!u.ilimitado,
+    estado, acceso: a, vence: u.vence, prueba: !!u.prueba, prueba_inicio: u.prueba_inicio, ilimitado: !!u.ilimitado, sigue_linea: !!u.sigue_linea,
     teles: u.teles, todas_listas: !!u.todas_listas, peliculas: !!u.peliculas, creado: u.creado, ...extra,
   };
 }
@@ -727,6 +729,9 @@ async function admin(req, env, url, ip) {
   }
   if (p.startsWith("/admin/api/fuentes") || /^\/admin\/api\/usuarios\/[\w-]+\/contenido(\/ver)?$/.test(p)) {
     const r = await fuentesApi(req, env, url, now, { json, err, body });
+    // Si cambiaste los datos de su línea, su acceso sigue a la línea nueva (si tiene «Igual que su línea»).
+    const deUsuario = p.match(/^\/admin\/api\/usuarios\/([\w-]+)\/contenido$/);
+    if (r && deUsuario && m !== "GET" && r.ok) await alinearConLinea(env, deUsuario[1], now).catch(() => {});
     if (r) return r;
   }
 
@@ -784,6 +789,14 @@ async function admin(req, env, url, ip) {
     let u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
     if (externa) {
       await guardarContenido(env, u, externa, now);
+      // «Igual que su línea»: prendido en las cuentas nuevas con línea (menos si elegiste Ilimitado). Si ya se sabe
+      // la fecha de su línea (escrita, leída o preguntada ahorita a la fuente), su acceso es esa desde el principio.
+      if (!ilimitado) {
+        if (!externa.vence) await revisarCuentas(env, now, id).catch(() => {});
+        const lv = (await env.DB.prepare("SELECT c.vence FROM cuentas_externas c JOIN usuarios x ON x.cuenta_externa_id = c.id WHERE x.id = ?").bind(id).first())?.vence;
+        if (lv) await env.DB.prepare("UPDATE usuarios SET sigue_linea = 1, vence = ?, prueba = 0, prueba_inicio = NULL WHERE id = ?").bind(lv, id).run();
+        else await env.DB.prepare("UPDATE usuarios SET sigue_linea = 1 WHERE id = ?").bind(id).run();
+      }
       u = await env.DB.prepare("SELECT * FROM usuarios WHERE id = ?").bind(id).first();
     }
     await avisar(env, u, "bienvenida", await datosAviso(env, u, "bienvenida", { clave }), `bienvenida-${id}`);
@@ -884,6 +897,9 @@ async function admin(req, env, url, ip) {
         } else {
           await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = ?, vence = NULL, ilimitado = 0, estado = 'activo' WHERE id = ?").bind(now, u.id).run();
         }
+      } else if (b.sigue != null) {
+        await env.DB.prepare("UPDATE usuarios SET sigue_linea = ? WHERE id = ?").bind(b.sigue ? 1 : 0, u.id).run();
+        if (b.sigue) await alinearConLinea(env, u.id, now);
       } else if (b.fecha != null) {
         // La fecha exacta, escrita a mano (para corregir o quitar días): hasta esa hora de ese día en México (sin hora, 23:59).
         // No manda WhatsApp; los recordatorios se acomodan solos a la fecha nueva.
@@ -1084,6 +1100,29 @@ async function listasParaGuias(req, env) {
   return new Response(rows.map((r) => r.url).join("\n"), { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 }
 
+// ---------------------------------------------------------------- igual que su línea
+
+/**
+ * «Igual que su línea»: el acceso a SAGA+ copia la fecha y hora de la línea de su proveedor. Si la línea se
+ * alarga más de un día (renovaste en tu proveedor), le llega su WhatsApp de renovación. [usuarioId] null: todos.
+ */
+export async function alinearConLinea(env, usuarioId = null, now = Date.now()) {
+  const filas = (await env.DB.prepare(
+    `SELECT u.*, c.vence AS linea_vence FROM usuarios u JOIN cuentas_externas c ON c.id = u.cuenta_externa_id
+     WHERE u.sigue_linea = 1 AND u.estado != 'baja' AND c.vence IS NOT NULL
+       AND (u.vence IS NULL OR u.vence != c.vence OR u.prueba = 1 OR u.ilimitado = 1)${usuarioId ? " AND u.id = ?" : ""}`,
+  ).bind(...(usuarioId ? [usuarioId] : [])).all()).results;
+  for (const u of filas) {
+    const antes = u.prueba || u.ilimitado ? null : u.vence;
+    await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(u.linea_vence, u.id).run();
+    if (antes && u.linea_vence > antes + DIA && u.linea_vence > now) {
+      const nu = { ...u, vence: u.linea_vence, prueba: 0, ilimitado: 0 };
+      await avisar(env, nu, "renovacion", await datosAviso(env, nu, "renovacion"), `renovacion-${u.id}-${u.linea_vence}`);
+    }
+  }
+  if (filas.length) await mandarPendientes(env).catch(() => {});
+}
+
 // ---------------------------------------------------------------- cada 15 minutos
 
 export async function tareas(env, now = Date.now()) {
@@ -1118,6 +1157,7 @@ export async function tareas(env, now = Date.now()) {
   await limpiarReproducciones(env, now);
   // Las cuentas de las fuentes: vencimiento con hora y estado, sin esperar a la tele.
   await revisarCuentas(env, now).catch(() => {});
+  await alinearConLinea(env, null, now).catch(() => {});
 
   // Guías al día: cada 30 min, o ya si cambiaste canales hace poco.
   await guiasEnTareas(env, now);

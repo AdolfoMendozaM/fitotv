@@ -92,6 +92,7 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:v
 .chip{height:36px;border-radius:18px;padding:0 12px;border:1px solid var(--borde);background:var(--sup);color:var(--azul);font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--azul);border-color:var(--azul);color:#fff}
 .chip.con-ico{display:inline-flex;align-items:center;gap:6px}
+.sigue-fila{border:1px solid var(--linea);border-radius:14px;padding:12px 16px;background:var(--sup2)}
 .fila-fecha{display:flex;flex-direction:column;gap:10px;background:var(--sup2);border:1px solid var(--linea);border-radius:14px;padding:14px 16px}
 .fila-fecha input{height:42px;border-radius:12px;background:var(--sup);border:1px solid var(--borde);padding:0 14px;font-weight:600;color:var(--tinta);max-width:240px}
 html[data-tema="oscuro"] .fila-fecha input{color-scheme:dark}
@@ -1077,8 +1078,13 @@ async function vistaUsuario(id) {
   } else {
     const cerca = u.vence && Math.abs(u.vence - Date.now()) < 2 * 864e5;
     accesoTxt = !u.vence ? "Sin acceso" : u.vence < Date.now() ? `Venció ${cerca ? cuandoTermina(u.vence) : "el " + larga(u.vence)}`
-      : cerca ? `Hasta ${cuandoTermina(u.vence)} · quedan ${quedaPrueba(u.vence)}` : `Hasta el ${larga(u.vence)}`;
+      : cerca ? `Hasta ${cuandoTermina(u.vence)} · quedan ${quedaPrueba(u.vence)}` : `Hasta el ${larga(u.vence)}, ${hora(u.vence)}`;
     accesoSub = "Los botones suman a su fecha actual (si ya venció, desde hoy) y le avisan por WhatsApp. Para corregirla, usa «Cambiar la fecha».";
+  }
+  const sigue = !!c && u.sigue_linea && !u.ilimitado;
+  if (sigue) {
+    accesoTxt = !u.vence ? "Esperando la fecha de su línea" : accesoTxt;
+    accesoSub = u.vence ? "Es la misma fecha y hora de su línea. Cuando la renueves en tu proveedor, se actualiza sola y le llega su WhatsApp de renovación." : "En cuanto el portal lea la fecha de su línea, su acceso queda igual.";
   }
   const pausado = u.estado === "pausado", baja = u.estado === "baja";
   armazon("usuarios", `
@@ -1089,8 +1095,10 @@ async function vistaUsuario(id) {
     <div class="dos usuario">
       <div class="col">
         ${conFuente ? tarjetaContenido(c, fz) : ""}
-        <div class="card"><span class="t">${c ? "Acceso a FitoTV" : "Acceso"}</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
-          ${baja ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}
+        <div class="card"><span class="t">${c ? "Acceso a SAGA+" : "Acceso"}</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
+          ${c && !baja ? `<div class="pelis-fila sigue-fila"><span><b>Igual que su línea</b><small>${sigue ? "Prendido: su acceso copia solo la fecha de su línea." : "Apagado: tú le pones la fecha con los botones."}</small></span>
+            <label class="switch"><input type="checkbox" role="switch" id="sigueLinea" aria-label="Igual que su línea" ${sigue ? "checked" : ""}><span></span></label></div>` : ""}
+          ${baja || sigue ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}
             <button type="button" class="chip con-ico" id="cambiarFecha" aria-expanded="false" aria-controls="filaFecha">${ico("edit", 15)}Cambiar la fecha</button></div>
           <div class="fila-fecha" id="filaFecha" hidden>
             <span style="display:flex;gap:12px;flex-wrap:wrap"><label class="campo2">${u.prueba ? "Su prueba termina el" : "Tiene acceso hasta el"}<input type="date" id="nuevaFecha" value="${fechaInput(u.prueba ? u.acceso?.hasta || Date.now() + 3 * 3600e3 : !u.ilimitado && u.vence ? u.vence : Date.now() + 30 * 864e5)}"></label>
@@ -1145,6 +1153,8 @@ async function vistaUsuario(id) {
   const tras = async (p, okTxt) => { try { await p; toast(okTxt); datos = null; vistaUsuario(id); } catch (e) { if (e.message !== "sesión") toast(e.message); } };
   if (conFuente) activarTarjetaContenido(u, c, fz, () => { datos = null; vistaUsuario(id); });
   for (const b of document.querySelectorAll("[data-suma]")) b.onclick = () => tras(pedir(`/admin/api/usuarios/${id}/acceso`, "POST", { suma: b.dataset.suma }), "Acceso actualizado");
+  // «Igual que su línea»: prendido, su acceso copia la fecha de su línea; apagado, vuelven los botones.
+  if ($("#sigueLinea")) $("#sigueLinea").onchange = (e) => tras(pedir(`/admin/api/usuarios/${id}/acceso`, "POST", { sigue: e.target.checked }), e.target.checked ? "Su acceso sigue a su línea" : "Ahora tú le pones la fecha");
   // Cambiar la fecha a mano: corrige o quita días (los botones de arriba solo suman).
   if ($("#cambiarFecha")) {
     const abrir = (si) => { $("#filaFecha").hidden = !si; $("#cambiarFecha").setAttribute("aria-expanded", String(si)); $("#cambiarFecha").classList.toggle("on", si); if (si) $("#nuevaFecha").focus(); };
