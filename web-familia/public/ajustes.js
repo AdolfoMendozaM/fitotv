@@ -10,8 +10,11 @@ function accesoTexto(a) {
   if (!a) return "";
   if (!a.ok) return ({ pausado: "Tu acceso está en pausa", baja: "Tu cuenta está dada de baja", prueba_terminada: "Tu prueba terminó" })[a.motivo] || "Tu acceso terminó";
   if (a.ilimitado) return "Acceso ilimitado";
-  if (!a.hasta) return a.prueba ? "Prueba de 1 hora" : "";
-  if (a.prueba) return `Prueba: quedan ${Math.max(1, Math.round((a.hasta - Date.now()) / 60000))} min`;
+  if (!a.hasta) return a.prueba ? "Prueba de 3 horas" : "";
+  if (a.prueba) {
+    const min = Math.max(1, Math.round((a.hasta - Date.now()) / 60000)), h = Math.floor(min / 60), m = min % 60;
+    return `Prueba: quedan ${h ? `${h} h${m ? ` ${m} min` : ""}` : `${m} min`}`;
+  }
   return `Acceso hasta el ${fechaLarga(a.hasta)}`;
 }
 
