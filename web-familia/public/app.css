@@ -1034,3 +1034,93 @@ img.sin { visibility: hidden; }
   .ficha .botones .pildora { padding: 0 10px; gap: 6px; font-size: 13px; }
   .ficha .botones .pildora.fuerte { font-size: 13px; }
 }
+/* Cel: la pestaña con tu foto y su menú */
+@media (max-width: 860px) {
+  .tabs, .vod .tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .tabs .t-yo { border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--dim); min-width: 0; }
+  .tabs .t-yo img { width: 26px; height: 26px; border-radius: 50%; opacity: 1; box-sizing: border-box; border: 2px solid transparent; }
+  .tabs .t-yo span { max-width: 100%; padding: 0 2px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs .t-yo.on, .tabs .t-yo[aria-expanded="true"] { color: #FFFFFF; }
+  .tabs .t-yo.on img, .tabs .t-yo[aria-expanded="true"] img { border-color: #FFFFFF; }
+}
+.menu-yo { position: fixed; right: 8px; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 45; width: 236px; padding: 8px; border-radius: 18px; background: #111C33; border: 1px solid var(--linea); box-shadow: 0 20px 50px rgba(0,0,0,0.55); display: flex; flex-direction: column; }
+.menu-yo .m-quien { display: flex; align-items: center; gap: 10px; padding: 8px 10px 12px; border-bottom: 1px solid var(--s3); margin-bottom: 4px; }
+.menu-yo .m-quien img { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.menu-yo .m-quien span { display: flex; flex-direction: column; min-width: 0; }
+.menu-yo .m-quien b { font-size: 16px; }
+.menu-yo .m-quien small { font-size: 12.5px; color: var(--muted2); }
+.menu-yo button { height: 46px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--texto); font: 600 15px var(--cuerpo); text-align: left; cursor: pointer; }
+.menu-yo button:hover, .menu-yo button:focus-visible { background: var(--s3); outline: none; }
+
+/* Inicio en el cel: novedades más compactas, con la siguiente asomándose */
+@media (max-width: 860px) {
+  .i-nov-fila { gap: 10px; }
+  .i-asoma { display: block; width: 30px; margin: 14px 0; border-radius: 14px 0 0 14px; }
+  .i-asoma[hidden] { display: none; }
+  .i-novedades { margin-right: 0; }
+  .i-nov { min-height: 0; border-radius: 20px; }
+  .i-nov-info { margin-top: -30px; padding: 0 16px 16px; gap: 8px; }
+  .i-nov-titulo { font-size: 26px; }
+  .i-nov-logo { max-height: 56px; }
+  .i-nov-trama { display: none; }
+  .i-boton { height: 42px; padding: 0 16px; font-size: 15px; }
+  .i-botones { gap: 8px; margin-top: 4px; }
+  .i-puntos { padding-right: 16px; }
+  .i-tira { width: 262px; height: 84px; }
+  .s-tarjeta { width: 230px; gap: 8px; }
+  .s-foto { width: 230px; height: 129px; }
+  .s-titulo { font-size: 18px; line-height: 20px; bottom: 14px; }
+  .s-foto.vertical .s-titulo { left: calc((129px - 28px) * 2 / 3 + 28px); }
+}
+
+/* TV con el cel acostado (Opción A): el video y la ficha a la izquierda, los canales a la derecha */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tv { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(280px, 38%); grid-template-rows: minmax(0, 1fr); gap: 0 12px; height: 100vh; height: 100dvh; min-height: 0; padding: 8px 10px 0 0; overflow: hidden; }
+  .tv .riel { display: flex; grid-row: 1; height: 100%; box-sizing: border-box; padding: 6px 0; margin: -8px 0 0; background: #060D1B; }
+  .tv .riel .yo, .tv .riel .yo img { width: 32px; height: 32px; }
+  .tv .riel nav { gap: 2px; }
+  .tv .riel .ir { width: 48px; padding: 7px 0; gap: 0; font-size: 0; }
+  .tv .riel .ir img { width: 22px; height: 22px; }
+  .tv .riel .ir.on::before { left: -4px; top: 7px; height: 22px; }
+  .tv .riel .marca { display: none; }
+  .tv .centro { display: flex; flex-direction: column; grid-row: 1; min-height: 0; overflow-y: auto; padding: 0 0 10px; }
+  .tv .pantalla { position: relative; top: auto; border-radius: 14px; }
+  .tv .ficha { margin: 8px 0 0; display: flex; align-items: center; gap: 10px; }
+  .tv .ficha .info { flex: 1; min-width: 0; }
+  .tv .ficha .fila1 { gap: 8px; }
+  .tv .ficha .numero { font-size: 18px; }
+  .tv .ficha .logo-canal { display: none; }
+  .tv .ficha .nombre { font-size: 12px; }
+  .tv .ficha h1 { margin-top: 1px; font-size: 15px; line-height: 19px; white-space: nowrap; }
+  .tv .ficha .horas { margin-top: 2px; gap: 8px; font-size: 12px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .tv .ficha .barra { width: 46px; height: 3px; }
+  .tv .ficha .despues, .tv .ficha .desc { display: none; }
+  .tv .ficha .botones { margin: 0; gap: 6px; flex-wrap: nowrap; }
+  .tv .ficha .botones .pildora { height: 38px; padding: 0 12px; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .tv .ficha .botones .pildora img, .tv .ficha .botones .pildora svg { width: 16px; height: 16px; }
+  .tv .ficha .botones .pildora.redonda, .tv .ficha .botones .b-corregir { width: 38px; padding: 0; justify-content: center; flex: none; }
+  .tv .ficha .botones .txt-corregir { display: none; }
+  .tv .lado { grid-row: 1; margin: 0; padding-left: 10px; border-left: 1px solid #14213D; display: flex; flex-direction: column; min-height: 0; }
+  .tv .lado h2 { font-size: 18px; }
+  .tv .lado .cabeza { flex-wrap: nowrap; }
+  .tv .lado .cabeza .buscar { height: 34px; max-width: 150px; flex: 1 1 auto; }
+  .tv .chips-caja { margin: 8px 0 6px; }
+  .tv .chips-caja .flecha { display: none; }
+  .tv .chip { height: 30px; padding: 0 11px; font-size: 12.5px; }
+  .tv .ahora-col { display: none; }
+  .tv .lista { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
+  .tv .fila { height: 64px; }
+  .tv .fila.on { height: 70px; }
+  .tv .fila .logo-canal { width: 46px; }
+  .tv .fila .t { font-size: 13.5px; }
+  .tv .tabs { display: none; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .tv .lado .cabeza .origen { flex: 0 1 auto; }
+  .tv .lado .cabeza:has(.origen) .buscar { flex: 1 1 auto; max-width: 150px; }
+}
+@media (max-width: 860px) {
+  .i-botones { flex-wrap: nowrap; }
+  .i-boton { padding: 0 14px; gap: 7px; font-size: 14.5px; white-space: nowrap; flex: 0 1 auto; min-width: 0; }
+}
+@media (max-width: 360px) { .i-boton { padding: 0 11px; font-size: 13.5px; } }

@@ -325,10 +325,10 @@ function rielVod(activo) {
     el("nav", { "aria-label": "Menú" }, items.map(([k, ic, txt]) => el("button", { type: "button", class: "ir" + (k === activo ? " on" : ""), "aria-current": k === activo ? "page" : null, onclick: () => ir(k) }, el("img", { src: ICONO(ic), alt: "" }), txt))),
     el("button", { type: "button", class: "ir" + (activo === "ajustes" ? " on" : ""), "aria-current": activo === "ajustes" ? "page" : null, onclick: () => ir("ajustes") }, el("img", { src: ICONO("settings"), alt: "" }), "Ajustes"),
     el("img", { class: "marca", src: "/img/logo_play.png", alt: "SAGA+" }));
-  // En el cel: en Ajustes, la pestaña de Ajustes en lugar de Buscar.
+  // En el cel: abajo las secciones y tu foto (con Cambiar de perfil y Ajustes).
   const tabs = el("nav", { class: "tabs", "aria-label": "Menú" },
-    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], activo === "ajustes" ? ["ajustes", "settings", "Ajustes"] : ["buscar", "search", "Buscar"]]
-      .map(([k, ic, txt]) => el("button", { type: "button", class: k === activo ? "on" : "", onclick: () => ir(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
+    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]]
+      .map(([k, ic, txt]) => el("button", { type: "button", class: k === activo ? "on" : "", onclick: () => ir(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)), tabYo(activo === "ajustes"));
   return { riel, tabs };
 }
 const svgVod = (d, w = 2.4, tam = 20) => {

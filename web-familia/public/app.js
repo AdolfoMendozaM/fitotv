@@ -277,6 +277,31 @@ function pantallaPerfiles(administrar = false) {
   setTimeout(() => app.querySelector(".cara")?.focus(), 50);
 }
 
+/** En el cel: la pestaña con tu foto, con «Cambiar de perfil» y «Ajustes». */
+function tabYo(activo = false) {
+  const p = Sesion.perfil || {};
+  const b = el("button", { type: "button", class: "t-yo" + (activo ? " on" : ""), "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": `Tu perfil: ${p.nombre || ""}` },
+    el("img", { src: avatarDe(p.avatar), alt: "" }), el("span", {}, p.nombre || "Perfil"));
+  b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const abierto = document.querySelector(".menu-yo");
+    if (abierto) { abierto.remove(); b.setAttribute("aria-expanded", "false"); return; }
+    const cerrar = () => { menu.remove(); b.setAttribute("aria-expanded", "false"); document.removeEventListener("click", fuera, true); };
+    const fuera = (ev) => { if (!menu.contains(ev.target) && ev.target !== b && !b.contains(ev.target)) cerrar(); };
+    const menu = el("div", { class: "menu-yo", role: "menu" },
+      el("div", { class: "m-quien" }, el("img", { src: avatarDe(p.avatar), alt: "" }), el("span", {}, el("b", {}, p.nombre || ""), el("small", {}, `Viendo como ${p.nombre || ""}`))),
+      el("button", { type: "button", role: "menuitem", onclick: () => { cerrar(); pantallaPerfiles(); } }, "Cambiar de perfil"),
+      el("button", { type: "button", role: "menuitem", onclick: () => { cerrar(); if (window.pantallaAjustes) pantallaAjustes(); } }, "Ajustes"));
+    document.body.append(menu);
+    b.setAttribute("aria-expanded", "true");
+    setTimeout(() => document.addEventListener("click", fuera, true), 0);
+    // Si cambias de pantalla, el menú se va.
+    const vigila = new MutationObserver(() => { if (!document.body.contains(b)) { vigila.disconnect(); cerrar(); } });
+    vigila.observe(app, { childList: true });
+  });
+  return b;
+}
+
 function elegirPerfil(p, alAbrir = false) {
   // Películas y Series se arman según el perfil (niños o no): si cambia, se vuelven a armar.
   if (typeof Vod !== "undefined" && Vod.armadoNinos !== undefined && Vod.armadoNinos !== !!p.infantil) { Vod.peli = null; Vod.serie = null; }
@@ -1544,8 +1569,8 @@ function pantallaTV() {
     el("button", { type: "button", class: "ir", onclick: () => irA("ajustes") }, el("img", { src: ICONO("settings"), alt: "" }), "Ajustes"),
     el("img", { class: "marca", src: "/img/logo_play.png", alt: "SAGA+" }));
   const tabs = el("nav", { class: "tabs", "aria-label": "Menú" },
-    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["ajustes", "settings", "Ajustes"]]
-      .map(([k, ic, txt]) => el("button", { type: "button", class: k === "tv" ? "on" : "", onclick: () => irA(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
+    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]]
+      .map(([k, ic, txt]) => el("button", { type: "button", class: k === "tv" ? "on" : "", onclick: () => irA(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)), tabYo());
 
   // --- pantalla del video
   const video = el("video", { playsinline: true, "webkit-playsinline": true, controls: !BARRA_PROPIA, preload: "auto" });
@@ -1584,8 +1609,8 @@ function pantallaTV() {
   const fDesc = el("p", { class: "desc" });
   const bFav = el("button", { type: "button", class: "pildora redonda", "aria-label": "Agregar a favoritos" }, el("img", { src: ICONO("star"), alt: "" }));
   const bCompleta = el("button", { type: "button", class: "pildora fuerte", onclick: () => pantallaCompleta() }, el("img", { src: ICONO("play"), alt: "" }), "Pantalla completa");
-  const bCorregir = el("button", { type: "button", class: "pildora", hidden: true, onclick: () => (corrigiendo ? cerrarCorregir() : abrirCorregir()) },
-    icoSvg("M4 6h10M4 12h7M4 18h6M15.5 19.5l5-5-2.5-2.5-5 5-.5 3z", 2), "Corregir guía");
+  const bCorregir = el("button", { type: "button", class: "pildora b-corregir", hidden: true, "aria-label": "Corregir guía", onclick: () => (corrigiendo ? cerrarCorregir() : abrirCorregir()) },
+    icoSvg("M4 6h10M4 12h7M4 18h6M15.5 19.5l5-5-2.5-2.5-5 5-.5 3z", 2), el("span", { class: "txt-corregir" }, "Corregir guía"));
   const ficha = el("section", { class: "ficha" },
     el("div", { class: "info" }, el("div", { class: "fila1" }, fNum, fLogo, fNombre), fTitulo, fHoras, fDespues, fDesc),
     el("div", { class: "botones" }, bCompleta, bFav, bCorregir));
