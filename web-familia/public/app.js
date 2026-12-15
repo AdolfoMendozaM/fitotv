@@ -1520,7 +1520,7 @@ function pantallaTV() {
     if (que === "tv") return;
     if (que === "buscar") { if (window.pantallaBuscar) return pantallaBuscar(); buscarInput.focus(); return; }
     if (que === "recientes") { ponerFiltro("recientes"); return; }
-    if (que === "ajustes") { panelAjustes(); return; }
+    if (que === "ajustes") { if (window.pantallaAjustes) return pantallaAjustes(); panelAjustes(); return; }
     if (que === "peliculas" && window.pantallaVod) return pantallaVod("peli");
     if (que === "series" && window.pantallaVod) return pantallaVod("serie");
     if (que === "inicio" && window.pantallaInicio) return pantallaInicio();

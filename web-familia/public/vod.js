@@ -315,16 +315,18 @@ function rielVod(activo) {
     if (k === "peliculas") return pantallaVod("peli");
     if (k === "series") return pantallaVod("serie");
     if (k === "inicio" && window.pantallaInicio) return pantallaInicio();
+    if (k === "ajustes" && window.pantallaAjustes) return pantallaAjustes();
     toast(k === "inicio" ? "Inicio llega pronto a la web." : "Ajustes está en TV, abajo del menú.");
   };
   const items = [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["recientes", "clock", "Recientes"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]];
   const riel = el("aside", { class: "riel" },
     el("button", { class: "yo", type: "button", "aria-label": `Cambiar perfil (ahora: ${perfil.nombre})`, onclick: () => pantallaPerfiles() }, el("img", { src: avatarDe(perfil.avatar), alt: "" })),
     el("nav", { "aria-label": "Menú" }, items.map(([k, ic, txt]) => el("button", { type: "button", class: "ir" + (k === activo ? " on" : ""), "aria-current": k === activo ? "page" : null, onclick: () => ir(k) }, el("img", { src: ICONO(ic), alt: "" }), txt))),
-    el("button", { type: "button", class: "ir", onclick: () => ir("ajustes") }, el("img", { src: ICONO("settings"), alt: "" }), "Ajustes"),
+    el("button", { type: "button", class: "ir" + (activo === "ajustes" ? " on" : ""), "aria-current": activo === "ajustes" ? "page" : null, onclick: () => ir("ajustes") }, el("img", { src: ICONO("settings"), alt: "" }), "Ajustes"),
     el("img", { class: "marca", src: "/img/logo_play.png", alt: "SAGA+" }));
+  // En el cel: en Ajustes, la pestaña de Ajustes en lugar de Buscar.
   const tabs = el("nav", { class: "tabs", "aria-label": "Menú" },
-    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]]
+    [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], activo === "ajustes" ? ["ajustes", "settings", "Ajustes"] : ["buscar", "search", "Buscar"]]
       .map(([k, ic, txt]) => el("button", { type: "button", class: k === activo ? "on" : "", onclick: () => ir(k) }, el("img", { src: ICONO(ic), alt: "" }), txt)));
   return { riel, tabs };
 }
