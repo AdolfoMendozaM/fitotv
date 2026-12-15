@@ -815,6 +815,11 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   const raiz = el("div", { class: "ver ver-controles" }, video, cargador, aviso, cabeza, controles);
   pantalla(raiz);
   video.volume = Number(cVol.value);
+  // Un capítulo que llegó solo (desde Sigue viendo, Inicio o Buscar): se traen los de su serie para tener el siguiente.
+  if (it.tipo === "serie" && cap && !caps) Vod.detalle(it).then((det) => {
+    const l = (det?.temporadas || []).flatMap((t) => t.caps);
+    if (app.contains(raiz) && l.some((c) => c.id === cap.id)) { caps = l; pintar(); }
+  }).catch(() => {});
 
   let lugar = false, latidoT = null, guardaT = null, ocultarT = null, contoTop = false, vistoSeg = 0, ultimoT = 0, termino = false;
   const durMs = () => (isFinite(video.duration) ? video.duration * 1000 : 0);
@@ -906,12 +911,28 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
     else if (e.key === "f") completa();
   };
   document.addEventListener("keydown", teclas);
-  // Al entrar o salir de pantalla completa la película sigue igual (y si se quedó parada, se empuja).
-  const alCambiarCompleta = () => setTimeout(() => {
+  // Al entrar o salir de pantalla completa: Chrome a veces deja la imagen estirada (a lo ancho) hasta que algo
+  // la vuelve a acomodar. Se le pide que la vuelva a dibujar a su medida, y la película sigue igual.
+  const reacomodar = () => {
     if (!app.contains(raiz)) return;
-    if (!video.paused) video.play().catch(() => {});
-    mostrar(); pintar();
-  }, 300);
+    video.style.display = "none";
+    void video.offsetWidth;
+    video.style.display = "";
+    video.style.objectFit = "fill";
+    requestAnimationFrame(() => { video.style.objectFit = ""; });
+  };
+  const alCambiarCompleta = () => {
+    reacomodar();
+    setTimeout(() => {
+      if (!app.contains(raiz)) return;
+      reacomodar();
+      if (!video.paused) video.play().catch(() => {});
+      mostrar(); pintar();
+    }, 300);
+  };
+  let tamT = null;
+  const alCambiarTam = () => { clearTimeout(tamT); tamT = setTimeout(reacomodar, 150); };
+  window.addEventListener("resize", alCambiarTam);
   document.addEventListener("fullscreenchange", alCambiarCompleta);
   document.addEventListener("webkitfullscreenchange", alCambiarCompleta);
   // Vigilante: si la imagen se queda parada 4 s sin estar en pausa (y sin estar cargando), se empuja un poquito.
@@ -960,6 +981,7 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
     vigila.disconnect();
     clearInterval(guardaT); clearTimeout(ocultarT); clearInterval(vigilaT);
     document.removeEventListener("keydown", teclas);
+    window.removeEventListener("resize", alCambiarTam);
     document.removeEventListener("fullscreenchange", alCambiarCompleta);
     document.removeEventListener("webkitfullscreenchange", alCambiarCompleta);
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
