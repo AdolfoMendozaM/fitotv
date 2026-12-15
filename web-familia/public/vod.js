@@ -378,6 +378,22 @@ function tarjetaSigue(s, onclick) {
   b._pintar = pintar;
   return b;
 }
+/**
+ * «Sigue viendo»: de cada serie, solo su capítulo más adelantado (temporada y capítulo), en el lugar de lo último
+ * que se vio de ella. Igual que la onn y el Roku. [lista] = [{ r, it }], lo más nuevo primero.
+ */
+function unoPorSerie(lista) {
+  const valor = (x) => (Number(x.r.snapshot?.season) || 0) * 10000 + (Number(x.r.snapshot?.episode) || 0);
+  const mejor = new Map();
+  for (const s of lista) if (s.r.snapshot) { const o = mejor.get(s.it.id); if (!o || valor(s) > valor(o)) mejor.set(s.it.id, s); }
+  const usadas = new Set();
+  return lista.map((s) => {
+    if (!s.r.snapshot) return usadas.has(s.it.id) ? null : (usadas.add(s.it.id), s);
+    if (usadas.has(s.it.id)) return null;
+    usadas.add(s.it.id);
+    return mejor.get(s.it.id);
+  }).filter(Boolean);
+}
 /** Seguir donde ibas (película o capítulo), directo, sin pasar por la ficha. */
 function seguirViendo(s) {
   if (s.r.snapshot) {
@@ -533,12 +549,11 @@ async function pantallaVod(tipo, catInicial = null) {
       }
       const it = cat.porId.get(r.channelId);
       return it ? { r, it } : null;
-    }).filter(Boolean)
-    // Una sola vez cada serie: el capítulo que viste al último (como en la tele).
-    .filter((s, i, a) => a.findIndex((x) => x.it.id === s.it.id) === i).slice(0, 20);
-    if (sigue.length) {
+    }).filter(Boolean);
+    const sigueUno = unoPorSerie(sigue).slice(0, 20);
+    if (sigueUno.length) {
       bloques.push(el("section", { class: "v-fila", "aria-label": "Sigue viendo" }, el("h3", {}, "Sigue viendo"),
-        filaConFlechas(sigue.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo")));
+        filaConFlechas(sigueUno.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo")));
     }
     // Una fila por categoría (se llenan cuando llegan a la vista).
     const vista = new IntersectionObserver((ents) => {

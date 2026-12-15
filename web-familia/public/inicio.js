@@ -80,6 +80,79 @@ const EventosPortal = {
   },
 };
 
+// ------------------------------------------------------------------ filas que se abren a lo ancho (compu, como la tele)
+// Al pasar el ratón (o con el foco), la portada se abre a lo ancho con su foto, nombre, datos y de qué trata; al salir
+// de la fila se vuelve a cerrar. En cel y tableta (sin ratón) se quedan verticales.
+const SE_ABRE = typeof matchMedia === "function" ? matchMedia("(hover: hover) and (pointer: fine)") : { matches: false };
+
+function portadaQueSeAbre(it, { avance = 0, abajo = "" } = {}) {
+  const ancha = el("span", { class: "e-ancha", "aria-hidden": "true" });
+  const pintar = () => {
+    const x = Extras.datos.get(it.id) || {};
+    const f = Extras.fondo(it);
+    const serie = it.tipo === "serie";
+    const nuevo = Date.now() / 1000 - it.reciente < NUEVO_SEG && it.reciente > 1e9;
+    const partes = [it.anio || x.estreno?.slice(0, 4), x.generos || it.genero, x.clasif].filter(Boolean);
+    const fondo = foto(f ? tmdbTam(f, 780) : it.portada || "", "");
+    fondo.classList.add("e-fondo");
+    const mini = foto(it.portada || "", "");
+    mini.classList.add("e-mini");
+    ancha.classList.toggle("sin-fondo", !f);
+    // Si la «horizontal» salió vertical: como portada a la izquierda.
+    fondo.addEventListener("load", () => { if (fondo.naturalHeight > fondo.naturalWidth) ancha.classList.add("sin-fondo"); }, { once: true });
+    ancha.replaceChildren(fondo, mini, el("span", { class: "e-sombra" }),
+      el("span", { class: "e-info" },
+        ...(nuevo ? [el("span", { class: "v-cinta chica e-chip" }, serie ? "Serie nueva" : "Nuevo")] : []),
+        x.logo ? el("img", { class: "e-logo", src: tmdbTam(x.logo, 500), alt: "" }) : el("b", { class: "e-nombre" }, it.nombre),
+        ...(partes.length ? [el("small", { class: "e-meta" }, partes.join(" · "))] : []),
+        ...((it.trama || x.sinopsis) ? [el("small", { class: "e-sin" }, it.trama || x.sinopsis)] : [])));
+  };
+  const b = el("button", { type: "button", class: "e-portada", "data-id": it.id, "aria-label": it.nombre, onclick: () => pantallaFicha(it) },
+    el("span", { class: "e-foto" }, foto(it.portada, ""), el("span", { class: "v-portada-nombre" }, it.nombre), ancha,
+      ...(avance > 0 ? [el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round(avance * 100)}%` }))] : [])),
+    ...(abajo ? [el("small", { class: "e-abajo" }, abajo)] : []));
+  b.firstChild.firstChild.classList.add("e-vert");
+  b._pintar = pintar;
+  return b;
+}
+
+/** Una fila de portadas que se abren a lo ancho al pasar el ratón (si no hay ratón, portadas normales). */
+function filaQueSeAbre(items, nombre, opciones) {
+  const tarjetas = items.map((it) => portadaQueSeAbre(it, opciones(it)));
+  const fila = filaConFlechas(tarjetas, nombre);
+  if (!SE_ABRE.matches) return fila;
+  const pista = fila.querySelector(".v-pista");
+  let abierta = null, t = null;
+  const abrir = (c, ya = false) => {
+    clearTimeout(t);
+    Extras.quiere(items[tarjetas.indexOf(c)], true);
+    t = setTimeout(() => {
+      if (abierta === c) return;
+      abierta?.classList.remove("abierta");
+      abierta = c;
+      c._pintar();
+      c.classList.add("abierta");
+      // Que se vea completa (si quedó a la orilla, la fila se recorre).
+      setTimeout(() => {
+        if (abierta !== c) return;
+        const r = c.getBoundingClientRect(), p = pista.getBoundingClientRect();
+        if (r.right > p.right - 60) pista.scrollBy({ left: r.right - p.right + 76, behavior: "smooth" });
+      }, 240);
+    }, ya ? 0 : 260);
+  };
+  const cerrar = () => { clearTimeout(t); t = setTimeout(() => { abierta?.classList.remove("abierta"); abierta = null; }, 350); };
+  for (const c of tarjetas) {
+    c.addEventListener("mouseenter", () => abrir(c));
+    c.addEventListener("focus", () => abrir(c, true));
+    c.addEventListener("blur", () => { if (!pista.contains(document.activeElement)) cerrar(); });
+  }
+  pista.addEventListener("mouseleave", cerrar);
+  // Sus fotos y logos se piden al portal sin prisa (las primeras de la fila).
+  items.slice(0, 10).forEach((it) => Extras.quiere(it));
+  fila.classList.add("se-abre");
+  return fila;
+}
+
 async function pantallaInicio() {
   Player.apagar(true);
   try { sessionStorage.setItem("saga.pantalla", "inicio"); } catch {}
@@ -323,12 +396,7 @@ async function pantallaInicio() {
   armarNov();
   if (!novs.length) setTimeout(() => { if (sigueAqui() && !novs.length) secNov.hidden = true; }, 15000);
 
-  const tarjetaPortada = (it, avance = 0, abajo = "") => {
-    const b = el("button", { type: "button", class: "v-portada", "aria-label": it.nombre, onclick: () => pantallaFicha(it) },
-      foto(it.portada, ""), el("span", { class: "v-portada-nombre" }, it.nombre),
-      ...(avance > 0 ? [el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round(avance * 100)}%` }))] : []));
-    return abajo ? el("span", { class: "i-con-nota" }, b, el("small", {}, abajo)) : b;
-  };
+
   const avancePor = new Map();
   for (const tipo of ["peli", "serie"]) for (const r of DatosPerfil.sigueViendo(d, tipo)) if (r.durationMs > 0) {
     const k = r.snapshot?.seriesId ? "xs" + String(r.snapshot.seriesId).replace(/^x:/, "") : r.channelId;
@@ -343,12 +411,11 @@ async function pantallaInicio() {
     }
     const it = pelis?.porId.get(r.channelId);
     return it ? { r, it } : null;
-  }).filter(Boolean)
-    // Una sola vez cada serie: el capítulo que viste al último (como en la tele).
-    .filter((s, i, a) => a.findIndex((x) => x.it.id === s.it.id) === i).slice(0, 20);
-  if (sigue.length) {
+  }).filter(Boolean);
+  const sigueUno = unoPorSerie(sigue).slice(0, 20);
+  if (sigueUno.length) {
     secSigue.hidden = false;
-    secSigue.replaceChildren(el("h3", {}, "Sigue viendo"), filaConFlechas(sigue.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo"));
+    secSigue.replaceChildren(el("h3", {}, "Sigue viendo"), filaConFlechas(sigueUno.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo"));
   }
 
   // Mi lista
@@ -358,7 +425,7 @@ async function pantallaInicio() {
   if (miLista.length) {
     secMiLista.hidden = false;
     secMiLista.replaceChildren(el("h3", {}, "Mi lista", el("small", {}, miLista.length === 1 ? "1 título guardado" : `${miLista.length} títulos guardados`)),
-      filaConFlechas(miLista.map((it) => tarjetaPortada(it, avancePor.get(it.id) || 0)), "Mi lista"));
+      filaQueSeAbre(miLista, "Mi lista", (it) => ({ avance: avancePor.get(it.id) || 0 })));
   }
 
   // Top 10 y lo recién añadido (películas, luego series, como en la tele)
@@ -373,7 +440,7 @@ async function pantallaInicio() {
     const lista = cat?.items.slice(0, 20) || [];
     if (!lista.length) return;
     sec.hidden = false;
-    sec.replaceChildren(el("h3", {}, titulo), filaConFlechas(lista.map((it) => tarjetaPortada(it, avancePor.get(it.id) || 0, cuandoLlego(it.reciente) || it.cat)), titulo));
+    sec.replaceChildren(el("h3", {}, titulo), filaQueSeAbre(lista, titulo, (it) => ({ avance: avancePor.get(it.id) || 0, abajo: cuandoLlego(it.reciente) || it.cat })));
   };
   filaTop(secTopPelis, "Top 10 películas en SAGA+", Top10.enCatalogo(top?.peliculas, pelis));
   filaNuevas(secPelis, "Películas recién añadidas", pelis);
@@ -385,6 +452,7 @@ async function pantallaInicio() {
     if (!sigueAqui()) { Extras.oyentes.delete(oyente); return; }
     if (ids.some((id) => candidatas.some((it) => it.id === id))) armarNov();
     repintarSigue(raiz, ids);
+    for (const n of raiz.querySelectorAll(".e-portada.abierta")) if (ids.includes(n.dataset.id)) n._pintar?.();
     if (novs[novI] && !novs[novI].evento && ids.includes(novs[novI].it.id) && !secNov.contains(document.activeElement)) pintarNov();
   };
   Extras.oyentes.add(oyente);
