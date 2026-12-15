@@ -1496,6 +1496,8 @@ function pantallaTV() {
     if (que === "buscar") { buscarInput.focus(); return; }
     if (que === "recientes") { ponerFiltro("recientes"); return; }
     if (que === "ajustes") { panelAjustes(); return; }
+    if (que === "peliculas" && window.pantallaVod) return pantallaVod("peli");
+    if (que === "series" && window.pantallaVod) return pantallaVod("serie");
     toast(que === "inicio" ? "Inicio llega pronto a la web. Por ahora: TV en vivo." : "Películas y Series llegan pronto a la web.");
   };
   const itemsRiel = [["inicio", "home", "Inicio"], ["tv", "remote", "TV"], ["recientes", "clock", "Recientes"], ["peliculas", "clap", "Películas"], ["series", "seasons", "Series"], ["buscar", "search", "Buscar"]];
