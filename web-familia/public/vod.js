@@ -341,6 +341,56 @@ function foto(src, alt = "") {
   i.addEventListener("error", () => { i.removeAttribute("src"); i.classList.add("sin"); }, { once: true });
   return i;
 }
+/**
+ * Una tarjeta de «Sigue viendo» como en la tele (estilo Disney+): la foto sin letras del título con su logo a la
+ * izquierda (de un capítulo, la foto y el logo de su serie). Sin logo, el nombre abajo; si solo hay portada vertical,
+ * la portada nítida a la izquierda sobre su versión difuminada. Abajo: «T1 E3 · Quedan 24 min».
+ * [s] = { r (lo guardado en la cuenta), it (la película o la serie) }.
+ */
+function tarjetaSigue(s, onclick) {
+  const ep = !!s.r.snapshot, ref = s.it;
+  Extras.quiere(ref);
+  const quedan = quedanTxt(s.r.positionMs, s.r.durationMs);
+  const caja = el("span", { class: "s-foto" });
+  const pct = Math.max(2, Math.round((s.r.positionMs / Math.max(1, s.r.durationMs)) * 100));
+  const pintar = () => {
+    const x = Extras.datos.get(ref.id) || {};
+    const fondo = Extras.fondo(ref), logo = x.logo || "";
+    let src = "", vertical = false;
+    if (fondo && (logo || !ep)) src = tmdbTam(fondo, 780);
+    else if (ep && s.r.snapshot.logo) src = s.r.snapshot.logo;
+    else if (fondo) src = tmdbTam(fondo, 780);
+    else { src = ref.portada || ""; vertical = true; }
+    const img = foto(src, "");
+    img.classList.add("s-img");
+    caja.classList.toggle("vertical", vertical);
+    const conLogo = () => !!logo && !caja.classList.contains("vertical");
+    const nombre = () => (conLogo() ? el("img", { class: "s-logo", src: tmdbTam(logo, 500), alt: ref.nombre }) : el("b", { class: "s-titulo" }, ref.nombre));
+    const armar = () => caja.replaceChildren(img, el("img", { class: "s-portada", src: ref.portada || "", alt: "", loading: "lazy" }), el("span", { class: "s-abajo" }),
+      ...(conLogo() ? [el("span", { class: "s-lado" })] : []), nombre(), el("span", { class: "s-avance" }, el("i", { style: `width:${pct}%` })));
+    // Si la «horizontal» salió vertical: como portada.
+    img.addEventListener("load", () => { if (img.naturalHeight > img.naturalWidth && !caja.classList.contains("vertical")) { caja.classList.add("vertical"); armar(); } }, { once: true });
+    armar();
+  };
+  pintar();
+  const b = el("button", { type: "button", class: "s-tarjeta", "data-sigue": ref.id, "aria-label": `${ep ? `${ref.nombre}, T${s.r.snapshot.season} E${s.r.snapshot.episode}` : ref.nombre}, ${quedan}`, onclick },
+    caja, el("small", {}, ep && s.r.snapshot.season ? `T${s.r.snapshot.season} E${s.r.snapshot.episode} · ${quedan}` : quedan));
+  b._pintar = pintar;
+  return b;
+}
+/** Seguir donde ibas (película o capítulo), directo, sin pasar por la ficha. */
+function seguirViendo(s) {
+  if (s.r.snapshot) {
+    const sn = s.r.snapshot;
+    const cap = { id: sn.id, eid: String(sn.id).slice(2), ext: String(sn.url || "").split(".").pop() || "mp4", titulo: sn.name, temporada: sn.season, episodio: sn.episode, img: sn.logo };
+    pantallaVer(s.it, cap, s.r.positionMs / 1000);
+  } else pantallaVer(s.it, null, s.r.positionMs / 1000);
+}
+/** Cuando llegan fotos o logos del portal: se vuelven a pintar las tarjetas de «Sigue viendo» de esos títulos. */
+function repintarSigue(raiz, ids) {
+  for (const n of raiz.querySelectorAll("[data-sigue]")) if (ids.includes(n.dataset.sigue)) n._pintar?.();
+}
+
 /** Una fila que se mueve con las flechas (o deslizando). */
 function filaConFlechas(contenido, nombre) {
   const pista = el("div", { class: "v-pista" }, contenido);
@@ -426,6 +476,7 @@ async function pantallaVod(tipo, catInicial = null) {
   const oyente = (ids) => {
     if (!app.contains(raiz)) { Extras.oyentes.delete(oyente); return; }
     if (enfrente && ids.includes(enfrente.id)) pintarArriba(enfrente, puestos.find((p) => p.it.id === enfrente.id));
+    repintarSigue(raiz, ids);
     for (const id of ids) for (const img of raiz.querySelectorAll(`img[data-ancha="${CSS.escape(id)}"]`)) {
       const it = cat.porId.get(id);
       const f = it && Extras.fondo(it);
@@ -478,22 +529,14 @@ async function pantallaVod(tipo, catInicial = null) {
     const sigue = DatosPerfil.sigueViendo(d, tipo).map((r) => {
       if (r.snapshot) {
         const show = cat.porId.get("xs" + String(r.snapshot.seriesId || "").replace(/^x:/, ""));
-        return show ? { r, it: show, img: r.snapshot.logo || show.portada, nombre: `${show.nombre} · T${r.snapshot.season} E${r.snapshot.episode}` } : null;
+        return show ? { r, it: show } : null;
       }
       const it = cat.porId.get(r.channelId);
-      if (it) Extras.quiere(it);
-      return it ? { r, it, img: Extras.fondo(it) ? tmdbTam(Extras.fondo(it), 780) : it.portada, nombre: it.nombre, ancha: !r.snapshot } : null;
+      return it ? { r, it } : null;
     }).filter(Boolean).slice(0, 20);
     if (sigue.length) {
       bloques.push(el("section", { class: "v-fila", "aria-label": "Sigue viendo" }, el("h3", {}, "Sigue viendo"),
-        filaConFlechas(sigue.map((s) => el("button", { type: "button", class: "v-sigue", "aria-label": `${s.nombre}, ${quedanTxt(s.r.positionMs, s.r.durationMs)}`, onclick: () => {
-          if (s.r.snapshot) {
-            const sn = s.r.snapshot;
-            const cap = { id: sn.id, eid: sn.id.slice(2), ext: String(sn.url || "").split(".").pop() || "mp4", titulo: sn.name, temporada: sn.season, episodio: sn.episode, img: sn.logo };
-            pantallaVer(s.it, cap, s.r.positionMs / 1000);
-          } else pantallaVer(s.it, null, s.r.positionMs / 1000);
-        } }, el("span", { class: "v-sigue-foto" }, (() => { const i = foto(s.img, ""); if (s.ancha) i.dataset.ancha = s.it.id; return i; })(), el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round((s.r.positionMs / Math.max(1, s.r.durationMs)) * 100)}%` }))),
-          el("span", { class: "v-sigue-nombre" }, s.nombre), el("small", {}, quedanTxt(s.r.positionMs, s.r.durationMs)))), "Sigue viendo")));
+        filaConFlechas(sigue.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo")));
     }
     // Una fila por categoría (se llenan cuando llegan a la vista).
     const vista = new IntersectionObserver((ents) => {

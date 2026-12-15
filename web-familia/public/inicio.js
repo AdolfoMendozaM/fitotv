@@ -110,7 +110,11 @@ async function pantallaInicio() {
   pintarListas();
   const barra = el("div", { class: "i-barra" }, ...(listas ? [listas] : []), reloj);
 
-  const secNov = el("section", { class: "i-nov cargando", "aria-roledescription": "carrusel", "aria-label": "Novedades" });
+  // Novedades: el cuadro grande, a su derecha asomándose la que sigue (como en la tele) y abajo los puntitos.
+  const banner = el("div", { class: "i-nov cargando" });
+  const asoma = el("button", { type: "button", class: "i-asoma", "aria-label": "Siguiente novedad", hidden: true, onclick: () => irNov(novI + 1) });
+  const puntosCaja = el("div", { class: "i-puntos" });
+  const secNov = el("section", { class: "i-novedades", "aria-roledescription": "carrusel", "aria-label": "Novedades" }, el("div", { class: "i-nov-fila" }, banner, asoma), puntosCaja);
   const secEventos = el("section", { class: "v-fila", "aria-label": "En vivo y más tarde", hidden: true });
   const secRecientes = el("section", { class: "v-fila", "aria-label": "Viste hace poco" });
   const secSigue = el("section", { class: "v-fila", "aria-label": "Sigue viendo", hidden: true });
@@ -188,8 +192,8 @@ async function pantallaInicio() {
     return f && !malas.has(f) ? f : "";
   };
   const pintarNov = () => {
-    if (!novs.length) { secNov.classList.add("cargando"); secNov.replaceChildren(); return; }
-    secNov.classList.remove("cargando");
+    if (!novs.length) { banner.classList.add("cargando"); banner.replaceChildren(); puntosCaja.replaceChildren(); asoma.hidden = true; return; }
+    banner.classList.remove("cargando");
     novI = ((novI % novs.length) + novs.length) % novs.length;
     const n = novs[novI];
     const capas = [];
@@ -232,11 +236,16 @@ async function pantallaInicio() {
             : el("button", { type: "button", class: "i-boton principal", onclick: () => pantallaVer(it, null, 0) }, playSvg(20), "Reproducir"),
           el("button", { type: "button", class: "i-boton", onclick: () => pantallaFicha(it) }, "Más información")));
     }
-    const puntos = el("div", { class: "i-puntos" }, novs.map((_, k) => el("button", { type: "button", class: k === novI ? "on" : "", "aria-label": `Novedad ${k + 1} de ${novs.length}`, "aria-current": k === novI ? "true" : null, onclick: () => irNov(k) })));
+    puntosCaja.replaceChildren(...(novs.length > 1 ? novs.map((_, k) => el("button", { type: "button", class: k === novI ? "on" : "", "aria-label": `Novedad ${k + 1} de ${novs.length}`, "aria-current": k === novI ? "true" : null, onclick: () => irNov(k) })) : []));
     const flechas = novs.length > 1 ? [el("div", { class: "i-nov-flechas" },
       el("button", { type: "button", class: "v-flecha", "aria-label": "Novedad anterior", onclick: () => irNov(novI - 1) }, svgVod(ICO_VOD.izq)),
       el("button", { type: "button", class: "v-flecha", "aria-label": "Siguiente novedad", onclick: () => irNov(novI + 1) }, svgVod(ICO_VOD.der)))] : [];
-    secNov.replaceChildren(...capas, el("div", { class: "i-nov-sombra", "aria-hidden": "true" }), info, ...(novs.length > 1 ? [puntos] : []), ...flechas);
+    banner.replaceChildren(...capas, el("div", { class: "i-nov-sombra", "aria-hidden": "true" }), info, ...flechas);
+    // La que sigue, asomándose.
+    const sig = novs[(novI + 1) % novs.length];
+    const sigFoto = novs.length > 1 ? (sig.evento ? sig.evento.imagenNovedades || sig.evento.imagenFila : tmdbTam(fotoNov(sig.it), 300)) : "";
+    asoma.hidden = novs.length < 2;
+    asoma.replaceChildren(...(sigFoto ? [el("img", { src: sigFoto, alt: "" })] : []));
   };
   const irNov = (k) => { novI = k; pintarNov(); programarNov(); };
   // Pasa sola cada 8 segundos (no mientras tienes el ratón o el foco encima).
@@ -263,6 +272,7 @@ async function pantallaInicio() {
     const firma = (a) => a.map((x) => x.clave).join("|");
     if (firma(nuevos) === firma(novs) && novs.length) return;
     novs = nuevos;
+    if (novs.length) secNov.hidden = false;
     const k = actual ? novs.findIndex((x) => x.clave === actual.clave) : -1;
     novI = k >= 0 ? k : 0;
     if (!actual || k < 0 || !secNov.contains(document.activeElement)) pintarNov();
@@ -329,28 +339,14 @@ async function pantallaInicio() {
   const sigue = [...DatosPerfil.sigueViendo(d, "peli"), ...DatosPerfil.sigueViendo(d, "serie")].sort((a, b) => b.at - a.at).map((r) => {
     if (r.snapshot) {
       const show = series?.porId.get("xs" + String(r.snapshot.seriesId || "").replace(/^x:/, ""));
-      return show ? { r, it: show, img: r.snapshot.logo || show.portada, nombre: `${show.nombre} · T${r.snapshot.season} E${r.snapshot.episode}`, ancha: false } : null;
+      return show ? { r, it: show } : null;
     }
     const it = pelis?.porId.get(r.channelId);
-    if (it) Extras.quiere(it);
-    return it ? { r, it, img: Extras.fondo(it) ? tmdbTam(Extras.fondo(it), 780) : it.portada, nombre: it.nombre, ancha: true } : null;
+    return it ? { r, it } : null;
   }).filter(Boolean).slice(0, 20);
   if (sigue.length) {
     secSigue.hidden = false;
-    secSigue.replaceChildren(el("h3", {}, "Sigue viendo"), filaConFlechas(sigue.map((s) => {
-      const img = foto(s.img, "");
-      if (s.ancha) img.dataset.ancha = s.it.id;
-      return el("button", { type: "button", class: "i-sigue", "aria-label": `${s.nombre}, ${quedanTxt(s.r.positionMs, s.r.durationMs)}`, onclick: () => {
-        if (s.r.snapshot) {
-          const sn = s.r.snapshot;
-          const cap = { id: sn.id, eid: String(sn.id).slice(2), ext: String(sn.url || "").split(".").pop() || "mp4", titulo: sn.name, temporada: sn.season, episodio: sn.episode, img: sn.logo };
-          pantallaVer(s.it, cap, s.r.positionMs / 1000);
-        } else pantallaVer(s.it, null, s.r.positionMs / 1000);
-      } },
-        el("span", { class: "i-sigue-foto" + (s.ancha ? "" : " capitulo") }, img, el("span", { class: "i-sigue-play", "aria-hidden": "true" }, playSvg(22)),
-          el("b", {}, s.nombre), el("span", { class: "v-avance" }, el("i", { style: `width:${Math.round((s.r.positionMs / Math.max(1, s.r.durationMs)) * 100)}%` }))),
-        el("small", {}, quedanTxt(s.r.positionMs, s.r.durationMs)));
-    }), "Sigue viendo"));
+    secSigue.replaceChildren(el("h3", {}, "Sigue viendo"), filaConFlechas(sigue.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo"));
   }
 
   // Mi lista
@@ -386,11 +382,7 @@ async function pantallaInicio() {
   const oyente = (ids) => {
     if (!sigueAqui()) { Extras.oyentes.delete(oyente); return; }
     if (ids.some((id) => candidatas.some((it) => it.id === id))) armarNov();
-    for (const id of ids) for (const img of raiz.querySelectorAll(`img[data-ancha="${CSS.escape(id)}"]`)) {
-      const it = porId(id);
-      const f = it && Extras.fondo(it);
-      if (f) img.src = tmdbTam(f, 780);
-    }
+    repintarSigue(raiz, ids);
     if (novs[novI] && !novs[novI].evento && ids.includes(novs[novI].it.id) && !secNov.contains(document.activeElement)) pintarNov();
   };
   Extras.oyentes.add(oyente);
