@@ -1328,7 +1328,7 @@ function formContenido(el, fz, actual = null, usuarioId = null) {
     ayudaVence.textContent = "Preguntándole a la fuente…";
     try {
       const r = await pedir("/admin/api/fuentes/leer", "POST", { fuente_id: st.fuente?.id, usuario: q("xusuario").value, clave: q("xclave").value, usuario_id: usuarioId });
-      if (r.porFuera) ayudaVence.textContent = "Este servidor usa IP o puerto propio y el portal no lo puede abrir: lo confirma la primera tele que entre.";
+      if (r.porFuera) ayudaVence.textContent = "Este servidor usa IP o puerto propio y el portal no lo puede abrir: lo confirma la primera tele o compu que entre con su cuenta.";
       else {
         st.leido = { estado: r.estado };
         if (r.vence) q("xvence").value = fechaInput(r.vence);
@@ -1384,13 +1384,14 @@ function tarjetaContenido(c, fz) {
   }
   const rep = c.reproduciendo;
   const libres = Math.max(0, c.max_conexiones - rep.length);
-  const confirmo = c.vence_por?.startsWith("tele:") ? `lo confirmó la tele ${c.vence_por.slice(5)} ${cuando(c.vence_confirmado)}`
+  const quien = c.vence_por?.startsWith("tele:") ? c.vence_por.slice(5) : "";
+  const confirmo = quien ? `lo confirmó ${/web/i.test(quien) ? "la web" : "la tele " + quien} ${cuando(c.vence_confirmado)}`
     : c.vence_por === "portal" ? `lo leyó el portal ${cuando(c.vence_confirmado)}` : c.vence_por === "a mano" ? "lo escribiste tú" : "";
   return `<div class="card"><div class="cabeza"><span class="t">Acceso al contenido</span>${pillFuente(c.estado)}</div>
     <span class="grande">${esc(c.fuente?.nombre || "Fuente borrada")}</span>
     <div class="datos-acceso"><span class="k">Usuario</span><b style="min-width:0;overflow-wrap:anywhere">${esc(c.usuario)}</b>
       <span class="k">Contraseña</span><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0"><b id="xClave" style="letter-spacing:1px;overflow-wrap:anywhere">••••••••</b><button type="button" class="btn sec chico" id="xVer">${ico("lock", 16)}Mostrar</button></span>
-      <span class="k">Vence</span><span>${c.vence ? `<b>${larga(c.vence)}</b>` : "<b>Sin fecha</b>"}${confirmo ? `<span class="ayuda"> · ${esc(confirmo)}</span>` : ""}</span></div>
+      <span class="k">Vence</span><span>${c.vence ? `<b>${larga(c.vence)}${c.vence - Date.now() < 2 * 864e5 ? ", " + hora(c.vence) : ""}</b>` : "<b>Sin fecha</b>"}${confirmo ? `<span class="ayuda"> · ${esc(confirmo)}</span>` : ""}</span></div>
     ${fz && !fz.activas ? `<div class="aviso amarillo" style="font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 18)}</span><span>Sus teles todavía no la usan: «Mandar las fuentes a las teles» está apagado en <a href="#/listas/fuentes">Listas</a>.</span></div>` : ""}
     <div class="cabeza" style="margin-top:4px"><span class="t">Reproduciendo ahora · ${rep.length} de ${c.max_conexiones}</span><span class="ayuda">Una tele que se apaga de golpe libera su lugar en 90 s</span></div>
     <div>${rep.map((r) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center;min-width:0">${ico("tv", 18)}<span style="min-width:0"><b>${esc(r.tele)}${r.modelo ? " · " + esc(r.modelo) : ""}</b><small>${esc(r.contenido || "Reproduciendo")}${r.perfil ? " · perfil " + esc(r.perfil) : ""}</small></span></span><span class="ayuda" style="white-space:nowrap">desde ${hora(r.desde)}</span></div>`).join("")}
