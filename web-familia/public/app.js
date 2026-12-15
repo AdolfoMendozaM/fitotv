@@ -364,6 +364,19 @@ const Fuente = {
   async conReintento(fn) {
     try { return await fn(); } catch (e) { await esperar(1500); return await fn(); }
   },
+  /**
+   * Como la tele: le cuenta al portal hasta cuándo dura la cuenta del proveedor y cómo está (el portal no siempre
+   * puede preguntarle: Cloudflare no abre direcciones con IP o puerto propio). Como mucho cada 6 horas por compu.
+   */
+  async contarAlPortal(ui) {
+    const k = this.clave("contada");
+    try { if (Date.now() - Number(localStorage.getItem(k) || 0) < 6 * 3600e3) return; } catch {}
+    if (!ui) ui = (await this.pedir(this.url(""), 30000, "cuenta"))?.user_info;
+    if (!ui || String(ui.auth) === "0") return;
+    const exp = Number(ui.exp_date) || 0;
+    const r = await api("/fuente/estado", { method: "POST", body: { estado: String(ui.status || ""), vence: exp > 0 ? exp * 1000 : 0, max: Number(ui.max_connections) || 0 } });
+    if (r.ok) try { localStorage.setItem(k, String(Date.now())); } catch {}
+  },
   mapear(lista) {
     const a = (Array.isArray(lista) ? lista : []).map((x, i) => ({
       sid: String(x.stream_id), num: Number(x.num) || i + 1, nombre: String(x.name || "").trim() || "Canal",
@@ -381,12 +394,14 @@ const Fuente = {
       const info = await this.conReintento(() => this.pedir(this.url(""), 30000, "cuenta"));
       const ui = info?.user_info || {};
       if (String(ui.auth) === "0") throw new Error("El proveedor no aceptó la cuenta.");
+      this.contarAlPortal(ui).catch(() => {});
       const f2 = Array.isArray(ui.allowed_output_formats) ? ui.allowed_output_formats.map(String) : [];
       guardarCache(this.clave("formatos"), f2);
       return f2;
     };
     const formatos = fo.v || await pedirFormatos();
     if (fo.v && fo.viejo) pedirFormatos().catch(() => {});
+    if (fo.v && !fo.viejo) setTimeout(() => this.contarAlPortal().catch(() => {}), 4000);
     this.ext = !formatos.length || formatos.includes("ts") ? "ts" : "m3u8";
     this.m3u8 = !formatos.length || formatos.includes("m3u8");
     const gr = leerCacheViejo(this.clave("grupos"));

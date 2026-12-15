@@ -185,6 +185,7 @@ function pantallaAjustes() {
     if (!Fuente.base) { Fuente.cargando = Fuente.cargar(cuenta.fuente).finally(() => { Fuente.cargando = null; }); await Fuente.cargando; }
     const info = await Fuente.conReintento(() => Fuente.pedir(Fuente.url(""), 30000, "cuenta"));
     const ui = info?.user_info || {};
+    Fuente.contarAlPortal(ui).catch(() => {});
     const [txt, avisar] = vigenciaTexto(ui);
     vigencia.textContent = txt;
     vigencia.classList.toggle("ambar", avisar);
