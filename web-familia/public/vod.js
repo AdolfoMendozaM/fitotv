@@ -44,6 +44,7 @@ const Vod = {
       ]);
       const nombreCat = new Map((Array.isArray(cats) ? cats : []).map((c) => [String(c.category_id), String(c.category_name || "").trim()]));
       const ninos = !!Sesion.perfil?.infantil;
+      this.armadoNinos = ninos;
       const items = [];
       // El proveedor repite la misma película en cada categoría donde está: va una sola vez (en todas sus categorías).
       const vistos = new Map();

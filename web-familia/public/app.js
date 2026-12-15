@@ -239,7 +239,7 @@ function pantallaClave() {
 }
 
 // ------------------------------------------------------------------ ¿Quién va a ver?
-function pantallaPerfiles() {
+function pantallaPerfiles(administrar = false) {
   Player.apagar(true);
   // Mientras eliges quién va a ver, los canales ya se van cargando.
   if (Sesion.cuenta?.acceso?.ok && Sesion.cuenta?.fuente && !Fuente.listo && !Fuente.cargando) {
@@ -255,20 +255,31 @@ function pantallaPerfiles() {
       .catch((e) => { caja.textContent = "Prueba de candado: " + (e?.message || e); });
   }
   const perfiles = (Sesion.cuenta?.perfiles || []).filter((p) => !p.borrado);
-  const caras = perfiles.map((p) => el("button", { type: "button", class: "cara", onclick: () => elegirPerfil(p) },
-    el("span", { class: "foto" }, el("img", { src: avatarDe(p.avatar), alt: "" })),
+  // «Administrar perfiles» (como en la tele): cada perfil con su lápiz para editarlo, y «Agregar» para crear otro.
+  const editar = administrar === true && perfiles.length > 0;
+  const svg = (d, ancho, t) => { const s = document.createElement("span"); s.className = "v-ico"; s.innerHTML = `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${ancho}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`; return s; };
+  const LAPIZ = "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z";
+  const caras = perfiles.map((p) => el("button", { type: "button", class: "cara" + (editar ? " editar" : ""), "aria-label": editar ? `Editar a ${p.nombre}` : null,
+    onclick: () => (editar ? window.pantallaEditarPerfil?.(p) : elegirPerfil(p)) },
+    el("span", { class: "foto" }, el("img", { src: avatarDe(p.avatar), alt: "" }), editar ? el("span", { class: "lapiz" }, svg(LAPIZ, 1.8, 54)) : null),
     el("span", { class: "nombre" }, p.nombre),
     p.infantil ? el("span", { class: "chica" }, "Solo infantil") : null));
+  if (perfiles.length < 4) caras.push(el("button", { type: "button", class: "cara agregar", onclick: () => window.pantallaEditarPerfil?.(null) },
+    el("span", { class: "foto" }, svg("M12 5v14M5 12h14", 1.6, 56)), el("span", { class: "nombre" }, "Agregar")));
   pantalla(el("div", { class: "perfiles" },
     el("img", { class: "logo", src: "/img/logo_nombre.png", alt: "SAGA+" }),
-    el("h1", {}, "¿Quién va a ver?"),
-    caras.length ? el("div", { class: "caras" }, caras)
-      : el("p", { class: "vacio", style: "text-align:center;margin-top:48px" }, "Tu cuenta todavía no tiene perfiles. Crea uno en tu tele y aquí aparece."),
-    el("p", { class: "nota", style: "margin-top:56px" }, "Los perfiles se crean y se cambian desde tu tele.")));
+    el("h1", {}, editar ? "Administrar perfiles" : perfiles.length ? "¿Quién va a ver?" : "Crea tu primer perfil"),
+    el("div", { class: "caras" }, caras),
+    perfiles.length ? el("button", { type: "button", class: "p-admin" + (editar ? " on" : ""), onclick: () => pantallaPerfiles(!editar) },
+      svg(editar ? "M5 12.5l4.5 4.5L19 7.5" : LAPIZ, editar ? 2.6 : 1.8, 22), editar ? "Listo" : "Administrar perfiles") : null,
+    el("p", { class: "nota p-nota" }, editar ? "Pícale a un perfil para cambiarle el nombre, la foto o el modo niños. Hasta 4 perfiles por cuenta."
+      : perfiles.length ? "" : "Con tu perfil, tus favoritos y lo que dejaste a medias quedan a tu nombre.")));
   setTimeout(() => app.querySelector(".cara")?.focus(), 50);
 }
 
 function elegirPerfil(p, alAbrir = false) {
+  // Películas y Series se arman según el perfil (niños o no): si cambia, se vuelven a armar.
+  if (typeof Vod !== "undefined" && Vod.armadoNinos !== undefined && Vod.armadoNinos !== !!p.infantil) { Vod.peli = null; Vod.serie = null; }
   Sesion.perfil = p;
   try { sessionStorage.setItem("saga.perfil", p.id); } catch {}
   // Como en la tele: se empieza en Inicio. Si recargas la página mientras ves TV, sigues en TV.
