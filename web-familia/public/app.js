@@ -958,6 +958,7 @@ const Player = {
   elegir(canal) {
     this.canal = canal;
     this.motivo = null;
+    this.reintentos = 0;
     this.reintentoLleno = false;
     this.yaSono = false;
     this.cortes = [];
@@ -1335,6 +1336,14 @@ const Player = {
     if (codigo === 403 || codigo === 509 || codigo === 429) {
       this.soltar();
       this.ui.falla("Tu proveedor dice que ya están ocupadas todas las conexiones. Cierra otra pantalla y vuelve a intentar.", true);
+      return;
+    }
+    if ((codigo === 401 || codigo === 404) && this.reintentos < 1) {
+      // A veces el proveedor contesta «no existe» al abrir (al entrar a TV o justo después de otro canal) y a los
+      // segundos sí lo da: se vuelve a intentar una vez antes de avisar.
+      this.reintentos++;
+      this.ui.cargando(true);
+      this.espera = setTimeout(() => this.abrir(), 2000);
       return;
     }
     if (codigo === 401 || codigo === 404) {
