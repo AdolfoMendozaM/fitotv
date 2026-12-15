@@ -543,6 +543,69 @@ img.sin { visibility: hidden; }
 .r-botones .c-btn { width: 48px; height: 48px; }
 .r-siguiente { height: 44px; padding: 0 18px 0 14px; border-radius: 22px; border: 0; background: #F5F7FF; color: var(--noche); font: 800 15px var(--cuerpo); display: flex; align-items: center; gap: 8px; flex: none; }
 .r-siguiente[hidden] { display: none; }
+/* Episodios y Siguiente episodio (como en la tele) */
+.r-pildora { height: 44px; padding: 0 18px 0 14px; border-radius: 22px; border: 0; background: rgba(17,28,51,0.85); color: #F5F7FF; font: 700 15px var(--cuerpo); display: flex; align-items: center; gap: 9px; flex: none; cursor: pointer; }
+.r-pildora:hover { background: var(--s3); }
+.r-pildora.on { background: #2350E0; }
+.r-pildora[hidden] { display: none; }
+.r-sombra-ep { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 470px; z-index: 3; pointer-events: none; background: linear-gradient(0deg, rgba(4,9,18,0.98) 0%, rgba(4,9,18,0.85) 55%, rgba(4,9,18,0) 100%); }
+.ver.con-episodios .r-sombra-ep { display: block; }
+.ver.con-episodios .r-controles { background: none; }
+.r-episodios { position: absolute; left: 0; right: 0; bottom: 132px; z-index: 4; }
+.r-episodios[hidden] { display: none; }
+.r-ep-cabeza { display: flex; align-items: center; gap: 14px; padding: 0 56px 14px; }
+.r-ep-cabeza > b { font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 30px; flex: none; }
+.r-ep-temps { display: flex; gap: 8px; margin-left: 12px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.r-ep-temps::-webkit-scrollbar { display: none; }
+.r-ep-temp { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: rgba(17,28,51,0.85); color: #DCE4FF; font: 700 14px var(--cuerpo); flex: none; display: inline-flex; align-items: center; cursor: pointer; }
+.r-ep-temp:hover { background: var(--s3); }
+.r-ep-temp.on { background: #F5F7FF; color: var(--noche); }
+.r-ep-temp.sola { margin-left: 12px; cursor: default; }
+.r-ep-cerrar { height: 36px; padding: 0 16px; border-radius: 18px; border: 1px solid var(--linea); background: rgba(17,28,51,0.85); color: #F5F7FF; font: 700 14px var(--cuerpo); flex: none; cursor: pointer; }
+.r-ep-cerrar:hover { background: var(--s3); }
+.r-episodios .v-fila-mover { margin-left: 0; }
+.r-episodios .v-pista { gap: 22px; padding: 7px 56px 4px; scroll-padding-left: 56px; }
+.r-episodios .v-flecha { top: 66px; }
+.r-episodios .v-flecha.izq { left: 8px; }
+.r-episodios .v-flecha.der { right: 8px; }
+.r-ep { width: 212px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: none; color: #F5F7FF; text-align: left; font: inherit; cursor: pointer; }
+.r-ep:focus-visible { outline: none; }
+.r-ep-foto { position: relative; display: block; width: 212px; height: 119px; border-radius: 14px; overflow: hidden; background: var(--s2); outline: 3px solid transparent; outline-offset: 3px; }
+.r-ep:hover .r-ep-foto, .r-ep:focus-visible .r-ep-foto { outline-color: rgba(255,255,255,0.55); }
+.r-ep.viendo .r-ep-foto { outline-color: #FFFFFF; }
+.r-ep-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.r-ep-foto img.sin { visibility: hidden; }
+.r-ep-marca { position: absolute; left: 10px; top: 10px; height: 22px; padding: 0 9px; border-radius: 11px; background: rgba(7,15,31,0.8); color: var(--muted); font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; }
+.r-ep-marca.viendo { background: var(--aqua); color: var(--noche); }
+.r-ep-num { position: absolute; right: 12px; bottom: 0; font-family: var(--display); font-weight: 800; font-size: 40px; line-height: 48px; color: rgba(255,255,255,0.85); text-shadow: 0 2px 10px rgba(0,0,0,0.6); }
+.r-ep-avance { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(7,15,31,0.75); }
+.r-ep-avance i { display: block; height: 4px; background: var(--aqua); }
+.r-ep-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.r-ep-txt b { font-size: 15px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-ep.viendo .r-ep-txt b { color: #FFFFFF; }
+.r-ep-txt small { font-size: 12.5px; color: var(--dim); }
+/* Al terminar un capítulo: el video se hace chico y a la derecha sale el siguiente */
+.ver video { transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease, border-radius .35s ease; }
+.ver.en-final { background: var(--noche); cursor: default !important; }
+.ver.en-final video { left: 4.375%; top: 19.3%; width: 55%; height: 65.1%; border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); cursor: pointer; }
+.ver.en-final .r-controles { opacity: 0 !important; pointer-events: none !important; }
+.ver.en-final .r-cabeza { opacity: 1; pointer-events: auto; background: none; }
+.r-final { position: absolute; z-index: 4; left: 62.5%; top: 19.3%; width: 33.1%; display: flex; flex-direction: column; gap: 16px; }
+.r-final[hidden], .r-final-nota[hidden] { display: none; }
+.r-final-eti { font-size: 15px; font-weight: 700; color: var(--aqua); }
+.r-final-foto { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: var(--s2); cursor: pointer; }
+.r-final-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.r-final-foto img.sin { visibility: hidden; }
+.r-final-barra { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(7,15,31,0.6); }
+.r-final-barra i { display: block; width: 0; height: 6px; background: var(--aqua); transition: width 1s linear; }
+.r-final-titulo { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 34px; }
+.r-final-trama { margin: 0; font-size: 16px; line-height: 23px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.r-final-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.r-final-ya { height: 52px; padding: 0 24px; border-radius: 16px; border: 0; background: var(--aqua); color: #07131F; font: 700 18px var(--cuerpo); display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.r-final-cred { height: 52px; padding: 0 22px; border-radius: 16px; border: 1px solid var(--linea); background: rgba(17,28,51,0.92); color: #F5F7FF; font: 700 18px var(--cuerpo); cursor: pointer; }
+.r-final-cred:hover { background: var(--s3); }
+.r-final-nota { position: absolute; z-index: 4; left: 4.375%; top: 86.6%; margin: 0; font-size: 16px; color: var(--muted2); }
+#app:fullscreen { background: #000; }
 
 @media (max-width: 860px) {
   .vod { display: block; height: auto; min-height: 100%; overflow: visible; padding-bottom: 86px; }
@@ -573,6 +636,24 @@ img.sin { visibility: hidden; }
   .r-cabeza b { font-size: 20px; }
   .r-controles { padding: 50px 12px 10px; }
   .r-botones .c-vol { display: none; }
+  .r-botones .r-sonido { display: none; }
+  .r-pildora { padding: 0 13px; }
+  .r-pildora .r-pildora-txt { display: none; }
+  .r-sombra-ep { height: 380px; }
+  .r-episodios { bottom: 104px; }
+  .r-ep-cabeza { padding: 0 16px 10px; gap: 10px; }
+  .r-ep-cabeza > b { font-size: 20px; }
+  .r-ep-temps, .r-ep-temp.sola { margin-left: 4px; }
+  .r-episodios .v-pista { gap: 14px; padding: 7px 16px 4px; scroll-padding-left: 16px; }
+  .r-episodios .v-flecha { display: none; }
+  .r-ep { width: 168px; }
+  .r-ep-foto { width: 168px; height: 94px; }
+  .r-ep-num { font-size: 30px; line-height: 38px; }
+  .ver.en-final video { left: 16px; top: 84px; width: calc(100% - 32px); height: 32%; border-radius: 14px; }
+  .r-final { left: 16px; right: 16px; width: auto; top: calc(32% + 104px); gap: 12px; }
+  .r-final-foto, .r-final-nota { display: none; }
+  .r-final-titulo { font-size: 24px; line-height: 28px; }
+  .r-final-ya, .r-final-cred { height: 48px; font-size: 16px; }
 }
 @media (max-width: 860px) { .vod .tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 /* Sin foto horizontal (como en la tele): la portada se ve nítida sobre su versión difuminada. */

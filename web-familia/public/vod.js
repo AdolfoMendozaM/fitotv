@@ -334,6 +334,9 @@ const svgVod = (d, w = 2.4, tam = 20) => {
   s.innerHTML = `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
   return s;
 };
+const icoHtml = (html, tam = 20) => { const s = document.createElement("span"); s.className = "v-ico"; s.innerHTML = `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" aria-hidden="true">${html}</svg>`; return s; };
+const ICO_EPIS = '<rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"></rect><path d="M7 20h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>';
+const ICO_SIG = '<path d="M5.5 5.5L15 12l-9.5 6.5z" fill="currentColor"></path><rect x="17" y="5" width="2.4" height="14" rx="1" fill="currentColor"></rect>';
 const playSvg = (tam = 22) => { const s = document.createElement("span"); s.className = "v-ico"; s.innerHTML = `<svg width="${tam}" height="${tam}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg>`; return s; };
 /** Una foto que, si no carga, deja el recuadro con el nombre (sin icono roto). */
 function foto(src, alt = "") {
@@ -791,7 +794,9 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   const extension = String((cap ? cap.ext : it.ext) || "").toLowerCase();
   if (IOS && ["mkv", "avi", "wmv", "flv"].includes(extension)) return pantallaVlc(it, cap);
   const titulo = cap ? it.nombre : it.nombre;
-  const sub = cap ? `T${cap.temporada} E${cap.episodio || 1} · ${cap.titulo.replace(new RegExp("^" + it.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:]?\\s*", "i"), "")}` : [it.anio, it.genero.split(",")[0]].filter(Boolean).join(" · ");
+  const quitaSerie = new RegExp("^" + it.nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[-–:]?\\s*", "i");
+  const nomCap = (c) => c.titulo.replace(quitaSerie, "") || `Episodio ${c.episodio || 1}`;
+  const sub = cap ? `T${cap.temporada} E${cap.episodio || 1} · ${nomCap(cap)}` : [it.anio, it.genero.split(",")[0]].filter(Boolean).join(" · ");
   const video = el("video", { playsinline: true, preload: "auto" });
   const cargador = el("div", { class: "cargador" }, el("div", { class: "orbita" }));
   const aviso = el("div", { class: "aviso oculto", role: "alert" });
@@ -806,13 +811,19 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   const cPlay = el("button", { type: "button", class: "c-btn", "aria-label": "Pausa", onclick: () => alternar() }, icoSvg(TRAZO.pausa, 0, true));
   const cMenos = el("button", { type: "button", class: "c-btn", "aria-label": "Regresar 10 segundos", onclick: () => brincar(-10) }, svgVod(ICO_VOD.menos10, 2, 24));
   const cMas = el("button", { type: "button", class: "c-btn", "aria-label": "Adelantar 10 segundos", onclick: () => brincar(10) }, svgVod(ICO_VOD.mas10, 2, 24));
-  const cSonido = el("button", { type: "button", class: "c-btn", "aria-label": "Silenciar", onclick: () => { video.muted = !video.muted; pintar(); } }, icoSvg(TRAZO.sonidoSi));
+  const cSonido = el("button", { type: "button", class: "c-btn r-sonido", "aria-label": "Silenciar", onclick: () => { video.muted = !video.muted; pintar(); } }, icoSvg(TRAZO.sonidoSi));
   const cVol = el("input", { type: "range", class: "c-vol", min: "0", max: "1", step: "0.05", value: String(leer("saga.vol", 1)), "aria-label": "Volumen", oninput: () => { video.volume = Number(cVol.value); video.muted = false; guardar("saga.vol", video.volume); pintar(); } });
-  const cSig = el("button", { type: "button", class: "r-siguiente", hidden: true, onclick: () => siguiente() }, playSvg(18), "Siguiente capítulo");
+  const cEpis = el("button", { type: "button", class: "r-pildora", hidden: true, "aria-expanded": "false", "aria-label": "Episodios", onclick: () => (episAbierto ? cerrarEpisodios() : abrirEpisodios()) }, icoHtml(ICO_EPIS), el("span", { class: "r-pildora-txt" }, "Episodios"));
+  const cSig = el("button", { type: "button", class: "r-pildora", hidden: true, "aria-label": "Siguiente episodio", onclick: () => siguiente() }, icoHtml(ICO_SIG), el("span", { class: "r-pildora-txt" }, "Siguiente episodio"));
   const cCompleta = el("button", { type: "button", class: "c-btn", "aria-label": "Pantalla completa", onclick: () => completa() }, icoSvg(TRAZO.completa));
   const controles = el("div", { class: "r-controles" }, el("div", { class: "r-tiempos" }, va, linea, total),
-    el("div", { class: "r-botones" }, cPlay, cMenos, cMas, cSonido, cVol, el("span", { class: "c-espacio" }), cSig, cCompleta));
-  const raiz = el("div", { class: "ver ver-controles" }, video, cargador, aviso, cabeza, controles);
+    el("div", { class: "r-botones" }, cPlay, cMenos, cMas, cSonido, cVol, el("span", { class: "c-espacio" }), cEpis, cSig, cCompleta));
+  // La fila de capítulos (botón Episodios) y, al terminar un capítulo, el siguiente con su cuenta regresiva.
+  const sombraEp = el("div", { class: "r-sombra-ep", "aria-hidden": "true" });
+  const panelEp = el("section", { class: "r-episodios", "aria-label": "Episodios", hidden: true });
+  const finalEp = el("section", { class: "r-final", "aria-label": "Siguiente episodio", hidden: true });
+  const finalNota = el("p", { class: "r-final-nota", hidden: true });
+  const raiz = el("div", { class: "ver ver-controles" }, video, cargador, sombraEp, finalNota, aviso, cabeza, controles, panelEp, finalEp);
   pantalla(raiz);
   video.volume = Number(cVol.value);
   // Un capítulo que llegó solo (desde Sigue viendo, Inicio o Buscar): se traen los de su serie para tener el siguiente.
@@ -822,6 +833,8 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   }).catch(() => {});
 
   let lugar = false, latidoT = null, guardaT = null, ocultarT = null, contoTop = false, vistoSeg = 0, ultimoT = 0, termino = false;
+  let episAbierto = false, tempVer = cap?.temporada ?? null, datosEp = null;
+  let finalCuenta = -1, finalT = null, creditosDe = null, encimaCreditos = false;
   const durMs = () => (isFinite(video.duration) ? video.duration * 1000 : 0);
   const anotar = () => { if (video.currentTime > 5 && durMs() > 0) DatosPerfil.anotarAvance(it, cap, video.currentTime * 1000, durMs()); };
   const soltar = (salida = false) => {
@@ -857,9 +870,133 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
     cPlay.setAttribute("aria-label", video.paused ? "Reproducir" : "Pausa");
     cSonido.replaceChildren(icoSvg(video.muted || video.volume === 0 ? TRAZO.sonidoNo : TRAZO.sonidoSi));
     raiz.classList.toggle("en-pausa", video.paused);
-    // El siguiente capítulo, en el último minuto y medio.
+    // Episodios y Siguiente episodio, siempre que sea un capítulo de serie (como en la tele).
     const sig = siguienteCap();
-    cSig.hidden = !(sig && isFinite(d) && d - t < 90);
+    cSig.hidden = !sig;
+    cEpis.hidden = !caps;
+    // Antes de los créditos: el siguiente con su cuenta regresiva.
+    const quedan = isFinite(d) && d > 0 ? d - t : Infinity;
+    const debeFinal = !!sig && isFinite(d) && d > 60 && quedan > 0 && quedan <= antesDelFinal() && creditosDe !== cap.id && !video.ended && aviso.classList.contains("oculto");
+    if (debeFinal && finalCuenta < 0) entrarFinal(sig);
+    else if (finalCuenta >= 0 && (!sig || quedan > antesDelFinal() + 2)) salirFinal();
+  };
+  // Cuándo empiezan los créditos: lo aprendido de esta serie en esta compu, o una estimación por la duración (como la tele).
+  const credAprendidos = () => { const m = leer("saga.creditos", {}); return m && typeof m === "object" ? m : {}; };
+  const antesDelFinal = () => {
+    const a = Number(credAprendidos()[it.id]);
+    if (a >= 15 && a <= 900) return a;
+    return Math.min(45, Math.max(25, (video.duration || 0) * 0.02));
+  };
+  const finalBarra = el("i");
+  const finalYaTxt = el("span", {}, "");
+  const finalYa = el("button", { type: "button", class: "r-final-ya", onclick: () => siguiente() }, icoHtml(ICO_SIG), finalYaTxt);
+  const finalCred = el("button", { type: "button", class: "r-final-cred", onclick: () => verCreditos(),
+    onpointerenter: () => { encimaCreditos = true; }, onpointerleave: () => { encimaCreditos = false; }, onfocus: () => { encimaCreditos = true; }, onblur: () => { encimaCreditos = false; } }, "Ver los créditos");
+  const pintarCuenta = () => { finalYaTxt.textContent = `Empieza en ${finalCuenta} s`; finalBarra.style.width = `${(10 - finalCuenta) * 10}%`; };
+  const entrarFinal = (sig) => {
+    if (episAbierto) cerrarEpisodios();
+    finalCuenta = 10;
+    encimaCreditos = false;
+    raiz.classList.add("en-final");
+    finalEp.replaceChildren(
+      el("small", { class: "r-final-eti" }, "Siguiente episodio"),
+      el("button", { type: "button", class: "r-final-foto", "aria-label": `Ver ya el episodio ${sig.episodio || ""}: ${nomCap(sig)}`, onclick: () => siguiente() }, foto(sig.img, ""), el("span", { class: "r-final-barra" }, finalBarra)),
+      el("b", { class: "r-final-titulo" }, `E${sig.episodio || "?"} · ${nomCap(sig)}`),
+      sig.trama ? el("p", { class: "r-final-trama" }, sig.trama) : null,
+      el("div", { class: "r-final-botones" }, finalYa, finalCred));
+    finalNota.textContent = `Terminó · Temporada ${cap.temporada} · Episodio ${cap.episodio || 1} · ${nomCap(cap)}`;
+    finalEp.hidden = false;
+    finalNota.hidden = false;
+    pintarCuenta();
+    clearInterval(finalT);
+    finalT = setInterval(() => {
+      if (!app.contains(raiz)) { clearInterval(finalT); return; }
+      // Mientras esté en pausa o estés sobre «Ver los créditos», la cuenta se detiene.
+      if (video.paused || encimaCreditos || document.hidden) return;
+      finalCuenta--;
+      pintarCuenta();
+      if (finalCuenta <= 0) { clearInterval(finalT); siguiente(); }
+    }, 1000);
+    setTimeout(reacomodar, 420);
+    finalYa.focus({ preventScroll: true });
+  };
+  const salirFinal = () => {
+    clearInterval(finalT); finalT = null;
+    finalCuenta = -1; encimaCreditos = false;
+    raiz.classList.remove("en-final");
+    finalEp.hidden = true;
+    finalNota.hidden = true;
+    setTimeout(reacomodar, 420);
+    mostrar();
+  };
+  const verCreditos = () => {
+    // Lo quitaste: la próxima vez de esta serie sale un poco más tarde (como en la tele).
+    const quedan = isFinite(video.duration) ? video.duration - video.currentTime : 0;
+    if (quedan > 0 && quedan <= 600) { const m = credAprendidos(); m[it.id] = Math.max(15, Math.round(quedan - 10)); guardar("saga.creditos", m); }
+    creditosDe = cap.id;
+    salirFinal();
+  };
+  // La fila de capítulos de la temporada (como en la tele): el que ves dice «Viendo», los que ya viste «Visto».
+  const nombreTemp = (n) => Vod.info.get(it.id)?.temporadas?.find((x) => x.n === n)?.nombre || `Temporada ${n}`;
+  const pintarEpisodios = () => {
+    if (!caps || !cap) return;
+    const temps = [...new Set(caps.map((c) => c.temporada))].sort((a, b) => a - b);
+    if (!temps.includes(tempVer)) tempVer = temps.includes(cap.temporada) ? cap.temporada : temps[0];
+    const d = datosEp || {};
+    const vistos = d.vistos || {};
+    const deCap = new Map((d.recents || []).filter((r) => r.listId === vodLista() && r.durationMs > 0).map((r) => [r.channelId, r]));
+    const tarjetas = caps.filter((c) => c.temporada === tempVer).map((c) => {
+      const viendo = c.id === cap.id;
+      const r = viendo ? null : deCap.get(c.id);
+      const visto = !viendo && !r && (vistos[`${vodLista()}|${c.id}`] || 0) > 0;
+      const a = viendo ? (isFinite(video.duration) && video.duration > 0 ? video.currentTime / video.duration : 0) : r ? r.positionMs / r.durationMs : 0;
+      return el("button", { type: "button", class: "r-ep" + (viendo ? " viendo" : ""), "aria-label": `Episodio ${c.episodio || ""}: ${nomCap(c)}${viendo ? ", viendo" : visto ? ", visto" : ""}`,
+        onclick: () => (viendo ? cerrarEpisodios() : irACap(c, r ? r.positionMs / 1000 : 0)) },
+        el("span", { class: "r-ep-foto" }, foto(c.img, ""),
+          viendo ? el("span", { class: "r-ep-marca viendo" }, "Viendo") : visto ? el("span", { class: "r-ep-marca" }, "Visto") : null,
+          c.episodio ? el("span", { class: "r-ep-num" }, String(c.episodio)) : null,
+          a > 0.01 ? el("span", { class: "r-ep-avance" }, el("i", { style: `width:${Math.round(Math.min(1, a) * 100)}%` })) : null),
+        el("span", { class: "r-ep-txt" }, el("b", {}, `E${c.episodio || "?"} · ${nomCap(c)}`),
+          el("small", {}, viendo ? "Viendo ahora" : r ? quedanTxt(r.positionMs, r.durationMs) : c.minutos ? minTxt(c.minutos) : "")));
+    });
+    panelEp.replaceChildren(
+      el("div", { class: "r-ep-cabeza" }, el("b", {}, "Episodios"),
+        temps.length > 1
+          ? el("div", { class: "r-ep-temps", role: "tablist", "aria-label": "Temporadas" }, temps.map((n) => el("button", { type: "button", role: "tab", "aria-selected": String(n === tempVer), class: "r-ep-temp" + (n === tempVer ? " on" : ""), onclick: () => { tempVer = n; pintarEpisodios(); } }, nombreTemp(n))))
+          : el("span", { class: "r-ep-temp on sola" }, nombreTemp(tempVer)),
+        el("span", { class: "c-espacio" }),
+        el("button", { type: "button", class: "r-ep-cerrar", onclick: () => cerrarEpisodios() }, "Cerrar")),
+      filaConFlechas(tarjetas, "Episodios"));
+    const actual = panelEp.querySelector(".r-ep.viendo");
+    if (actual) requestAnimationFrame(() => { const pista = actual.parentElement; pista.scrollLeft = Math.max(0, actual.offsetLeft - pista.clientWidth / 2 + actual.offsetWidth / 2); });
+  };
+  const abrirEpisodios = () => {
+    if (!caps || !cap) return;
+    episAbierto = true;
+    tempVer = cap.temporada;
+    datosEp = DatosPerfil.pid === Sesion.perfil?.id ? DatosPerfil.remoto : null;
+    raiz.classList.add("con-episodios");
+    panelEp.hidden = false;
+    cEpis.setAttribute("aria-expanded", "true");
+    cEpis.classList.add("on");
+    pintarEpisodios();
+    mostrar();
+    (panelEp.querySelector(".r-ep.viendo") || panelEp.querySelector(".r-ep"))?.focus({ preventScroll: true });
+    DatosPerfil.leer().then((dd) => { if (dd === datosEp) return; datosEp = dd; if (episAbierto && app.contains(raiz)) pintarEpisodios(); }).catch(() => {});
+  };
+  const cerrarEpisodios = () => {
+    episAbierto = false;
+    raiz.classList.remove("con-episodios");
+    panelEp.hidden = true;
+    cEpis.setAttribute("aria-expanded", "false");
+    cEpis.classList.remove("on");
+    mostrar();
+  };
+  const irACap = (c, desde = 0) => {
+    anotar();
+    cortar();
+    soltar();
+    pantallaVer(it, c, desde, caps);
   };
   const siguienteCap = () => {
     if (!cap || !caps) return null;
@@ -883,12 +1020,12 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   const alternar = () => { if (video.paused) video.play().catch(() => {}); else video.pause(); mostrar(); };
   const completa = () => {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
-    else raiz.requestFullscreen?.().catch(() => {});
+    else app.requestFullscreen?.().catch(() => {});
   };
   const mostrar = () => {
     raiz.classList.add("ver-controles");
     clearTimeout(ocultarT);
-    ocultarT = setTimeout(() => { if (!video.paused) raiz.classList.remove("ver-controles"); }, 3000);
+    ocultarT = setTimeout(() => { if (!video.paused && !episAbierto) raiz.classList.remove("ver-controles"); }, 3000);
   };
   const desdeX = (x) => {
     const r = linea.getBoundingClientRect();
@@ -900,7 +1037,11 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   linea.addEventListener("pointerup", () => { arrastrando = false; });
   linea.addEventListener("keydown", (e) => { if (e.key === "ArrowLeft") { brincar(-10); e.preventDefault(); } if (e.key === "ArrowRight") { brincar(10); e.preventDefault(); } });
   raiz.addEventListener("pointermove", mostrar);
-  video.addEventListener("click", alternar);
+  video.addEventListener("click", () => {
+    if (finalCuenta >= 0) verCreditos();
+    else if (episAbierto) cerrarEpisodios();
+    else alternar();
+  });
   video.addEventListener("dblclick", completa);
   const teclas = (e) => {
     if (!app.contains(raiz)) return;
@@ -909,6 +1050,7 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
     else if (e.key === "ArrowLeft" && e.target !== linea) brincar(-10);
     else if (e.key === "ArrowRight" && e.target !== linea) brincar(10);
     else if (e.key === "f") completa();
+    else if (e.key === "Escape") { if (finalCuenta >= 0) verCreditos(); else if (episAbierto) cerrarEpisodios(); }
   };
   document.addEventListener("keydown", teclas);
   // Al entrar o salir de pantalla completa: Chrome a veces deja la imagen estirada (a lo ancho) hasta que algo
@@ -979,12 +1121,13 @@ async function pantallaVer(it, cap, desde = 0, caps = null) {
   const vigila = new MutationObserver(() => {
     if (app.contains(raiz)) return;
     vigila.disconnect();
-    clearInterval(guardaT); clearTimeout(ocultarT); clearInterval(vigilaT);
+    clearInterval(guardaT); clearTimeout(ocultarT); clearInterval(vigilaT); clearInterval(finalT);
     document.removeEventListener("keydown", teclas);
     window.removeEventListener("resize", alCambiarTam);
     document.removeEventListener("fullscreenchange", alCambiarCompleta);
     document.removeEventListener("webkitfullscreenchange", alCambiarCompleta);
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    // Si sigue otro capítulo, se queda en pantalla completa.
+    if (document.fullscreenElement && !app.querySelector(".ver:not(.vlc)")) document.exitFullscreen?.().catch(() => {});
     if (!termino) anotar();
     cortar();
     soltar();
