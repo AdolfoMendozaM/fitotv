@@ -1132,3 +1132,16 @@ img.sin { visibility: hidden; }
 .c-airplay.on { color: var(--aqua); }
 /* «Activar sonido» (solo en la compu): fijo en su lugar, no se mueve cuando salen los controles */
 .pantalla .sonido, .pantalla.ver-controles .sonido, .pantalla.en-pausa .sonido { bottom: 78px; transition: none; }
+/* TV en el cel: el reproductor con su marco (redondeado, con orilla y sombra) y el letrero EN VIVO en un renglón */
+@media (max-width: 860px) {
+  .tv .pantalla { margin: 8px 10px 0; width: auto; border-radius: 16px; outline: 1.5px solid rgba(195,205,230,0.35); outline-offset: 0;
+    box-shadow: 0 0 0 10px var(--noche), 0 14px 28px 4px rgba(0,0,0,0.55); top: 8px; }
+  .pantalla .arriba { left: 12px; right: 12px; top: 10px; gap: 8px; }
+  .pantalla .envivo { flex: none; white-space: nowrap; height: 24px; padding: 0 9px; gap: 6px; font-size: 11.5px; }
+  .pantalla .envivo i { width: 6px; height: 6px; }
+  .pantalla .donde { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pantalla .hora { flex: none; font-size: 16px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .tv .pantalla { margin: 0; outline: none; box-shadow: none; top: auto; }
+}
