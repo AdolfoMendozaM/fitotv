@@ -93,6 +93,8 @@ async function lista(request, env, url, id) {
   let texto;
   try {
     const host = new URL(l.url).hostname;
+    // Cloudflare no deja que este servidor lea direcciones de puros números (IP): se dice claro.
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(":")) return jsonResp({ error: "La lista está en una dirección de puros números (IP) y la web no la puede leer." }, 502);
     const pedido = new Request(l.url, { headers: { "user-agent": "SAGA+ web" } });
     const r = host.startsWith("fitotv-playlist.") && env.PLAYLIST ? await env.PLAYLIST.fetch(pedido) : await fetch(pedido);
     if (!r.ok) return jsonResp({ error: `La lista no respondió (${r.status}).` }, 502);

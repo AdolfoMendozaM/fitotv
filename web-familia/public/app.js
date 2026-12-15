@@ -2275,8 +2275,15 @@ function pantallaTV() {
   const fallaCarga = (e) => {
     console.warn(e);
     const msg = String(e?.message || "");
-    ui.avisar("No se pudieron cargar los canales", O.esLista ? `La lista «${origen.nombre}» no respondió. Vuelve a intentar en un momento.` : msg.startsWith("El proveedor") ? msg : "Tu proveedor está tardando en contestar. Vuelve a intentar en un momento.", "Volver a intentar", () => pantallaTV(),
-      el("p", { style: "font-size:12px;color:#8A9BB8" }, `Detalle para Fito: ${msg.slice(0, 80)} · ${navegador()}`));
+    const detalle = el("p", { style: "font-size:12px;color:#8A9BB8" }, `Detalle para Fito: ${msg.slice(0, 80)} · ${navegador()}`);
+    // Si una lista M3U no se puede leer aquí, con un botón regresas a la Fuente Autorizada.
+    if (O.esLista && cuenta.fuente) {
+      ui.avisar("No se pudieron cargar los canales", `La lista «${origen.nombre}» no se puede abrir en la web por ahora. En tu tele sí funciona.`, "Ver Fuente Autorizada",
+        () => { guardar(claveP("origen"), "fuente"); pantallaTV(); },
+        el("div", {}, detalle, el("button", { type: "button", class: "pildora", style: "margin:0 auto 14px", onclick: () => pantallaTV() }, "Volver a intentar")));
+      return;
+    }
+    ui.avisar("No se pudieron cargar los canales", O.esLista ? `La lista «${origen.nombre}» no respondió. Vuelve a intentar en un momento.` : msg.startsWith("El proveedor") ? msg : "Tu proveedor está tardando en contestar. Vuelve a intentar en un momento.", "Volver a intentar", () => pantallaTV(), detalle);
   };
   (O.listo ? Promise.resolve() : O.esLista ? O.cargar() : Fuente.cargando || Fuente.cargar(cuenta.fuente)).then(async () => {
     const malos = malosInfantil();
