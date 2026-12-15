@@ -7,7 +7,8 @@ workers_dev = true
 
 [[rules]]
 type = "Text"
-globs = ["**/*.html"]
+# .gs: el código que se pega en la Hoja de Google (se manda como texto, con la dirección del portal y su llave).
+globs = ["**/*.html", "**/*.gs"]
 fallthrough = false
 
 # Los íconos del portal instalable (se sirven tal cual).

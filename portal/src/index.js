@@ -19,6 +19,7 @@ import PRIVACIDAD from "./privacidad.html";
 import { cuentaPortal } from "./cuenta.js";
 import { topVisto, top10Tele, top10EnTareas, top10Admin } from "./top10.js";
 import { canalesDeFuente, fuentesParaGuias } from "./fuente_guia.js";
+import { hojaAdmin, hojaDatos, actividadEnTareas, anotarRenovacion, proveedor, estadoHoja } from "./hoja.js";
 
 const HORA = 3600_000;
 const DIA = 24 * HORA;
@@ -727,6 +728,11 @@ async function admin(req, env, url, ip) {
     const r = await eventosApi(req, env, url, now, { json, err, body });
     if (r) return r;
   }
+  // Hoja de Google y tu proveedor (nombre y liga de su portal).
+  if (p.startsWith("/admin/api/hoja") || p === "/admin/api/proveedor") {
+    const r = await hojaAdmin(req, env, url, now, { json, err, body });
+    if (r) return r;
+  }
   if (p.startsWith("/admin/api/fuentes") || /^\/admin\/api\/usuarios\/[\w-]+\/contenido(\/ver)?$/.test(p)) {
     const r = await fuentesApi(req, env, url, now, { json, err, body });
     // Si cambiaste los datos de su línea, su acceso sigue a la línea nueva (si tiene «Igual que su línea»).
@@ -758,7 +764,7 @@ async function admin(req, env, url, ip) {
         contenido: externas[u.id] || null,
       });
     });
-    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenida: await formasBienvenida(env), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env) });
+    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenida: await formasBienvenida(env), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env), proveedor: await proveedor(env), hoja: await estadoHoja(env) });
   }
 
   if (p === "/admin/api/usuarios" && m === "POST") {
@@ -920,6 +926,7 @@ async function admin(req, env, url, ip) {
         const vence = sumar(desde, b.suma);
         await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(vence, u.id).run();
         const nu = { ...u, vence, prueba: 0, ilimitado: 0 };
+        await anotarRenovacion(env, u.id, vence, now);
         await avisar(env, nu, "renovacion", await datosAviso(env, nu, "renovacion"), `renovacion-${u.id}-${vence}`);
         await mandarPendientes(env).catch(() => {});
       }
@@ -1117,6 +1124,7 @@ export async function alinearConLinea(env, usuarioId = null, now = Date.now()) {
     await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(u.linea_vence, u.id).run();
     if (antes && u.linea_vence > antes + DIA && u.linea_vence > now) {
       const nu = { ...u, vence: u.linea_vence, prueba: 0, ilimitado: 0 };
+      await anotarRenovacion(env, u.id, u.linea_vence, now);
       await avisar(env, nu, "renovacion", await datosAviso(env, nu, "renovacion"), `renovacion-${u.id}-${u.linea_vence}`);
     }
   }
@@ -1158,6 +1166,8 @@ export async function tareas(env, now = Date.now()) {
   // Las cuentas de las fuentes: vencimiento con hora y estado, sin esperar a la tele.
   await revisarCuentas(env, now).catch(() => {});
   await alinearConLinea(env, null, now).catch(() => {});
+  // Hoja de Google: quién vio algo hoy (para «Cómo va la semana»).
+  await actividadEnTareas(env, now).catch(() => {});
 
   // Guías al día: cada 30 min, o ya si cambiaste canales hace poco.
   await guiasEnTareas(env, now);
@@ -1191,6 +1201,8 @@ export default {
       if (url.pathname === "/guias/fuentes.json") return await fuentesParaGuias(req, env, { json, err, igual });
       if (url.pathname === "/guias/estado" && req.method === "POST") return await estadoDesdeGuias(req, env);
       if (url.pathname === "/guias/canales" && req.method === "POST") return await canalesDesdeGuias(req, env);
+      // Hoja de Google: entra con su propia llave, solo lee.
+      if (url.pathname === "/hoja/datos") return await hojaDatos(req, env, url, ip, { json, err, igual, demasiados, acceso });
       if (url.pathname === "/whatsapp") return await webhookWhatsApp(req, env, url, { json, igual, AVISOS });
       // Mi cuenta: el portal de tus amigos (su vigencia, contraseña, perfiles y teles).
       if (url.pathname === "/cuenta" || url.pathname.startsWith("/cuenta/")) {

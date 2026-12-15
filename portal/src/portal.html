@@ -49,6 +49,19 @@ main{flex:1;min-width:0;padding:30px 36px 60px;display:flex;flex-direction:colum
 .btn.sec{background:var(--sup);color:var(--azul);border:1px solid var(--borde)}
 .btn.mal{background:var(--sup);color:var(--mal);border:1px solid #F4C7C3}
 .btn.chico{height:34px;padding:0 14px;font-size:13.5px}
+.btn .punto{width:9px;height:9px;border-radius:5px;background:var(--ok);flex-shrink:0}.btn .punto.off{background:var(--apagado)}.btn .punto.warn{background:#E0A100}
+.btn small{font-weight:600;font-size:12.5px;color:var(--gris2);margin-left:-3px}
+.hoja-lista{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px;margin:2px 0}
+.hoja-lista span{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.4;color:var(--texto2)}.hoja-lista svg{color:var(--ok);flex-shrink:0;margin-top:1px}
+.hoja-pasos{display:flex;flex-direction:column;gap:20px}
+.hoja-paso{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px}
+.hoja-paso>b{width:30px;height:30px;border-radius:15px;background:var(--tinta);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}
+html[data-tema="oscuro"] .hoja-paso>b{background:#6FE3D0;color:#070F1F}
+.hoja-paso h3{margin:3px 0 6px;font-size:16px}.hoja-paso p{margin:0 0 10px;font-size:14px;line-height:1.5;color:var(--texto2)}
+.hoja-tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hoja-tabs div{border:1px solid var(--linea);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.hoja-tabs b{font-size:15px}.hoja-tabs span{font-size:13.5px;line-height:1.45;color:var(--gris)}
+@media (max-width:900px){.hoja-lista,.hoja-tabs{grid-template-columns:1fr}}
 .btn:disabled{opacity:.5;cursor:default}
 .tarjetas{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .card{background:var(--sup);border:1px solid var(--linea);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -456,6 +469,11 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .tema button{flex:1;height:30px;border-radius:15px;border:0;background:transparent;color:var(--gris);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
 .tema button.on{background:var(--tinta);color:var(--fondo)}
 .compu{display:flex;flex-direction:column;gap:4px;margin:0 6px 6px}
+.ajuste{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 24px;align-items:center;padding:14px 0;border-top:1px solid var(--linea)}
+.ajuste:first-of-type{border-top:0;padding-top:4px}
+.ajuste b{font-size:15px}.ajuste .ayuda{grid-column:1}
+.ajuste .compu,.ajuste .tema{margin:0;grid-row:1/span 2;grid-column:2;min-width:220px}
+.ajuste .compu button{height:40px;border-radius:20px;font-size:13.5px}
 .compu button{position:relative;height:34px;border-radius:17px;border:1px solid var(--linea);background:var(--fondo);color:var(--gris3);font:700 12.5px 'Plus Jakarta Sans',sans-serif;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0 12px;text-align:left}
 .compu button svg{flex-shrink:0}
 .compu button b{margin-left:auto;font-weight:800;color:var(--gris2)}
@@ -571,6 +589,8 @@ const ICO = {
   control: '<rect x="8" y="2.5" width="8" height="19" rx="3"/><circle cx="12" cy="7.5" r="1.6"/><path d="M10.5 12.5h3M10.5 15.5h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.2h-4.2"/>',
+  ajustes: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l1 12.2h9l1-12.2"/><path d="M10.2 10.5v5.5M13.8 10.5v5.5"/>',
@@ -654,7 +674,7 @@ function pantallaEntrar(error = "") {
 
 // ---------------------------------------------------------------- armazón
 
-const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas y Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["guias", "guia", "Guías"], ["vigencias", "cal", "Vigencias"], ["mensajes", "msgs", "Mensajes"], ["avisos", "chat", "Avisos"]];
+const SECCIONES = [["usuarios", "users", "Usuarios"], ["listas", "list", "Listas y Canales"], ["peliculas", "film", "Películas"], ["series", "series", "Series"], ["eventos", "evento", "Eventos"], ["guias", "guia", "Guías"], ["vigencias", "cal", "Vigencias"], ["mensajes", "msgs", "Mensajes"], ["avisos", "chat", "Avisos"], ["ajustes", "ajustes", "Ajustes"]];
 /** Conversaciones con mensajes que no has visto (el número junto a «Mensajes»). */
 let nuevosMsgs = 0;
 
@@ -676,8 +696,6 @@ function armazon(activa, contenido) {
     <aside>
       <div class="marca">${LOGO}<div><b>SAGA+</b><span>Administración</span></div><button type="button" class="campana" id="campana" aria-label="Notificaciones recientes">${ico("campana", 18)}<span class="cuenta" hidden></span></button></div>
       <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
-      <div class="compu" role="group" aria-label="En esta compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar en esta compu</button><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<i class="interruptor" aria-hidden="true"></i><b>…</b></button></div>
-      <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div>
       <div class="yo"><i>F</i>Fito<button id="salir" type="button">Salir</button></div>
     </aside>
     <main>${contenido}</main></div>`;
@@ -926,6 +944,186 @@ function textoListas(u) {
 
 // ---------------------------------------------------------------- usuarios
 
+// ---------------------------------------------------------------- tu proveedor y la hoja de Google
+
+/** Botón «Ir al portal <tu proveedor>»: abre su portal; si todavía no guardas la liga, te la pide una vez. */
+function botonProveedor(clase = "btn sec") {
+  const p = datos?.proveedor || {};
+  return `<a class="${clase}" data-panel href="${p.panel ? esc(p.panel) : "#"}" target="_blank" rel="noopener noreferrer">${ico("link", 17)}Ir al portal ${esc(p.nombre || "de tu proveedor")}</a>`;
+}
+function activarBotonProveedor(alGuardar) {
+  for (const a of document.querySelectorAll("[data-panel]")) {
+    a.onclick = (e) => {
+      if (datos?.proveedor?.panel) return;
+      e.preventDefault();
+      modalProveedor(alGuardar);
+    };
+  }
+}
+function modalProveedor(alGuardar) {
+  const p = datos?.proveedor || {};
+  modal(`<h2>El portal de tu proveedor</h2>
+    <span class="ayuda" style="font-size:14px">Pega la liga una sola vez: se guarda en tu portal (no en el código) y el botón te lleva directo. Después la puedes cambiar en Ajustes.</span>
+    <label class="campo">Nombre de tu proveedor<input name="pn" maxlength="24" autocomplete="off" placeholder="Como le dices tú" value="${esc(p.nombre || "")}"></label>
+    <label class="campo">Liga de su portal<input name="pl" inputmode="url" autocomplete="off" autocapitalize="none" placeholder="Cópiala desde tu navegador" value="${esc(p.panel || "")}"></label>
+    <div class="error" role="alert"></div>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Guardar</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = async (e) => {
+      const nombre = v.querySelector('[name="pn"]').value.trim();
+      const panel = v.querySelector('[name="pl"]').value.trim();
+      if (!panel) { v.querySelector(".error").textContent = "Pega la liga del portal de tu proveedor."; return; }
+      e.target.disabled = true;
+      try {
+        const r = await pedir("/admin/api/proveedor", "POST", { nombre, panel });
+        if (datos) datos.proveedor = { nombre: r.nombre, panel: r.panel };
+        cerrar();
+        toast("Listo. El botón ya te lleva al portal de tu proveedor.");
+        alGuardar ? alGuardar() : ruta();
+      } catch (er) {
+        v.querySelector(".error").textContent = er.message;
+        e.target.disabled = false;
+      }
+    };
+  });
+}
+
+/** El botón «Hoja de Google» de Usuarios, con su estado (al día / sin conectar). */
+function textoHoja(h) {
+  if (!h?.leida) return ["off", "sin conectar"];
+  if (Date.now() - h.leida < 2.5 * 3600e3) return ["ok", `al día, ${hora(h.leida)}`];
+  return ["warn", `sin datos desde ${cuando(h.leida)}`];
+}
+function botonHoja() {
+  const [c, t] = textoHoja(datos?.hoja);
+  return `<a class="btn sec" href="#/usuarios/hoja"><i class="punto ${c}"></i>Hoja de Google<small>· ${esc(t)}</small></a>`;
+}
+
+async function vistaHoja() {
+  const [h] = await Promise.all([pedir("/admin/api/hoja"), datos ? null : recargar()]);
+  let codigo = "";
+  const prov = datos?.proveedor || {};
+  const nom = prov.nombre || "de tu proveedor";
+  const [c, t] = textoHoja(h);
+  const check = ico("check", 18);
+  armazon("usuarios", `
+    <a class="link" href="#/usuarios" style="font-weight:600;color:var(--gris)">‹ Usuarios</a>
+    <div class="top"><div><h1>Hoja de Google</h1><div class="sub">Tus usuarios en una hoja que se llena sola cada hora. Solo va del portal a la hoja, nunca al revés.</div></div>
+      <span class="pill ${c === "ok" ? "ok" : c === "warn" ? "warn" : "off"}">${c === "off" ? "Sin conectar" : esc(t[0].toUpperCase() + t.slice(1))}</span></div>
+    <div class="dos">
+      <div class="col" style="display:flex;flex-direction:column;gap:18px">
+        <div class="card" style="gap:16px">
+          <span class="t">Qué va en la hoja</span>
+          <div class="hoja-lista">
+            <span>${check}Nombre y usuario de SAGA+</span><span>${check}Estado: activo, vence pronto, en prueba, vencido, en pausa o baja</span>
+            <span>${check}Hasta cuándo tiene acceso, con hora, y cuánto le falta</span><span>${check}Teles conectadas y cuándo vio por última vez</span>
+            <span>${check}Su WhatsApp</span><span>${check}Su usuario, contraseña y vencimiento ${esc(prov.nombre || "de su línea")}, con hora</span>
+            <span>${check}Cuándo le diste de alta</span><span>${check}Una columna «Notas» para ti, que nunca se borra</span>
+          </div>
+          <div class="aviso amarillo" style="font-size:14px"><span style="display:flex;flex-shrink:0">${ico("lock", 18)}</span><span><b>Lleva la contraseña ${esc(prov.nombre || "de la línea")} de cada uno: no compartas la hoja.</b> Las de SAGA+ no van, esas no se pueden ver.</span></div>
+          <hr style="border:0;border-top:1px solid var(--linea);margin:2px 0">
+          <span class="ayuda" style="display:flex;gap:10px;font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 17)}</span><span>${prov.nombre ? `Las columnas de la línea se llaman «Usuario ${esc(nom)}», «Contraseña ${esc(nom)}» y «Vencimiento ${esc(nom)}».` : "Escribe el nombre de tu proveedor para que las columnas de la línea lleven su nombre."} El nombre de tu proveedor se cambia en <a class="link" href="#/ajustes">Ajustes</a>.</span></span>
+        </div>
+        <div class="card" style="gap:16px">
+          <span class="t">Las pestañas de la hoja</span>
+          <div class="hoja-tabs">
+            <div><b>Resumen</b><span>Cuántos hay de cada uno, tus pendientes de hoy, a quién le toca renovar, lo más visto y dónde ven.</span></div>
+            <div><b>Calendario</b><span>Quién vence cada día del mes, con su hora, y lo que vence esta semana.</span></div>
+            <div><b>Familia</b><span>Una tarjeta por usuario con su color: rojo venció, amarillo vence pronto, verde al día.</span></div>
+            <div><b>Usuarios</b><span>Todos, del que vence primero al que vence al final, con su línea y tus notas.</span></div>
+          </div>
+          <span class="ayuda" style="display:flex;gap:10px;font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 17)}</span>Si cambias algo en la hoja, el portal no cambia. Cada hora la hoja se vuelve a poner igual que el portal, menos tus notas.</span>
+        </div>
+      </div>
+      <div class="card" style="gap:18px">
+        <div><h2 style="margin:0">Conéctala una sola vez</h2><span class="ayuda">Te toma unos 3 minutos, desde la compu.</span></div>
+        <div class="hoja-pasos">
+          <div class="hoja-paso"><b>1</b><div><h3>Abre una hoja nueva</h3><p>Crea una hoja en blanco en Google Sheets y ponle de nombre «SAGA+ · Mis usuarios».</p>
+            <a class="btn sec chico" href="https://sheets.new" target="_blank" rel="noopener noreferrer">${ico("link", 16)}Abrir Google Sheets</a></div></div>
+          <div class="hoja-paso"><b>2</b><div><h3>Pega el código</h3><p>En la hoja entra al menú Extensiones › Apps Script. Borra lo que trae, pega el código y dale Guardar.</p>
+            <button type="button" class="btn chico" id="hCopiar" disabled>${ico("copy", 16)}Copiar código</button>
+            <p class="ayuda" style="margin:8px 0 0;font-size:12.5px">Ya trae la llave de tu hoja. No se lo pases a nadie.</p></div></div>
+          <div class="hoja-paso"><b>3</b><div><h3>Dale permiso</h3><p>Dale ▶ Ejecutar y Google te pide permiso con tu cuenta: dale Permitir. Si dice que la app no está verificada es normal, porque es tuya: Configuración avanzada › Ir a … (no seguro).</p>
+            <p style="color:var(--ok);font-weight:800;margin:0">En unos segundos se llena sola.</p></div></div>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--linea);margin:0">
+        <div><button type="button" class="link rojo" id="hLlave" style="background:none;border:0;padding:0;font-weight:800;cursor:pointer;font-size:14.5px">Cambiar la llave</button>
+          <p class="ayuda" style="margin:6px 0 0">Por si alguien vio el código: la hoja vieja deja de recibir datos y te da un código nuevo para pegar.</p></div>
+      </div>
+    </div>`);
+  const listo = (x) => { codigo = x; $("#hCopiar").disabled = false; };
+  pedir("/admin/api/hoja/codigo", "POST", {}).then((r) => listo(r.codigo)).catch((e) => { if (e.message !== "sesión") toast(e.message); });
+  const copiar = async () => {
+    try {
+      await navigator.clipboard.writeText(codigo);
+      toast("Código copiado. Pégalo en Apps Script.");
+    } catch {
+      modal(`<h2>Copia el código</h2><span class="ayuda">Selecciónalo todo y cópialo (Ctrl+C o ⌘C).</span>
+        <textarea readonly style="height:260px;border-radius:12px;border:1px solid var(--borde);padding:12px;font:12px/1.4 ui-monospace,monospace">${esc(codigo)}</textarea>
+        <div class="acciones"><button class="btn" data-no>Listo</button></div>`, (v, cerrar) => {
+        const ta = v.querySelector("textarea"); ta.focus(); ta.select();
+        v.querySelector("[data-no]").onclick = cerrar;
+      });
+    }
+  };
+  $("#hCopiar").onclick = copiar;
+  $("#hLlave").onclick = () => modal(`<h2>¿Cambiar la llave?</h2>
+    <p style="margin:0;line-height:1.5">La hoja que ya tienes deja de recibir datos. Para que vuelva a llenarse, copia el código nuevo y pégalo otra vez en Apps Script (en lugar del anterior).</p>
+    <div class="acciones"><button class="btn sec" data-no>Cancelar</button><button class="btn" data-si>Cambiar la llave</button></div>`, (v, cerrar) => {
+    v.querySelector("[data-no]").onclick = cerrar;
+    v.querySelector("[data-si]").onclick = async () => {
+      try {
+        const r = await pedir("/admin/api/hoja/llave", "POST", {});
+        cerrar(); listo(r.codigo);
+        toast("Llave nueva lista. Copia el código y pégalo en tu hoja.");
+      } catch (er) { if (er.message !== "sesión") toast(er.message); }
+    };
+  });
+}
+
+async function vistaAjustes() {
+  await recargar();
+  const prov = datos.proveedor || {};
+  armazon("ajustes", `
+    <div class="top"><div><h1>Ajustes</h1><div class="sub">Tu proveedor y cómo se ve el portal en esta compu</div></div></div>
+    <div class="dos" style="grid-template-columns:1fr 1fr">
+      <div class="card" style="gap:16px">
+        <span class="t">Tu proveedor</span>
+        <label class="campo">Nombre<input id="aProv" maxlength="24" autocomplete="off" placeholder="Como le dices tú" value="${esc(prov.nombre || "")}"></label>
+        <label class="campo">Liga de su portal<input id="aPanel" inputmode="url" autocomplete="off" autocapitalize="none" placeholder="Cópiala desde tu navegador" value="${esc(prov.panel || "")}"></label>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="aGuardar">Guardar</button>
+          ${prov.panel ? `<a class="link" href="${esc(prov.panel)}" target="_blank" rel="noopener noreferrer" style="font-weight:700">Probar la liga</a>` : ""}</div>
+        <span class="ayuda" style="display:flex;gap:10px;font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 17)}</span>Se usa en los botones «Ir al portal ${esc(prov.nombre || "de tu proveedor")}» (en Usuarios y en cada usuario) y en las columnas de la Hoja de Google.</span>
+      </div>
+      <div class="card" style="gap:6px">
+        <span class="t" style="margin-bottom:8px">En esta compu</span>
+        <div class="ajuste"><b>Notificaciones</b><span class="ayuda">Te avisa en esta compu quién vence en la semana, los mensajes nuevos y lo que necesita tu atención.</span>
+          <div class="compu" role="group" aria-label="Notificaciones"><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<i class="interruptor" aria-hidden="true"></i><b>…</b></button><span class="ayuda" id="sinNotis" hidden>Este navegador no las permite.</span></div></div>
+        <div class="ajuste"><b>Apariencia</b><span class="ayuda">Claro u oscuro, como te guste más. Se queda así en esta compu.</span>
+          <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div></div>
+        <div class="ajuste" id="filaInstalar" hidden><b>Instalar en esta compu</b><span class="ayuda">Abre el portal como app, con su propio ícono.</span>
+          <div class="compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar</button></div></div>
+      </div>
+    </div>`);
+  armarTema();
+  await armarCompu();
+  $("#sinNotis").hidden = !$("#notis").hidden;
+  $("#filaInstalar").hidden = $("#instalar").hidden;
+  $("#aGuardar").onclick = async (e) => {
+    const panel = $("#aPanel").value.trim();
+    e.target.disabled = true;
+    try {
+      const r = await pedir("/admin/api/proveedor", "POST", { nombre: $("#aProv").value, panel });
+      datos.proveedor = { nombre: r.nombre, panel: r.panel };
+      toast("Guardado.");
+      vistaAjustes();
+    } catch (er) {
+      if (er.message !== "sesión") toast(er.message);
+      e.target.disabled = false;
+    }
+  };
+}
+
 async function vistaUsuarios() {
   await recargar();
   const us = datos.usuarios;
@@ -936,7 +1134,7 @@ async function vistaUsuarios() {
   const fuera = us.filter((u) => ["vencido", "prueba_terminada", "pausado"].includes(u.estado)).length;
   armazon("usuarios", `
     <div class="top"><div><h1>Usuarios</h1><div class="sub">Amigos y familia con acceso a SAGA+</div></div>
-      <a class="btn" href="#/usuarios/nuevo">${ico("plus", 18)}Agregar usuario</a></div>
+      <div class="chips" style="align-items:center">${botonProveedor()}${botonHoja()}<a class="btn" href="#/usuarios/nuevo">${ico("plus", 18)}Agregar usuario</a></div></div>
     ${datos.listas.length ? "" : `<div class="aviso amarillo">Todavía no hay listas. Agrega al menos una en <a href="#/listas">Listas</a> para que tus usuarios vean algo.</div>`}
     <div class="tarjetas">
       <div class="card stat"><span class="t">Usuarios</span><span class="num">${us.length}</span><small>${activos} activos${prueba ? ` · ${prueba} en prueba` : ""}</small></div>
@@ -967,6 +1165,7 @@ async function vistaUsuarios() {
   };
   pintar();
   $("#buscar").oninput = (e) => pintar(e.target.value);
+  activarBotonProveedor();
 }
 
 // ---------------------------------------------------------------- agregar usuario
@@ -1471,12 +1670,13 @@ function tarjetaContenido(c, fz) {
     <div class="cabeza" style="margin-top:4px"><span class="t">Reproduciendo ahora · ${rep.length} de ${c.max_conexiones}</span><span class="ayuda">Una tele que se apaga de golpe libera su lugar en 90 s</span></div>
     <div>${rep.map((r) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center;min-width:0">${ico("tv", 18)}<span style="min-width:0"><b>${esc(r.tele)}${r.modelo ? " · " + esc(r.modelo) : ""}</b><small>${esc(r.contenido || "Reproduciendo")}${r.perfil ? " · perfil " + esc(r.perfil) : ""}</small></span></span><span class="ayuda" style="white-space:nowrap">desde ${hora(r.desde)}</span></div>`).join("")}
       ${Array.from({ length: libres }, () => `<div class="renglon libre"><span style="display:flex;gap:10px;align-items:center">${ico("play", 16)}Lugar libre</span></div>`).join("")}</div>
-    <div class="chips"><button type="button" class="btn sec" id="xCambiar">${ico("refresh", 16)}Cambiar datos de acceso</button><button type="button" class="btn mal" id="xQuitar">Quitar acceso</button></div>
+    <div class="chips">${botonProveedor("btn sec")}<button type="button" class="btn sec" id="xCambiar">${ico("refresh", 16)}Cambiar datos de acceso</button><button type="button" class="btn mal" id="xQuitar">Quitar acceso</button></div>
     <span class="ayuda">Cambiar los datos no borra perfiles, favoritos ni progreso. Las teles los toman en su siguiente revisión o al volver a abrir FitoTV.</span></div>`;
 }
 
 function activarTarjetaContenido(u, c, fz, recargarVista) {
   $("#xDar")?.addEventListener("click", () => modalContenido(u, fz, null, recargarVista));
+  activarBotonProveedor(recargarVista);
   if (!c) return;
   let ocultar;
   $("#xVer").onclick = async () => {
@@ -4078,6 +4278,7 @@ async function ruta() {
   const [s, id, sub] = h.split("/");
   try {
     if (s === "usuarios" && id === "nuevo") await vistaNuevo();
+    else if (s === "usuarios" && id === "hoja") await vistaHoja();
     else if (s === "usuarios" && id) await vistaUsuario(id);
     else if (s === "listas" && id === "fuentes") await vistaFuentes();
     else if (s === "listas") await vistaListas();
@@ -4097,6 +4298,7 @@ async function ruta() {
     else if (s === "guias") await vistaGuias();
     else if (s === "mensajes") await vistaMensajes(id);
     else if (s === "avisos") await vistaAvisos();
+    else if (s === "ajustes") await vistaAjustes();
     else await vistaUsuarios();
     window.scrollTo(0, 0);
   } catch (e) {
