@@ -20,9 +20,10 @@ const CORTES_MAX = 6; // reconexiones seguidas (en 2 minutos) antes de avisar qu
 const COLCHON_MIN = 8, COLCHON_OK = 14, COLCHON_LENTO = 0.95;
 // La barra propia del reproductor (sin línea de tiempo, con EN VIVO como botón). En false, la del navegador.
 const BARRA_PROPIA = true;
-// Si el proveedor deja la conexión abierta pero ya no manda video (pasa después de la ráfaga del principio), a los
-// SIN_DATOS_MS sin nada nuevo se cuelga esa conexión y entra el relevo, mientras todavía queda colchón.
-const SIN_DATOS_MS = 8000;
+// Tu proveedor manda el video por pedazos de 10 s (a veces varios de golpe y luego nada un rato): eso es normal.
+// Pero si deja la conexión abierta y ya no manda (SIN_DATOS_MS sin nada nuevo) y lo guardado ya bajó a
+// RELEVO_SI_QUEDA s, se cuelga esa conexión y entra el relevo, mientras todavía alcanza para conectar otra.
+const SIN_DATOS_MS = 12000, RELEVO_SI_QUEDA = 14;
 const GUIAS = [
   "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/",
   "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
@@ -842,7 +843,7 @@ const Player = {
     // ¿Sigue llegando video? (cada conexión se vigila aparte)
     const w = this.vigia;
     if (!w || w.motor !== this.motor || fin > w.fin + 0.05) this.vigia = { motor: this.motor, fin, t: Date.now(), colgada: false };
-    else if (!w.colgada && Date.now() - w.t > SIN_DATOS_MS && hay > 2 && !this.canal?.url) {
+    else if (!w.colgada && Date.now() - w.t > SIN_DATOS_MS && hay > 2 && hay <= RELEVO_SI_QUEDA && !this.canal?.url) {
       w.colgada = true;
       console.warn(`señal: el proveedor dejó de mandar video (quedan ${hay.toFixed(1)} s guardados); se vuelve a conectar sin cortar la imagen`);
       colgarSenales();
@@ -883,7 +884,10 @@ const Player = {
     if (a == null || b == null || !b2.length) return null;
     const donde = this.video.currentTime + adelanto + (a - b) / 1000;
     const ini = b2.start(0), fin = b2.end(b2.length - 1);
-    return donde >= ini - 0.1 && donde <= fin - 0.2 ? Math.max(ini + 0.02, donde) : null;
+    // Los relojes no cuadran (el proveedor empezó otra transmisión): se usa la cuenta por tiempo.
+    if (donde < ini - 90 || donde > fin + 90) return null;
+    // Si la conexión nueva empieza un poco después, se brinca ese pedacito (nunca se regresa a repetir).
+    return Math.max(ini + 0.02, Math.min(donde, fin - 0.2));
   },
   escuchar(video) {
     const ui = this.ui;
