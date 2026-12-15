@@ -1130,3 +1130,5 @@ img.sin { visibility: hidden; }
 /* AirPlay (iPhone, iPad y Safari en Mac) */
 .c-airplay[hidden] { display: none; }
 .c-airplay.on { color: var(--aqua); }
+/* «Activar sonido» (solo en la compu): fijo en su lugar, no se mueve cuando salen los controles */
+.pantalla .sonido, .pantalla.ver-controles .sonido, .pantalla.en-pausa .sonido { bottom: 78px; transition: none; }

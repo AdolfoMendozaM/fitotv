@@ -14,7 +14,10 @@ const ESPERA_BRINCANDO = 900; // ms si vienes cambiando rápido (así no se abre
 const SOLTAR_MS = 60_000; // en pausa o con otra pestaña al frente: suelta el lugar al minuto
 const LATIDO_MS = 30_000;
 const RELLENO_SEG = 3; // si se traba viendo, junta estos segundos antes de seguir (un solo alto en vez de muchos)
-const CORTES_MAX = 6; // reconexiones seguidas (en 2 minutos) antes de avisar que el canal se corta mucho
+const CORTES_MAX = 12; // veces que el proveedor terminó la señal (en 2 minutos) antes de avisar que el canal se corta mucho
+const RECONECTAR_MAX_MS = 60_000; // tiempo intentando volver a conectar (sin lograrlo) antes de avisar
+/** Espera entre intentos de volver a conectar: 1, 2, 4 y luego 8 s (el proveedor tarda en aceptar otra conexión). */
+const esperaIntento = (n) => Math.min(8000, 1000 * 2 ** Math.max(0, n - 1));
 // Colchón: si lo guardado por delante baja de COLCHON_MIN, el video va un pelito más lento (no se nota) hasta juntar
 // COLCHON_OK; así, cuando el proveedor corta la señal, alcanza para conectar otra vez sin que se trabe.
 const COLCHON_MIN = 8, COLCHON_OK = 14, COLCHON_LENTO = 0.95;
@@ -840,6 +843,8 @@ const Guia = {
 
 // ------------------------------------------------------------------ el reproductor (una sola señal)
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/** Cel o tableta (táctil, sin ratón): ahí no va el botón «Activar sonido». */
+const ES_CEL = IOS || /Android/.test(navigator.userAgent) || matchMedia("(hover: none) and (pointer: coarse)").matches;
 // En el iPhone el video llega por «ManagedMediaSource», que le avisa al reproductor «ya tengo suficiente» y el
 // reproductor deja de recibir la señal: en TV en vivo eso hace que se pare a los ~30 s. Aquí sigue recibiendo siempre
 // (con poca memoria hacia atrás para no llenarse).
@@ -880,6 +885,9 @@ const Player = {
 
   montar(video, ui) {
     this.video = video; this.ui = ui;
+    // Si llegaste a TV con un toque, este video ya queda listo para sonar (el iPhone lo pide por cada video).
+    this.sonidoPermitido = this.conToque();
+    if (this.sonidoPermitido) { try { video.load(); } catch {} }
     this.escuchar(video);
     clearInterval(this.colchonT);
     this.colchonT = setInterval(() => this.cuidarColchon(), 1000);
@@ -950,7 +958,7 @@ const Player = {
       else if (this.porAirplay) this.dejarAirplay();
     });
     // (solo cuenta lo que hace el video que está en pantalla, no el de relevo ni el que se va)
-    video.addEventListener("playing", () => { if (video !== this.video) return; this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; ui.cargando(false); this.cancelarSoltar(); this.cuidarOculta(); });
+    video.addEventListener("playing", () => { if (video !== this.video) return; this.reintentos = 0; this.reintentoLleno = false; this.yaSono = true; this.fallosSeguidos = 0; this.primerFallo = 0; ui.cargando(false); this.cancelarSoltar(); this.cuidarOculta(); });
     video.addEventListener("waiting", () => { if (video !== this.video || this.relevando) return; ui.cargando(true); this.rellenar(); });
     // (una pausa de la web para juntar colchón, o el fin de la señal, no es «pausa» tuya)
     video.addEventListener("pause", () => { if (video !== this.video || this.rellenando || this.relevando || video.ended) return; if (this.motor || this.hls || video.src) this.programarSoltar("pausa"); });
@@ -971,7 +979,11 @@ const Player = {
     this.reintentoLleno = false;
     this.yaSono = false;
     this.cortes = [];
+    this.fallosSeguidos = 0;
+    this.primerFallo = 0;
     this.cortar();
+    // Elegiste el canal con un toque: el video ya puede sonar (en el iPhone, cortar() lo dejó listo con ese toque).
+    if (this.conToque()) this.sonidoPermitido = true;
     clearTimeout(this.espera);
     this.ui?.ocultarAviso();
     this.ui?.cargando(true);
@@ -1096,6 +1108,8 @@ const Player = {
    * El navegador no dejó arrancar con sonido (pasa si no has tocado la página, y en el iPhone la primera vez): se ve en
    * silencio y el sonido se prende solo con tu primer toque, clic o tecla en cualquier parte (sin botón encima del video).
    */
+  /** ¿Esto pasa justo después de que tocaste o hiciste clic? (los navegadores dejan sonar solo así). */
+  conToque() { return !!navigator.userActivation?.isActive; },
   esperarToque() {
     if (this.toqueEspera) return;
     const tipos = ["pointerup", "touchend", "click", "keydown"];
@@ -1198,6 +1212,7 @@ const Player = {
         const listo = b2.length > 0 && b2.end(b2.length - 1) - b2.start(0) >= 1;
         const bv = v.buffered;
         const quedaViejo = bv.length ? bv.end(bv.length - 1) - v.currentTime : 0;
+        if (listo) { this.fallosSeguidos = 0; this.primerFallo = 0; }
         if (listo && (quedaViejo < 2.5 || v.ended)) { this.prepararCambio(yo, quedaViejo); return; }
         if (!listo && Date.now() - t0 > 15_000) { this.relevando = false; this.reconectar(yo, "el relevo no llegó"); return; }
         if (!listo && (v.ended || quedaViejo < 0.3)) this.ui.cargando(true);
@@ -1221,12 +1236,13 @@ const Player = {
     }
     const v = this.video, b = v.buffered;
     const queda = b.length ? b.end(b.length - 1) - v.currentTime : 0;
-    const ahora = Date.now();
-    this.cortes = (this.cortes || []).filter((t) => ahora - t < 120_000);
-    if (queda < 1.5 || this.cortes.length >= CORTES_MAX) { this.relevando = false; this.reconectar(yo, por); return; }
-    this.cortes.push(ahora);
-    console.warn("señal: el relevo se cortó, se abre otro", `(quedan ${queda.toFixed(1)} s guardados)`);
-    this.espera = setTimeout(() => this.abrirRelevo(yo), ESPERA_UNO);
+    if (queda < 1.5) { this.relevando = false; this.reconectar(yo, por); return; }
+    // El proveedor no dio la conexión (contesta «no existe» o la rechaza un rato): se espera cada vez más entre
+    // intentos (1, 2, 4, 8 s), sin pasarse de lo que queda guardado, en vez de insistir cada segundo.
+    this.fallosSeguidos = (this.fallosSeguidos || 0) + 1;
+    const espera = Math.max(300, Math.min(esperaIntento(this.fallosSeguidos), (queda - 2.5) * 1000));
+    console.warn("señal: el relevo no conectó, se intenta otra vez", `(en ${(espera / 1000).toFixed(1)} s; quedan ${queda.toFixed(1)} s guardados)`);
+    this.espera = setTimeout(() => this.abrirRelevo(yo), espera);
   },
 
   /** Coloca el video nuevo en el mismo momento que va el que se ve (lo guardado de los dos llega hasta el en
@@ -1317,16 +1333,21 @@ const Player = {
   },
   otraVez(por) {
     const ahora = Date.now();
+    this.fallosSeguidos = (this.fallosSeguidos || 0) + 1;
+    if (!this.primerFallo) this.primerFallo = ahora;
     this.cortes = (this.cortes || []).filter((t) => ahora - t < 120_000);
-    this.cortes.push(ahora);
-    if (this.cortes.length > CORTES_MAX) {
+    // Se avisa solo si lleva un minuto sin poder volver a conectar, o si el proveedor corta la señal a cada rato.
+    if (ahora - this.primerFallo > RECONECTAR_MAX_MS || this.cortes.length >= CORTES_MAX) {
       this.soltar();
-      this.ui.falla("La señal de este canal se corta a cada rato. Prueba otro o vuelve a intentar en un momento.", true);
+      this.ui.falla([403, 429, 509].includes(this.ultimoCodigo) && ahora - this.primerFallo > RECONECTAR_MAX_MS
+        ? "Tu proveedor dice que ya están ocupadas todas las conexiones. Cierra otra pantalla y vuelve a intentar."
+        : "La señal de este canal se corta a cada rato. Prueba otro o vuelve a intentar en un momento.", true);
       return;
     }
-    console.warn("señal: se vuelve a conectar", `(${por})`);
+    const espera = this.fallosSeguidos <= 1 ? ESPERA_UNO : esperaIntento(this.fallosSeguidos);
+    console.warn("señal: se vuelve a conectar", `(${por}; en ${(espera / 1000).toFixed(1)} s)`);
     this.ui.cargando(true);
-    this.espera = setTimeout(() => this.abrir(), ESPERA_UNO);
+    this.espera = setTimeout(() => this.abrir(), espera);
   },
 
   /** Se trabó viendo: en vez de muchos mini-trabones, junta [RELLENO_SEG] segundos y sigue. */
@@ -1356,11 +1377,13 @@ const Player = {
   error(yo, codigo, detalle) {
     if (yo !== this.gen || this.relevando) return;
     console.warn("señal:", codigo || "-", detalle);
+    this.ultimoCodigo = codigo;
     // Se cayó la conexión a media función y hay video guardado: relevo sin cortar la imagen.
-    if (this.yaSono && detalle !== "video" && ![401, 403, 404, 429, 509].includes(codigo) && this.relevar(yo)) return;
+    if (this.yaSono && detalle !== "video" && this.relevar(yo)) return;
     this.cortar();
-    if (this.yaSono && ![401, 403, 404, 429, 509].includes(codigo)) {
-      // Se cayó a media función (no es que el canal no abra): se vuelve a conectar sola.
+    if (this.yaSono) {
+      // Se cayó a media función (no es que el canal no abra): se vuelve a conectar sola, con calma. Aunque el
+      // proveedor diga «no existe» o «ocupadas», a media función es pasajero (tarda en soltar la conexión anterior).
       this.otraVez(detalle);
       return;
     }
@@ -1658,6 +1681,17 @@ function pantallaTV() {
   const donde = el("span", { class: "donde" });
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
   const aviso = el("div", { class: "aviso oculto", role: "alert" });
+  // «Activar sonido» (solo en la compu): por si el navegador no dejó arrancar con sonido. En el cel no va: ahí se prende
+  // solo con tu primer toque.
+  const bSonido = el("button", { type: "button", class: "sonido oculto", "data-sonido": "1", onclick: () => {
+    const v = Player.video;
+    v.muted = false;
+    v.removeAttribute("muted");
+    Player.sonidoPermitido = true;
+    Player.mudoNavegador = false;
+    if (v.paused) v.play().catch(() => {});
+    ui.sinSonido(false);
+  } }, el("img", { src: ICONO("sound"), alt: "" }), "Activar sonido");
   // Sin línea de tiempo: es TV en vivo. Arriba, el letrero rojo de siempre; abajo, como en YouTube, «EN VIVO»
   // te lleva a lo más actual (el puntito va rojo cuando estás al día y gris cuando te atrasaste).
   const bVivo = el("button", { type: "button", class: "c-vivo", title: "Ir a lo más actual", "aria-label": "En vivo: ir a lo más actual", onclick: () => { Player.irAlVivo(); pintarVivo(); } }, el("i"), "EN VIVO");
@@ -1670,7 +1704,7 @@ function pantallaTV() {
     onclick: () => Player.airplay() }, icoSvg(TRAZO.airplay, 2));
   const controles = el("div", { class: "controles" }, cPlay, cSonido, cVol, bVivo, el("span", { class: "c-espacio" }), cAirplay, cCompleta);
   const pantallaVideo = el("section", { class: "pantalla" + (BARRA_PROPIA ? " barra-propia" : ""), "aria-label": "Reproductor" }, video,
-    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, aviso, controles);
+    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, bSonido, aviso, controles);
 
   // --- ficha del canal (debajo del video)
   const fNum = el("span", { class: "numero" });
@@ -1766,7 +1800,7 @@ function pantallaTV() {
       this.avisar("Se está viendo en otra pestaña", "Para no ocupar dos lugares, aquí se detuvo.", "Ver aquí", () => Player.canal && Player.elegir(Player.canal));
     },
     // Sin botón «Activar sonido»: si el navegador no dejó sonar, el sonido se prende solo al primer toque o tecla.
-    sinSonido(si) { if (si) Player.esperarToque(); pintarControles(); },
+    sinSonido(si) { bSonido.classList.toggle("oculto", !si || ES_CEL); if (si) Player.esperarToque(); pintarControles(); },
     enTele(si) {
       cAirplay.classList.toggle("on", si);
       cAirplay.setAttribute("aria-label", si ? "Se está viendo en la tele (AirPlay)" : "Ver en la tele con AirPlay");
