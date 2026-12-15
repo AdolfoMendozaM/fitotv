@@ -1376,24 +1376,18 @@ const Player = {
       this.ui.falla("Tu proveedor dice que ya están ocupadas todas las conexiones. Cierra otra pantalla y vuelve a intentar.", true);
       return;
     }
-    if ((codigo === 401 || codigo === 404) && this.reintentos < 1) {
-      // A veces el proveedor contesta «no existe» al abrir (al entrar a TV o justo después de otro canal) y a los
-      // segundos sí lo da: se vuelve a intentar una vez antes de avisar.
+    if (this.reintentos < 3) {
+      // El proveedor a veces contesta «no existe» o corta la conexión al abrir un canal mientras lo prende en su
+      // servidor, y a los segundos sí lo da: hasta 3 reintentos (a los 2, 3 y 4 s), siempre con la anterior ya
+      // cerrada (nunca dos a la vez), antes de avisar.
       this.reintentos++;
       this.ui.cargando(true);
-      this.espera = setTimeout(() => this.abrir(), 2000);
+      this.espera = setTimeout(() => this.abrir(), 1000 + 1000 * this.reintentos);
       return;
     }
     if (codigo === 401 || codigo === 404) {
       this.soltar();
       this.ui.falla(codigo === 404 ? "Este canal ya no está en tu proveedor. Prueba otro." : "El proveedor no dio permiso para este canal. Prueba otro.", true);
-      return;
-    }
-    if (this.reintentos < 1) {
-      // Un solo reintento, con la anterior ya cerrada (nunca dos a la vez).
-      this.reintentos++;
-      this.ui.cargando(true);
-      this.espera = setTimeout(() => this.abrir(), 3000);
       return;
     }
     this.soltar();
