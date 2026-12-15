@@ -578,10 +578,10 @@ function pintarUsuarios(sh, d, notas) {
   sh.setRowHeight(1, 30);
   sh.setRowHeights(2, total - 1, 26);
 
-  // Renglón 1: qué es y cuándo se actualizó.
-  caja(sh, 1, 1, 1, cab.length, {
-    rt: rt([["  Mis usuarios de SAGA+", { b: true, s: 10, c: C.tinta }],
-      ["  ·  se actualizó el " + d.fecha_txt.toLowerCase() + " a las " + d.hora_txt + "  ·  se actualiza sola cada hora  ·  lo que escribas en «Notas» se queda  ·  ", { s: 9, c: C.suave }],
+  // Renglón 1: qué es y cuándo se actualizó (la columna A va aparte: está fija y no se puede juntar con las demás).
+  caja(sh, 1, 1, 1, 1, { rt: rt([["  Mis usuarios de SAGA+", { b: true, s: 10, c: C.tinta }]]) });
+  caja(sh, 1, 2, 1, cab.length - 1, {
+    rt: rt([["·  se actualizó el " + d.fecha_txt.toLowerCase() + " a las " + d.hora_txt + "  ·  se actualiza sola cada hora  ·  lo que escribas en «Notas» se queda  ·  ", { s: 9, c: C.suave }],
       ["tiene contraseñas: no la compartas", { b: true, s: 9, c: TONO.rojo.t }]]),
   });
 
@@ -595,7 +595,7 @@ function pintarUsuarios(sh, d, notas) {
   sh.setFrozenRows(2);
   sh.setFrozenColumns(1);
   if (!n) {
-    caja(sh, 3, 1, 1, 6, { texto: "  Todavía no tienes usuarios.", c: C.suave });
+    caja(sh, 3, 1, 1, 1, { texto: "  Todavía no tienes usuarios.", c: C.suave });
     return;
   }
 
