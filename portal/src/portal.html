@@ -1374,7 +1374,7 @@ function formContenido(el, fz, actual = null, usuarioId = null) {
       else {
         st.leido = { estado: r.estado };
         if (r.vence) { q("xvence").value = fechaInput(r.vence); q("xhora").value = horaInput(r.vence); }
-        ayudaVence.textContent = `Leído de la fuente: ${r.vence ? "vence el " + larga(r.vence) : "no tiene fecha de vencimiento"}${r.max ? ` · permite ${r.max} ${r.max === 1 ? "conexión" : "conexiones"}` : ""}${r.estado && r.estado !== "funciona" ? " · " + (ESTADO_FUENTE[r.estado]?.[0] || r.estado).toLowerCase() : ""}.`;
+        ayudaVence.textContent = `Leído de la fuente: ${r.vence ? "vence el " + larga(r.vence) + " a las " + hora(r.vence) : "no tiene fecha de vencimiento"}${r.max ? ` · permite ${r.max} ${r.max === 1 ? "conexión" : "conexiones"}` : ""}${r.estado && r.estado !== "funciona" ? " · " + (ESTADO_FUENTE[r.estado]?.[0] || r.estado).toLowerCase() : ""}.`;
       }
     } catch (er) { ayudaVence.textContent = er.message; }
     b.disabled = false;
