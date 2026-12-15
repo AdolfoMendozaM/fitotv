@@ -1074,7 +1074,7 @@ const Player = {
       return;
     }
     if (IOS && !this.sonidoPermitido) {
-      // El iPhone no deja arrancar con sonido sin tocar: arranca en silencio ya, y «Activar sonido» lo prende.
+      // El iPhone no deja arrancar con sonido sin tocar: arranca en silencio ya, y tu primer toque lo prende.
       this.mudoNavegador = true;
       v.muted = true;
       v.setAttribute("muted", "");
@@ -1092,8 +1092,34 @@ const Player = {
     this.reproducir(v, yo);
   },
 
+  /**
+   * El navegador no dejó arrancar con sonido (pasa si no has tocado la página, y en el iPhone la primera vez): se ve en
+   * silencio y el sonido se prende solo con tu primer toque, clic o tecla en cualquier parte (sin botón encima del video).
+   */
+  esperarToque() {
+    if (this.toqueEspera) return;
+    const tipos = ["pointerup", "touchend", "click", "keydown"];
+    const quitar = () => { tipos.forEach((t) => document.removeEventListener(t, alTocar, true)); this.toqueEspera = null; };
+    const alTocar = (e) => {
+      // El botón de sonido hace lo suyo (prender o apagar); deslizar la lista no cuenta como toque.
+      if (e.target?.closest?.("[data-sonido]")) { quitar(); return; }
+      if (navigator.userActivation && !navigator.userActivation.isActive) return;
+      quitar();
+      const v = this.video;
+      if (!v || this.mudoTuyo || !v.muted) return;
+      v.muted = false;
+      v.removeAttribute("muted");
+      this.sonidoPermitido = true;
+      this.mudoNavegador = false;
+      if (v.paused && this.canal) v.play().catch(() => {});
+      this.ui?.sinSonido?.(false);
+    };
+    tipos.forEach((t) => document.addEventListener(t, alTocar, true));
+    this.toqueEspera = quitar;
+  },
+
   /** play() con sonido. Solo si el navegador de verdad no deja sonar solo (NotAllowedError) arranca en silencio
-   *  con «Activar sonido»; si el play solo se interrumpió (pasa al reconectar), se vuelve a intentar con sonido. */
+   *  (el sonido se prende con tu primer toque); si el play solo se interrumpió (pasa al reconectar), se vuelve a intentar con sonido. */
   reproducir(v, yo) {
     v.play().catch((e) => {
       if (yo !== this.gen) return;
@@ -1638,19 +1664,11 @@ function pantallaTV() {
   const donde = el("span", { class: "donde" });
   const cargador = el("div", { class: "cargador oculto" }, el("div", { class: "orbita" }));
   const aviso = el("div", { class: "aviso oculto", role: "alert" });
-  const bSonido = el("button", { type: "button", class: "sonido oculto", onclick: () => {
-    const v = Player.video;
-    v.muted = false;
-    v.removeAttribute("muted");
-    Player.sonidoPermitido = true;
-    if (v.paused) v.play().catch(() => {});
-    ui.sinSonido(false);
-  } }, el("img", { src: ICONO("sound"), alt: "" }), "Activar sonido");
   // Sin línea de tiempo: es TV en vivo. Arriba, el letrero rojo de siempre; abajo, como en YouTube, «EN VIVO»
   // te lleva a lo más actual (el puntito va rojo cuando estás al día y gris cuando te atrasaste).
   const bVivo = el("button", { type: "button", class: "c-vivo", title: "Ir a lo más actual", "aria-label": "En vivo: ir a lo más actual", onclick: () => { Player.irAlVivo(); pintarVivo(); } }, el("i"), "EN VIVO");
   const cPlay = el("button", { type: "button", class: "c-btn", "aria-label": "Pausar", onclick: () => alternarPausa() }, icoSvg(TRAZO.pausa, 0, true));
-  const cSonido = el("button", { type: "button", class: "c-btn", "aria-label": "Silenciar", onclick: () => alternarSonido() }, icoSvg(TRAZO.sonidoSi));
+  const cSonido = el("button", { type: "button", class: "c-btn", "data-sonido": "1", "aria-label": "Silenciar", onclick: () => alternarSonido() }, icoSvg(TRAZO.sonidoSi));
   const cVol = el("input", { type: "range", class: "c-vol", min: "0", max: "1", step: "0.05", value: "1", "aria-label": "Volumen",
     oninput: () => { const v = Player.video; v.volume = Number(cVol.value); if (v.muted && v.volume > 0) alternarSonido(); pintarControles(); } });
   const cCompleta = el("button", { type: "button", class: "c-btn", "aria-label": "Pantalla completa", onclick: () => alternarCompleta() }, icoSvg(TRAZO.completa));
@@ -1658,7 +1676,7 @@ function pantallaTV() {
     onclick: () => Player.airplay() }, icoSvg(TRAZO.airplay, 2));
   const controles = el("div", { class: "controles" }, cPlay, cSonido, cVol, bVivo, el("span", { class: "c-espacio" }), cAirplay, cCompleta);
   const pantallaVideo = el("section", { class: "pantalla" + (BARRA_PROPIA ? " barra-propia" : ""), "aria-label": "Reproductor" }, video,
-    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, bSonido, aviso, controles);
+    el("div", { class: "arriba" }, el("span", { class: "envivo" }, el("i"), "EN VIVO"), donde, hora), cargador, aviso, controles);
 
   // --- ficha del canal (debajo del video)
   const fNum = el("span", { class: "numero" });
@@ -1753,7 +1771,8 @@ function pantallaTV() {
     otraPestana() {
       this.avisar("Se está viendo en otra pestaña", "Para no ocupar dos lugares, aquí se detuvo.", "Ver aquí", () => Player.canal && Player.elegir(Player.canal));
     },
-    sinSonido(si) { bSonido.classList.toggle("oculto", !si); },
+    // Sin botón «Activar sonido»: si el navegador no dejó sonar, el sonido se prende solo al primer toque o tecla.
+    sinSonido(si) { if (si) Player.esperarToque(); pintarControles(); },
     enTele(si) {
       cAirplay.classList.toggle("on", si);
       cAirplay.setAttribute("aria-label", si ? "Se está viendo en la tele (AirPlay)" : "Ver en la tele con AirPlay");
@@ -1836,7 +1855,7 @@ function pantallaTV() {
   const gTitulo = el("h2", { class: "g-titulo" }), gHoras = el("div", { class: "g-horas" });
   const gChips = el("div", { class: "g-chips", role: "toolbar", "aria-label": "Grupos" });
   const gFav = el("button", { type: "button", class: "g-redondo", "aria-label": "Agregar a favoritos", onclick: () => bFav.click() }, el("img", { src: ICONO("star"), alt: "" }));
-  const gSonido = el("button", { type: "button", class: "g-redondo", "aria-label": "Silenciar", onclick: () => {
+  const gSonido = el("button", { type: "button", class: "g-redondo", "data-sonido": "1", "aria-label": "Silenciar", onclick: () => {
     const v = Player.video;
     v.muted = !v.muted;
     if (!v.muted) { v.removeAttribute("muted"); Player.sonidoPermitido = true; ui.sinSonido(false); if (v.paused) v.play().catch(() => {}); }
