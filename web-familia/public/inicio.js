@@ -343,7 +343,9 @@ async function pantallaInicio() {
     }
     const it = pelis?.porId.get(r.channelId);
     return it ? { r, it } : null;
-  }).filter(Boolean).slice(0, 20);
+  }).filter(Boolean)
+    // Una sola vez cada serie: el capítulo que viste al último (como en la tele).
+    .filter((s, i, a) => a.findIndex((x) => x.it.id === s.it.id) === i).slice(0, 20);
   if (sigue.length) {
     secSigue.hidden = false;
     secSigue.replaceChildren(el("h3", {}, "Sigue viendo"), filaConFlechas(sigue.map((s) => tarjetaSigue(s, () => seguirViendo(s))), "Sigue viendo"));
