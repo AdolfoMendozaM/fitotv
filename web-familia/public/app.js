@@ -20,6 +20,9 @@ const CORTES_MAX = 6; // reconexiones seguidas (en 2 minutos) antes de avisar qu
 const COLCHON_MIN = 8, COLCHON_OK = 14, COLCHON_LENTO = 0.95;
 // La barra propia del reproductor (sin línea de tiempo, con EN VIVO como botón). En false, la del navegador.
 const BARRA_PROPIA = true;
+// Si el proveedor deja la conexión abierta pero ya no manda video (pasa después de la ráfaga del principio), a los
+// SIN_DATOS_MS sin nada nuevo se cuelga esa conexión y entra el relevo, mientras todavía queda colchón.
+const SIN_DATOS_MS = 8000;
 const GUIAS = [
   "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/",
   "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
@@ -832,9 +835,18 @@ const Player = {
   },
   cuidarColchon() {
     const v = this.video;
-    if (!v || IOS || !this.motor || v.paused || this.rellenando || this.relevando) { if (v && v.playbackRate !== 1 && !this.relevando) v.playbackRate = 1; return; }
+    if (!v || IOS || !this.motor || v.paused || this.rellenando || this.relevando) { if (v && v.playbackRate !== 1 && !this.relevando) v.playbackRate = 1; this.vigia = null; return; }
     const b = v.buffered;
-    const hay = b.length ? b.end(b.length - 1) - v.currentTime : 0;
+    const fin = b.length ? b.end(b.length - 1) : 0;
+    const hay = fin - v.currentTime;
+    // ¿Sigue llegando video? (cada conexión se vigila aparte)
+    const w = this.vigia;
+    if (!w || w.motor !== this.motor || fin > w.fin + 0.05) this.vigia = { motor: this.motor, fin, t: Date.now(), colgada: false };
+    else if (!w.colgada && Date.now() - w.t > SIN_DATOS_MS && hay > 2 && !this.canal?.url) {
+      w.colgada = true;
+      console.warn(`señal: el proveedor dejó de mandar video (quedan ${hay.toFixed(1)} s guardados); se vuelve a conectar sin cortar la imagen`);
+      colgarSenales();
+    }
     if (hay < COLCHON_MIN && v.playbackRate === 1) { v.preservesPitch = true; v.playbackRate = COLCHON_LENTO; if (window.SAGA_DEBUG) console.debug("colchón: juntando", hay.toFixed(1)); }
     else if (hay >= COLCHON_OK && v.playbackRate !== 1) v.playbackRate = 1;
   },
@@ -1637,7 +1649,8 @@ function pantallaTV() {
   function pintarControles() {
     const v = Player.video;
     if (!v) return;
-    const pausa = v.paused;
+    // (mientras junta video para seguir, no es que tú lo pausaras: se ve como reproduciendo)
+    const pausa = v.paused && !Player.rellenando;
     cPlay.setAttribute("aria-label", pausa ? "Reproducir" : "Pausar");
     cPlay.replaceChildren(icoSvg(pausa ? TRAZO.play : TRAZO.pausa, 0, true));
     const mudo = v.muted || v.volume === 0;
