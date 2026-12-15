@@ -101,6 +101,21 @@ function barrita(sh, fila, col, cols, valor, color, fondo) {
   if (v > 0) c.setFormula('=SPARKLINE(' + v + ',{"charttype","bar";"max",1;"color1","' + color + '"})');
 }
 
+/** Los datos de una gráfica, en la misma pestaña (a la derecha, fuera del diseño): Google no dibuja datos de pestañas escondidas. */
+function datosGrafica(sh, nombre, filas) {
+  const fila = { semana: 1, donde: 12, meses: 23 }[nombre];
+  const g = sh.getRange(fila, R.datos, filas.length, filas[0].length);
+  g.setNumberFormat("0").setValues(filas).setFontColor(C.fondo).setFontSize(6);
+  return g;
+}
+
+/** Una gráfica de [tipo] con esos datos, que también tome en cuenta lo escondido. */
+function grafica(sh, tipo, rango) {
+  const b = sh.newChart().setChartType(tipo).addRange(rango).setNumHeaders(1);
+  try { b.setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH); } catch (e) { /* si Google no lo tiene, sigue igual */ }
+  return b;
+}
+
 /** Barra con varias partes seguidas (por ejemplo altas y renovaciones), sobre [max]. */
 function barras(sh, fila, col, cols, valores, colores, max, fondo) {
   const g = sh.getRange(fila, col, 1, cols);
@@ -217,13 +232,13 @@ const corto = function (t, n) { t = String(t || ""); return t.length > n ? t.sli
 
 // Columnas: margen, 3 tarjetas a la izquierda (4 columnas cada una, con un huequito entre ellas),
 // un hueco en medio y otras 3 a la derecha.
-const R = { izq: [2, 15], der: [17, 30], cols: 31 };
+const R = { izq: [2, 15], der: [17, 30], datos: 33, cols: 36 };
 const TARJ = [[2, 5], [7, 10], [12, 15], [17, 20], [22, 25], [27, 30]];
 
 function pintarResumen(sh, d, notas, ss) {
   const r = d.resumen;
   const pend = r.pendientes.length;
-  const nPend = Math.max(pend, 7);
+  const nPend = Math.max(pend, 6);
   const nTabla = Math.max(r.por_renovar.length, r.lineas.length, 1);
   const nSin = Math.max(r.sin_ver.length + 1, 6);
   // Las filas de cada parte.
@@ -241,6 +256,8 @@ function pintarResumen(sh, d, notas, ss) {
   [6, 11, 21, 26].forEach(function (c) { sh.setColumnWidth(c, 10); });
   sh.setColumnWidth(16, 16);
   sh.setColumnWidth(31, 24);
+  sh.setColumnWidth(32, 40);
+  sh.setColumnWidths(R.datos, 4, 60);
   sh.setRowHeights(6, total - 5, 26);
 
   encabezado(sh, 2, 6, 30, "¡Hola, Fito! Así van tus usuarios", d.fecha_txt + " · se actualizó a las " + d.hora_txt + " y se vuelve a llenar cada hora");
@@ -280,14 +297,18 @@ function pintarResumen(sh, d, notas, ss) {
     caja(sh, f.pend + i, 3, 1, 13, { wrap: true, rt: rt([[corto(p.titulo, 70) + "\n", { b: true, s: 11, c: C.tinta }], [corto(det, 90), { s: 9, c: C.suave }]]) });
     if (i < nPend - 1) rayaAbajo(sh, f.pend + i, 2, 14);
   });
-  const maxSem = Math.max.apply(null, r.semana.map(function (x) { return x.n; }).concat([1]));
-  r.semana.forEach(function (x, i) {
-    const fila = f.pend + i, hoy = i === r.semana.length - 1;
-    caja(sh, fila, 17, 1, 2, { texto: "   " + x.dia, s: 11, b: hoy, c: hoy ? C.tinta : C.suave });
-    barrita(sh, fila, 19, 10, x.n / maxSem, hoy ? C.aquaO : C.aqua, C.linea);
-    caja(sh, fila, 29, 1, 2, { texto: x.n + "   ", s: 12, b: true, h: "right" });
-    if (i < nPend - 1) rayaAbajo(sh, fila, 17, 14);
-  });
+  const sem = datosGrafica(sh, "semana", [["Día", "Usuarios"]].concat(r.semana.map(function (x) { return [x.dia, x.n]; })));
+  sh.insertChart(grafica(sh, Charts.ChartType.AREA, sem)
+    .setPosition(f.pend, 17, 10, 8)
+    .setOption("width", 648).setOption("height", nPend * 46 - 16)
+    .setOption("legend", { position: "none" })
+    .setOption("colors", [C.aquaO]).setOption("areaOpacity", 0.18).setOption("lineWidth", 3).setOption("pointSize", 8)
+    .setOption("backgroundColor", C.blanco)
+    .setOption("chartArea", { left: 36, top: 24, width: "90%", height: "72%" })
+    .setOption("vAxis", { minValue: 0, gridlines: { color: C.linea }, textStyle: { color: C.tenue, fontSize: 10 } })
+    .setOption("hAxis", { textStyle: { color: C.suave, fontSize: 11 } })
+    .setOption("series", { 0: { dataLabel: "value" } })
+    .build());
 
   // Por renovar y Vencimiento de la línea.
   sh.setRowHeight(f.tit2, 34);
@@ -323,14 +344,23 @@ function pintarResumen(sh, d, notas, ss) {
     caja(sh, fila, 14, 1, 2, { texto: t.n + (t.n === 1 ? " perfil" : " perfiles"), s: 9, c: C.suave, h: "right" });
     if (i < 4) rayaAbajo(sh, fila, 2, 14);
   });
-  const maxDonde = Math.max.apply(null, r.donde.map(function (x) { return x.n; }).concat([1]));
+  const conTeles = r.donde.filter(function (x) { return x.n > 0; });
+  if (conTeles.length) {
+    const dd = datosGrafica(sh, "donde", [["Dónde", "Teles"]].concat(conTeles.map(function (x) { return [x.nombre, x.n]; })));
+    sh.insertChart(grafica(sh, Charts.ChartType.PIE, dd)
+      .setPosition(f.top, 17, 30, 6)
+      .setOption("width", 200).setOption("height", 188)
+      .setOption("legend", { position: "none" }).setOption("pieSliceText", "none")
+      .setOption("colors", conTeles.map(function (x) { return x.color; }))
+      .setOption("pieSliceBorderColor", C.blanco).setOption("backgroundColor", C.blanco)
+      .setOption("chartArea", { left: 6, top: 6, width: "94%", height: "94%" })
+      .build());
+  }
   r.donde.forEach(function (x, i) {
     const fila = f.top + i;
-    caja(sh, fila, 17, 1, 1, { texto: "■", s: 14, c: x.color, h: "center" });
-    caja(sh, fila, 18, 1, 4, { texto: x.nombre, s: 11 });
-    barrita(sh, fila, 22, 7, x.n / maxDonde, x.color, C.linea);
-    caja(sh, fila, 29, 1, 2, { texto: String(x.n) + "   ", b: true, s: 11, h: "right" });
-    if (i < 4) rayaAbajo(sh, fila, 17, 14);
+    caja(sh, fila, 23, 1, 1, { texto: "■", s: 14, c: x.color, h: "right" });
+    caja(sh, fila, 24, 1, 5, { texto: "  " + x.nombre, s: 11 });
+    caja(sh, fila, 29, 1, 2, { texto: String(x.n) + "  ", b: true, s: 11, h: "right" });
   });
 
   // Altas y renovaciones, y los que llevan más de 14 días sin ver.
@@ -340,14 +370,17 @@ function pintarResumen(sh, d, notas, ss) {
   seccion(sh, f.tit4, 17, 14, "Llevan más de 14 días sin ver", "");
   sh.setRowHeights(f.abajo, nSin, 34);
   marco(sh, f.abajo, 2, nSin, 14);
-  caja(sh, f.abajo, 2, 1, 14, { rt: rt([["   ■ ", { c: C.aqua, s: 12 }], ["Altas      ", { c: C.suave, s: 9 }], ["■ ", { c: C.lila, s: 12 }], ["Renovaciones", { c: C.suave, s: 9 }]]) });
-  const maxMes = Math.max.apply(null, r.meses.map(function (x) { return x.altas + x.renov; }).concat([1]));
-  r.meses.forEach(function (x, i) {
-    const fila = f.abajo + 1 + i;
-    caja(sh, fila, 2, 1, 2, { texto: "   " + x.mes, s: 11, b: i === r.meses.length - 1 });
-    barras(sh, fila, 4, 9, [x.altas, x.renov], [C.aqua, C.lila], maxMes, C.linea);
-    caja(sh, fila, 13, 1, 3, { texto: x.altas + (x.altas === 1 ? " alta" : " altas") + " · " + x.renov + " renov.  ", s: 9, c: C.suave, h: "right" });
-  });
+  const ms = datosGrafica(sh, "meses", [["Mes", "Altas", "Renovaciones"]].concat(r.meses.map(function (x) { return [x.mes, x.altas, x.renov]; })));
+  sh.insertChart(grafica(sh, Charts.ChartType.COLUMN, ms)
+    .setPosition(f.abajo, 2, 10, 8)
+    .setOption("width", 648).setOption("height", nSin * 34 - 16)
+    .setOption("legend", { position: "top", alignment: "start", textStyle: { color: C.suave, fontSize: 10 } })
+    .setOption("colors", [C.aqua, C.lila]).setOption("backgroundColor", C.blanco)
+    .setOption("chartArea", { left: 30, top: 34, width: "92%", height: "70%" })
+    .setOption("vAxis", { minValue: 0, gridlines: { color: C.linea }, textStyle: { color: C.tenue, fontSize: 10 } })
+    .setOption("hAxis", { textStyle: { color: C.suave, fontSize: 11 } })
+    .setOption("bar", { groupWidth: "55%" })
+    .build());
   tabla(sh, f.abajo, [[17, 20], [21, 24], [25, 27], [28, 30]], ["Nombre", "Último uso", "Vence", "WhatsApp"],
     r.sin_ver.length ? r.sin_ver.map(function (x) { return [{ texto: x.nombre, b: true }, x.ultimo, x.vence, x.whatsapp]; })
       : "Nadie: todos han visto algo en estos 14 días.", nSin - 1);
