@@ -878,6 +878,13 @@ async function admin(req, env, url, ip) {
         } else {
           await env.DB.prepare("UPDATE usuarios SET prueba = 1, prueba_inicio = NULL, vence = NULL, ilimitado = 0, estado = 'activo' WHERE id = ?").bind(u.id).run();
         }
+      } else if (b.fecha != null) {
+        // La fecha exacta, escrita a mano (para corregir o quitar días): hasta las 23:59 de ese día en México.
+        // No manda WhatsApp; los recordatorios se acomodan solos a la fecha nueva.
+        const f = String(b.fecha).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!f) return err("Escribe una fecha válida.");
+        const vence = Date.UTC(+f[1], +f[2] - 1, +f[3], 23 + 6, 59);
+        await env.DB.prepare("UPDATE usuarios SET vence = ?, prueba = 0, prueba_inicio = NULL, ilimitado = 0 WHERE id = ?").bind(vence, u.id).run();
       } else {
         // Se suma a lo que ya tiene; si ya venció (o estaba a prueba o era ilimitado), desde hoy.
         const desde = a.ok && !a.prueba && a.hasta ? a.hasta : now;

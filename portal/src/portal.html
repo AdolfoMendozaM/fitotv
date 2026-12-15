@@ -91,6 +91,9 @@ label.campo input,label.campo select{height:46px;border-radius:12px;background:v
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{height:36px;border-radius:18px;padding:0 12px;border:1px solid var(--borde);background:var(--sup);color:var(--azul);font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
 .chip.on{background:var(--azul);border-color:var(--azul);color:#fff}
+.chip.con-ico{display:inline-flex;align-items:center;gap:6px}
+.fila-fecha{display:flex;flex-direction:column;gap:10px;background:var(--sup2);border:1px solid var(--linea);border-radius:14px;padding:14px 16px}
+.fila-fecha input{height:42px;border-radius:12px;background:var(--sup);border:1px solid var(--borde);padding:0 14px;font-weight:600;color:var(--tinta);max-width:240px}
 .burbuja{background:var(--wa);border-radius:14px 14px 14px 4px;padding:12px 14px;font-size:14px;line-height:1.5;color:#12341F;white-space:pre-line}
 .persona{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .avatar{width:56px;height:56px;border-radius:28px;background:#FFC53D;display:flex;align-items:center;justify-content:center;font-family:var(--display);font-weight:800;font-size:24px;flex-shrink:0}
@@ -1055,7 +1058,7 @@ async function vistaUsuario(id) {
     accesoSub = !u.prueba_inicio ? "Las 3 horas empiezan cuando entre por primera vez en su tele." : "Dale tiempo con los botones para que siga viendo.";
   } else {
     accesoTxt = u.vence ? (u.vence < Date.now() ? `Venció el ${larga(u.vence)}` : `Hasta el ${larga(u.vence)}`) : "Sin acceso";
-    accesoSub = "Lo que elijas se suma a su fecha actual (si ya venció, desde hoy). Cada cambio le llega por WhatsApp.";
+    accesoSub = "Los botones suman a su fecha actual (si ya venció, desde hoy) y le avisan por WhatsApp. Para corregirla, usa «Cambiar la fecha».";
   }
   const pausado = u.estado === "pausado", baja = u.estado === "baja";
   armazon("usuarios", `
@@ -1067,7 +1070,12 @@ async function vistaUsuario(id) {
       <div class="col">
         ${conFuente ? tarjetaContenido(c, fz) : ""}
         <div class="card"><span class="t">${c ? "Acceso a FitoTV" : "Acceso"}</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
-          ${baja ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}</div>`}
+          ${baja ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}
+            <button type="button" class="chip con-ico" id="cambiarFecha" aria-expanded="false" aria-controls="filaFecha">${ico("edit", 15)}Cambiar la fecha</button></div>
+          <div class="fila-fecha" id="filaFecha" hidden>
+            <label class="campo2">Tiene acceso hasta el<input type="date" id="nuevaFecha" value="${fechaInput(!u.prueba && !u.ilimitado && u.vence ? u.vence : Date.now() + 30 * 864e5)}"></label>
+            <span class="chips"><button type="button" class="btn chico" id="guardarFecha">Guardar fecha</button><button type="button" class="btn sec chico" id="cancelarFecha">Cancelar</button></span>
+            <span class="ayuda">Hasta las 11:59 de la noche de ese día. Si pones una fecha que ya pasó, deja de ver. Este cambio no le manda WhatsApp.</span></div>`}
           <div class="chips">${baja ? `<button type="button" class="btn sec chico" data-estado="activo">Volver a dar de alta</button>`
             : `<button type="button" class="btn mal chico" data-estado="${pausado ? "activo" : "pausado"}">${pausado ? "Quitar la pausa" : "Pausar"}</button>
                <button type="button" class="btn mal chico" data-estado="baja">Dar de baja</button>`}</div></div>
@@ -1116,6 +1124,17 @@ async function vistaUsuario(id) {
   const tras = async (p, okTxt) => { try { await p; toast(okTxt); datos = null; vistaUsuario(id); } catch (e) { if (e.message !== "sesión") toast(e.message); } };
   if (conFuente) activarTarjetaContenido(u, c, fz, () => { datos = null; vistaUsuario(id); });
   for (const b of document.querySelectorAll("[data-suma]")) b.onclick = () => tras(pedir(`/admin/api/usuarios/${id}/acceso`, "POST", { suma: b.dataset.suma }), "Acceso actualizado");
+  // Cambiar la fecha a mano: corrige o quita días (los botones de arriba solo suman).
+  if ($("#cambiarFecha")) {
+    const abrir = (si) => { $("#filaFecha").hidden = !si; $("#cambiarFecha").setAttribute("aria-expanded", String(si)); $("#cambiarFecha").classList.toggle("on", si); if (si) $("#nuevaFecha").focus(); };
+    $("#cambiarFecha").onclick = () => abrir($("#filaFecha").hidden);
+    $("#cancelarFecha").onclick = () => abrir(false);
+    $("#guardarFecha").onclick = () => {
+      const f = $("#nuevaFecha").value;
+      if (!f) return toast("Elige una fecha.");
+      tras(pedir(`/admin/api/usuarios/${id}/acceso`, "POST", { fecha: f }), "Fecha guardada");
+    };
+  }
   for (const b of document.querySelectorAll("[data-estado]")) b.onclick = () => {
     const e = b.dataset.estado;
     const go = () => tras(pedir(`/admin/api/usuarios/${id}/estado`, "POST", { estado: e }), e === "pausado" ? "En pausa" : e === "baja" ? "Dado de baja" : "Activo otra vez");
