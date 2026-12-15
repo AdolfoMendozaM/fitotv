@@ -891,6 +891,8 @@ class EpgRepository(private val store: Store) {
         val COUNTRY_GUIDES = listOf(
             "mx" to "MX1", "ar" to "AR1", "cl" to "CL1", "co" to "CO1", "pe" to "PE1", "ec" to "EC1",
             "es" to "ES1", "uy" to "UY1", "cr" to "CR1", "pa" to "PA1", "do" to "DO1", "sv" to "SV1",
+            // Venezuela (Fito, 14 dic 2026: muchos canales venezolanos sin «Señal de Venezuela» en «Corregir guía»).
+            "ve" to "VE1",
         )
 
         /** Los programas de un canal: por su id de guía y, si no, por su nombre. */

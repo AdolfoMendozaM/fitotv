@@ -38,9 +38,13 @@ object Http {
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
-    /** La señal en vivo: si se queda callada 10 s sin cortar, se da por caída y se vuelve a pedir (VivoSinCortes). */
+    /**
+     * La señal en vivo: si se queda callada 16 s sin cortar, se da por caída y se vuelve a pedir (VivoSinCortes).
+     * Eran 10 s, pero el proveedor manda el video en pedazos de 10 s y entre uno y otro puede pasar justo eso: se
+     * reconectaba de más (14 dic 2026). Con 40 a 50 s guardados, esperar 16 s no se nota.
+     */
     val videoVivo: OkHttpClient = video.newBuilder()
-        .readTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(16, TimeUnit.SECONDS)
         .build()
 
     /** Abre una dirección y entrega el contenido, descomprimiendo si viene en .gz. */

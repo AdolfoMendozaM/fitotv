@@ -27,6 +27,12 @@ import java.util.concurrent.ConcurrentHashMap
  * Si no se encuentra dónde seguir (el corte fue más largo que lo que guarda el servidor, o el servidor
  * no repite lo mismo), se hace lo de antes: se avisa fin de señal y el reproductor vuelve a abrir el canal.
  * Sigue siendo una sola conexión a la vez, con la misma pausa de antes entre cerrar y volver a pedir.
+ *
+ * 14 dic 2026 (la onn del papá de Fito se quedaba «cargando» cuando el canal colgaba): el proveedor de verdad, al
+ * volver a pedir el canal, manda de golpe sus últimos 40 a 55 segundos (20 a 30 MB), y lo que ya se tenía queda casi
+ * al final de esa ráfaga; antes se buscaba solo en los primeros 24 MB o 3 segundos y casi nunca se encontraba. Ahora
+ * se busca en toda la ráfaga. Y si los bytes no coinciden (servidores que rearman los paquetes en cada conexión), se
+ * sigue por el reloj del video desde el siguiente cuadro clave (RelojTs) en vez de volver a abrir el canal.
  */
 @OptIn(UnstableApi::class)
 internal class VivoSinCortes(
@@ -53,6 +59,9 @@ internal class VivoSinCortes(
 
     private val cortes = ArrayDeque<Long>()
 
+    // El reloj del último cuadro de video entregado (para seguir por el reloj si los bytes no coinciden).
+    private val reloj = RelojTs()
+
     override fun addTransferListener(transferListener: TransferListener) {
         normal.addTransferListener(transferListener)
         paraVivo.addTransferListener(transferListener)
@@ -63,12 +72,13 @@ internal class VivoSinCortes(
         pendiente = null
         colaLlena = 0
         colaPos = 0
+        reloj.reiniciar()
         host = dataSpec.uri.host.orEmpty()
         val quiereVivo = dataSpec.position == 0L && dataSpec.length == C.LENGTH_UNSET.toLong() && esVivo(dataSpec.uri)
         upstream = if (quiereVivo) paraVivo else normal
         val n = upstream.open(dataSpec)
         // Una señal en vivo no dice cuánto mide; si lo dice, es un archivo y se lee como siempre.
-        vivo = quiereVivo && n == C.LENGTH_UNSET.toLong() && (fallos[host] ?: 0) < 2
+        vivo = quiereVivo && n == C.LENGTH_UNSET.toLong() && (fallos[host] ?: 0) < MAX_FALLOS
         return n
     }
 
@@ -98,6 +108,7 @@ internal class VivoSinCortes(
 
     private fun guardar(b: ByteArray, off: Int, n: Int) {
         if (!vivo || n <= 0) return
+        reloj.ver(b, off, n)
         var i = 0
         // Solo hacen falta los últimos MUESTRA bytes.
         if (n > MUESTRA) i = n - MUESTRA
@@ -121,12 +132,15 @@ internal class VivoSinCortes(
         val ahora = SystemClock.elapsedRealtime()
         while (cortes.isNotEmpty() && ahora - cortes.first() > 60_000L) cortes.removeFirst()
         // Si corta a cada rato (5 veces en un minuto), mejor que el reproductor lo maneje y avise.
-        if (cortes.size >= 5 || colaLlena < MUESTRA) {
-            Log.i(TAG, "empalme: $motivo; se vuelve a abrir como antes (${if (colaLlena < MUESTRA) "apenas empezaba" else "corta muy seguido"})")
+        val ultimoCuadro = reloj.ultimo
+        if (cortes.size >= 5 || (colaLlena < MUESTRA && ultimoCuadro < 0)) {
+            Log.i(TAG, "empalme: $motivo; se vuelve a abrir como antes (${if (cortes.size >= 5) "corta muy seguido" else "apenas empezaba"})")
             return false
         }
         cortes.addLast(ahora)
+        val porBytes = colaLlena >= MUESTRA
         val busco = muestra()
+        val porReloj = if (ultimoCuadro >= 0) BuscaClave(ultimoCuadro) else null
         runCatching { upstream.close() }
         // La misma pausa de siempre entre cerrar y volver a pedir (hay proveedores que rechazan si es al instante).
         try {
@@ -150,7 +164,7 @@ internal class VivoSinCortes(
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
             val r = upstream.read(buf, 0, buf.size)
             if (r == C.RESULT_END_OF_INPUT) break
-            for (i in 0 until r) {
+            if (porBytes) for (i in 0 until r) {
                 val b = buf[i]
                 while (estado > 0 && busco[estado] != b) estado = falla[estado - 1]
                 if (busco[estado] == b) estado++
@@ -172,11 +186,31 @@ internal class VivoSinCortes(
                     return true
                 }
             }
+            // Los bytes no aparecieron en este pedazo: ¿ya viene un cuadro clave después del último cuadro que se vio?
+            // (si el servidor repite los mismos bytes, lo de arriba los encuentra antes de llegar a ese cuadro)
+            porReloj?.ver(buf, 0, r)?.let { h ->
+                val previo = h.previo ?: ByteArray(0)
+                val junto = ByteArray(previo.size + (r - h.desde))
+                System.arraycopy(previo, 0, junto, 0, previo.size)
+                System.arraycopy(buf, h.desde, junto, previo.size, r - h.desde)
+                pendiente = junto
+                pendIni = 0
+                pendFin = junto.size
+                reloj.nuevoComienzo()
+                fallos.remove(host)
+                alEmpalmar()
+                Log.i(
+                    TAG,
+                    "empalme: $motivo; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave " +
+                        "(${(leidos + h.desde) / 1024} KB revisados, ${SystemClock.elapsedRealtime() - ahora} ms sin datos)",
+                )
+                return true
+            }
             leidos += r
-            if (leidos > 24L * 1024 * 1024 || SystemClock.elapsedRealtime() - t0 > 3_000L) break
+            if (leidos > BUSCAR_MAX_BYTES || SystemClock.elapsedRealtime() - t0 > BUSCAR_MAX_MS) break
         }
         // No apareció: el corte fue más largo de lo que guarda el servidor o el servidor no repite lo mismo.
-        // Después de dos veces seguidas con ese servidor ya no se intenta en esta sesión.
+        // Después de MAX_FALLOS veces seguidas con ese servidor ya no se intenta en esta sesión.
         fallos[host] = (fallos[host] ?: 0) + 1
         Log.i(TAG, "empalme: $motivo; no se encontró dónde seguir (${leidos / 1024} KB revisados); se vuelve a abrir como antes")
         runCatching { upstream.close() }
@@ -199,8 +233,18 @@ internal class VivoSinCortes(
         /** Cuánto de lo último que llegó se busca al reconectar: 64 paquetes de TS (se repite muy difícil). */
         const val MUESTRA = 188 * 64
 
-        /** Servidores en los que no se pudo empalmar (por nombre): después de 2, ya no se intenta. */
+        /** Servidores en los que no se pudo empalmar (por nombre, seguidos): después de [MAX_FALLOS], ya no se intenta. */
         private val fallos = ConcurrentHashMap<String, Int>()
+
+        /** Antes eran 2 y la onn dejaba de intentarlo enseguida: desde ahí cada corte del proveedor era «cargando». */
+        private const val MAX_FALLOS = 6
+
+        /**
+         * Hasta dónde se busca en lo que manda la conexión nueva: el proveedor manda de golpe sus últimos 40 a 55 s
+         * (a 8 Mb/s, unos 55 MB) y lo que ya se tenía queda casi al final. Mientras se busca, el video sigue con lo guardado.
+         */
+        private const val BUSCAR_MAX_BYTES = 96L * 1024 * 1024
+        private const val BUSCAR_MAX_MS = 20_000L
 
         private fun kmpFalla(p: ByteArray): IntArray {
             val f = IntArray(p.size)

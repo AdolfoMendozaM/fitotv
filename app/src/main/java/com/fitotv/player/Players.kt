@@ -198,8 +198,10 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         // junta 4 segundos antes de seguir: así no se queda parando y arrancando a cada rato. La vista
         // previa guarda lo mismo que en grande, porque al pasar a pantalla completa sigue con este mismo
         // reproductor (antes se quedaba con el colchón chiquito de la vista previa y se cortaba).
+        // Recibe la señal parejo (14 dic 2026): antes, al juntar 50 s dejaba de leer hasta bajar a 12 s (hasta 38 s sin
+        // leer) y lo último que tenía quedaba lejos de lo que manda el proveedor al volver a pedir el canal.
         val load = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(12_000, 50_000, if (preview) 500 else 1_000, 4_000)
+            .setBufferDurationsMs(30_000, 50_000, if (preview) 500 else 1_000, 4_000)
             .build()
         // Sube a mejor calidad tras 5 s estables (por defecto son 10) y usa 75 % del ancho medido.
         val adaptive = AdaptiveTrackSelection.Factory(

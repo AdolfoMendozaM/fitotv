@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Señal en vivo que el «proveedor» corta cada 20 s y que, al volver a pedirla, arranca con sus últimos 4 s
-# (como los servidores de verdad). Antes FitoTV se trababa y repetía esos segundos (Fito, 5 dic 2026);
-# ahora debe reconectar por dentro, sin pararse y siguiendo justo donde iba.
+# Señal en vivo que el «proveedor» corta cada 18 s y que, al volver a pedirla, arranca con sus últimos 45 s
+# (como el proveedor de verdad: 40 a 55 s de golpe, a 6 Mb/s unos 33 MB). Antes FitoTV se trababa y repetía esos
+# segundos (Fito, 5 dic 2026) y, con ráfagas así de grandes, se quedaba «cargando» (14 dic 2026): debe reconectar por
+# dentro, sin pararse y siguiendo donde iba. Cada dos conexiones el servidor «rearma» los paquetes (cambia sus
+# contadores), como hacen algunos servidores: ahí los bytes no coinciden y se debe seguir por el reloj del video.
 set -u
 OUT=recorrido
 mkdir -p "$OUT"
@@ -11,19 +13,21 @@ S="$OUT/cortes.txt"
 DIR=/tmp/cortes
 mkdir -p "$DIR"
 cd "$DIR"
-# 4 minutos de señal con reloj continuo (testsrc enseña el contador).
-ffmpeg -hide_banner -loglevel error -f lavfi -t 240 -i testsrc=size=640x360:rate=25 -f lavfi -t 240 -i sine=frequency=500:sample_rate=48000 \
-  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -b:v 1000k -maxrate 1000k -bufsize 500k \
-  -c:a aac -b:a 96k -f mpegts senal.ts
+# 7 minutos de señal con reloj continuo (testsrc enseña el contador), a 6 Mb/s parejos.
+ffmpeg -hide_banner -loglevel error -f lavfi -t 420 -i testsrc=size=640x360:rate=25 -f lavfi -t 420 -i sine=frequency=500:sample_rate=48000 \
+  -map 0:v -map 1:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -g 50 -b:v 6000k -minrate 6000k -maxrate 6000k -bufsize 3000k \
+  -x264-params nal-hrd=cbr -c:a aac -b:a 96k -f mpegts senal.ts
+ls -la senal.ts
 cat > servidor.py <<'PY'
 import http.server, os, socketserver, sys, time
 F = "senal.ts"
 SIZE = os.path.getsize(F)
-DUR = 240.0
+DUR = 420.0
 BPS = SIZE / DUR
 T0 = time.time()
-CORTE = float(os.environ.get("CORTE", "20"))
-ATRAS = float(os.environ.get("ATRAS", "4"))
+CORTE = float(os.environ.get("CORTE", "18"))
+ATRAS = float(os.environ.get("ATRAS", "45"))
+N = [0]
 
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -43,10 +47,14 @@ class H(http.server.BaseHTTPRequestHandler):
             return
         vivo = (time.time() - T0) * BPS
         ini = max(0, int((vivo - ATRAS * BPS) // 188 * 188))
+        N[0] += 1
+        # Los contadores cambian cada dos conexiones (1: +0; 2 y 3: +5; 4 y 5: +10): del 1 al 2 y del 3 al 4 los bytes
+        # no coinciden (se sigue por el reloj del video); del 2 al 3 y del 4 al 5 sí (se empalma por bytes).
+        rearma = (N[0] // 2) * 5 % 16
         self.send_response(200)
         self.send_header("Content-Type", "video/mp2t")
         self.end_headers()
-        print(f"SERVIDOR abre desde {ini / BPS:.1f} s (el vivo va en {vivo / BPS:.1f} s)", flush=True)
+        print(f"SERVIDOR abre desde {ini / BPS:.1f} s (el vivo va en {vivo / BPS:.1f} s) · conexión {N[0]} · contadores +{rearma}", flush=True)
         t = time.time()
         pos = ini
         try:
@@ -57,9 +65,18 @@ class H(http.server.BaseHTTPRequestHandler):
                     if hasta - pos < 188:
                         time.sleep(0.02)
                         continue
-                    chunk = fh.read(int(min(65536, hasta - pos)))
+                    cuanto = int(min(65536, hasta - pos)) // 188 * 188
+                    if cuanto < 188:
+                        time.sleep(0.02)
+                        continue
+                    chunk = fh.read(cuanto)
                     if not chunk:
                         break
+                    if rearma:
+                        c = bytearray(chunk)
+                        for i in range(3, len(c), 188):
+                            c[i] = (c[i] & 0xF0) | (((c[i] & 0x0F) + rearma) & 0x0F)
+                        chunk = bytes(c)
                     self.wfile.write(chunk)
                     pos += len(chunk)
         except (BrokenPipeError, ConnectionResetError, OSError):
@@ -115,10 +132,10 @@ if wait_text "Ver mis canales"; then
   key KEYCODE_DPAD_CENTER
   sleep 5
   key KEYCODE_DPAD_CENTER
-  # Tres cortes del proveedor (cada 20 s).
+  # Cuatro o cinco cortes del proveedor (cada 18 s).
   sleep 12; shot K01-viendo
-  sleep 30; shot K02-tras-cortes
-  sleep 30; shot K03-sigue
+  sleep 40; shot K02-tras-cortes
+  sleep 40; shot K03-sigue
   # Como en el control de la onn (sin ⏩): OK presionado un rato enseña los datos del video.
   adb shell input keyevent --longpress KEYCODE_DPAD_CENTER
   sleep 3; shot K04-datos
@@ -129,11 +146,14 @@ fi
 adb logcat -d > "$OUT/logcat-cortes.txt"
 cortes=$(grep -c "SERVIDOR corta" "$DIR/servidor.log")
 empalmes=$(grep -c "empalme: .*sigue justo donde iba" "$OUT/logcat-cortes.txt")
+porreloj=$(grep -c "empalme: .*sigue por el reloj del video" "$OUT/logcat-cortes.txt")
 antes=$(grep -c "el proveedor cortó la transmisión; se vuelve a conectar" "$OUT/logcat-cortes.txt")
 trabas=$(grep -c "se paró a cargar" "$OUT/logcat-cortes.txt")
-echo "El proveedor cortó $cortes veces · empalmes sin repetir: $empalmes · reconexiones como antes: $antes · se paró a cargar: $trabas" | tee -a "$S"
-check "$([ "$cortes" -ge 3 ] && echo 1)" "el proveedor cortó al menos 3 veces"
-check "$([ "$empalmes" -ge 3 ] && echo 1)" "cada corte se empalmó sin repetir"
+echo "El proveedor cortó $cortes veces · empalmes por bytes: $empalmes · por el reloj del video: $porreloj · reconexiones como antes: $antes · se paró a cargar: $trabas" | tee -a "$S"
+check "$([ "$cortes" -ge 4 ] && echo 1)" "el proveedor cortó al menos 4 veces"
+check "$([ "$empalmes" -ge 1 ] && echo 1)" "con los mismos bytes, se empalmó justo donde iba (aunque la ráfaga sea de 33 MB)"
+check "$([ "$porreloj" -ge 1 ] && echo 1)" "con los paquetes rearmados, siguió por el reloj del video"
+check "$([ $((empalmes + porreloj)) -ge "$cortes" ] && echo 1)" "todos los cortes se empalmaron"
 check "$([ "$antes" = 0 ] && echo 1)" "no hizo falta volver a abrir el canal como antes"
 check "$([ "$trabas" = 0 ] && echo 1)" "el video no se paró a cargar"
 check "$(grep -E 'vigilando Cortes: suena=true' "$OUT/logcat-cortes.txt" | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y se sigue viendo"
