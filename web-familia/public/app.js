@@ -27,6 +27,9 @@ const BARRA_PROPIA = true;
 // Pero si deja la conexión abierta y ya no manda (SIN_DATOS_MS sin nada nuevo) y lo guardado ya bajó a
 // RELEVO_SI_QUEDA s, se cuelga esa conexión y entra el relevo, mientras todavía alcanza para conectar otra.
 const SIN_DATOS_MS = 12000, RELEVO_SI_QUEDA = 14;
+// Vigilante: si en este tiempo la imagen avanza menos del 40 % (atorada o a tirones) sin que nadie la pausara,
+// la web hace sola lo que arreglaría recargar la página.
+const ATORON_MS = 6000, ATORON_QUIETO_MS = 2500;
 const GUIAS = [
   "https://raw.githubusercontent.com/AdolfoMendozaM/fitotv/guias-listas/",
   "https://cdn.jsdelivr.net/gh/AdolfoMendozaM/fitotv@guias-listas/",
@@ -908,6 +911,7 @@ const Player = {
     this.colchonT = setInterval(() => this.cuidarColchon(), 1000);
   },
   cuidarColchon() {
+    this.vigilarAtoron();
     const v = this.video;
     if (!v || IOS || !this.motor || v.paused || this.rellenando || this.relevando) { if (v && v.playbackRate !== 1 && !this.relevando) v.playbackRate = 1; this.vigia = null; return; }
     const b = v.buffered;
@@ -923,6 +927,53 @@ const Player = {
     }
     if (hay < COLCHON_MIN && v.playbackRate === 1) { v.preservesPitch = true; v.playbackRate = COLCHON_LENTO; if (window.SAGA_DEBUG) console.debug("colchón: juntando", hay.toFixed(1)); }
     else if (hay >= COLCHON_OK && v.playbackRate !== 1) v.playbackRate = 1;
+  },
+  /** Vigilante de atorones: la imagen dejó de avanzar (o avanza a tirones) varios segundos aunque no está en pausa
+   *  ni juntando colchón. En vez de quedarse así hasta que recargues la página, la web lo arregla sola:
+   *  brinca el hueco si hay video guardado más adelante, cambia al relevo si ya está listo o vuelve a abrir el canal. */
+  vigilarAtoron() {
+    const v = this.video;
+    if (!v || IOS || !this.canal || !this.yaSono || v.paused || v.ended || this.rellenando || document.hidden || (!this.motor && !this.hls)) { this.atoron = null; return; }
+    const t = v.currentTime, ahora = Date.now(), a = this.atoron;
+    if (!a || a.v !== v || a.gen !== this.gen) { this.atoron = { v, t, desde: ahora, gen: this.gen, ultimo: t, quieto: ahora }; return; }
+    // Totalmente parada ATORON_QUIETO_MS, o a tirones (menos del 40 % en ATORON_MS).
+    if (Math.abs(t - a.ultimo) > 0.02) { a.ultimo = t; a.quieto = ahora; }
+    const pasaron = (ahora - a.desde) / 1000;
+    const parada = ahora - a.quieto >= ATORON_QUIETO_MS;
+    const tirones = pasaron * 1000 >= ATORON_MS && t - a.t < pasaron * 0.4;
+    if (!parada && !tirones) {
+      if (pasaron * 1000 >= ATORON_MS) { a.t = t; a.desde = ahora; }
+      return;
+    }
+    const r = this.relevo;
+    const relevoListo = r && r.v.buffered.length > 0 && r.v.buffered.end(r.v.buffered.length - 1) - r.v.buffered.start(0) >= 1;
+    // (si la reconexión por detrás todavía no trae imagen se le deja terminar, ella misma se rinde a los 15 s;
+    //  y si ya se está cambiando a ella, también)
+    if (this.relevando && (!relevoListo || r.colocado)) return;
+    this.atoron = null;
+    const yo = this.gen;
+    // 1) Un hueco en lo guardado (el video se para en la orilla y no lo cruza solo): se brinca al siguiente pedazo.
+    const b = v.buffered;
+    for (let i = 0; i < b.length; i++) {
+      const ini = b.start(i);
+      if (ini > t + 0.1 && ini - t < 15) {
+        console.warn(`señal: la imagen se atoró en un hueco; se brinca ${(ini - t).toFixed(1)} s`);
+        v.currentTime = ini + 0.05;
+        if (v.paused) this.reproducir(v, yo);
+        return;
+      }
+    }
+    // 2) Esperando la reconexión por detrás y la nueva ya trae imagen: se cambia ya, sin esperar.
+    if (this.relevando && r && !r.colocado && relevoListo) {
+      console.warn("señal: la imagen se atoró esperando el relevo; se cambia ya");
+      const bv = v.buffered;
+      this.prepararCambio(yo, bv.length ? Math.max(0, bv.end(bv.length - 1) - t) : 0);
+      return;
+    }
+    // 3) Lo demás: se vuelve a abrir el canal, como recargar la página pero sola.
+    console.warn("señal: la imagen se atoró; se vuelve a abrir el canal sola");
+    this.cortar();
+    this.otraVez("la imagen se atoró");
   },
   /** Lo más actual que hay de la señal (segundos del video). */
   posVivo() {
@@ -1253,7 +1304,7 @@ const Player = {
       r.m = this.crearMotor(v2, c, yo);
       const t0 = Date.now();
       const revisar = () => {
-        if (yo !== this.gen || !this.relevando || this.relevo !== r) return;
+        if (yo !== this.gen || !this.relevando || this.relevo !== r || r.colocado) return;
         const b2 = v2.buffered;
         const listo = b2.length > 0 && b2.end(b2.length - 1) - b2.start(0) >= 1;
         const bv = v.buffered;
@@ -1401,6 +1452,19 @@ const Player = {
     const v = this.video;
     if (IOS || !this.yaSono || this.rellenando || this.relevando || v.paused || !this.motor) return;
     const yo = this.gen;
+    // ¿Se paró en la orilla de un hueco (falta un pedazo y lo que sigue ya está guardado)? El video no lo cruza
+    // solo: se brinca de una vez al siguiente pedazo, en vez de quedarse parado.
+    const t = v.currentTime, bb = v.buffered;
+    let dentro = false, sigue = null;
+    for (let i = 0; i < bb.length; i++) {
+      if (bb.start(i) <= t + 0.05 && bb.end(i) > t + 0.3) dentro = true;
+      else if (bb.start(i) > t + 0.05 && bb.start(i) - t < 15 && sigue == null) sigue = bb.start(i);
+    }
+    if (!dentro && sigue != null) {
+      console.warn(`señal: hueco en lo guardado; se brinca ${(sigue - t).toFixed(1)} s`);
+      v.currentTime = sigue + 0.05;
+      return;
+    }
     this.rellenando = true;
     v.pause();
     const t0 = Date.now();
