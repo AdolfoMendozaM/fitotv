@@ -298,16 +298,12 @@ function pintarResumen(sh, d, notas, ss) {
     if (i < nPend - 1) rayaAbajo(sh, f.pend + i, 2, 14);
   });
   const sem = datosGrafica(sh, "semana", [["Día", "Usuarios"]].concat(r.semana.map(function (x) { return [x.dia, x.n]; })));
-  sh.insertChart(grafica(sh, Charts.ChartType.AREA, sem)
+  // Solo opciones que Google Sheets sí entiende (con las de Google Charts las dejaba en blanco).
+  const maxSem = Math.max.apply(null, r.semana.map(function (x) { return x.n; }).concat([1]));
+  sh.insertChart(grafica(sh, Charts.ChartType.AREA, sem).asAreaChart()
+    .setColors([C.aquaO]).setLegendPosition(Charts.Position.NONE).setPointStyle(Charts.PointStyle.MEDIUM).setRange(0, maxSem + 1)
     .setPosition(f.pend, 17, 10, 8)
     .setOption("width", 648).setOption("height", nPend * 46 - 16)
-    .setOption("legend", { position: "none" })
-    .setOption("colors", [C.aquaO]).setOption("areaOpacity", 0.18).setOption("lineWidth", 3).setOption("pointSize", 8)
-    .setOption("backgroundColor", C.blanco)
-    .setOption("chartArea", { left: 36, top: 24, width: "90%", height: "72%" })
-    .setOption("vAxis", { minValue: 0, gridlines: { color: C.linea }, textStyle: { color: C.tenue, fontSize: 10 } })
-    .setOption("hAxis", { textStyle: { color: C.suave, fontSize: 11 } })
-    .setOption("series", { 0: { dataLabel: "value" } })
     .build());
 
   // Por renovar y Vencimiento de la línea.
@@ -347,13 +343,10 @@ function pintarResumen(sh, d, notas, ss) {
   const conTeles = r.donde.filter(function (x) { return x.n > 0; });
   if (conTeles.length) {
     const dd = datosGrafica(sh, "donde", [["Dónde", "Teles"]].concat(conTeles.map(function (x) { return [x.nombre, x.n]; })));
-    sh.insertChart(grafica(sh, Charts.ChartType.PIE, dd)
+    sh.insertChart(grafica(sh, Charts.ChartType.PIE, dd).asPieChart()
+      .setColors(conTeles.map(function (x) { return x.color; })).setLegendPosition(Charts.Position.NONE)
       .setPosition(f.top, 17, 30, 6)
       .setOption("width", 200).setOption("height", 188)
-      .setOption("legend", { position: "none" }).setOption("pieSliceText", "none")
-      .setOption("colors", conTeles.map(function (x) { return x.color; }))
-      .setOption("pieSliceBorderColor", C.blanco).setOption("backgroundColor", C.blanco)
-      .setOption("chartArea", { left: 6, top: 6, width: "94%", height: "94%" })
       .build());
   }
   r.donde.forEach(function (x, i) {
@@ -371,15 +364,10 @@ function pintarResumen(sh, d, notas, ss) {
   sh.setRowHeights(f.abajo, nSin, 34);
   marco(sh, f.abajo, 2, nSin, 14);
   const ms = datosGrafica(sh, "meses", [["Mes", "Altas", "Renovaciones"]].concat(r.meses.map(function (x) { return [x.mes, x.altas, x.renov]; })));
-  sh.insertChart(grafica(sh, Charts.ChartType.COLUMN, ms)
+  sh.insertChart(grafica(sh, Charts.ChartType.COLUMN, ms).asColumnChart()
+    .setColors([C.aqua, C.lila]).setLegendPosition(Charts.Position.TOP)
     .setPosition(f.abajo, 2, 10, 8)
     .setOption("width", 648).setOption("height", nSin * 34 - 16)
-    .setOption("legend", { position: "top", alignment: "start", textStyle: { color: C.suave, fontSize: 10 } })
-    .setOption("colors", [C.aqua, C.lila]).setOption("backgroundColor", C.blanco)
-    .setOption("chartArea", { left: 30, top: 34, width: "92%", height: "70%" })
-    .setOption("vAxis", { minValue: 0, gridlines: { color: C.linea }, textStyle: { color: C.tenue, fontSize: 10 } })
-    .setOption("hAxis", { textStyle: { color: C.suave, fontSize: 11 } })
-    .setOption("bar", { groupWidth: "55%" })
     .build());
   tabla(sh, f.abajo, [[17, 20], [21, 24], [25, 27], [28, 30]], ["Nombre", "Último uso", "Vence", "WhatsApp"],
     r.sin_ver.length ? r.sin_ver.map(function (x) { return [{ texto: x.nombre, b: true }, x.ultimo, x.vence, x.whatsapp]; })
