@@ -6,19 +6,15 @@
 <meta name="robots" content="noindex">
 <title>SAGA+ · Administración</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#070F1F">
+<meta name="theme-color" content="#05070F">
 <link rel="icon" type="image/png" href="/favicon.png?v=saga">
 <link rel="apple-touch-icon" href="/icono-192.png?v=saga">
 <meta name="apple-mobile-web-app-title" content="SAGA+">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>
-(function () {
-  var t = null;
-  try { t = localStorage.getItem("fitotv_tema"); } catch (e) {}
-  if (t !== "claro" && t !== "oscuro") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro";
-  document.documentElement.dataset.tema = t;
-})();
+// Diseño Cine: el portal siempre va en oscuro (ya no hay botón Claro/Oscuro).
+document.documentElement.dataset.tema = "oscuro";
 </script>
 <style>
 :root{--display:'Bricolage Grotesque',system-ui,-apple-system,'Segoe UI',sans-serif;--azul:#12707E;--tinta:#0A1747;--gris:#5B6890;--gris2:#6F7DA8;--linea:#E3E8F5;--fondo:#F4F6FC;--suave:#E3F6F3;--ok:#0E7C62;--okf:#E3F8F2;--warn:#9A6500;--warnf:#FFF4DC;--mal:#B42318;--malf:#FFE8E6;--off:#5B6890;--offf:#EEF0F6;--wa:#E7F7EE;--sup:#fff;--sup2:#FAFBFE;--sup3:#F7F9FF;--borde:#D6DDF2;--linea2:#EEF1F8;--gris3:#4A5785;--gris4:#8A95BC;--texto2:#33406B;--azul2:#0D5560;--apagado:#C3CCE6;--amarillof:#FFFBF0;--rojof:#FFF7F6;--elegido:#F0FAF8;--elegido-borde:#A9E5DC;--sombra:rgba(10,23,71,.3);color-scheme:light}
@@ -514,6 +510,263 @@ html[data-tema="oscuro"] .compu button.on .interruptor{background:var(--ok)}
 .cajon footer{border-top:1px solid var(--linea);padding:14px 22px 18px;display:flex;flex-direction:column;gap:10px}
 .cajon footer p{margin:0;font-size:13px;color:var(--gris);line-height:1.45}
 .cajon footer .fila-btn{display:flex;gap:8px;flex-wrap:wrap}
+
+/* ================================================================ Diseño Cine (solo oscuro) */
+html[data-tema="oscuro"]{--fondo:#05070F;--tinta:#F5F7FF;--gris:#A3ADCB;--gris2:#8C96B5;--gris3:#C9D1E8;--gris4:#6E7899;--texto2:#C3CAE0;--azul:#6FE3D0;--azul2:#B9C8FF;
+  --suave:rgba(111,227,208,.12);--sup:#0D1222;--sup2:#0B1020;--sup3:#0B1020;--linea:rgba(255,255,255,.09);--linea2:rgba(255,255,255,.06);--borde:rgba(255,255,255,.14);
+  --ok:#6FE3D0;--okf:rgba(111,227,208,.14);--warn:#FFD166;--warnf:rgba(255,197,61,.15);--mal:#FF8A80;--malf:rgba(255,107,107,.15);--off:#AEB8D8;--offf:rgba(154,165,200,.15);
+  --apagado:rgba(255,255,255,.16);--elegido:rgba(111,227,208,.08);--elegido-borde:rgba(111,227,208,.45);--amarillof:rgba(255,197,61,.08);--rojof:rgba(255,107,107,.08);--sombra:rgba(0,0,0,.6)}
+body{background:#05070F}
+.app{display:block;position:relative;min-height:100vh;--secc:#6FE3D0}
+.app[data-secc="listas"]{--secc:#8E9CFF}.app[data-secc="peliculas"]{--secc:#FF9F6E}.app[data-secc="series"]{--secc:#FF8AA8}.app[data-secc="eventos"]{--secc:#FFC53D}
+.app[data-secc="guias"]{--secc:#7FD1FF}.app[data-secc="vigencias"]{--secc:#F7A35C}.app[data-secc="mensajes"]{--secc:#5FD68F}.app[data-secc="avisos"]{--secc:#B9A2FF}.app[data-secc="ajustes"]{--secc:#A9B4C8}
+.brillo{position:absolute;left:0;right:0;top:0;height:340px;pointer-events:none;z-index:0;
+  background:radial-gradient(60% 120% at 85% 10%,color-mix(in srgb,var(--secc) 33%,transparent) 0%,transparent 60%),radial-gradient(50% 90% at 10% 0%,rgba(142,156,255,.2) 0%,transparent 60%),linear-gradient(180deg,#0E1430 0%,#05070F 100%)}
+header.barra{position:relative;z-index:6;height:72px;display:flex;align-items:center;gap:26px;padding:0 44px;background:none;border:0}
+.barra .marca{display:flex;align-items:center;gap:12px;padding:0;text-decoration:none;color:#FFFFFF;flex-shrink:0}
+.barra .marca b{font-family:var(--display);font-size:20px;font-weight:800}
+.barra nav{display:flex;gap:22px;min-width:0;overflow-x:auto;scrollbar-width:none;margin-left:4px}
+.barra nav::-webkit-scrollbar{display:none}
+.barra nav a{height:auto;border-radius:0;padding:8px 0;gap:6px;font-size:14px;font-weight:600;color:rgba(255,255,255,.62);background:none;white-space:nowrap;flex-shrink:0}
+.barra nav a:hover{color:#FFFFFF}
+.barra nav a.on{background:none;color:#FFFFFF;font-weight:800;box-shadow:inset 0 -2px 0 #6FE3D0}
+.barra nav a .cuenta{margin-left:2px;min-width:20px;height:20px;font-size:11px}
+.barra-der{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.barra .campana{margin:0;border:0;background:transparent;color:rgba(255,255,255,.8)}
+.barra .campana:hover,.ir-ajustes:hover{background:rgba(255,255,255,.08);color:#FFFFFF}
+.barra .campana .cuenta{border-color:#0B0F22}
+.ir-ajustes{width:38px;height:38px;border-radius:19px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.8)}
+.ir-ajustes.on{color:#6FE3D0;background:rgba(111,227,208,.12)}
+.ir-ajustes:focus-visible{outline:3px solid #6FE3D0;outline-offset:2px}
+.barra .yo{margin:0;padding:0 0 0 4px;gap:8px}
+.barra .yo i{width:34px;height:34px;border-radius:17px;background:linear-gradient(135deg,#6FE3D0,#8E9CFF);color:#070F1F;font-size:14px}
+.barra .yo button{margin:0;color:rgba(255,255,255,.7);font-weight:700}
+.barra .yo button:hover{color:#FFFFFF}
+.app>main{position:relative;z-index:1;max-width:none;padding:10px 44px 60px}
+.app>main.ancho{max-width:none}
+.app>main>:first-child:has(h1),.app>main>h1:first-child{padding-top:34px}
+.msj{height:calc(100vh - 290px)}
+.app>main>:first-child h1::before,.app>main>h1:first-child::before{content:"SAGA+ · ADMINISTRACIÓN";display:block;margin-bottom:8px;font:800 12.5px/1 'Plus Jakarta Sans',system-ui,sans-serif;letter-spacing:.4px;color:var(--secc)}
+h1{font-size:42px;letter-spacing:-.6px;line-height:1.05;color:#FFFFFF}
+.sub{color:#C3CAE0;font-size:15px;margin-top:8px}
+.card,.tabla,.msj{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.09);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tabla .cab{background:rgba(255,255,255,.025);color:#8C96B5}
+.tabla .fila:hover{background:rgba(255,255,255,.035)}
+.btn{background:linear-gradient(90deg,#6FE3D0,#8E9CFF);color:#070F1F}
+.btn.sec{background:transparent;color:#D6DEF5;border:1px solid rgba(255,255,255,.14)}
+.btn.sec:hover{background:rgba(255,255,255,.06)}
+.btn.mal{background:transparent;color:#FF8A80;border:1px solid rgba(255,138,128,.35)}
+.chip{background:transparent;border-color:rgba(255,255,255,.14);color:#A3ADCB}
+.chip.on{background:#F5F7FF;border-color:#F5F7FF;color:#070F1F}
+html[data-tema="oscuro"] .pestana{background:transparent;border-color:rgba(255,255,255,.14);color:#C9D1E8}
+html[data-tema="oscuro"] .pestana.on{background:#F5F7FF;border-color:#F5F7FF;color:#070F1F}
+.buscar{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}
+html[data-tema="oscuro"] input,html[data-tema="oscuro"] select,html[data-tema="oscuro"] textarea{background-color:#0B0F1C}
+label.campo input,label.campo select{border-color:rgba(255,255,255,.14)}
+.modal{background:#0E1324;border:1px solid rgba(255,255,255,.1)}
+.cajon{background:#0B0F1C;border-left-color:rgba(255,255,255,.08)}
+html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:rgba(2,3,8,.72)}
+.aviso{background:rgba(111,227,208,.08);border:1px solid rgba(111,227,208,.18)}
+@media (max-width:900px){
+  header.barra{height:auto;flex-wrap:wrap;gap:8px 14px;padding:12px 16px 0}
+  .barra nav{order:3;flex-basis:100%;flex-wrap:nowrap;gap:18px;margin:0}
+  .barra nav a{height:auto;padding:10px 0}
+  .barra .marca b{font-size:18px}
+  .app>main{padding:6px 16px 50px}
+  .app>main>:first-child:has(h1),.app>main>h1:first-child{padding-top:18px}
+  h1{font-size:32px}
+}
+.entrar{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:flex-start;padding:40px 120px;overflow:hidden;background:radial-gradient(45% 55% at 76% 48%,rgba(111,227,208,.11) 0%,transparent 70%),radial-gradient(40% 50% at 92% 90%,rgba(142,156,255,.10) 0%,transparent 65%),#05070F}
+.entrar form{position:relative;z-index:1;background:none;border:0;border-radius:0;padding:0;width:min(440px,100%);gap:0}
+.entrar .marca{display:flex;align-items:center;gap:14px;padding:0;color:#FFFFFF}
+.entrar .marca b{font-family:var(--display);font-size:24px;font-weight:800}
+.entrar-ceja{margin-top:34px;font-size:13px;font-weight:800;color:#6FE3D0;letter-spacing:.3px}
+.entrar h1{margin-top:6px;font-size:50px;line-height:1.1}
+.entrar-sub{margin:12px 0 0;font-size:16px;color:#AEB8D6}
+.entrar label.campo{margin-top:30px;color:#C9D1E8}
+.entrar label.campo input{height:56px;font-size:16px}
+.entrar .error{margin-top:12px}
+.entrar .btn{margin-top:24px;height:54px;border-radius:27px;font-size:16px}
+.entrar-nota{margin-top:30px;font-size:12.5px;line-height:1.35;color:#626C8C}
+@media (max-width:900px){.entrar{padding:40px 24px;justify-content:center}.entrar h1{font-size:40px}}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpis.kpis3{grid-template-columns:repeat(3,1fr)}
+.kpi{flex-direction:row;align-items:center;gap:14px;padding:18px 22px}
+.kpi .num{font-size:34px;line-height:1}
+.kpi>span{font-size:13.5px;font-weight:600;color:#A3ADCB}
+.kpi small{font-size:12.5px;font-weight:400;color:#8C96B5}
+.chip-n{margin-left:7px;font-size:11.5px;opacity:.65}
+.ucards{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:16px}
+.ucard{gap:12px;padding:16px 16px 14px;text-decoration:none;color:inherit;transition:border-color .15s,background .15s}
+.ucard:hover{border-color:color-mix(in srgb,var(--tono) 45%,transparent);background:rgba(255,255,255,.065)}
+.ucard:focus-visible{outline:3px solid #6FE3D0;outline-offset:2px}
+.ucard-cab{display:flex;align-items:center;gap:12px;min-width:0}
+.ucard-ava{width:46px;height:46px;border-radius:23px;flex-shrink:0;display:grid;place-items:center;font:800 19px var(--display);font-style:normal;color:var(--tono);background:color-mix(in srgb,var(--tono) 16%,transparent)}
+.ucard-n{display:flex;flex-direction:column;min-width:0}
+.ucard-n b{font-family:var(--display);font-size:16px;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ucard-n small{font-size:12.5px;font-weight:700;color:var(--tono)}
+.ucard-barra{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.ucard-barra i{display:block;height:100%;border-radius:3px;background:var(--tono)}
+.ucard-pie{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px;white-space:nowrap;color:#8C96B5}
+.ucard-pie>span:last-child{color:#C3CAE0}
+.ucard-pie .viendo{display:flex;align-items:center;gap:6px;font-weight:800;color:var(--ok)}
+.ucard-pie .viendo i{width:7px;height:7px;border-radius:4px;background:var(--ok)}
+.ucards .vacio{grid-column:1/-1;color:var(--gris)}
+@media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.kpi{padding:14px 16px;gap:10px}.kpi .num{font-size:28px}}
+.volver{font-weight:600;color:var(--gris)}
+.ficha-cab .ceja{display:block;margin-bottom:8px;font-size:12.5px;font-weight:800;letter-spacing:.4px;color:var(--tono)}
+.ficha{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.ficha-card{gap:14px}
+.ficha-card h2{font-size:17px;color:#FFFFFF}
+.ficha-card h2 small{margin-left:6px;font:600 12.5px 'Plus Jakarta Sans',sans-serif;color:#8C96B5}
+.acceso-caja{display:flex;align-items:center;gap:18px;padding:16px 18px;border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--tono) 16%,transparent),color-mix(in srgb,var(--tono) 4%,transparent));border:1px solid color-mix(in srgb,var(--tono) 28%,transparent)}
+.acceso-caja svg{flex-shrink:0}
+.acceso-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.acceso-txt .ceja{font-size:12px;font-weight:800;color:var(--tono)}
+.acceso-txt b{font-family:var(--display);font-size:22px;line-height:1.15;color:#FFFFFF}
+.acceso-txt>span:last-child{font-size:13px;color:#A3ADCB}
+.sumar{display:flex;flex-direction:column;gap:8px}
+.segmento{display:flex;gap:8px;flex-wrap:wrap}
+.segmento button{flex:1;min-width:78px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#D6DEF5;font-weight:800;font-size:13.5px;cursor:pointer}
+.segmento button:hover{background:rgba(255,255,255,.06)}
+.segmento button.on{border-color:transparent;background:linear-gradient(90deg,#6FE3D0,#8E9CFF);color:#070F1F}
+.ligas{display:flex;gap:18px;flex-wrap:wrap}
+.ligas .link.on{text-decoration:underline}
+.datos-ficha{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px 14px;align-items:center;font-size:14px}
+.datos-ficha .k{font-size:13.5px;color:#A3ADCB}
+.que-ves{display:flex;flex-direction:column;gap:6px}
+.tele{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.12);color:#626C8C}
+.tele.on{color:#6FE3D0}
+.tele-t{flex:1;display:flex;flex-direction:column;min-width:0}
+.tele-t b{font-size:13.5px;color:#8C96B5}.tele.on .tele-t b{color:#FFFFFF}
+.tele-t small{font-size:12px;color:#626C8C}.tele.on .tele-t small{color:#7EF0DC}
+.punto-vivo{width:8px;height:8px;border-radius:4px;background:#6FE3D0;box-shadow:0 0 0 4px rgba(111,227,208,.18);flex-shrink:0}
+.maximo{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#A3ADCB}
+.maximo .chip{height:30px;padding:0 10px}
+.ficha .perfiles{gap:16px}
+.ficha .perfil{flex-direction:column;gap:6px;align-items:center}
+.ficha .perfil i{width:58px;height:58px;border-radius:29px;display:grid;place-items:center;font:800 22px var(--display);font-style:normal;color:#FFFFFF;background:linear-gradient(135deg,var(--c),#1B2A66)}
+.ficha .perfil b{font-size:12.5px;color:#D6DEF5}
+.ficha .perfil small{font-size:11.5px;color:#6FE3D0;margin-top:-4px}
+.card.peligro{border-color:rgba(255,138,128,.25)}
+@media (max-width:900px){.ficha{grid-template-columns:1fr}.datos-ficha{grid-template-columns:110px minmax(0,1fr)}.acceso-txt b{font-size:19px}}
+.segmento.vista{flex:none;gap:4px;padding:4px;border-radius:22px;border:1px solid rgba(255,255,255,.12)}
+.segmento.vista button{flex:none;min-width:0;height:32px;padding:0 14px;border:0;border-radius:16px;font-size:13px}
+.segmento.vista button.on{background:#F5F7FF;color:#070F1F}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:22px 16px}
+.pcard{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pcard.arrastrando{opacity:.4}.pcard.antes .pcard-img{box-shadow:-4px 0 0 #6FE3D0}.pcard.despues .pcard-img{box-shadow:4px 0 0 #6FE3D0}
+.pcard-img{position:relative;aspect-ratio:2/3;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,var(--c),#0B1020 85%);text-decoration:none;display:block}
+.pcard-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pcard-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.65))}
+.pcard-img b{position:absolute;left:12px;right:12px;bottom:12px;z-index:1;font:800 17px/1.05 var(--display);color:#FFFFFF;text-shadow:0 1px 8px rgba(0,0,0,.35)}
+.pcard-anio,.pcard-num{position:absolute;top:10px;z-index:1;font-size:11px;font-weight:800;color:#FFFFFF;background:rgba(0,0,0,.35);padding:3px 7px;border-radius:7px}
+.pcard-anio{right:10px}.pcard-num{left:10px;cursor:grab}
+.pcard-off{position:absolute;left:12px;top:40px;z-index:1;font-size:11px;font-weight:800;color:#FFD166}
+.pcard.off .pcard-img{filter:grayscale(.7) brightness(.7)}
+.pcard:hover .pcard-img{outline:2px solid rgba(255,255,255,.35);outline-offset:2px}
+.pcard-img:focus-visible{outline:3px solid #6FE3D0;outline-offset:2px}
+.pcard-plat{display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+.pcard-plat>span{font-size:11px;font-weight:700;color:#C3CAE0;border:1px solid rgba(255,255,255,.14);padding:2px 7px;border-radius:6px}
+.pcard-plat>span.no{color:#8C96B5;border-style:dashed}
+.pcard-acc{display:flex;align-items:center;gap:8px;min-width:0}
+.pcard-acc .sen{flex:1;min-width:0;overflow:hidden}
+.pcard-acc .sen small{display:none}
+.pgrid .vacio{grid-column:1/-1;color:var(--gris)}
+.aviso-cine{flex-direction:row;align-items:center;gap:14px;padding:16px 20px;flex-wrap:wrap}
+.aviso-i{color:#6FE3D0;display:flex;flex-shrink:0}
+.aviso-t{flex:1;min-width:240px;font-size:14px;color:#C3CAE0}
+.pcard-falla{position:absolute;left:10px;top:10px;z-index:1;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#FFFFFF;background:rgba(180,35,24,.85);padding:3px 7px;border-radius:7px}
+.pcard[draggable="true"] .pcard-img{cursor:grab}
+.series2{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:18px;align-items:start}
+.slista{gap:10px;padding:14px}
+.slista-busca{display:flex;gap:8px;align-items:center}.slista-busca .buscar{flex:1;width:auto}
+.slista .filtros select{max-width:none;flex:1}
+.sitems{display:flex;flex-direction:column;gap:4px}
+.sitem{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;border:1px solid transparent;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.sitem:hover{background:rgba(255,255,255,.04)}
+.sitem.on{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);box-shadow:inset 3px 0 0 #6FE3D0}
+.sitem.off .sitem-t b{color:#8C96B5}
+.sitem.arrastrando{opacity:.4}.sitem.antes{box-shadow:inset 0 2px 0 #6FE3D0}.sitem.despues{box-shadow:inset 0 -2px 0 #6FE3D0}
+.sitem-t{flex:1;display:flex;flex-direction:column;min-width:0}
+.sitem-t b{font-size:14px;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sitem-t small{font-size:12px;color:#8C96B5}
+.sitem-mal{min-width:20px;height:20px;border-radius:10px;background:var(--malf);color:var(--mal);font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 6px}
+.sdet{gap:0;padding:0;overflow:hidden}
+.sdet-cab{display:flex;gap:20px;align-items:flex-end;padding:22px;flex-wrap:wrap;background:linear-gradient(180deg,rgba(255,138,168,.08),transparent)}
+.sdet-cab .poster{border-radius:12px}
+.sdet-t{flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px}
+.sdet-t h2{font-size:28px;color:#FFFFFF}
+.sdet-acc{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sdet-activa{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:700;color:#C3CAE0}
+.sdet-eps{display:flex;flex-direction:column;border-top:1px solid rgba(255,255,255,.07)}
+.ep{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 22px;border-top:1px solid rgba(255,255,255,.05);text-decoration:none;color:inherit}
+.ep:first-child{border-top:0}.ep:hover{background:rgba(255,255,255,.03)}
+.ep-n{font:800 14px var(--display);color:#8C96B5}
+.ep-t{display:flex;flex-direction:column;min-width:0}.ep-t b{font-size:13.5px;color:#FFFFFF}.ep-t small{font-size:12px;color:#626C8C}
+.ep.off .ep-t b{color:#8C96B5}
+.ep-d{font-size:12.5px;color:#8C96B5;white-space:nowrap}
+.sdet-eps>.ayuda{padding:18px 22px}
+@media (max-width:900px){.series2{grid-template-columns:1fr}.ep{grid-template-columns:28px minmax(0,1fr) auto;padding:12px 16px}.ep-d{display:none}}
+.pestana{height:36px;padding:0 16px;font-size:13.5px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.lcard{gap:10px;padding:18px 20px}
+.lcard .cabeza b{font-family:var(--display);font-size:16px;color:#FFFFFF}
+.lcard>small{font-size:12.5px;color:#8C96B5}
+.lcard-chips{display:flex;gap:6px;flex-wrap:wrap}
+.lcard-chips>span{font-size:11px;font-weight:700;color:#C3CAE0;border:1px solid rgba(255,255,255,.14);padding:2px 8px;border-radius:6px}
+.lcard-chips>span.dom{color:#8C96B5;border-style:dashed;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lcard-acc{display:flex;gap:16px}
+.fcard{flex-direction:row;align-items:center;gap:14px;padding:16px 20px;flex-wrap:wrap}
+.fcard-i{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(111,227,208,.12);color:#6FE3D0;flex-shrink:0}
+.fcard-t{flex:1;min-width:220px;display:flex;flex-direction:column}
+.fcard-t b{font-size:15px;color:#FFFFFF}.fcard-t small{font-size:12.5px;color:#8C96B5}
+.canales-prev{display:flex;flex-direction:column;gap:12px}
+.canales-prev h2{font-size:17px;color:#FFFFFF}.canales-prev h2 small{margin-left:8px;font:500 12.5px 'Plus Jakarta Sans',sans-serif;color:#8C96B5}
+.ctiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px}
+.ctile{align-items:center;gap:6px;padding:14px 8px;text-align:center;text-decoration:none;color:inherit}
+.ctile b{font-size:12px;color:#FFFFFF;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctile small{font-size:11px;color:#8C96B5}
+.ctile.off{opacity:.55}
+.ctile:hover{border-color:rgba(255,255,255,.2)}
+.ev-auto{flex-direction:row;align-items:center;gap:14px;cursor:pointer;padding:16px 22px}
+.ev-auto b{font-size:14.5px;color:#FFFFFF}.ev-auto small{display:block;color:#8C96B5;font-size:12.5px;margin-top:2px;line-height:1.45}
+.ev-tit{font-size:16px;color:#FFFFFF;margin-top:2px}.ev-tit small{margin-left:8px;font:500 12.5px 'Plus Jakarta Sans',sans-serif;color:#8C96B5}
+.ev-renglon .ev-mini{position:relative;width:120px;height:72px;border-radius:10px;overflow:hidden;flex-shrink:0;background-size:cover;background-position:center}
+.ev-mini i{position:absolute;left:8px;bottom:6px;font-style:normal;font-size:10.5px;font-weight:800;color:#FFFFFF;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.ev-t{flex:1;min-width:200px;display:flex;flex-direction:column;gap:3px}
+.ev-t b{font-family:var(--display);font-size:16px;color:#FFFFFF}.ev-t small{font-size:12.5px;color:#8C96B5}
+.ev-lugares{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.ev-lugares span{font-size:11px;font-weight:700;color:#B9C8FF;border:1px solid rgba(142,156,255,.35);padding:2px 8px;border-radius:6px}
+.ev-ir{font-size:22px;color:#626C8C;margin-left:4px}
+.av-cab{flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 20px}
+.av-cab>.sub{font-size:13.5px}
+.avisos2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.av-lista{gap:12px;padding:16px}
+.av-filas{display:flex;flex-direction:column;gap:4px}
+.av-fila{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;border:1px solid transparent;cursor:pointer}
+.av-fila:hover{background:rgba(255,255,255,.04)}
+.av-fila.on{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);box-shadow:inset 3px 0 0 #B9A2FF}
+.av-fila:focus-visible{outline:3px solid #6FE3D0;outline-offset:2px}
+.av-t{flex:1;display:flex;flex-direction:column;min-width:0}.av-t b{font-size:14px;color:#FFFFFF}.av-t small{font-size:12px;color:#8C96B5}
+.av-sub{margin:10px 0 2px 12px}
+.av-prev{display:flex;flex-direction:column;gap:12px;position:sticky;top:90px}
+.av-prev-t{font:800 16px var(--display);color:#FFFFFF}.av-prev-t small{margin-left:8px;font:500 12.5px 'Plus Jakarta Sans',sans-serif;color:#8C96B5}
+@media (max-width:900px){.avisos2{grid-template-columns:1fr}.av-prev{position:static}}
+.editor{display:flex;flex-direction:column;gap:22px}
+.activa-cab{display:flex;align-items:center;gap:10px;font-weight:700;color:#C3CAE0;margin-right:6px}
+.editor-dos{grid-template-columns:minmax(280px,380px) minmax(0,1fr)}
+.editor-dos>.col:last-child{order:-1}
+.visual-card{padding:0;overflow:hidden;align-items:center}
+.visual-card .poster{width:100%!important;height:auto!important;aspect-ratio:2/3;border-radius:0;font-size:34px}
+.visual-card .poster img{width:100%;height:100%;object-fit:cover}
+.visual-card #logoGrande{display:grid;place-items:center;width:100%;padding:34px 0}
+.visual-card .logoc{width:110px!important;height:110px!important;border-radius:28px!important;font-size:38px!important}
+@media (max-width:900px){.editor-dos{grid-template-columns:1fr}.editor-dos>.col:last-child{order:0}.visual-card .poster{max-height:420px;width:auto!important;margin:0 auto}}
+.ev-cuerpo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+.ev-cuerpo .ev-dos{grid-template-columns:1fr}
+.ev-cuerpo .ev-cuatro{grid-template-columns:1fr 1fr}
+.ev-der{position:sticky;top:20px}
+@media (max-width:1100px){.ev-cuerpo{grid-template-columns:1fr}.ev-der{position:static}}
 </style>
 </head>
 <body>
@@ -659,10 +912,14 @@ function copiar(t) {
 
 function pantallaEntrar(error = "") {
   $("#raiz").innerHTML = `<div class="entrar"><form>
-    <div class="marca" style="padding:0">${LOGO}<div><b>SAGA+</b><span>Administración</span></div></div>
+    <div class="marca">${LOGO}<b>SAGA+</b></div>
+    <span class="entrar-ceja">ADMINISTRACIÓN</span>
+    <h1>Hola, Fito</h1>
+    <p class="entrar-sub">Entra para ver a tus usuarios y lo que están viendo.</p>
     <label class="campo">Contraseña del portal<input type="password" name="clave" autocomplete="current-password" required></label>
     ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ""}
-    <button class="btn" type="submit">Entrar</button></form></div>`;
+    <button class="btn" type="submit">Entrar</button>
+    <small class="entrar-nota">Solo tú tienes esta contraseña. Después de 8 intentos se bloquea unos minutos.</small></form></div>`;
   const f = $("form");
   f.clave.focus();
   f.addEventListener("submit", async (e) => {
@@ -692,14 +949,18 @@ function armazon(activa, contenido) {
   // (Canales vive como pestaña de «Listas y Canales»: sus pantallas marcan esa sección)
   if (activa === "canales") activa = "listas";
   const secciones = SECCIONES.filter(([r]) => menuPropio !== false || !PROPIAS.includes(r) || r === activa);
-  $("#raiz").innerHTML = `<div class="app">
-    <aside>
-      <div class="marca">${LOGO}<div><b>SAGA+</b><span>Administración</span></div><button type="button" class="campana" id="campana" aria-label="Notificaciones recientes">${ico("campana", 18)}<span class="cuenta" hidden></span></button></div>
-      <nav aria-label="Secciones">${secciones.map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${ico(i)}${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
-      <div class="yo"><i>F</i>Fito<button id="salir" type="button">Salir</button></div>
-    </aside>
+  $("#raiz").innerHTML = `<div class="app" data-secc="${activa}"><div class="brillo" aria-hidden="true"></div>
+    <header class="barra">
+      <a class="marca" href="#/usuarios" aria-label="SAGA+ · Administración">${LOGO}<b>SAGA+</b></a>
+      <nav aria-label="Secciones">${secciones.filter(([r]) => r !== "ajustes").map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
+      <div class="barra-der">
+        <button type="button" class="campana" id="campana" aria-label="Notificaciones recientes">${ico("campana", 19)}<span class="cuenta" hidden></span></button>
+        <a href="#/ajustes" class="ir-ajustes ${activa === "ajustes" ? "on" : ""}" aria-label="Ajustes" ${activa === "ajustes" ? 'aria-current="page"' : ""}>${ico("ajustes", 19)}</a>
+        <div class="yo"><i aria-hidden="true">F</i><button id="salir" type="button">Salir</button></div>
+      </div>
+    </header>
     <main>${contenido}</main></div>`;
-  armarTema();
+  $(".barra nav a.on")?.scrollIntoView({ inline: "center", block: "nearest" });
   armarCompu();
   $("#campana").onclick = abrirNotas;
   contarNotas();
@@ -877,17 +1138,6 @@ async function abrirNotas() {
       if (e.message !== "sesión") toast(e.message || "No se pudo probar. Vuelve a intentar.");
     }
   };
-}
-
-/** Claro u oscuro: se guarda en esta compu (de entrada sigue lo que tenga la compu). */
-function armarTema() {
-  const pintar = () => { for (const b of document.querySelectorAll(".tema [data-tema]")) { const on = b.dataset.tema === document.documentElement.dataset.tema; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); } };
-  for (const b of document.querySelectorAll(".tema [data-tema]")) b.onclick = () => {
-    document.documentElement.dataset.tema = b.dataset.tema;
-    try { localStorage.setItem("fitotv_tema", b.dataset.tema); } catch {}
-    pintar();
-  };
-  pintar();
 }
 
 async function recargar() {
@@ -1085,7 +1335,7 @@ async function vistaAjustes() {
   await recargar();
   const prov = datos.proveedor || {};
   armazon("ajustes", `
-    <div class="top"><div><h1>Ajustes</h1><div class="sub">Tu proveedor y cómo se ve el portal en esta compu</div></div></div>
+    <div class="top"><div><h1>Ajustes</h1><div class="sub">Tu proveedor y lo de esta compu</div></div></div>
     <div class="dos" style="grid-template-columns:1fr 1fr">
       <div class="card" style="gap:16px">
         <span class="t">Tu proveedor</span>
@@ -1099,13 +1349,10 @@ async function vistaAjustes() {
         <span class="t" style="margin-bottom:8px">En esta compu</span>
         <div class="ajuste"><b>Notificaciones</b><span class="ayuda">Te avisa en esta compu quién vence en la semana, los mensajes nuevos y lo que necesita tu atención.</span>
           <div class="compu" role="group" aria-label="Notificaciones"><button type="button" id="notis" hidden>${ico("campana", 16)}Notificaciones<i class="interruptor" aria-hidden="true"></i><b>…</b></button><span class="ayuda" id="sinNotis" hidden>Este navegador no las permite.</span></div></div>
-        <div class="ajuste"><b>Apariencia</b><span class="ayuda">Claro u oscuro, como te guste más. Se queda así en esta compu.</span>
-          <div class="tema" role="group" aria-label="Apariencia"><button type="button" data-tema="claro">☀ Claro</button><button type="button" data-tema="oscuro">☾ Oscuro</button></div></div>
         <div class="ajuste" id="filaInstalar" hidden><b>Instalar en esta compu</b><span class="ayuda">Abre el portal como app, con su propio ícono.</span>
           <div class="compu"><button type="button" id="instalar" hidden>${ico("bajar", 16)}Instalar</button></div></div>
       </div>
     </div>`);
-  armarTema();
   await armarCompu();
   $("#sinNotis").hidden = !$("#notis").hidden;
   $("#filaInstalar").hidden = $("#instalar").hidden;
@@ -1124,47 +1371,83 @@ async function vistaAjustes() {
   };
 }
 
+/** El color de cada estado (para las tarjetitas y la ficha). */
+const TONO = { ok: "#6FE3D0", warn: "#FFD166", mal: "#FF8A80", off: "#AEB8D8", azul: "#A9B4FF" };
+function tonoDe(u) {
+  if (u.estado === "activo" && u.ilimitado) return "azul";
+  return (ESTADOS[u.estado] || [0, "off"])[1];
+}
+/** Lo que le queda, de 0 a 1 (para la barrita): la prueba sobre 3 horas, lo demás sobre 30 días. */
+function quedaDe(u) {
+  if (["pausado", "baja"].includes(u.estado)) return 0;
+  if (u.ilimitado) return 1;
+  const fin = u.prueba ? (u.prueba_inicio ? u.acceso?.hasta : null) : u.vence;
+  if (u.prueba && !u.prueba_inicio) return 1;
+  if (!fin) return 0;
+  return Math.max(0, Math.min(1, (fin - Date.now()) / (u.prueba ? 3 * 3600e3 : 30 * 864e5)));
+}
+/** «Venció hoy · 13:50», «Vence 5 ene · 21:02», «Prueba hasta hoy · 17:07», «En pausa» (corta, como en el ejemplo). */
+function lineaEstado(u) {
+  if (["pausado", "baja"].includes(u.estado)) return ESTADOS[u.estado][0];
+  if (u.ilimitado) return "Ilimitado";
+  if (u.prueba) return !u.prueba_inicio ? "Prueba de 3 h, sin empezar" : u.acceso?.ok ? `Prueba hasta ${diaLista(u.acceso.hasta)} · ${hora(u.acceso.hasta)}` : "Su prueba terminó" + (u.acceso?.hasta ? ` · ${hora(u.acceso.hasta)}` : "");
+  if (!u.vence) return "Sin acceso";
+  return `${u.vence < Date.now() ? "Venció" : "Vence"} ${diaTarjeta(u.vence)} · ${hora(u.vence)}`;
+}
+/** «hoy», «mañana», «ayer» o «5 ene» (con año solo si está lejos). */
+function diaTarjeta(ms) {
+  const d = diaLista(ms);
+  return /^\d/.test(d) && Math.abs(ms - Date.now()) < 300 * 864e5 ? d.replace(/\s\d{4}$/, "") : d;
+}
+
 async function vistaUsuarios() {
   await recargar();
   const us = datos.usuarios;
-  const activos = us.filter((u) => ["activo", "vence_pronto"].includes(u.estado)).length;
-  const prueba = us.filter((u) => u.estado === "prueba").length;
   const viendo = us.reduce((a, u) => a + u.viendo.length, 0);
   const vencen = us.filter((u) => !u.prueba && u.vence && u.vence > Date.now() && u.vence < Date.now() + 30 * 864e5 && !["baja", "pausado"].includes(u.estado)).sort((a, b) => a.vence - b.vence);
   const fuera = us.filter((u) => ["vencido", "prueba_terminada", "pausado"].includes(u.estado)).length;
+  // Los filtros de arriba de las tarjetas (solo los que tienen a alguien, además de «Todos»).
+  const semana = (u) => !u.prueba && u.vence && u.vence > Date.now() && u.vence < Date.now() + 7 * 864e5 && !["baja", "pausado"].includes(u.estado);
+  const FILTROS = [["todos", "Todos", () => true], ["vencidos", "Vencidos", (u) => ["vencido", "prueba_terminada"].includes(u.estado)], ["semana", "Esta semana", semana],
+    ["prueba", "En prueba", (u) => u.estado === "prueba"], ["aldia", "Al día", (u) => u.estado === "activo"], ["pausa", "En pausa", (u) => u.estado === "pausado"], ["baja", "De baja", (u) => u.estado === "baja"]]
+    .filter(([k, , f]) => k === "todos" || us.some(f));
+  let filtro = "todos";
   armazon("usuarios", `
     <div class="top"><div><h1>Usuarios</h1><div class="sub">Amigos y familia con acceso a SAGA+</div></div>
       <div class="chips" style="align-items:center">${botonProveedor()}${botonHoja()}<a class="btn" href="#/usuarios/nuevo">${ico("plus", 18)}Agregar usuario</a></div></div>
     ${datos.listas.length ? "" : `<div class="aviso amarillo">Todavía no hay listas. Agrega al menos una en <a href="#/listas">Listas</a> para que tus usuarios vean algo.</div>`}
-    <div class="tarjetas">
-      <div class="card stat"><span class="t">Usuarios</span><span class="num">${us.length}</span><small>${activos} activos${prueba ? ` · ${prueba} en prueba` : ""}</small></div>
-      <div class="card stat"><span class="t">Viendo ahora</span><span class="num">${viendo}</span><small>${viendo === 1 ? "en 1 tele" : `en ${viendo} teles`}</small></div>
-      <div class="card stat"><span class="t">Vencen en 30 días</span><span class="num" style="color:var(--warn)">${vencen.length}</span><small>${esc(vencen.slice(0, 3).map((u) => u.nombre.split(" ")[0]).join(", ")) || "nadie"}</small></div>
-      <div class="card stat"><span class="t">Vencidos o en pausa</span><span class="num" style="color:var(--mal)">${fuera}</span><small>no pueden entrar</small></div>
+    <div class="kpis">
+      <div class="card kpi"><b class="num">${us.length}</b><span>usuarios</span></div>
+      <div class="card kpi"><b class="num" style="color:var(--ok)">${viendo}</b><span>viendo ahora</span></div>
+      <div class="card kpi"><b class="num" style="color:var(--warn)">${us.filter(semana).length}</b><span>vencen esta semana</span></div>
+      <div class="card kpi"><b class="num" style="color:var(--mal)">${fuera}</b><span>no pueden entrar</span></div>
     </div>
-    <div class="top" style="justify-content:flex-end"><input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre, usuario o teléfono" aria-label="Buscar"></div>
-    <div class="tabla" id="tabla"></div>`);
+    <div class="top" style="align-items:center"><div class="chips" role="group" aria-label="Filtrar">${FILTROS.map(([k, t, f]) => `<button type="button" class="chip ${k === filtro ? "on" : ""}" data-filtro="${k}" aria-pressed="${k === filtro}">${t}<b class="chip-n">${us.filter(f).length}</b></button>`).join("")}</div>
+      <input class="buscar" id="buscar" type="search" placeholder="Buscar por nombre, usuario o teléfono" aria-label="Buscar"></div>
+    <div class="ucards" id="tabla"></div>`);
   $("main").classList.add("ancho");
-  const conFuente = us.some((u) => u.contenido);
-  const cols = conFuente ? "minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,1.35fr) minmax(0,.95fr) minmax(0,.75fr)"
-    : "minmax(0,2fr) minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.6fr) minmax(0,.9fr) minmax(0,1.1fr)";
-  const pintar = (q = "") => {
-    const f = q.trim().toLowerCase();
-    const lista = us.filter((u) => !f || [u.nombre, u.usuario, u.telefono].some((x) => String(x).toLowerCase().includes(f)));
-    $("#tabla").innerHTML = `<div class="cab" style="grid-template-columns:${cols}"><span>Usuario</span><span>Listas que ve</span><span>Acceso</span><span>Hora</span><span>Estado</span>${conFuente ? "<span>Fuente autenticada</span>" : ""}<span>Teles</span>${conFuente ? "<span>Reproduciendo</span>" : ""}</div>` +
-      (lista.length ? lista.map((u) => `<div class="fila" tabindex="0" role="link" data-id="${u.id}" style="grid-template-columns:${cols}">
-        <span style="min-width:0"><b>${esc(u.nombre)}</b><small>${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""}</small></span>
-        <span class="opc">${textoListas(u)}</span><span class="opc" style="min-width:0">${esc(textoAcceso(u))}${u.sigue_linea && u.contenido && !u.ilimitado ? "<small>Igual que su línea</small>" : ""}</span>${(() => { const [h, q] = horaAcceso(u); return `<span class="opc">${esc(h)}${q ? `<small style="white-space:normal">${esc(q)}</small>` : ""}</span>`; })()}${pillEstado(u, true)}${conFuente ? fuenteDe(u) : ""}
-        <span class="opc">${u.viendo.length ? `Viendo en ${esc(u.viendo[0])}` : u.conectadas ? `${u.conectadas} ${u.conectadas === 1 ? "tele conectada" : "teles conectadas"}` : "Sin teles"}</span>${conFuente ? `<span class="opc">${u.contenido ? `${u.contenido.usadas} de ${u.contenido.max}` : "—"}</span>` : ""}</div>`).join("")
-        : `<div class="vacio">${us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios. Agrega el primero con “Agregar usuario”."}</div>`);
-    for (const el of document.querySelectorAll(".fila[data-id]")) {
-      const ir = () => (location.hash = `#/usuarios/${el.dataset.id}`);
-      el.onclick = ir;
-      el.onkeydown = (e) => { if (e.key === "Enter") ir(); };
-    }
+  const pintar = () => {
+    const q = $("#buscar").value.trim().toLowerCase();
+    const f = (FILTROS.find(([k]) => k === filtro) || FILTROS[0])[2];
+    const lista = us.filter((u) => f(u) && (!q || [u.nombre, u.usuario, u.telefono].some((x) => String(x).toLowerCase().includes(q))));
+    $("#tabla").innerHTML = lista.length ? lista.map((u) => {
+      const k = tonoDe(u), c = TONO[k], co = u.contenido, lv = co?.vence;
+      const prov = datos.proveedor?.nombre || "Su línea";
+      const abajo = u.viendo.length ? `<span class="viendo"><i></i>Viendo en ${esc(u.viendo[0])}</span>`
+        : co ? `<span>${esc(prov)} ${lv ? (lv < Date.now() ? "venció " : "") + esc(diaTarjeta(lv)) : ""}</span>` : `<span>Solo listas</span>`;
+      return `<a class="card ucard" href="#/usuarios/${u.id}" style="--tono:${c}">
+        <span class="ucard-cab"><i class="ucard-ava">${esc(u.nombre[0] || "?")}</i><span class="ucard-n"><b>${esc(u.nombre)}</b><small>${esc(lineaEstado(u))}</small></span></span>
+        <span class="ucard-barra" aria-hidden="true"><i style="width:${Math.max(k === "mal" ? 3 : 0, Math.round(quedaDe(u) * 100))}%"></i></span>
+        <span class="ucard-pie">${abajo}<span>${u.conectadas || 0}${u.teles ? ` de ${u.teles}` : ""} ${(u.teles || u.conectadas) === 1 ? "tele" : "teles"}</span></span></a>`;
+    }).join("") : `<div class="card vacio">${us.length ? "Nadie coincide con la búsqueda." : "Todavía no hay usuarios. Agrega el primero con “Agregar usuario”."}</div>`;
   };
   pintar();
-  $("#buscar").oninput = (e) => pintar(e.target.value);
+  $("#buscar").oninput = pintar;
+  for (const b of document.querySelectorAll("[data-filtro]")) b.onclick = () => {
+    filtro = b.dataset.filtro;
+    for (const x of document.querySelectorAll("[data-filtro]")) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }
+    pintar();
+  };
   activarBotonProveedor();
 }
 
@@ -1176,38 +1459,40 @@ async function vistaNuevo() {
   const conFuentes = !!fz?.fuentes.length;
   const st = { acceso: "1m", clave: claveNueva(), usuarioTocado: false };
   armazon("usuarios", `
-    <a class="link" href="#/usuarios" style="font-weight:600;color:var(--gris)">‹ Usuarios</a>
-    <h1>Agregar usuario</h1>
-    <form id="f" class="dos" novalidate>
+    <a class="link volver" href="#/usuarios">‹ Usuarios</a>
+    <form id="f" novalidate style="display:flex;flex-direction:column;gap:22px">
+    <div class="top ficha-cab" style="--tono:#6FE3D0"><div><span class="ceja">NUEVO USUARIO</span><h1>Agregar usuario</h1><div class="sub">Le llega su usuario y contraseña por WhatsApp</div></div>
+      <div class="chips" style="align-items:center"><a class="btn sec" href="#/usuarios">Cancelar</a><button class="btn" type="submit">${ico("plus", 18)}Crear usuario</button></div></div>
+    <div class="ficha">
       <div class="col">
-        <div class="card" style="gap:16px">${conFuentes ? `<span class="t">Su cuenta de FitoTV</span>` : ""}
+        <div class="card ficha-card"><h2>Su cuenta de SAGA+</h2>
           <div class="fila2"><label class="campo">Nombre<input name="nombre" required autocomplete="off"></label>
             <label class="campo">WhatsApp<input name="telefono" inputmode="tel" placeholder="55 1234 5678" autocomplete="off"></label></div>
           <div class="fila2"><label class="campo">Usuario<input name="usuario" autocomplete="off" autocapitalize="none"></label>
             <label class="campo">Contraseña<span style="display:flex;gap:8px"><input name="clave" autocomplete="off" style="font-weight:800"><button type="button" class="btn sec chico" id="otra" style="height:46px">${ico("refresh", 16)}Otra</button></span></label></div>
           <span class="ayuda">El usuario sale del nombre y lo puedes cambiar. Al entrar la primera vez, cambia la contraseña por una suya.</span>
-          <label class="check"><input type="checkbox" name="avisos" checked><span>Aceptó recibir avisos de FitoTV por WhatsApp<small>WhatsApp pide que cada persona dé su permiso</small></span></label>
-        </div>
-        ${conFuentes ? `<div class="card" style="gap:16px">
-          <div class="cabeza"><span class="t">Acceso al contenido</span><label class="check"><input type="checkbox" name="externa" ${usables(fz).length ? "" : "disabled"}><span>Tiene acceso a una fuente autenticada</span></label></div>
-          ${usables(fz).length ? "" : `<span class="ayuda">Todavía no hay fuentes autorizadas. Agrégale su autorización en <a href="#/listas/fuentes">Listas › Fuentes autenticadas</a>.</span>`}
-          <div id="contenido" style="display:flex;flex-direction:column;gap:16px" hidden></div></div>` : ""}
-        <div class="card" style="gap:14px">
-          <span class="t">${conFuentes ? `Listas M3U que ve <span style="font-weight:600">(además de la fuente, o en lugar de ella)</span>` : "Listas que ve"}</span>
-          <label class="check"><input type="checkbox" name="todas" checked><span>Todas las listas<small>Incluye las que agregues después</small></span></label>
-          <div class="rejilla" id="listas"></div>
-          <span class="t" style="margin-top:6px">${conFuentes ? "Acceso a FitoTV" : "Acceso"}</span>
+          <span class="t">Tiempo de acceso</span>
           <div class="chips" id="tiempos"></div>
           <b id="hasta"></b>
           <span class="ayuda" style="margin-top:-6px">Cuenta desde hoy. La prueba de 3 horas empieza a correr en cuanto lo creas, como en tu proveedor. Ilimitado no vence.</span>
+          <span class="t">${conFuentes ? `Listas M3U que ve <span style="font-weight:600">(además de la fuente, o en lugar de ella)</span>` : "Listas que ve"}</span>
+          <label class="check"><input type="checkbox" name="todas" checked><span>Todas las listas<small>Incluye las que agregues después</small></span></label>
+          <div class="rejilla" id="listas"></div>
+          <div class="pelis-fila sigue-fila"><span><b>Mandar avisos por WhatsApp</b><small>Aceptó recibirlos: bienvenida, recordatorios y renovaciones. WhatsApp pide que cada persona dé su permiso.</small></span>
+            <label class="switch"><input type="checkbox" role="switch" name="avisos" checked aria-label="Mandar avisos por WhatsApp"><span></span></label></div>
         </div>
       </div>
       <div class="col">
-        <div class="card"><span class="t">${ico("chat", 16)} Le llega por WhatsApp</span><div class="burbuja" id="msg"></div>
+        ${conFuentes ? `<div class="card ficha-card"><h2>Acceso a una fuente autenticada</h2>
+          <div class="pelis-fila"><span><b>Tiene acceso a una fuente autenticada</b><small>Con su usuario y contraseña de la línea</small></span>
+            <label class="switch"><input type="checkbox" role="switch" name="externa" aria-label="Tiene acceso a una fuente autenticada" ${usables(fz).length ? "" : "disabled"}><span></span></label></div>
+          ${usables(fz).length ? "" : `<span class="ayuda">Todavía no hay fuentes autorizadas. Agrégale su autorización en <a href="#/listas/fuentes">Listas › Fuentes autenticadas</a>.</span>`}
+          <div id="contenido" style="display:flex;flex-direction:column;gap:16px" hidden></div></div>` : ""}
+        <div class="card ficha-card"><h2>Le llega por WhatsApp</h2><div class="burbuja" id="msg"></div>
           <span class="ayuda" id="msgnota"></span></div>
         <div class="error" id="error" role="alert"></div>
-        <button class="btn" type="submit" style="height:50px;border-radius:25px">Crear y mandar bienvenida</button>
       </div>
+    </div>
     </form>`);
   const f = $("#f");
   f.clave.value = st.clave;
@@ -1309,57 +1594,72 @@ async function vistaUsuario(id) {
     accesoSub = u.vence ? "Es la misma fecha y hora de su línea. Cuando la renueves en tu proveedor, se actualiza sola y le llega su WhatsApp de renovación." : "En cuanto el portal lea la fecha de su línea, su acceso queda igual.";
   }
   const pausado = u.estado === "pausado", baja = u.estado === "baja";
+  const k = tonoDe(u), tono = TONO[k];
+  const etqEstado = u.estado === "activo" && u.ilimitado ? "Ilimitado" : (ESTADOS[u.estado] || [u.estado])[0];
+  // El anillo de «Acceso a SAGA+»: cuánto le queda (días, u horas si es menos de un día).
+  const fin = u.prueba ? (u.prueba_inicio ? u.acceso?.hasta : null) : u.vence;
+  const resta = fin ? fin - Date.now() : 0;
+  const anillo = pausado ? "II" : baja ? "—" : u.ilimitado ? "∞" : u.prueba && !u.prueba_inicio ? "3h" : !fin ? "—" : resta <= 0 ? "0" : resta >= 864e5 ? `${Math.floor(resta / 864e5)}d` : `${Math.max(1, Math.floor(resta / 3600e3))}h`;
+  const arco = Math.round(quedaDe(u) * 182);
+  const wa = u.telefono ? String(u.telefono).replace(/\D/g, "") : "";
   armazon("usuarios", `
-    <a class="link" href="#/usuarios" style="font-weight:600;color:var(--gris)">‹ Usuarios</a>
-    <div class="persona"><span class="avatar" style="background:${color(u.nombre)}">${esc(u.nombre[0] || "?")}</span>
-      <div style="flex:1;min-width:200px"><h1>${esc(u.nombre)}</h1><div class="sub">${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""} · desde ${esc(MESES_L[mx(u.creado).getUTCMonth()])} ${mx(u.creado).getUTCFullYear()}</div></div>
-      <button class="btn sec chico" id="editar" type="button">Editar datos</button>${pillEstado(u)}</div>
-    <div class="dos usuario">
+    <a class="link volver" href="#/usuarios">‹ Usuarios</a>
+    <div class="top ficha-cab" style="--tono:${tono}"><div style="min-width:0"><span class="ceja">USUARIO · ${esc(etqEstado.toUpperCase())}</span><h1>${esc(u.nombre)}</h1>
+        <div class="sub">${esc(u.usuario)}${u.telefono ? " · " + esc(tel(u.telefono)) : ""} · desde ${esc(MESES_L[mx(u.creado).getUTCMonth()])} ${mx(u.creado).getUTCFullYear()}</div></div>
+      <div class="chips" style="align-items:center">
+        ${wa ? `<a class="btn sec" href="https://wa.me/${wa.length === 10 ? "52" + wa : wa}" target="_blank" rel="noopener">${ico("chat", 17)}WhatsApp</a>` : ""}
+        <button class="btn sec" id="editar" type="button">${ico("edit", 16)}Editar datos</button>
+        ${baja ? `<button type="button" class="btn sec" data-estado="activo">Volver a dar de alta</button>`
+          : `<button type="button" class="btn sec" data-estado="${pausado ? "activo" : "pausado"}">${pausado ? "Quitar la pausa" : "Pausar"}</button>
+             <button type="button" class="btn mal" data-estado="baja">Dar de baja</button>`}</div></div>
+    <div class="ficha">
       <div class="col">
-        ${conFuente ? tarjetaContenido(c, fz) : ""}
-        <div class="card"><span class="t">${c ? "Acceso a SAGA+" : "Acceso"}</span><span class="grande">${esc(accesoTxt)}</span><span class="sub" style="margin:0">${esc(accesoSub)}</span>
-          ${c && !baja ? `<div class="pelis-fila sigue-fila"><span><b>Igual que su línea</b><small>${sigue ? "Prendido: su acceso copia solo la fecha de su línea." : "Apagado: tú le pones la fecha con los botones."}</small></span>
+        <div class="card ficha-card"><h2>${c ? "Acceso a SAGA+" : "Acceso"}</h2>
+          <div class="acceso-caja" style="--tono:${tono}">
+            <svg width="70" height="70" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="29" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="7"/><circle cx="35" cy="35" r="29" fill="none" stroke="${tono}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${arco} 999" transform="rotate(-90 35 35)"/><text x="35" y="41" text-anchor="middle" font-family="Bricolage Grotesque, sans-serif" font-weight="800" font-size="18" fill="${tono}">${anillo}</text></svg>
+            <span class="acceso-txt"><span class="ceja">${esc(etqEstado.toUpperCase())}</span><b>${esc(accesoTxt)}</b><span>${esc(accesoSub)}</span></span></div>
+          ${c && !baja ? `<div class="pelis-fila"><span><b>Igual que su línea</b><small>${sigue ? "Su acceso copia la fecha y hora de su línea; al renovarla se renueva sola." : "Apagado: tú le pones la fecha con los botones."}</small></span>
             <label class="switch"><input type="checkbox" role="switch" id="sigueLinea" aria-label="Igual que su línea" ${sigue ? "checked" : ""}><span></span></label></div>` : ""}
-          ${baja || sigue ? "" : `<div class="chips">${TIEMPOS.map(([k, t]) => { const on = k === "ilimitado" && u.ilimitado; return `<button type="button" class="chip ${on ? "on" : ""}" data-suma="${k}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(k, t)}</button>`; }).join("")}
-            <button type="button" class="chip con-ico" id="cambiarFecha" aria-expanded="false" aria-controls="filaFecha">${ico("edit", 15)}Cambiar la fecha</button></div>
+          ${baja || sigue ? "" : `<div class="sumar"><span class="t">Sumar tiempo</span><div class="segmento">${TIEMPOS.filter(([t]) => t !== "prueba").map(([t, x]) => { const on = t === "ilimitado" && u.ilimitado; return `<button type="button" class="${on ? "on" : ""}" data-suma="${t}" ${on ? 'aria-pressed="true"' : ""}>${etiquetaTiempo(t, x)}</button>`; }).join("")}</div></div>
+          <div class="ligas"><button type="button" class="link" id="cambiarFecha" aria-expanded="false" aria-controls="filaFecha">Cambiar la fecha</button>${TIEMPOS.some(([t]) => t === "prueba") ? `<button type="button" class="link" data-suma="prueba">Sumar 3 horas de prueba</button>` : ""}</div>
           <div class="fila-fecha" id="filaFecha" hidden>
             <span style="display:flex;gap:12px;flex-wrap:wrap"><label class="campo2">${u.prueba ? "Su prueba termina el" : "Tiene acceso hasta el"}<input type="date" id="nuevaFecha" value="${fechaInput(u.prueba ? u.acceso?.hasta || Date.now() + 3 * 3600e3 : !u.ilimitado && u.vence ? u.vence : Date.now() + 30 * 864e5)}"></label>
               <label class="campo2">A las<input type="time" id="nuevaHora" value="${horaInput(u.prueba ? u.acceso?.hasta || Date.now() + 3 * 3600e3 : !u.ilimitado && u.vence ? u.vence : 0)}" style="max-width:150px"></label></span>
             <span class="chips"><button type="button" class="btn chico" id="guardarFecha">Guardar fecha</button><button type="button" class="btn sec chico" id="cancelarFecha">Cancelar</button></span>
-            <span class="ayuda">${u.prueba ? "Sigue como prueba, solo cambia a qué hora termina. Si pones una hora que ya pasó, su prueba termina y le llega el aviso de fin de prueba." : "Si pones una fecha y hora que ya pasaron, deja de ver. Este cambio no le manda WhatsApp."}</span></div>`}
-          <div class="chips">${baja ? `<button type="button" class="btn sec chico" data-estado="activo">Volver a dar de alta</button>`
-            : `<button type="button" class="btn mal chico" data-estado="${pausado ? "activo" : "pausado"}">${pausado ? "Quitar la pausa" : "Pausar"}</button>
-               <button type="button" class="btn mal chico" data-estado="baja">Dar de baja</button>`}</div></div>
-        <div class="card"><span class="t">Listas que ve</span>
+            <span class="ayuda">${u.prueba ? "Sigue como prueba, solo cambia a qué hora termina. Si pones una hora que ya pasó, su prueba termina y le llega el aviso de fin de prueba." : "Si pones una fecha y hora que ya pasaron, deja de ver. Este cambio no le manda WhatsApp."}</span></div>`}</div>
+        ${conFuente ? tarjetaContenido(c, fz) : ""}
+        <div class="card ficha-card"><h2>Lo que ve</h2>
+          <span class="t">Listas que ve</span>
           <label class="check"><input type="checkbox" id="todas" ${u.todas_listas ? "checked" : ""}><span>Todas las listas<small>Incluye las que agregues después</small></span></label>
           <div class="rejilla">${listasParaUsuario().map((l) => `<label class="check"><input type="checkbox" class="lst" value="${l.id}" ${u.todas_listas || u.listas?.includes(l.id) ? "checked" : ""} ${u.todas_listas ? "disabled" : ""}><span>${esc(nombreLista(l))}<small>${esc(detalleLista(l))}${l.publicada ? "" : l.propia ? " · apagados" : " · sin publicar"}</small></span></label>`).join("") || `<span class="ayuda">Aún no hay listas.</span>`}</div>
-          <span class="ayuda" id="notaSoloPelis" style="display:none">${ico("info", 15)} Sin listas: en las teles solo verá Películas.</span></div>
-        <div class="card pelis-nuevo"><span class="t con-etq">Películas del portal<span class="etq-nuevo">Nuevo</span></span>
-          <div class="pelis-fila"><span><b id="pelisTitulo"></b><small id="pelisDetalle"></small></span>
+          <span class="ayuda" id="notaSoloPelis" style="display:none">${ico("info", 15)} Sin listas: en las teles solo verá Películas.</span>
+          <div class="pelis-fila sigue-fila"><span><b id="pelisTitulo"></b><small id="pelisDetalle"></small></span>
             <label class="switch"><input type="checkbox" role="switch" id="pelis" aria-label="Películas del portal" ${u.peliculas ? "checked" : ""}><span></span></label></div>
-          <span class="ayuda">Las que subes al portal solo las ve quien tenga esto prendido. Lo demás que ve no cambia.</span></div>
-        <div class="card"><span class="t">Perfiles · ${d.perfiles.length} de ${d.maxPerfiles || 4}</span>
-          ${d.perfiles.length ? `<div class="perfiles">${d.perfiles.map((p) => `<span class="perfil"><i style="background:${color(p.nombre)}">${esc(p.nombre[0])}</i><span><b>${esc(p.nombre)}</b><small style="display:block;color:var(--gris2)">${p.infantil ? "Solo infantil" : "Perfil"}</small></span></span>`).join("")}</div>`
-            : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}
-          ${c && d.perfiles.length ? `<span class="ayuda">Todos usan la misma cuenta de reproducción y comparten sus ${c.max_conexiones} ${c.max_conexiones === 1 ? "conexión" : "conexiones"}. Cada uno guarda sus favoritos y su progreso en el portal.</span>` : ""}</div>
+          <span class="ayuda">Las películas que subes al portal solo las ve quien tenga esto prendido. Lo demás que ve no cambia.</span></div>
         <div class="card peligro"><span style="display:flex;flex-direction:column;gap:3px;min-width:220px;flex:1"><b style="font-size:15px">Borrar usuario</b><span class="ayuda">Se borra su cuenta con perfiles, favoritos y teles. No se puede deshacer.</span></span>
           <button type="button" class="btn mal chico" id="borrar">${ico("trash", 16)}Borrar para siempre</button></div>
       </div>
       <div class="col">
-        <div class="card"><span class="t" style="display:flex;justify-content:space-between;align-items:center">Teles conectadas · ${d.teles.length} de ${u.teles}
-          <span style="display:flex;align-items:center;gap:6px;font-weight:600">Máximo <button class="chip" style="height:30px;padding:0 10px" id="menos" aria-label="Menos teles">−</button><b>${u.teles}</b><button class="chip" style="height:30px;padding:0 10px" id="mas" aria-label="Más teles">+</button></span></span>
-          ${d.teles.length ? d.teles.map((t) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center">${ico("tv", 18)}<span><b>${esc(t.nombre)}</b>${t.modelo ? ` · ${esc(t.modelo)}` : ""}<small>${c ? (repDe(t) ? "Reproduciendo" + (repDe(t).contenido ? " · " + esc(repDe(t).contenido) : "") : "Navegando, sin reproducir") : t.viendo ? "Viendo ahora " + esc(t.viendo) : "Abierta " + cuando(t.vista)}</small></span></span>
-            <button class="link rojo" data-cerrar="${t.id}">Cerrar sesión</button></div>`).join("") : `<span class="ayuda">Todavía no entra en ninguna tele.</span>`}
+        ${c ? tarjetaReproduciendo(c) : ""}
+        <div class="card ficha-card"><div class="cabeza"><h2>Teles conectadas <small>${d.teles.length} de ${u.teles}</small></h2>
+          <span class="maximo">Máximo <button class="chip" id="menos" aria-label="Menos teles">−</button><b>${u.teles}</b><button class="chip" id="mas" aria-label="Más teles">+</button></span></div>
+          ${d.teles.length ? d.teles.map((t) => { const r = repDe(t), on = c ? !!r : !!t.viendo; return `<div class="tele ${on ? "on" : ""}">${ico("tv", 18)}<span class="tele-t"><b>${esc(t.nombre)}${t.modelo ? ` · ${esc(t.modelo)}` : ""}</b><small>${c ? (r ? "Reproduciendo" + (r.contenido ? " · " + esc(r.contenido) : "") : "Navegando, sin reproducir") : t.viendo ? "Viendo ahora " + esc(t.viendo) : "Abierta " + cuando(t.vista)}</small></span>
+            <button class="link rojo" data-cerrar="${t.id}">Cerrar sesión</button></div>`; }).join("") : `<span class="ayuda">Todavía no entra en ninguna tele.</span>`}
           <span class="ayuda">Con ${u.teles} de ${u.teles}, si entra en otra tele le pide cerrar una. Una tele que lleva 60 días sin abrirse se cierra sola.</span>
           ${c ? `<span class="ayuda">Tener la sesión abierta no gasta conexiones: solo cuenta lo que se está reproduciendo.</span>` : ""}</div>
-        <div class="card" style="gap:8px"><span class="t">Lo que ve en sus teles</span><span id="queVe" style="display:flex;flex-direction:column;gap:8px"></span></div>
-        <div class="card"><span class="t" style="display:flex;align-items:center;gap:8px">${ico("lock", 16)}Para entrar en su tele</span>
+        <div class="card ficha-card"><h2>Perfiles <small>${d.perfiles.length} de ${d.maxPerfiles || 4}</small></h2>
+          ${d.perfiles.length ? `<div class="perfiles">${d.perfiles.map((p) => `<span class="perfil"><i style="--c:${color(p.nombre)}">${esc(p.nombre[0])}</i><b>${esc(p.nombre)}</b>${p.infantil ? "<small>Solo infantil</small>" : ""}</span>`).join("")}</div>`
+            : `<span class="ayuda">Todavía no crea perfiles. Los crea en su tele y se guardan en su cuenta, con favoritos y lo que deja a medias.</span>`}
+          ${c && d.perfiles.length ? `<span class="ayuda">Todos usan la misma cuenta de reproducción y comparten sus ${c.max_conexiones} ${c.max_conexiones === 1 ? "conexión" : "conexiones"}. Cada uno guarda sus favoritos y su progreso en el portal.</span>` : ""}
+          <div class="datos-ficha"><span class="k">Lo que ve en sus teles</span><span id="queVe" class="que-ves"></span>
+            <span class="k">Avisos</span><b>${!u.telefono ? "Sin WhatsApp guardado" : !u.avisos ? "No aceptó recibir avisos" : "Por WhatsApp · " + esc(tel(u.telefono))}</b></div></div>
+        <div class="card ficha-card"><h2 style="display:flex;align-items:center;gap:8px">${ico("lock", 17)}Para entrar en su tele</h2>
           <span class="t" style="font-size:12.5px">Usuario</span>
           <div class="dato"><b>${esc(u.usuario)}</b><button type="button" class="btn sec chico" id="copiarUsuario">${ico("copy", 16)}Copiar</button></div>
           <span class="t" style="font-size:12.5px">Contraseña</span>
           <div class="dato"><span style="color:var(--gris)">Solo ${esc(u.nombre.split(" ")[0])} la conoce</span><button type="button" class="btn sec chico" id="clave">${ico("refresh", 16)}Restablecer</button></div>
           <span class="ayuda">Si la olvida, restablécela: le mandas por WhatsApp una contraseña temporal y, al entrar, su tele le pide poner una suya. Sus teles se cierran.</span></div>
-        <div class="card"><span class="t">Avisos por WhatsApp</span>
+        <div class="card ficha-card"><h2>Avisos por WhatsApp</h2>
           ${!u.telefono ? `<span class="ayuda">No tiene WhatsApp guardado.</span>` : !u.avisos ? `<span class="ayuda">No aceptó recibir avisos.</span>` : ""}
           ${renglonContrasena(d.contrasena)}
           ${d.proximos.map((a) => `<div class="renglon"><span><b>Recordatorio</b><small>${corta(a.programado)}, ${a.dias === 1 ? "1 día" : "7 días"} antes de vencer</small></span><span class="pill off">Programado</span></div>`).join("")}
@@ -1487,7 +1787,7 @@ function avisoPorFuera(r = {}) {
 }
 
 async function vistaListas() {
-  const [, fz] = await Promise.all([recargar(), pedir("/admin/api/fuentes").catch(() => null)]);
+  const [, fz, dc] = await Promise.all([recargar(), pedir("/admin/api/fuentes").catch(() => null), pedir("/admin/api/canales").catch(() => null)]);
   if (fz) { menuPropio = fz.menu; fuentesEnRoku = !!fz.roku; listasEnRoku = !!fz.listasRoku; }
   const cuantos = (l) => {
     const n = datos.usuarios.filter((u) => u.estado !== "baja" && (!u.listas || u.listas.includes(l.id))).length;
@@ -1501,16 +1801,19 @@ async function vistaListas() {
     ${fz ? cabezaListas("m3u", listasM3U().length, fz.fuentes.length, `<button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button>`, fz.canales)
       : `<div class="top"><div><h1>Listas</h1><div class="sub">Las listas que llegan a las teles de tus usuarios</div></div>
       <button class="btn" id="agregar">${ico("plus", 18)}Agregar lista</button></div>`}
-    <div class="aviso">${ico("refresh", 20)}<span>Se revisan cada 4 horas. Si cambias el link o el nombre de una lista, se actualiza sola en todas las teles que la ven.</span></div>
-    <div class="tabla"><div class="cab" style="grid-template-columns:${cols}"><span>Lista</span><span>Link</span><span>Quién la ve</span><span>Roku</span><span>Revisada</span><span>Estado</span><span></span></div>
-      ${listasM3U().length ? listasM3U().map((l) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
-        <span style="min-width:0"><b>${esc(l.nombre)}</b><small>${l.canales ? l.canales + " canales" : "—"}</small></span>
-        <span class="opc" style="color:var(--gris3);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(dominio(l.url))}</span>
-        <span class="opc">${l.publicada ? cuantos(l) : "Nadie todavía"}</span>
-        <span>${l.roku ? `<span class="pill roku">${ico("tv", 14)}En Roku</span>` : `<span class="opc" style="color:var(--gris3)">No</span>`}</span><span class="opc">${l.revisada ? cuando(l.revisada) + (l.revisada_por === "github" ? " · GitHub" : "") : l.estado === "por fuera" ? "en 3 h máx." : "—"}</span>
-        <span class="pill ${est(l)[1]}">${est(l)[0]}</span>
-        <span style="display:flex;gap:14px"><button class="link" data-revisar="${l.id}">Revisar</button><button class="link" data-editar="${l.id}">Editar</button></span></div>`).join("")
-        : `<div class="vacio">Todavía no hay listas. Agrega la primera con su link M3U.</div>`}</div>`);
+    ${listasM3U().length ? `<div class="lgrid">${listasM3U().map((l) => `<div class="card lcard">
+        <div class="cabeza"><b>${esc(l.nombre)}</b><span class="pill ${est(l)[1]}">${est(l)[0]}</span></div>
+        <small>${esc([l.canales ? l.canales + " canales" : "sin canales", l.revisada ? "revisada " + cuando(l.revisada) + (l.revisada_por === "github" ? " · GitHub" : "") : l.estado === "por fuera" ? "se revisa en 3 h máx." : "sin revisar", l.publicada ? "la ven " + cuantos(l).toLowerCase() : "nadie la ve todavía"].join(" · "))}</small>
+        <span class="lcard-chips"><span>Android TV</span>${l.roku ? "<span>Roku</span>" : ""}<span class="dom">${esc(dominio(l.url))}</span></span>
+        <span class="lcard-acc"><button class="link" data-revisar="${l.id}">Revisar</button><button class="link" data-editar="${l.id}">Editar</button></span></div>`).join("")}</div>`
+      : `<div class="card vacio">Todavía no hay listas. Agrega la primera con su link M3U.</div>`}
+    <span class="nota" style="display:flex;gap:8px;align-items:center">${ico("refresh", 15)}Se revisan cada 4 horas. Si cambias el link o el nombre de una lista, se actualiza sola en todas las teles que la ven.</span>
+    ${fz?.fuentes.length ? fz.fuentes.map((f) => `<div class="card fcard"><span class="fcard-i">${ico("lock", 20)}</span>
+        <span class="fcard-t"><b>${esc(f.nombre)}</b><small>Fuente autenticada · ${f.max_conexiones || 3} ${(f.max_conexiones || 3) === 1 ? "conexión" : "conexiones"} por cuenta${f.asignada != null ? ` · ${f.asignada} ${f.asignada === 1 ? "cuenta" : "cuentas"}` : ""}${fz.activas ? "" : " · todavía no se manda a las teles"}</small></span>
+        ${pillFuente(f.estado)}<a class="btn sec chico" href="#/listas/fuentes">Ver fuentes</a></div>`).join("") : ""}
+    ${dc?.canales?.length ? `<div class="canales-prev"><div class="cabeza"><h2>Canales <small>${dc.canales.length} en total · los que agregas tú, con su número y su guía</small></h2><a class="link" href="#/canales">Ver todos ›</a></div>
+      <div class="ctiles">${[...dc.canales].sort((x, y) => x.lugar - y.lugar).slice(0, 12).map((c) => `<a class="card ctile ${c.activo ? "" : "off"}" href="#/canales/${esc(c.id)}">${logoCanal(c, 34)}<b>${esc(c.nombre)}</b><small>${c.lugar}${c.tvg_id ? " · guía ✓" : ""}</small></a>`).join("")}</div></div>` : ""}`);
+
   const form = (l = {}) => modal(`<h2>${l.id ? "Editar lista" : "Agregar lista"}</h2>
     <label class="campo">Nombre<input name="nombre" value="${esc(l.nombre || "")}" placeholder="TV abierta México"></label>
     <label class="campo">Link M3U<input name="url" value="${esc(l.url || "")}" placeholder="https://…" inputmode="url" autocapitalize="none"></label>
@@ -1652,7 +1955,7 @@ function modalContenido(u, fz, actual, alTerminar) {
 /** La tarjeta «Acceso al contenido» de la ficha del usuario. */
 function tarjetaContenido(c, fz) {
   if (!c) {
-    return `<div class="card"><div class="cabeza"><span class="t">Acceso al contenido</span><span class="pill off">Solo listas M3U</span></div>
+    return `<div class="card ficha-card"><div class="cabeza"><h2>Su fuente autenticada</h2><span class="pill off">Solo listas M3U</span></div>
       <span class="ayuda">No tiene una fuente autenticada: ve solo sus listas M3U, como hasta ahora.</span>
       ${usables(fz).length ? `<div><button type="button" class="btn sec chico" id="xDar">${ico("plus", 16)}Darle acceso a una fuente</button></div>` : ""}</div>`;
   }
@@ -1661,17 +1964,23 @@ function tarjetaContenido(c, fz) {
   const quien = c.vence_por?.startsWith("tele:") ? c.vence_por.slice(5) : "";
   const confirmo = quien ? `lo confirmó ${/web/i.test(quien) ? "la web" : "la tele " + quien} ${cuando(c.vence_confirmado)}`
     : c.vence_por === "portal" ? `lo leyó el portal ${cuando(c.vence_confirmado)}` : c.vence_por === "a mano" ? "lo escribiste tú" : "";
-  return `<div class="card"><div class="cabeza"><span class="t">Acceso al contenido</span>${pillFuente(c.estado)}</div>
-    <span class="grande">${esc(c.fuente?.nombre || "Fuente borrada")}</span>
-    <div class="datos-acceso"><span class="k">Usuario</span><b style="min-width:0;overflow-wrap:anywhere">${esc(c.usuario)}</b>
-      <span class="k">Contraseña</span><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-width:0"><b id="xClave" style="letter-spacing:1px;overflow-wrap:anywhere">••••••••</b><button type="button" class="btn sec chico" id="xVer">${ico("lock", 16)}Mostrar</button></span>
-      <span class="k">Vence</span><span>${c.vence ? `<b${c.vence < Date.now() ? ' style="color:var(--mal)"' : ""}>${esc(venceLinea(c.vence))}</b>` : "<b>Sin fecha</b>"}${confirmo ? `<span class="ayuda"> · ${esc(confirmo)}</span>` : ""}</span></div>
+  return `<div class="card ficha-card"><div class="cabeza"><h2>Su fuente autenticada${confirmo ? ` <small>${esc(confirmo)}</small>` : ""}</h2>${pillFuente(c.estado)}</div>
+    <div class="datos-ficha"><span class="k">Fuente</span><b>${esc(c.fuente?.nombre || "Fuente borrada")}</b>
+      <span class="k">Usuario</span><b style="min-width:0;overflow-wrap:anywhere">${esc(c.usuario)}</b>
+      <span class="k">Contraseña</span><span style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:0"><b id="xClave" style="letter-spacing:1px;overflow-wrap:anywhere">••••••••</b><button type="button" class="link" id="xVer">Mostrar</button></span>
+      <span class="k">Vence</span><span>${c.vence ? `<b style="color:${c.vence < Date.now() ? "var(--mal)" : c.vence - Date.now() < 7 * 864e5 ? "var(--warn)" : "var(--tinta)"}">${esc(venceLinea(c.vence))}</b>` : "<b>Sin fecha</b>"}</span></div>
     ${fz && !fz.activas ? `<div class="aviso amarillo" style="font-size:13.5px"><span style="display:flex;flex-shrink:0">${ico("info", 18)}</span><span>Sus teles todavía no la usan: «Mandar las fuentes a las teles» está apagado en <a href="#/listas/fuentes">Listas</a>.</span></div>` : ""}
-    <div class="cabeza" style="margin-top:4px"><span class="t">Reproduciendo ahora · ${rep.length} de ${c.max_conexiones}</span><span class="ayuda">Una tele que se apaga de golpe libera su lugar en 90 s</span></div>
-    <div>${rep.map((r) => `<div class="renglon"><span style="display:flex;gap:10px;align-items:center;min-width:0">${ico("tv", 18)}<span style="min-width:0"><b>${esc(r.tele)}${r.modelo ? " · " + esc(r.modelo) : ""}</b><small>${esc(r.contenido || "Reproduciendo")}${r.perfil ? " · perfil " + esc(r.perfil) : ""}</small></span></span><span class="ayuda" style="white-space:nowrap">desde ${hora(r.desde)}</span></div>`).join("")}
-      ${Array.from({ length: libres }, () => `<div class="renglon libre"><span style="display:flex;gap:10px;align-items:center">${ico("play", 16)}Lugar libre</span></div>`).join("")}</div>
-    <div class="chips">${botonProveedor("btn sec")}<button type="button" class="btn sec" id="xCambiar">${ico("refresh", 16)}Cambiar datos de acceso</button><button type="button" class="btn mal" id="xQuitar">Quitar acceso</button></div>
+    <div class="chips">${botonProveedor("btn sec chico")}<button type="button" class="btn sec chico" id="xCambiar">${ico("refresh", 16)}Cambiar datos</button><button type="button" class="btn mal chico" id="xQuitar">Quitar acceso</button></div>
     <span class="ayuda">Cambiar los datos no borra perfiles, favoritos ni progreso. Las teles los toman en su siguiente revisión o al volver a abrir FitoTV.</span></div>`;
+}
+
+/** «Reproduciendo ahora»: lo que gasta conexiones de su fuente, y los lugares libres. */
+function tarjetaReproduciendo(c) {
+  const rep = c.reproduciendo;
+  const libres = Math.max(0, c.max_conexiones - rep.length);
+  return `<div class="card ficha-card"><div class="cabeza"><h2>Reproduciendo ahora <small>${rep.length} de ${c.max_conexiones}</small></h2><span class="ayuda">Una tele que se apaga de golpe libera su lugar en 90 s</span></div>
+    ${rep.map((r) => `<div class="tele on">${ico("tv", 18)}<span class="tele-t"><b>${esc(r.tele)}${r.modelo ? " · " + esc(r.modelo) : ""}</b><small>${esc(r.contenido || "Reproduciendo")} · desde ${hora(r.desde)}${r.perfil ? " · perfil " + esc(r.perfil) : ""}</small></span><i class="punto-vivo" aria-hidden="true"></i></div>`).join("")}
+    ${Array.from({ length: libres }, () => `<div class="tele">${ico("tv", 18)}<span class="tele-t"><b>Lugar libre</b></span></div>`).join("")}</div>`;
 }
 
 function activarTarjetaContenido(u, c, fz, recargarVista) {
@@ -1681,12 +1990,12 @@ function activarTarjetaContenido(u, c, fz, recargarVista) {
   let ocultar;
   $("#xVer").onclick = async () => {
     const b = $("#xVer");
-    if (b.dataset.visible) { clearTimeout(ocultar); $("#xClave").textContent = "••••••••"; delete b.dataset.visible; b.innerHTML = `${ico("lock", 16)}Mostrar`; return; }
+    if (b.dataset.visible) { clearTimeout(ocultar); $("#xClave").textContent = "••••••••"; delete b.dataset.visible; b.textContent = "Mostrar"; return; }
     try {
       const r = await pedir(`/admin/api/usuarios/${u.id}/contenido/ver`, "POST");
       $("#xClave").textContent = r.clave;
-      b.dataset.visible = "1"; b.innerHTML = `${ico("lock", 16)}Ocultar`;
-      ocultar = setTimeout(() => { if ($("#xClave")) { $("#xClave").textContent = "••••••••"; delete b.dataset.visible; b.innerHTML = `${ico("lock", 16)}Mostrar`; } }, 30e3);
+      b.dataset.visible = "1"; b.textContent = "Ocultar";
+      ocultar = setTimeout(() => { if ($("#xClave")) { $("#xClave").textContent = "••••••••"; delete b.dataset.visible; b.textContent = "Mostrar"; } }, 30e3);
     } catch (e) { if (e.message !== "sesión") toast(e.message); }
   };
   $("#xCambiar").onclick = () => modalContenido(u, fz, c, recargarVista);
@@ -1903,16 +2212,24 @@ function corrimientoTxt(min) {
 async function vistaGuias() {
   const r = await pedir("/admin/api/guias");
   const g = r.guias;
-  armazon("guias", `<div><h1>Guías corregidas</h1><div class="sub">Lo que alguien corrigió desde su tele con «Corregir guía». Se usa en todas las teles de la familia; si lo quitas, ese canal vuelve a la guía automática.</div></div>
-    ${g.length ? `<div class="tabla"><div class="cab" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 110px minmax(0,1fr) 130px 80px"><span>Canal</span><span>Guía que se usa</span><span>Hora</span><span>Quién la corrigió</span><span>Cuándo</span><span></span></div>
-    ${g.map((x) => `<div class="fila" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 110px minmax(0,1fr) 130px 80px;cursor:default">
+  const quienes = new Set(g.map((x) => x.quien).filter(Boolean)).size;
+  const ultima = g.reduce((m, x) => Math.max(m, x.cambiada || 0), 0);
+  const cols = "minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.1fr) 110px";
+  armazon("guias", `<div class="top"><div><h1>Guías</h1><div class="sub">Las guías que tu familia corrigió desde la tele</div></div></div>
+    <div class="kpis kpis3">
+      <div class="card kpi"><b class="num" style="color:var(--azul2)">${g.length}</b><span>${g.length === 1 ? "corregida por tu familia" : "corregidas por tu familia"}</span></div>
+      <div class="card kpi"><b class="num" style="color:var(--ok)">${quienes}</b><span>${quienes === 1 ? "persona las corrigió" : "personas las corrigieron"}</span></div>
+      <div class="card kpi"><b class="num">${ultima ? esc(hora(ultima)) : "—"}</b><span>${ultima ? "última corrección · " + esc(diaTarjeta(ultima)) : "nadie ha corregido todavía"}</span></div>
+    </div>
+    <h2 class="ev-tit">Corregidas desde la tele <small>${g.length} ${g.length === 1 ? "canal" : "canales"}</small></h2>
+    ${g.length ? `<div class="tabla"><div class="cab" style="grid-template-columns:${cols}"><span>Canal</span><span>Guía que eligieron</span><span>Quién la corrigió</span><span></span></div>
+    ${g.map((x) => `<div class="fila" style="grid-template-columns:${cols};cursor:default">
       <span style="min-width:0"><b style="font-size:15px">${esc(x.canal)}</b>${x.num ? `<small>Canal ${x.num}</small>` : ""}</span>
-      <span style="min-width:0">${esc(x.guia || "Automática")}</span>
-      <span>${corrimientoTxt(x.correr)}</span>
-      <span style="min-width:0;color:var(--gris)">${esc(x.quien || "—")}</span>
-      <span style="color:var(--gris)">${cuandoNota(x.cambiada)}</span>
-      <span><button class="btn chico mal" data-quitar="${esc(x.clave)}" data-canal="${esc(x.canal)}">Quitar</button></span></div>`).join("")}</div>`
-      : `<div class="card"><span class="sub" style="margin:0">Todavía nadie ha corregido una guía. Cuando alguien use «Corregir guía» en su tele, sale aquí y se arregla en todas las teles.</span></div>`}`);
+      <span style="min-width:0">${esc(x.guia || "Automática")}<small>${x.correr ? "Hora " + corrimientoTxt(x.correr) : "Misma hora"}</small></span>
+      <span style="min-width:0">${esc(x.quien || "—")}<small>${cuandoNota(x.cambiada)}</small></span>
+      <span><button class="btn sec chico" data-quitar="${esc(x.clave)}" data-canal="${esc(x.canal)}">${ico("trash", 15)}Quitar</button></span></div>`).join("")}</div>`
+      : `<div class="card"><span class="sub" style="margin:0">Todavía nadie ha corregido una guía. Cuando alguien use «Corregir guía» en su tele, sale aquí y se arregla en todas las teles.</span></div>`}
+    <div class="card aviso-cine"><span class="aviso-i">${ico("info", 18)}</span><span class="aviso-t">Lo que alguien corrige con «Corregir guía» desde su tele se usa en todas las teles de la familia. Si lo quitas, ese canal vuelve a la guía automática.</span></div>`);
   for (const b of document.querySelectorAll("[data-quitar]")) b.onclick = async () => {
     try {
       await pedir(`/admin/api/guias/${encodeURIComponent(b.dataset.quitar)}`, "DELETE");
@@ -2096,9 +2413,6 @@ async function vistaAvisos() {
   let guardada = null;
   try { guardada = localStorage.getItem("fitotv_conexion"); } catch {}
   const conexionAbierta = !conexionLista || guardada === "abierta";
-  let textosGuardada = null;
-  try { textosGuardada = localStorage.getItem("fitotv_textos"); } catch {}
-  const textosAbierta = textosGuardada !== "cerrada";
   // Qué falta, dicho claro (en lugar de «falta poco»).
   const porAprobar = usadas.filter((t) => !t.bienvenida && !(t.estado === "APPROVED" && !t.marketing)).length + (bienvenidaLista ? 0 : 1);
   const faltaQue = !w.cuenta ? "Falta la cuenta (WA_CUENTA)" : !w.secreto ? "Falta la clave secreta" : !w.fito ? "Falta tu WhatsApp"
@@ -2112,7 +2426,25 @@ async function vistaAvisos() {
       ${porTipo[t.tipo]?.error ? `<span class="ayuda" style="color:var(--mal)">No se pudo mandar a revisión: ${esc(porTipo[t.tipo].error)}</span>` : ""}
       ${t.tipo === "bienvenida" && respaldo ? `<span class="nota">Su contraseña le llega sola en cuanto te escriba, o se la mandas tú desde su página. La versión con código se activa si verificas tu negocio en Meta.</span>` : ""}</div>`;
 
-  armazon("avisos", `<div><h1>Avisos por WhatsApp</h1><div class="sub">Se mandan solos desde el número FitoTV, con la API de Meta</div></div>
+  const todos = Object.fromEntries([...a.tipos.map((t) => [t.tipo, t]), ...Object.entries(porTipo)].filter(([, t]) => t && t.titulo));
+  const fila = (t, sw) => !t ? "" : `<div class="av-fila" data-ver="${esc(t.tipo)}" tabindex="0" role="button" aria-label="Ver ${esc(t.titulo)}">
+      <span class="av-t"><b>${esc(t.titulo)}</b><small>${esc(t.cuando || "")}</small></span>${porTipo[t.tipo] ? pillPlantilla(porTipo[t.tipo]) : ""}
+      ${sw ? `<label class="switch" title="${t.activo ? "Encendido" : "Apagado"}"><input type="checkbox" data-tipo="${t.tipo}" ${t.activo ? "checked" : ""} aria-label="${esc(t.titulo)}"><span></span></label>` : ""}</div>`;
+  armazon("avisos", `<div class="top"><div><h1>Avisos</h1><div class="sub">Los WhatsApp que salen solos desde el número FitoTV</div></div></div>
+    <div class="card av-cab">${LOGO}
+      <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
+      <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} ${a.mes === 1 ? "aviso" : "avisos"}${a.pendientes ? ` · ${a.pendientes} ${a.pendientes === 1 ? "pendiente" : "pendientes"}` : ""}</span>
+      <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : !w.conectada ? "Sin conectar" : faltaQue}</span></div>
+    <div class="avisos2">
+      <div class="card av-lista">
+        <div class="seg" role="tablist" aria-label="Textos"><button type="button" role="tab" data-pestana="amigos">A tus amigos (${a.tipos.length + 1})</button><button type="button" role="tab" data-pestana="ti">Para ti (2)</button></div>
+        <div role="tabpanel" data-panel="amigos" class="av-filas">${a.tipos.map((t) => fila(t, true)).join("")}${fila(porTipo.respuesta, false)}
+          ${respaldo ? "" : `<span class="t av-sub">Cómo sale la bienvenida</span>${fila(porTipo.bienvenida_codigo, false)}${fila(porTipo.codigo, false)}${fila(porTipo.bienvenida_simple, false)}`}</div>
+        <div role="tabpanel" data-panel="ti" class="av-filas">${fila(porTipo.para_fito, false)}${fila(porTipo.por_vencer, false)}</div>
+      </div>
+      <div class="av-prev"><span class="av-prev-t">Así le llega <small id="avPrevT"></small></span><div id="avPrev"></div>
+        ${respaldo ? "" : `<span class="ayuda">WhatsApp no deja mencionar contraseñas en un aviso: la bienvenida va sin contraseña y enseguida llega su código. Si no aprueba el código, va la de respaldo.</span>`}</div>
+    </div>
     <div class="card conexion">      <div class="renglon" style="border-top:0;padding-top:0"><span style="min-width:0;flex:1"><b>Textos aprobados por WhatsApp</b><small>${aprobadas} de ${usadas.length} aprobados${enRevision ? ` · ${enRevision} en revisión` : ""}${rechazadas ? ` · ${rechazadas} rechazados` : ""}${sinMandar ? ` · ${sinMandar} sin mandar` : ""}. WhatsApp revisa cada texto una vez; casi siempre tarda minutos, a veces hasta 24 h.${w.revisado ? ` Última consulta a WhatsApp: ${esc(cuando(w.revisado))}.` : ""}</small>${w.falla ? `<small style="color:var(--mal)">No se pudo preguntar a WhatsApp: ${esc(w.falla)}</small>` : ""}</span>
         <span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${sinMandar && w.conectada && w.cuenta ? `<button class="btn chico" type="button" id="revision">Mandar a revisión</button>` : ""}<button class="btn sec chico" type="button" id="revisar" ${w.conectada && w.cuenta ? "" : "disabled"}>${ico("refresh", 16)}Revisar otra vez</button></span></div></div>
     <details class="card conexion" id="conexion" ${conexionAbierta ? "open" : ""}><summary><span class="t">Conexión con Meta</span><span class="pill ${conexionLista ? "ok" : "warn"}" style="margin-left:auto">${conexionLista ? "Todo listo" : "Falta algo"}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary><div class="conexion-cuerpo">
@@ -2125,29 +2457,25 @@ async function vistaAvisos() {
         <span class="dato"><span><small style="display:inline">URL de devolución de llamada</small><br><code>${esc(w.webhook.url)}</code></span><button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.url)}">${ico("copy", 16)}Copiar</button></span>
         <span class="dato"><span><small style="display:inline">Token de verificación</small><br><code>${w.webhook.token ? "••••••••••••" : "—"}</code></span>${w.webhook.token ? `<button type="button" class="btn sec chico" data-copiar="${esc(w.webhook.token)}">${ico("copy", 16)}Copiar</button>` : ""}</span></span></div>
     </div></details>
-    <details class="card conexion" id="textos" ${textosAbierta ? "open" : ""}><summary style="flex-wrap:wrap">${LOGO}
-      <span style="flex:1;min-width:200px"><b>FitoTV</b><small style="display:block;color:var(--gris2)">${w.conectada ? esc(w.numero || "Número conectado") : "Mientras no esté conectado, los avisos quedan pendientes en cada usuario con un botón para mandarlos desde tu WhatsApp."}</small></span>
-      <span class="sub" style="margin:0">Últimos 30 días: ${a.mes} ${a.mes === 1 ? "aviso" : "avisos"}${a.pendientes ? ` · ${a.pendientes} ${a.pendientes === 1 ? "pendiente" : "pendientes"}` : ""}</span>
-      <span class="pill ${listo ? "ok" : "warn"}">${listo ? "Funcionando" : !w.conectada ? "Sin conectar" : faltaQue}</span><span class="abre" aria-hidden="true">${ico("chev", 18)}</span></summary><div class="conexion-cuerpo">
-      <div class="seg" role="tablist" aria-label="Textos"><button type="button" role="tab" data-pestana="amigos">A tus amigos (${a.tipos.length + 1})</button><button type="button" role="tab" data-pestana="ti">Para ti (2)</button></div>
-      <div role="tabpanel" data-panel="amigos" style="display:flex;flex-direction:column;gap:16px">
-    <div class="cuadro">${a.tipos.map((t) => tarjeta(t, true)).join("")}${tarjeta(porTipo.respuesta, false)}</div>
-    ${respaldo ? "" : `<h2>Cómo sale la bienvenida</h2>
-    <span class="sub" style="margin-top:-12px">WhatsApp no deja mencionar contraseñas en un aviso: la bienvenida va sin contraseña y enseguida llega su código, con el formato fijo de WhatsApp. Si no aprueba el código, va la de respaldo y su contraseña le llega en cuanto te conteste.</span>
-    <div class="cuadro">${tarjeta(porTipo.bienvenida_codigo, false)}${tarjeta(porTipo.codigo, false)}${tarjeta(porTipo.bienvenida_simple, false)}</div>`}
-      </div>
-      <div role="tabpanel" data-panel="ti">
-    <div class="cuadro">${tarjeta(porTipo.para_fito, false)}${tarjeta(porTipo.por_vencer, false)}</div>
-      </div>
     <span class="nota">Las partes con los datos de cada persona se llenan solas. Cada aviso que sale solo cuesta unos 16 centavos; contestar a quien te escribió en las últimas 24 h es gratis.</span>
-    </div></details>`);
+`);
   for (const c of document.querySelectorAll("[data-tipo]")) c.onchange = () =>
     pedir(`/admin/api/avisos/${c.dataset.tipo}`, "PATCH", { activo: c.checked }).then(() => toast(c.checked ? "Encendido" : "Apagado"), (e) => toast(e.message));
   for (const b of document.querySelectorAll("[data-copiar]")) b.onclick = () => copiar(b.dataset.copiar);
   $("#conexion").addEventListener("toggle", (e) => { try { localStorage.setItem("fitotv_conexion", e.target.open ? "abierta" : "cerrada"); } catch {} });
   deslizar($("#conexion"));
-  $("#textos").addEventListener("toggle", (e) => { try { localStorage.setItem("fitotv_textos", e.target.open ? "abierta" : "cerrada"); } catch {} });
-  deslizar($("#textos"));
+  const ver = (tipo) => {
+    const t = todos[tipo] || a.tipos[0];
+    if (!t) return;
+    for (const x of document.querySelectorAll("[data-ver]")) x.classList.toggle("on", x.dataset.ver === t.tipo);
+    $("#avPrevT").textContent = t.titulo;
+    $("#avPrev").innerHTML = tarjeta(t, false);
+  };
+  for (const x of document.querySelectorAll("[data-ver]")) {
+    x.onclick = (e) => { if (!e.target.closest(".switch")) ver(x.dataset.ver); };
+    x.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ver(x.dataset.ver); } };
+  }
+  ver(a.tipos.find((t) => t.tipo === "recordatorio_1")?.tipo || a.tipos[0]?.tipo);
   // Pestañas: A tus amigos / Para ti (se recuerda la última).
   const pestana = (cual) => {
     for (const b of document.querySelectorAll("[data-pestana]")) { const on = b.dataset.pestana === cual; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; }
@@ -2219,18 +2547,17 @@ async function vistaEventos() {
   const proximos = d.eventos.filter((e) => e.fin > ahora), pasados = d.eventos.filter((e) => e.fin <= ahora).reverse();
   const enNov = proximos.filter((e) => e.en_novedades);
   const renglon = (e) => `<a class="card ev-renglon" href="#/eventos/${esc(e.id)}">
-      <span class="ev-mini" style="${e.imagen_fila ? `background-image:${urlCss(e.imagen_fila)}` : `background:linear-gradient(160deg,${color(e.canal)},#111C33)`}"></span>
-      <span style="flex:1;min-width:180px"><b>${esc(e.titulo)}</b><small>${esc(e.canal)} · ${esc(e.tipo)} · ${esc(horaAmPm(e.inicio))} a ${esc(horaAmPm(e.fin))}</small></span>
-      <span class="chips">${e.en_fila ? `<span class="pill azul">① Fila de Inicio</span>` : ""}${e.en_novedades ? `<span class="pill azul">② Novedades</span>` : ""}</span>
-      <span class="pill ${cuandoEvento(e, ahora) === "En vivo" ? "mal" : e.fin <= ahora ? "off" : "ok"}">${esc(cuandoEvento(e, ahora))}</span></a>`;
-  armazon("eventos", `<div style="display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:260px"><h1>Eventos</h1>
-      <div class="sub">Los partidos, peleas, carreras y conciertos que quieres anunciar en Inicio, cada uno con su imagen: en la fila «En vivo y más tarde», en grande en Novedades o en los dos.</div></div>
+      <span class="ev-mini" style="${e.imagen_fila ? `background-image:${urlCss(e.imagen_fila)}` : `background:linear-gradient(160deg,${color(e.canal)},#111C33)`}"><i>${esc(e.canal)}</i></span>
+      <span class="ev-t"><b>${esc(e.titulo)}</b><small>${esc(e.canal)} · ${esc(e.tipo)} · ${esc(horaAmPm(e.inicio))} a ${esc(horaAmPm(e.fin))}</small>
+        <span class="ev-lugares">${e.en_fila ? `<span>① Fila de Inicio</span>` : ""}${e.en_novedades ? `<span>② Novedades</span>` : ""}</span></span>
+      <span class="pill ${cuandoEvento(e, ahora) === "En vivo" ? "mal" : e.fin <= ahora ? "off" : "ok"}">${esc(cuandoEvento(e, ahora))}</span><span class="ev-ir" aria-hidden="true">›</span></a>`;
+  armazon("eventos", `<div class="top"><div><h1>Eventos</h1><div class="sub">Partidos, peleas, carreras y conciertos que se anuncian en Inicio</div></div>
       <a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>
-    <label class="card" style="flex-direction:row;align-items:center;gap:14px;cursor:pointer"><span style="flex:1;min-width:220px"><b>También los de la guía</b>
-      <small style="display:block;color:var(--gris2);font-size:13px;margin-top:2px;line-height:1.45">Partidos, peleas y conciertos que la app encuentra sola en la guía de tus canales. Como la guía no trae foto, su tarjeta lleva el nombre del canal. Salen en la fila y, si queda lugar, en Novedades.</small></span>
+    <label class="card ev-auto"><span style="flex:1;min-width:220px"><b>También los de la guía</b>
+      <small>Partidos, peleas y conciertos que la app encuentra sola en la guía de tus canales. Como la guía no trae foto, su tarjeta lleva el nombre del canal.</small></span>
       <span class="switch"><input type="checkbox" id="evAuto" ${d.automaticos ? "checked" : ""} aria-label="También los de la guía"><span></span></span></label>
     ${enNov.length > 2 ? `<div class="aviso amarillo"><span style="flex-shrink:0;display:flex">${ico("info", 18)}</span><span>Tienes ${enNov.length} eventos marcados para Novedades y caben 2 a la vez: salen los 2 que empiezan primero y los demás entran cuando esos terminan.</span></div>` : ""}
-    ${proximos.length ? `<div class="ev-lista">${proximos.map(renglon).join("")}</div>`
+    ${proximos.length ? `<h2 class="ev-tit">Próximos <small>salen en Inicio y se quitan solos cuando terminan</small></h2><div class="ev-lista">${proximos.map(renglon).join("")}</div>`
       : `<div class="card" style="align-items:center;text-align:center;gap:10px;padding:34px"><b style="font-size:17px">No has agregado eventos</b><span class="sub" style="margin:0;max-width:520px">Agrega el primero: el nombre, la hora, el canal y su imagen. Sale en las teles en cuanto lo guardes.</span><a class="btn" href="#/eventos/nuevo">${ico("plus", 16)}Agregar evento</a></div>`}
     ${pasados.length ? `<span class="tcampo" style="margin-top:6px">Ya pasaron · se borran solos a los 2 días</span><div class="ev-lista">${pasados.map(renglon).join("")}</div>` : ""}`);
   armarInterruptorEventos();
@@ -2278,8 +2605,10 @@ async function vistaEvento(id) {
       <span class="ayuda ev-apagado" id="${campo}Apagado">No sale aquí. Márcalo si lo quieres en este lugar.</span></div>`;
   armazon("eventos", `
     <a class="link" href="#/eventos" style="font-weight:600;color:var(--gris)">‹ Eventos</a>
-    <div><h1 id="titulo">${esc(x.titulo || "Nuevo evento")}</h1><div class="sub">${nuevo ? "Sale en las teles en cuanto lo guardes y se quita solo cuando termina." : `Agregado el ${esc(corta(x.creado || Date.now()))} · se quita solo cuando termina`}</div></div>
-    <form id="f" class="ev-pasos" novalidate>
+    <form id="f" class="ev-pasos editor" novalidate>
+    <div class="top ficha-cab" style="--tono:var(--secc)"><div style="min-width:0"><span class="ceja">${nuevo ? "NUEVO EVENTO" : "EVENTO · " + esc(cuandoEvento(x).toUpperCase())}</span><h1 id="titulo">${esc(x.titulo || "Nuevo evento")}</h1><div class="sub">${nuevo ? "Sale en las teles en cuanto lo guardes y se quita solo cuando termina." : `Agregado el ${esc(corta(x.creado || Date.now()))} · se quita solo cuando termina`}</div></div>
+      <div class="chips" style="align-items:center">${nuevo ? "" : `<button class="btn sec" type="button" id="borrar">${ico("trash", 16)}Borrar</button>`}<a class="btn sec" href="#/eventos">Cancelar</a><button class="btn" type="submit">${nuevo ? "Guardar evento" : "Guardar"}</button></div></div>
+    <div class="ev-cuerpo"><div class="col">
       <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 1</span><h2>El evento</h2><small>Lo que la tele muestra en la tarjeta</small></div>
         <label class="campo">Nombre del evento<input name="titulo" required maxlength="80" value="${esc(x.titulo)}" autocomplete="off" placeholder="Final Liga MX: América vs Tigres"></label>
         <div class="ev-cuatro"><label class="campo">Empieza<input name="inicio" type="datetime-local" required value="${esc(aLocal(x.inicio))}"></label>
@@ -2294,12 +2623,12 @@ async function vistaEvento(id) {
           ${lugar("②", "en_novedades", "En grande en Novedades", "El carrusel de arriba, junto a las pelis y series nuevas. Caben 2 eventos a la vez.", "campoNov", "Alargada · 3200 × 900", "hero", "Mínimo 1600 × 450. Si no subes esta, se usa la de ① completa, pegada a la derecha, sin recortarla.")}
         </div>
       </section>
+    </div><div class="col ev-der">
       <section class="card ev-paso"><div class="ev-paso-cab"><span>Paso 3</span><h2>Así se ve en Inicio</h2><small id="resumen"></small></div>
         <div class="tv-marco"><div class="tv-caja" id="tele"></div></div>
       </section>
       <div class="error" id="error" role="alert"></div>
-      <div class="ev-acciones">${nuevo ? "" : `<button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar evento</button>`}<span style="flex:1"></span>
-        <a class="btn sec" href="#/eventos">Cancelar</a><button class="btn" type="submit">${nuevo ? "Guardar evento" : "Guardar cambios"}</button></div>
+    </div></div>
     </form>`);
   const f = $("#f");
   const fila = campoImagen($("#campoFila"), { forma: "eventoFila", valor: x.imagen_fila, info: x.img_fila, alCambiar: () => pintar() });
@@ -2676,11 +3005,10 @@ async function vistaCanal(id) {
   Object.assign(st, { logoModo: c.logo_peso ? "subido" : "link", link: c.logo_peso ? "" : (c.logo || ""), archivo: null });
   armazon("canales", `
     <a class="link" href="#/canales" style="font-weight:600;color:var(--gris)">‹ Canales</a>
-    <div class="persona"><span id="logoGrande">${logoCanal(c, 56)}</span>
-      <div style="flex:1;min-width:200px"><h1 id="titulo">${esc(c.nombre || "Agregar canal")}</h1>
-        <div class="sub">${nuevo ? "Entra al final de la lista" : `Lugar ${c.lugar} en la lista · creado el ${esc(corta(c.creado))} · cambiado ${esc(cuando(c.cambiado))}`}</div></div>
-      <label style="display:flex;align-items:center;gap:10px;font-weight:700">Activo <span class="switch"><input type="checkbox" id="activo" ${st.activo ? "checked" : ""}><span></span></span></label></div>
-    <form id="f" class="dos" novalidate>
+    <form id="f" class="editor" novalidate>
+    <div class="top ficha-cab" style="--tono:var(--secc)"><div style="min-width:0"><span class="ceja">${nuevo ? "NUEVO CANAL" : "CANAL"}</span><h1 id="titulo">${esc(c.nombre || "Agregar canal")}</h1><div class="sub">${nuevo ? "Entra al final de la lista" : `Lugar ${c.lugar} en la lista · creado el ${esc(corta(c.creado))} · cambiado ${esc(cuando(c.cambiado))}`}</div></div>
+      <div class="chips" style="align-items:center"><label class="activa-cab">Activo<span class="switch"><input type="checkbox" id="activo" ${st.activo ? "checked" : ""}><span></span></span></label>${nuevo ? "" : `<button class="btn sec" type="button" id="borrar">${ico("trash", 16)}Borrar</button>`}<button class="btn" type="submit">${nuevo ? "Agregar canal" : "Guardar cambios"}</button></div></div>
+    <div class="dos editor-dos">
       <div class="col">
         <div class="card" style="gap:16px">
           <div class="fila2" style="grid-template-columns:1fr 250px"><label class="campo">Nombre<input name="nombre" required maxlength="120" value="${esc(c.nombre)}" autocomplete="off"></label>
@@ -2703,6 +3031,7 @@ async function vistaCanal(id) {
           <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la lista.</span></div>
       </div>
       <div class="col">
+        <div class="card visual-card"><span id="logoGrande">${logoCanal(c, 56)}</span></div>
         <div class="card"><span class="t">Así sale en la lista</span><div class="codigo" id="vista"></div></div>
         ${nuevo ? "" : `<div class="card" style="gap:8px"><span class="t">Enlace directo en Roku</span>
           <span style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><code style="font-size:15px;font-weight:700">${esc(idRoku(c))}</code>
@@ -2713,10 +3042,8 @@ async function vistaCanal(id) {
           <span class="ayuda">GitHub revisa cada 3 horas: los canales nuevos entran solos.</span></div>
         ${nuevo ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:var(--texto2);line-height:1.7">Creado: ${esc(larga(c.creado))}, ${esc(hora(c.creado))}<br>Último cambio: ${esc(cuando(c.cambiado))}<br>Última prueba: ${c.revisado ? esc(cuando(c.revisado)) : "nunca"}${historialTele(c)}</span></div>`}
         <div class="error" id="error" role="alert"></div>
-        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nuevo ? "Agregar canal" : "Guardar cambios"}</button>
-        ${nuevo ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar canal</button></div>`}
       </div>
-    </form>`);
+    </div></form>`);
   const f = $("#f");
   const catNombre = () => f.categoria_id.selectedOptions[0]?.textContent || "Otros";
   const pintarSenal = () => {
@@ -3352,7 +3679,7 @@ function episodioDe(nombre) {
 
 // ---------------------------------------------------------------- películas
 
-let filtroPelis = { q: "", cat: "", gen: "", senal: "", orden: "tele", pl: "" };
+let filtroPelis = { q: "", cat: "", gen: "", senal: "", orden: "tele", pl: "", vista: "portadas" };
 /** Dónde se puede ver una película. Cuando exista la app de celular, Windows o Mac, se agrega aquí (y en vod.js). */
 const PLATAFORMAS_VOD = [
   { id: "android", nombre: "Android TV", detalle: "onn, Google TV y Fire TV", icono: "tv" },
@@ -3378,31 +3705,24 @@ async function vistaPeliculas() {
   const genNombre = Object.fromEntries(d.generos.map((g) => [g.id, g.nombre]));
   const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
   armazon("peliculas", `
-    <div class="top canales"><div class="top-t"><h1>Películas</h1><div class="sub">Las películas de tu FitoTV. Cada una sale en la sección Películas solo de las teles que elijas en «Dónde se ve».</div></div>
-      <div class="chips"><a class="btn sec" href="#/peliculas/importar">${ico("upload", 17)}Importar</a>
-        <a class="btn sec" href="/admin/api/peliculas/exportar" download>${ico("download", 17)}Exportar</a>
-        <a class="btn" href="#/peliculas/nueva">${ico("plus", 18)}Agregar película</a></div></div>
-    <div class="seis">
-      <div class="card stat"><span class="t">Películas</span><span class="num">${res.total}</span><small>en ${new Set(ps.map((x) => x.categoria_id)).size} categorías</small></div>
-      <div class="card stat"><span class="t">Activas</span><span class="num">${res.activas}</span><small>salen en las teles</small></div>
-      <div class="card stat"><span class="t">Inactivas</span><span class="num" style="color:var(--gris)">${res.total - res.activas}</span><small>no salen</small></div>
-      <div class="card stat"><span class="t">Video OK</span><span class="num" style="color:var(--ok)">${res.ok}</span><small>en la prueba o en las teles</small></div>
-      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${res.falla}</span><small>en la prueba o en una tele</small></div>
-      <div class="card stat"><span class="t">Categorías</span><span class="num" style="color:var(--azul)">${d.categorias.length}</span><small><button class="link" id="admCats" type="button">y ${d.generos.length} géneros ›</button></small></div>
-    </div>
+    <div class="top canales"><div class="top-t"><h1>Películas</h1><div class="sub">Cada una sale solo en las teles que elijas</div></div>
+      <div class="chips"><a class="btn" href="#/peliculas/nueva">${ico("plus", 18)}Agregar película</a></div></div>
+    <div class="card aviso-cine"><span class="aviso-i">${ico("info", 18)}</span><span class="aviso-t">${res.total} ${res.total === 1 ? "película" : "películas"}, ${res.activas} salen en las teles${res.falla ? ` · <b style="color:var(--mal)">${res.falla} con fallas</b>` : ""}. Cada una sale solo en las teles que elijas en «Dónde se ve».</span>
+      <span class="chips"><a class="btn sec chico" href="#/peliculas/importar">${ico("upload", 16)}Importar</a><a class="btn sec chico" href="/admin/api/peliculas/exportar" download>${ico("download", 16)}Exportar</a><button class="btn sec chico" id="admCats" type="button">Categorías y géneros</button></span></div>
     ${!ps.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay películas</b>
       <span class="sub" style="margin:0">Agrega la primera con su link de video autorizado, o importa varias de un archivo .m3u o .csv.</span>
       <div class="chips"><a class="btn" href="#/peliculas/nueva">${ico("plus", 17)}Agregar película</a><a class="btn sec" href="#/peliculas/importar">${ico("upload", 17)}Importar</a></div></div>` : `
-    <div class="filtros vodf">
-      <input class="buscar" id="q" type="search" placeholder="Buscar por título" value="${esc(f.q)}" aria-label="Buscar película por título">
+    <div class="top" style="align-items:center"><div class="chips" role="group" aria-label="Dónde se ve">${[["", "Todas", ps.length], ...PLATAFORMAS_VOD.map((p) => [p.id, "En " + p.nombre, ps.filter((x) => (x.plataformas || []).includes(p.id)).length]), ["-", "En ninguna", ps.filter((x) => !(x.plataformas || []).length).length]].filter(([k, , n]) => k !== "-" || n).map(([k, t, n]) => `<button type="button" class="chip ${f.pl === k ? "on" : ""}" data-pl="${k}" aria-pressed="${f.pl === k}">${esc(t)}<b class="chip-n">${n}</b></button>`).join("")}</div>
+      <div class="chips" style="align-items:center"><button type="button" class="btn sec chico" id="verMas" aria-expanded="${!!f.mas}" aria-controls="masFiltros">Más filtros</button><input class="buscar" id="q" type="search" placeholder="Buscar por título" value="${esc(f.q)}" aria-label="Buscar película por título"></div></div>
+    <div class="filtros vodf" id="masFiltros" ${f.mas ? "" : "hidden"}>
       <select id="fcat" aria-label="Categoría">${opc("", "Categoría", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
       <select id="fgen" aria-label="Género">${opc("", "Género", f.gen)}${d.generos.map((g) => opc(g.id, g.nombre, f.gen)).join("")}</select>
       <select id="fsen" aria-label="Video">${opc("", "Video", f.senal)}${opc("ok", "Video OK", f.senal)}${opc("falla", "Con fallas", f.senal)}${opc("sin", "Sin revisar", f.senal)}${opc("inactivas", "Solo inactivas", f.senal)}</select>
-      <select id="fpl" aria-label="Dónde se ve">${opc("", "Dónde se ve", f.pl)}${PLATAFORMAS_VOD.map((p) => opc(p.id, p.nombre, f.pl)).join("")}${opc("-", "En ninguna", f.pl)}</select>
       <select id="ford" aria-label="Orden">${opc("tele", "Como en la tele", f.orden)}${opc("recientes", "Recién agregadas", f.orden)}${opc("titulo", "Título A–Z", f.orden)}${opc("anio", "Año, más nuevas", f.orden)}</select>
+<div class="segmento vista" role="group" aria-label="Cómo verlas"><button type="button" data-vista="portadas" class="${f.vista !== "lista" ? "on" : ""}">Portadas</button><button type="button" data-vista="lista" class="${f.vista === "lista" ? "on" : ""}">Lista</button></div>
       <button class="btn sec" id="probarTodos" type="button">${ico("pulse", 17)}Probar ${ver.length < ps.length ? "estas" : "todas"}</button>
     </div>
-    <div class="tabla vod" id="tablaPelis">
+    ${f.vista === "lista" ? `    <div class="tabla vod" id="tablaPelis">
       <div class="cab"><span></span><span>Película</span><span>Categoría</span><span>Géneros</span><span>Video</span><span>Agregada</span><span>Activa</span><span></span></div>
       ${ver.map((x, i) => { const dup = dups.get(x.id); return `<div class="fila ${dup ? "dup" : ""}" data-id="${esc(x.id)}">
         <span class="asa" title="${f.orden === "tele" ? "Arrastra para cambiar el orden" : ""}">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
@@ -3415,14 +3735,24 @@ async function vistaPeliculas() {
         <label class="switch" title="${x.activo ? "Sale en las teles" : "No sale en las teles"}"><input type="checkbox" data-activo="${esc(x.id)}" ${x.activo ? "checked" : ""} aria-label="Activa: ${esc(x.titulo)}"><span></span></label>
         <span class="accs"><button class="mini" data-probar="${esc(x.id)}" type="button" aria-label="Probar el video de ${esc(x.titulo)}">${ico("pulse", 15)}</button><a class="mini" href="#/peliculas/${esc(x.id)}" aria-label="Editar ${esc(x.titulo)}">${ico("edit", 15)}</a></span>
       </div>`; }).join("") || `<div class="vacio">Ninguna película coincide con lo que buscas.</div>`}
-    </div>
+    </div>` : `<div class="pgrid" id="tablaPelis">
+      ${ver.map((x, i) => { const dup = dups.get(x.id); return `<div class="pcard ${x.activo ? "" : "off"} ${dup ? "dup" : ""}" data-id="${esc(x.id)}">
+        <a class="pcard-img" href="#/peliculas/${esc(x.id)}" style="--c:${color(x.titulo || "?")}" aria-label="Editar ${esc(x.titulo)}">${x.portada ? `<img src="${esc(x.portada)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+          ${x.anio ? `<span class="pcard-anio">${x.anio}</span>` : ""}${grupoSenal(x) === "falla" ? `<span class="pcard-falla" title="El video falló">${ico("info", 13)}Falla</span>` : ""}
+          <b>${esc(x.titulo)}</b>${x.activo ? "" : `<span class="pcard-off">No sale en las teles</span>`}</a>
+        ${dup ? `<span class="dupn">${ico("info", 14)}Parece repetida de «${esc(dup.titulo)}»</span>` : `<span class="pcard-plat">${PLATAFORMAS_VOD.filter((p) => (x.plataformas || []).includes(p.id)).map((p) => `<span>${esc(p.nombre)}</span>`).join("") || `<span class="no">En ninguna tele</span>`}</span>`}
+      </div>`; }).join("") || `<div class="card vacio">Ninguna película coincide con lo que buscas.</div>`}
+    </div>`}
     <span class="nota">${f.orden === "tele" ? "«Como en la tele»: arrastra una película para cambiar su lugar dentro de su categoría." : "Para cambiar el orden en que salen en la tele, elige «Orden: como en la tele» y arrastra."}</span>`}`);
 
   $("#admCats").onclick = () => modalVodCategorias(vistaPeliculas);
   if (!ps.length) return;
   let espera;
   $("#q").oninput = (e) => { clearTimeout(espera); espera = setTimeout(() => { f.q = e.target.value; vistaPeliculas().then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); };
-  for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#fsen", "senal"], ["#fpl", "pl"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaPeliculas(); };
+  for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#fsen", "senal"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaPeliculas(); };
+  for (const b of document.querySelectorAll("[data-pl]")) b.onclick = () => { f.pl = b.dataset.pl; vistaPeliculas(); };
+  for (const b of document.querySelectorAll("[data-vista]")) b.onclick = () => { f.vista = b.dataset.vista; vistaPeliculas(); };
+  $("#verMas").onclick = () => { f.mas = !f.mas; $("#masFiltros").hidden = !f.mas; $("#verMas").setAttribute("aria-expanded", String(!!f.mas)); };
   for (const c of document.querySelectorAll("[data-activo]")) c.onchange = () =>
     pedir(`/admin/api/peliculas/${c.dataset.activo}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); vistaPeliculas(); }, (e) => { c.checked = !c.checked; toast(e.message); });
   const probar = async (ids, btn) => {
@@ -3452,7 +3782,7 @@ async function vistaPeliculas() {
       vistaPeliculas();
     } catch (e) { toast(e.message); vistaPeliculas(); }
   };
-  if (f.orden === "tele") arrastrable($("#tablaPelis"), ".fila[data-id]", (ids) =>
+  if (f.orden === "tele") arrastrable($("#tablaPelis"), f.vista === "lista" ? ".fila[data-id]" : ".pcard[data-id]", (ids) =>
     pedir("/admin/api/peliculas/orden", "POST", { ids }).then(() => { toast("Orden guardado"); vistaPeliculas(); }, (e) => toast(e.message)));
 }
 
@@ -3465,11 +3795,10 @@ async function vistaPelicula(id) {
   const st = { origen: x.origen || "", senal: x.senal, detalle: x.senal_detalle, revisado: x.revisado, tele: teleDe(x), etiqueta: x.etiqueta || "", calidad: x.calidad || "", hasta: x.etiqueta_hasta || null };
   armazon("peliculas", `
     <a class="link" href="#/peliculas" style="font-weight:600;color:var(--gris)">‹ Películas</a>
-    <div class="persona"><span id="posterGrande">${posterDe(x, 44, 66)}</span>
-      <div style="flex:1;min-width:200px"><h1 id="titulo">${esc(x.titulo || "Agregar película")}</h1>
-        <div class="sub">${nueva ? "Entra al final de su categoría" : `Película · ${esc(x.categoria || "Sin categoría")} · agregada el ${esc(corta(x.creado))} · cambiada ${esc(cuando(x.cambiado))}`}</div></div>
-      <label style="display:flex;align-items:center;gap:10px;font-weight:700">Activa <span class="switch"><input type="checkbox" id="activo" ${x.activo ? "checked" : ""}><span></span></span></label></div>
-    <form id="f" class="dos" novalidate>
+    <form id="f" class="editor" novalidate>
+    <div class="top ficha-cab" style="--tono:var(--secc)"><div style="min-width:0"><span class="ceja">${nueva ? "NUEVA PELÍCULA" : "PELÍCULA"}</span><h1 id="titulo">${esc(x.titulo || "Agregar película")}</h1><div class="sub">${nueva ? "Entra al final de su categoría" : `Película · ${esc(x.categoria || "Sin categoría")} · agregada el ${esc(corta(x.creado))} · cambiada ${esc(cuando(x.cambiado))}`}</div></div>
+      <div class="chips" style="align-items:center"><label class="activa-cab">Activa<span class="switch"><input type="checkbox" id="activo" ${x.activo ? "checked" : ""}><span></span></span></label>${nueva ? "" : `<button class="btn sec" type="button" id="borrar">${ico("trash", 16)}Borrar</button>`}<button class="btn" type="submit">${nueva ? "Agregar película" : "Guardar cambios"}</button></div></div>
+    <div class="dos editor-dos">
       <div class="col">
         <div class="card" style="gap:16px">
           <div class="fila2" style="grid-template-columns:1fr 110px 130px"><label class="campo">Título<input name="titulo" required maxlength="150" value="${esc(x.titulo)}" autocomplete="off"></label>
@@ -3496,6 +3825,7 @@ async function vistaPelicula(id) {
           <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la tele.</span></div>
       </div>
       <div class="col">
+        <div class="card visual-card"><span id="posterGrande">${posterDe(x, 44, 66)}</span></div>
         <div class="card" style="gap:2px"><span class="t" style="margin-bottom:4px">Dónde se ve</span>
           ${PLATAFORMAS_VOD.map((p) => `<label class="plat-fila ${(x.plataformas || []).includes(p.id) ? "on" : ""}"><span class="plat-i ${p.id}">${ico(p.icono, 20)}</span>
             <span class="plat-t"><b>${p.nombre}</b><small>${p.detalle}</small></span>
@@ -3504,10 +3834,8 @@ async function vistaPelicula(id) {
         <div class="card"><span class="t">Así se ve en la tele</span><div id="tele"></div><span class="ayuda" id="teleNota"></span></div>
         ${nueva ? "" : `<div class="card" style="gap:6px"><span class="t">Historial</span><span style="font-size:13.5px;color:var(--texto2);line-height:1.7">Agregada: ${esc(larga(x.creado))}, ${esc(hora(x.creado))}<br>Último cambio: ${esc(cuando(x.cambiado))}<br>Última prueba: ${x.revisado ? esc(cuando(x.revisado)) : "nunca"}${historialTele(x)}</span></div>`}
         <div class="error" id="error" role="alert"></div>
-        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nueva ? "Agregar película" : "Guardar cambios"}</button>
-        ${nueva ? "" : `<div style="display:flex;justify-content:center"><button class="btn mal chico" type="button" id="borrar">${ico("trash", 16)}Eliminar película</button></div>`}
       </div>
-    </form>`);
+    </div></form>`);
   const f = $("#f");
   let pintarEtq = () => {};
   const platsElegidas = () => [...document.querySelectorAll("[data-plat]")].filter((i) => i.checked).map((i) => i.dataset.plat);
@@ -3748,54 +4076,64 @@ async function vistaSeries() {
   if (f.orden === "recientes") ver = [...ver].sort((a, b) => (b.ultimo_episodio || b.creado) - (a.ultimo_episodio || a.creado));
   if (f.orden === "titulo") ver = [...ver].sort((a, b) => a.titulo.localeCompare(b.titulo, "es"));
   const suma = (k) => ss.reduce((a, x) => a + (x[k] || 0), 0);
-  const semana = Date.now() - 7 * 86400e3;
+  if (!ver.some((x) => x.id === f.sel)) f.sel = ver[0]?.id || null;
   const opc = (v, t, act) => `<option value="${esc(v)}" ${v === act ? "selected" : ""}>${esc(t)}</option>`;
   armazon("series", `
-    <div class="top canales"><div class="top-t"><h1>Series</h1><div class="sub">Tus series con sus temporadas y episodios. Salen solas en la sección Series de las teles.</div></div>
-      <div class="chips"><a class="btn sec" href="#/series/importar">${ico("upload", 17)}Importar</a>
-        <a class="btn sec" href="/admin/api/series/exportar" download>${ico("download", 17)}Exportar</a>
-        <a class="btn" href="#/series/nueva">${ico("plus", 18)}Agregar serie</a></div></div>
-    <div class="seis">
-      <div class="card stat"><span class="t">Series</span><span class="num">${ss.length}</span><small>en ${new Set(ss.map((x) => x.categoria_id)).size} categorías</small></div>
-      <div class="card stat"><span class="t">Activas</span><span class="num">${ss.filter((x) => x.activo).length}</span><small>salen en las teles</small></div>
-      <div class="card stat"><span class="t">Temporadas</span><span class="num">${suma("temporadas")}</span><small>en total</small></div>
-      <div class="card stat"><span class="t">Episodios</span><span class="num">${suma("episodios")}</span><small>${ss.filter((x) => x.ultimo_episodio > semana).length ? "con nuevos esta semana" : "en total"}</small></div>
-      <div class="card stat"><span class="t">Videos OK</span><span class="num" style="color:var(--ok)">${suma("videos_ok")}</span><small>en la prueba o en las teles</small></div>
-      <div class="card stat"><span class="t">Con fallas</span><span class="num" style="color:var(--mal)">${suma("videos_mal")}</span><small>no respondieron</small></div>
-    </div>
+    <div class="top canales"><div class="top-t"><h1>Series</h1><div class="sub">Con sus temporadas y episodios</div></div>
+      <div class="chips"><a class="btn sec" href="#/series/importar">${ico("upload", 17)}Importar</a><a class="btn" href="#/series/nueva">${ico("plus", 18)}Agregar serie</a></div></div>
     ${!ss.length ? `<div class="card" style="align-items:flex-start"><b style="font-size:17px">Todavía no hay series</b>
       <span class="sub" style="margin:0">Agrega una serie y luego sus temporadas y episodios, o importa varias de un archivo .m3u o .csv.</span>
       <div class="chips"><a class="btn" href="#/series/nueva">${ico("plus", 17)}Agregar serie</a><a class="btn sec" href="#/series/importar">${ico("upload", 17)}Importar</a><button class="btn sec" id="admCats" type="button">Categorías y géneros</button></div></div>` : `
-    <div class="filtros vodf">
-      <input class="buscar" id="q" type="search" placeholder="Buscar serie" value="${esc(f.q)}" aria-label="Buscar serie">
-      <select id="fcat" aria-label="Categoría">${opc("", "Categoría", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
-      <select id="fgen" aria-label="Género">${opc("", "Género", f.gen)}${d.generos.map((g) => opc(g.id, g.nombre, f.gen)).join("")}</select>
-      <select id="ford" aria-label="Orden">${opc("tele", "Como en la tele", f.orden)}${opc("recientes", "Episodios más nuevos", f.orden)}${opc("titulo", "Título A–Z", f.orden)}</select>
-      <button class="btn sec" id="admCats" type="button">${ico("list", 17)}Categorías y géneros</button>
-    </div>
-    <div class="tabla series" id="tablaSeries">
-      <div class="cab"><span></span><span>Serie</span><span>Categoría</span><span>Contenido</span><span>Último episodio</span><span>Videos</span><span>Activa</span><span></span></div>
-      ${ver.map((x, i) => `<div class="fila" data-id="${esc(x.id)}">
-        <span class="asa">${f.orden === "tele" ? ico("grip", 16) : ""}<b>${i + 1}</b></span>
-        <span class="nomc">${posterDe(x)}<span><b class="${x.activo ? "" : "apagado"}">${esc(x.titulo)}</b><small>${esc(anios(x) || "sin año")}${etqMini(x)}</small></span></span>
-        <span class="cat vcat">${esc(x.categoria || "Sin categoría")}</span>
-        <span class="vcont" style="font-size:13.5px"><b>${x.temporadas}</b> ${x.temporadas === 1 ? "temporada" : "temporadas"} · <b>${x.episodios}</b> ep.</span>
-        <span class="vfecha"><small>${x.ultimo_episodio ? esc(cuando(x.ultimo_episodio)) : "—"}</small></span>
-        <span class="sen">${pillVideos(x)}</span>
-        <label class="switch" title="${x.activo ? "Sale en las teles" : "No sale en las teles"}"><input type="checkbox" data-activo="${esc(x.id)}" ${x.activo ? "checked" : ""} aria-label="Activa: ${esc(x.titulo)}"><span></span></label>
-        <span class="accs"><a class="mini" href="#/series/${esc(x.id)}" aria-label="Abrir ${esc(x.titulo)}">${ico("edit", 15)}</a></span>
-      </div>`).join("") || `<div class="vacio">Ninguna serie coincide con lo que buscas.</div>`}
-    </div>
-    <span class="nota">Las series con episodios nuevos salen primero en «Series recién añadidas» de la tele.${f.orden === "tele" ? " Arrastra una serie para cambiar su lugar dentro de su categoría." : ""}</span>`}`);
+    <div class="series2">
+      <div class="card slista">
+        <div class="slista-busca"><input class="buscar" id="q" type="search" placeholder="Buscar serie" value="${esc(f.q)}" aria-label="Buscar serie">
+          <button type="button" class="mini" id="verMas" aria-expanded="${!!f.mas}" aria-controls="masFiltros" aria-label="Más filtros">${ico("list", 15)}</button></div>
+        <div class="filtros vodf" id="masFiltros" ${f.mas ? "" : "hidden"}>
+          <select id="fcat" aria-label="Categoría">${opc("", "Categoría", f.cat)}${d.categorias.map((c) => opc(c.id, c.nombre, f.cat)).join("")}${opc("-", "Sin categoría", f.cat)}</select>
+          <select id="fgen" aria-label="Género">${opc("", "Género", f.gen)}${d.generos.map((g) => opc(g.id, g.nombre, f.gen)).join("")}</select>
+          <select id="ford" aria-label="Orden">${opc("tele", "Como en la tele", f.orden)}${opc("recientes", "Episodios más nuevos", f.orden)}${opc("titulo", "Título A–Z", f.orden)}</select>
+          <span class="chips"><a class="btn sec chico" href="/admin/api/series/exportar" download>${ico("download", 15)}Exportar</a><button class="btn sec chico" id="admCats" type="button">Categorías y géneros</button></span></div>
+        <div id="listaSeries" class="sitems">${ver.map((x) => `<button type="button" class="sitem ${x.id === f.sel ? "on" : ""} ${x.activo ? "" : "off"}" data-id="${esc(x.id)}" data-sel="${esc(x.id)}">${posterDe(x, 36, 52)}
+          <span class="sitem-t"><b>${esc(x.titulo)}</b><small>${x.temporadas} ${x.temporadas === 1 ? "temporada" : "temporadas"} · ${x.episodios} ${x.episodios === 1 ? "episodio" : "episodios"}${x.activo ? "" : " · no sale"}</small></span>${x.videos_mal ? `<span class="sitem-mal" title="Videos con fallas">${x.videos_mal}</span>` : ""}</button>`).join("") || `<span class="ayuda" style="padding:10px">Ninguna serie coincide con lo que buscas.</span>`}</div>
+        <span class="nota">${ss.length} series · ${suma("temporadas")} temporadas · ${suma("episodios")} episodios${f.orden === "tele" ? ". Arrastra una serie para cambiar su lugar." : ""}</span>
+      </div>
+      <div class="card sdet" id="sdet">${f.sel ? `<span class="ayuda">Cargando…</span>` : `<span class="ayuda">Elige una serie.</span>`}</div>
+    </div>`}`);
   $("#admCats").onclick = () => modalVodCategorias(vistaSeries);
   if (!ss.length) return;
   let espera;
   $("#q").oninput = (e) => { clearTimeout(espera); espera = setTimeout(() => { f.q = e.target.value; vistaSeries().then(() => { const q = $("#q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 250); };
   for (const [sel, k] of [["#fcat", "cat"], ["#fgen", "gen"], ["#ford", "orden"]]) $(sel).onchange = (e) => { f[k] = e.target.value; vistaSeries(); };
-  for (const c of document.querySelectorAll("[data-activo]")) c.onchange = () =>
-    pedir(`/admin/api/series/${c.dataset.activo}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); vistaSeries(); }, (e) => { c.checked = !c.checked; toast(e.message); });
-  if (f.orden === "tele") arrastrable($("#tablaSeries"), ".fila[data-id]", (ids) =>
+  $("#verMas").onclick = () => { f.mas = !f.mas; $("#masFiltros").hidden = !f.mas; $("#verMas").setAttribute("aria-expanded", String(!!f.mas)); };
+  for (const b of document.querySelectorAll("[data-sel]")) b.onclick = () => {
+    f.sel = b.dataset.sel;
+    for (const x of document.querySelectorAll("[data-sel]")) x.classList.toggle("on", x === b);
+    detalleSerie(f.sel);
+  };
+  if (f.orden === "tele") arrastrable($("#listaSeries"), ".sitem[data-id]", (ids) =>
     pedir("/admin/api/series/orden", "POST", { ids }).then(() => { toast("Orden guardado"); vistaSeries(); }, (e) => toast(e.message)));
+  if (f.sel) detalleSerie(f.sel);
+}
+
+/** El panel de la derecha en Series: la serie elegida con sus temporadas y episodios (para editarla, «Temporadas y episodios»). */
+async function detalleSerie(id, tempId) {
+  const caja = $("#sdet");
+  const d = await pedir(`/admin/api/series/${id}`).catch((e) => { if (caja) caja.innerHTML = `<span class="ayuda">${esc(e.message)}</span>`; return null; });
+  if (!d || !$("#sdet") || filtroSeries.sel !== id) return;
+  const s = d.serie, temps = s.lista;
+  const t = temps.find((x) => x.id === (tempId || temporadaVista[id])) || temps[temps.length - 1];
+  const totalEps = temps.reduce((a, x) => a + x.episodios.length, 0);
+  $("#sdet").innerHTML = `<div class="sdet-cab">${posterDe(s, 104, 150)}
+      <div class="sdet-t"><h2>${esc(s.titulo)}</h2><span class="sub">${esc([s.categoria || "Sin categoría", anios(s), `${temps.length} ${temps.length === 1 ? "temporada" : "temporadas"}`, `${totalEps} ${totalEps === 1 ? "episodio" : "episodios"}`].filter(Boolean).join(" · "))}</span>
+        <div class="chips">${temps.map((x) => `<button type="button" class="chip ${t && x.id === t.id ? "on" : ""}" data-temp="${esc(x.id)}">${esc(x.nombre || `Temporada ${x.numero}`)}</button>`).join("")}</div></div>
+      <div class="sdet-acc"><label class="sdet-activa">Activa<span class="switch"><input type="checkbox" data-activo="${esc(s.id)}" ${s.activo ? "checked" : ""} aria-label="Activa: ${esc(s.titulo)}"><span></span></span></label>
+        <a class="btn sec chico" href="#/series/${esc(s.id)}/datos">Editar datos</a><a class="btn chico" href="#/series/${esc(s.id)}">Temporadas y episodios</a></div></div>
+    <div class="sdet-eps">${t ? (t.episodios.length ? t.episodios.map((e) => `<a class="ep ${e.activo ? "" : "off"}" href="#/series/${esc(s.id)}"><span class="ep-n">${e.numero}</span>
+        <span class="ep-t"><b>${esc(e.titulo || `Episodio ${e.numero}`)}</b><small>${esc(t.nombre || `Temporada ${t.numero}`)} · episodio ${e.numero}</small></span><span class="ep-d">${esc(minutos(e.duracion))}</span>${pillVideo(e)}</a>`).join("")
+      : `<span class="ayuda">Esta temporada todavía no tiene episodios.</span>`) : `<span class="ayuda">Todavía no tiene temporadas. Agrégalas en «Temporadas y episodios».</span>`}</div>`;
+  for (const b of document.querySelectorAll("[data-temp]")) b.onclick = () => { temporadaVista[id] = b.dataset.temp; detalleSerie(id, b.dataset.temp); };
+  const c = $("#sdet [data-activo]");
+  c.onchange = () => pedir(`/admin/api/series/${id}`, "PATCH", { activo: c.checked }).then(() => { toast(c.checked ? "Ya sale en las teles" : "Ya no sale en las teles"); vistaSeries(); }, (e) => { c.checked = !c.checked; toast(e.message); });
 }
 
 /** Los datos de una serie (nueva o al editar): título, años, categoría, géneros, sinopsis, imágenes y origen. */
@@ -3807,10 +4145,10 @@ async function vistaSerieDatos(id) {
   const volver = nueva ? "#/series" : `#/series/${id}`;
   armazon("series", `
     <a class="link" href="${volver}" style="font-weight:600;color:var(--gris)">‹ ${nueva ? "Series" : esc(x.titulo)}</a>
-    <div class="persona"><span id="posterGrande">${posterDe(x, 44, 66)}</span>
-      <div style="flex:1;min-width:200px"><h1 id="titulo">${esc(x.titulo || "Agregar serie")}</h1>
-        <div class="sub">${nueva ? "Después de guardarla le agregas sus temporadas y episodios" : "Datos de la serie"}</div></div></div>
-    <form id="f" class="dos" novalidate>
+    <form id="f" class="editor" novalidate>
+    <div class="top ficha-cab" style="--tono:var(--secc)"><div style="min-width:0"><span class="ceja">${nueva ? "NUEVA SERIE" : "SERIE"}</span><h1 id="titulo">${esc(x.titulo || "Agregar serie")}</h1><div class="sub">${nueva ? "Después de guardarla le agregas sus temporadas y episodios" : "Datos de la serie"}</div></div>
+      <div class="chips" style="align-items:center"><button class="btn" type="submit">${nueva ? "Crear serie" : "Guardar cambios"}</button></div></div>
+    <div class="dos editor-dos">
       <div class="col">
         <div class="card" style="gap:16px">
           <div class="fila2" style="grid-template-columns:1fr 110px 120px"><label class="campo">Título<input name="titulo" required maxlength="150" value="${esc(x.titulo)}" autocomplete="off"></label>
@@ -3832,11 +4170,11 @@ async function vistaSerieDatos(id) {
           <span class="ayuda" style="margin-top:-6px">Solo lo ves tú; no sale en la tele.</span></div>
       </div>
       <div class="col">
+        <div class="card visual-card"><span id="posterGrande">${posterDe(x, 44, 66)}</span></div>
         <div class="card"><span class="t">Así se ve en la tele</span><div id="tele"></div></div>
         <div class="error" id="error" role="alert"></div>
-        <button class="btn" type="submit" style="height:48px;border-radius:24px">${nueva ? "Crear serie" : "Guardar cambios"}</button>
       </div>
-    </form>`);
+    </div></form>`);
   const f = $("#f");
   let pintarEtq = () => {};
   const gens = campoGeneros($("#generos"), d.generos, x.generos, () => pintar());
