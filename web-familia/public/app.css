@@ -1163,3 +1163,15 @@ html, body { overscroll-behavior-y: none; }
 .i-nov-flechas { z-index: 2; }
 @media (max-width: 860px) { .i-nov-capa { display: flex; flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) { .i-nov-capa.entra, .i-nov-capa.entra .i-nov-info, .i-nov-capa.sale .i-nov-info { animation: none; } }
+
+/* «Más tarde en este canal» (solo en tableta, en el espacio que queda abajo de la info) */
+.mas-tarde { margin-top: 20px; flex: none; }
+.mas-tarde[hidden] { display: none; }
+.mas-tarde h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mas-tarde ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mas-tarde li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 12px; height: 42px; padding: 0 14px; border-radius: 12px; background: rgba(17,28,51,0.75); border: 1px solid var(--linea); }
+.mas-tarde b { font-family: var(--display); font-weight: 800; font-size: 15px; color: var(--num); }
+.mas-tarde span { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mas-tarde small { color: var(--muted2); font-size: 13px; white-space: nowrap; }
+.centro.tableta .ficha .horas { flex-wrap: nowrap; }
+@media (max-width: 860px) { .mas-tarde { display: none; } }

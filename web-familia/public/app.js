@@ -864,6 +864,8 @@ const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 // El iPad hace lo mismo que la compu (reconectar por detrás, juntar colchón, destrabarse solo); el iPhone se queda como estaba.
 const IPAD = IOS && !/iPhone|iPod/.test(navigator.userAgent);
 const IPHONE = IOS && !IPAD;
+// Tableta (iPad o una tableta Android): pantalla de toque sin ratón.
+const TABLETA = IPAD || (!IOS && matchMedia("(hover: none) and (pointer: coarse)").matches && !/Mobi/.test(navigator.userAgent));
 /** Cel o tableta (táctil, sin ratón): ahí no va el botón «Activar sonido». */
 const ES_CEL = IOS || /Android/.test(navigator.userAgent) || matchMedia("(hover: none) and (pointer: coarse)").matches;
 // En el iPhone el video llega por «ManagedMediaSource», que le avisa al reproductor «ya tengo suficiente» y el
@@ -1987,7 +1989,25 @@ function pantallaTV() {
   const corregir = el("section", { class: "corregir", "aria-label": "Corregir guía", hidden: true });
   lado.append(corregir);
 
-  pantalla(el("div", { class: "tv" }, riel, el("main", { class: "centro" }, pantallaVideo, ficha), lado, tabs));
+  // «Más tarde en este canal»: solo en tableta (iPad), para llenar el espacio que queda abajo de la info.
+  // Salen los programas que siguen que quepan (hasta 4); en la compu no sale.
+  const masTarde = el("section", { class: "mas-tarde", hidden: true, "aria-label": "Más tarde en este canal" });
+  const centro = el("main", { class: "centro" + (TABLETA ? " tableta" : "") }, pantallaVideo, ficha, masTarde);
+  pantalla(el("div", { class: "tv" }, riel, centro, lado, tabs));
+  function pintarMasTarde(c) {
+    if (!TABLETA || innerWidth <= 860 || !c) { masTarde.hidden = true; return; }
+    const t = ahoraSeg();
+    const sig = (Guia.progs(c) || []).filter((x) => Array.isArray(x) && x[0] > t).slice(0, 4);
+    if (!sig.length) { masTarde.hidden = true; return; }
+    // Cuántos renglones caben abajo de la info (cada uno mide 48 px; el título, 30).
+    const libre = centro.getBoundingClientRect().bottom - ficha.getBoundingClientRect().bottom - 20 - 30 - 16;
+    const n = Math.min(sig.length, Math.floor(libre / 48));
+    if (n < 1) { masTarde.hidden = true; return; }
+    masTarde.replaceChildren(el("h3", {}, `Más tarde en ${c.nombre}`), el("ol", {}, ...sig.slice(0, n).map((x) =>
+      el("li", {}, el("b", {}, hhmm(x[0])), el("span", {}, x[2] || "Programa"), el("small", {}, `${Math.max(1, Math.round((x[1] - x[0]) / 60))} min`)))));
+    masTarde.hidden = false;
+  }
+  if (TABLETA) addEventListener("resize", () => { if (app.contains(yo) && Player.canal) pintarMasTarde(Player.canal); });
 
   // --- interfaz que usa el reproductor
   const ui = {
@@ -2434,6 +2454,7 @@ function pantallaTV() {
     bFav.setAttribute("aria-label", esFav ? "Quitar de favoritos" : "Agregar a favoritos");
     bFav.firstChild.src = ICONO(esFav ? "star_fill" : "star");
     if (enCompleta) pintarGuiaInfo(c);
+    pintarMasTarde(c);
   }
   bFav.addEventListener("click", () => {
     if (!Player.canal) return;
