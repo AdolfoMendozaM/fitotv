@@ -861,6 +861,9 @@ const Guia = {
 
 // ------------------------------------------------------------------ el reproductor (una sola señal)
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+// El iPad hace lo mismo que la compu (reconectar por detrás, juntar colchón, destrabarse solo); el iPhone se queda como estaba.
+const IPAD = IOS && !/iPhone|iPod/.test(navigator.userAgent);
+const IPHONE = IOS && !IPAD;
 /** Cel o tableta (táctil, sin ratón): ahí no va el botón «Activar sonido». */
 const ES_CEL = IOS || /Android/.test(navigator.userAgent) || matchMedia("(hover: none) and (pointer: coarse)").matches;
 // En el iPhone el video llega por «ManagedMediaSource», que le avisa al reproductor «ya tengo suficiente» y el
@@ -903,9 +906,19 @@ const Player = {
 
   montar(video, ui) {
     this.video = video; this.ui = ui;
+    // iPad: un segundo video de reserva para reconectar por detrás. Safari deja sonar solo a los videos que recibieron
+    // un toque, así que se prepara con cada toque tuyo (vacío, sin sonar) y al cambiar ya arranca con sonido.
+    if (IPAD && !this.reserva) {
+      this.reserva = el("video", { playsinline: true, "webkit-playsinline": true, preload: "auto", class: "relevo" });
+      this.reserva.muted = true;
+      if (!this.oyeToques) {
+        this.oyeToques = true;
+        for (const t of ["pointerup", "touchend", "click", "keydown"]) document.addEventListener(t, () => this.prepararReserva(), true);
+      }
+    }
     // Si llegaste a TV con un toque, este video ya queda listo para sonar (el iPhone lo pide por cada video).
     this.sonidoPermitido = this.conToque();
-    if (this.sonidoPermitido) this.desbloquear(video);
+    if (this.sonidoPermitido) { this.desbloquear(video); this.prepararReserva(); }
     this.escuchar(video);
     clearInterval(this.colchonT);
     this.colchonT = setInterval(() => this.cuidarColchon(), 1000);
@@ -913,7 +926,7 @@ const Player = {
   cuidarColchon() {
     this.vigilarAtoron();
     const v = this.video;
-    if (!v || IOS || !this.motor || v.paused || this.rellenando || this.relevando) { if (v && v.playbackRate !== 1 && !this.relevando) v.playbackRate = 1; this.vigia = null; return; }
+    if (!v || IPHONE || !this.motor || v.paused || this.rellenando || this.relevando) { if (v && v.playbackRate !== 1 && !this.relevando) v.playbackRate = 1; this.vigia = null; return; }
     const b = v.buffered;
     const fin = b.length ? b.end(b.length - 1) : 0;
     const hay = fin - v.currentTime;
@@ -933,7 +946,7 @@ const Player = {
    *  brinca el hueco si hay video guardado más adelante, cambia al relevo si ya está listo o vuelve a abrir el canal. */
   vigilarAtoron() {
     const v = this.video;
-    if (!v || IOS || !this.canal || !this.yaSono || v.paused || v.ended || this.rellenando || document.hidden || (!this.motor && !this.hls)) { this.atoron = null; return; }
+    if (!v || IPHONE || !this.canal || !this.yaSono || v.paused || v.ended || this.rellenando || document.hidden || (!this.motor && !this.hls)) { this.atoron = null; return; }
     const t = v.currentTime, ahora = Date.now(), a = this.atoron;
     if (!a || a.v !== v || a.gen !== this.gen) { this.atoron = { v, t, desde: ahora, gen: this.gen, ultimo: t, quieto: ahora }; return; }
     // Totalmente parada ATORON_QUIETO_MS, o a tirones (menos del 40 % en ATORON_MS).
@@ -1014,6 +1027,9 @@ const Player = {
     return Math.max(ini + 0.02, Math.min(donde, fin - 0.2));
   },
   escuchar(video) {
+    // (una sola vez por video: en el iPad los mismos dos videos se van turnando)
+    if (video._escuchado) return;
+    video._escuchado = true;
     const ui = this.ui;
     // iPhone: su pantalla completa es la del propio video y al salir (con «Listo» o deslizando hacia abajo) lo pausa.
     // Si lo estabas viendo, sigue solo.
@@ -1096,7 +1112,7 @@ const Player = {
       try { r.m.unload(); } catch {}
       try { r.m.detachMediaElement(); } catch {}
       try { r.m.destroy(); } catch {}
-      r.v.remove();
+      this.guardarReserva(r.v);
     }
     if (this.motor) {
       const m = this.motor;
@@ -1155,8 +1171,9 @@ const Player = {
       // atrás (el iPhone corta si se llena).
       this.motor = this.crearMotor(v, c, yo);
       // Si el propio video marca «Error» (pasa en el iPhone), se reconecta solo una vez.
-      v.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
-      v.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
+      // (solo si sigue siendo el video de la pantalla: en el iPad los videos se reciclan)
+      v.addEventListener("error", () => { if (this.video === v) this.error(yo, 0, "video"); }, { once: true });
+      v.addEventListener("ended", () => { if (this.video === v) this.reconectar(yo, "terminó"); }, { once: true });
     } else if (esHls && (IOS || !(window.Hls && Hls.isSupported())) && v.canPlayType("application/vnd.apple.mpegurl")) {
       // (el iPhone, o un navegador sin hls.js: el reproductor del propio navegador)
       v.src = senalHls;
@@ -1206,6 +1223,25 @@ const Player = {
     if (!v) return;
     try { const p = v.play(); if (p) p.catch(() => {}); } catch {}
     try { v.pause(); } catch {}
+  },
+  /** iPad: el video de reserva queda listo para sonar (solo si está libre: sin señal y fuera de la pantalla). */
+  prepararReserva() {
+    const r = this.reserva;
+    if (!IPAD || !r || r.isConnected || r.src || r.currentSrc) return;
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    this.desbloquear(r);
+  },
+  /** iPad: un video que ya no se usa (el de antes del cambio, o un relevo que no sirvió) vuelve a ser la reserva. */
+  guardarReserva(v) {
+    v.remove();
+    if (!IPAD) return;
+    try { v.pause(); } catch {}
+    v.removeAttribute("src");
+    try { v.load(); } catch {}
+    v.className = "relevo";
+    v.muted = true;
+    v.controls = false;
+    this.reserva = v;
   },
   esperarToque() {
     if (this.toqueEspera) return;
@@ -1277,7 +1313,7 @@ const Player = {
    *  lo guardado se acaba y el nuevo ya trae imagen, se cambia solo, sin pantalla negra. */
   relevar(yo) {
     const v = this.video;
-    if (yo !== this.gen || !this.canal || this.relevando || IOS || !this.motor) return false;
+    if (yo !== this.gen || !this.canal || this.relevando || IPHONE || !this.motor) return false;
     const b = v.buffered;
     const queda = b.length ? b.end(b.length - 1) - v.currentTime : 0;
     if (queda < 1.5) return false;
@@ -1296,7 +1332,11 @@ const Player = {
   abrirRelevo(yo) {
       const v = this.video, c = this.canal;
       if (yo !== this.gen || !this.relevando || !c) return;
-      const v2 = el("video", { playsinline: true, "webkit-playsinline": true, preload: "auto", class: "relevo" });
+      // (en el iPad se usa la reserva, que ya tiene permiso de sonar)
+      let v2 = IPAD ? this.reserva : null;
+      if (v2) this.reserva = null;
+      else v2 = el("video", { playsinline: true, "webkit-playsinline": true, preload: "auto", class: "relevo" });
+      v2.className = "relevo";
       v2.muted = true;
       v.after(v2);
       const r = { v: v2, m: null };
@@ -1329,7 +1369,7 @@ const Player = {
       try { r.m.unload(); } catch {}
       try { r.m.detachMediaElement(); } catch {}
       try { r.m.destroy(); } catch {}
-      r.v.remove();
+      this.guardarReserva(r.v);
     }
     const v = this.video, b = v.buffered;
     const queda = b.length ? b.end(b.length - 1) - v.currentTime : 0;
@@ -1387,8 +1427,8 @@ const Player = {
     this.video = v2;
     this.motor = r.m;
     this.escuchar(v2);
-    v2.addEventListener("error", () => this.error(yo, 0, "video"), { once: true });
-    v2.addEventListener("ended", () => this.reconectar(yo, "terminó"), { once: true });
+    v2.addEventListener("error", () => { if (this.video === v2) this.error(yo, 0, "video"); }, { once: true });
+    v2.addEventListener("ended", () => { if (this.video === v2) this.reconectar(yo, "terminó"); }, { once: true });
     let listo = false;
     const quitarViejo = () => {
       if (listo) return;
@@ -1398,7 +1438,7 @@ const Player = {
       try { mViejo.unload(); } catch {}
       try { mViejo.detachMediaElement(); } catch {}
       try { mViejo.destroy(); } catch {}
-      viejo.remove();
+      this.guardarReserva(viejo);
     };
     v2.addEventListener("playing", quitarViejo, { once: true });
     setTimeout(quitarViejo, 4000);
@@ -1450,7 +1490,7 @@ const Player = {
   /** Se trabó viendo: en vez de muchos mini-trabones, junta [RELLENO_SEG] segundos y sigue. */
   rellenar() {
     const v = this.video;
-    if (IOS || !this.yaSono || this.rellenando || this.relevando || v.paused || !this.motor) return;
+    if (IPHONE || !this.yaSono || this.rellenando || this.relevando || v.paused || !this.motor) return;
     const yo = this.gen;
     // ¿Se paró en la orilla de un hueco (falta un pedazo y lo que sigue ya está guardado)? El video no lo cruza
     // solo: se brinca de una vez al siguiente pedazo, en vez de quedarse parado.
