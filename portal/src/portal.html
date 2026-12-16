@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/icono-192.png?v=saga">
 <meta name="apple-mobile-web-app-title" content="SAGA+">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script>
 // Diseño Cine: el portal siempre va en oscuro (ya no hay botón Claro/Oscuro).
@@ -767,6 +768,82 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .ev-cuerpo .ev-cuatro{grid-template-columns:1fr 1fr}
 .ev-der{position:sticky;top:20px}
 @media (max-width:1100px){.ev-cuerpo{grid-template-columns:1fr}.ev-der{position:static}}
+/* ---- Carga y animaciones: la órbita de luz de la tele, entradas suaves y respuestas al tocar ---- */
+.orbita{display:block;flex-shrink:0;animation:orbitaGira 1.3s linear infinite}
+@keyframes orbitaGira{to{transform:rotate(360deg)}}
+.carga-general{position:fixed;left:0;right:0;bottom:0;top:0;z-index:9;display:flex;flex-direction:column;align-items:center;padding-top:22vh;background:rgba(5,7,15,.35);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .18s}
+.carga-general.si{opacity:1}
+.carga-general span{margin-top:14px;font-size:13px;color:#A3ADCB}
+.ocupado{color:transparent!important;cursor:progress}
+.ocupado *{visibility:hidden}
+.ocupado .orbita-boton,.ocupado .orbita-boton *{visibility:visible}
+.orbita-boton{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+@keyframes entraSube{from{opacity:0;transform:translateY(12px)}}
+@keyframes llenaBarra{from{transform:scaleX(0)}}
+@keyframes aparece{from{opacity:0}}
+@keyframes saleModal{from{opacity:0;transform:translateY(8px) scale(.96)}}
+@keyframes toastEntra{from{opacity:0;transform:translate(-50%,16px)}}
+@keyframes toastSale{to{opacity:0;transform:translate(-50%,10px)}}
+.app.entra>main>*{animation:entraSube .45s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--n,0)*40ms)}
+.app.entra>main>:nth-child(2){--n:1}.app.entra>main>:nth-child(3){--n:2}.app.entra>main>:nth-child(4){--n:3}.app.entra>main>:nth-child(n+5){--n:3}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>*{animation:entraSube .45s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--k,12)*35ms + 60ms)}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(1){--k:0}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(2){--k:1}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(3){--k:2}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(4){--k:3}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(5){--k:4}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(6){--k:5}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(7){--k:6}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(8){--k:7}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(9){--k:8}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(10){--k:9}
+.app.entra :is(.ucards,.pgrid,.lgrid,.kpis,.kpis3,.ctiles,.avisos2 .av-lista,#listaSeries)>:nth-child(11){--k:10}
+.app.entra .ucard-barra i{transform-origin:left;animation:llenaBarra .9s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:.25s}
+.barra nav a{position:relative}
+.barra nav a.on{box-shadow:none}
+.barra nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:#6FE3D0;transform:scaleX(0);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.barra nav a.on::after{transform:scaleX(1)}
+.ucard{transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s,background .25s,box-shadow .25s}
+.ucard:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 0 1px color-mix(in srgb,var(--tono) 20%,transparent)}
+.ucard:active{transform:translateY(-1px) scale(.99)}
+.pcard-img{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.pcard:not(.arrastrando):not(.antes):not(.despues):hover .pcard-img{transform:translateY(-5px) scale(1.02);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.lcard,.fcard{transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s,box-shadow .25s}
+.lcard:hover,.fcard:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.3)}
+.sitem{transition:background .2s,border-color .2s}
+.btn{transition:transform .15s,box-shadow .2s,filter .2s,background .2s,border-color .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn:not(.sec):not(.mal):hover{box-shadow:0 8px 24px rgba(111,227,208,.25)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{transform:none;box-shadow:none}
+.velo{animation:aparece .2s backwards}
+.modal{animation:saleModal .28s cubic-bezier(.2,.8,.2,1) backwards}
+.toast{animation:toastEntra .35s cubic-bezier(.2,.8,.2,1) backwards}
+.toast.sale{animation:toastSale .25s ease-in forwards}
+/* Tu foto (arriba a la derecha, con su menú) */
+.barra .yo{position:relative}
+.barra .yo .foto-yo{width:38px;height:38px;border-radius:19px;padding:0;border:2px solid #6FE3D0;background:#0B1020;cursor:pointer;box-shadow:0 0 0 4px rgba(111,227,208,.12);transition:transform .2s,box-shadow .2s}
+.barra .yo .foto-yo:hover{transform:scale(1.06);box-shadow:0 0 0 6px rgba(111,227,208,.18)}
+.barra .yo .foto-yo:focus-visible{outline:3px solid #6FE3D0;outline-offset:3px}
+.barra .yo .foto-yo img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.menu-yo{position:absolute;right:0;top:48px;z-index:12;width:220px;padding:10px;border-radius:16px;background:#0E1324;border:1px solid rgba(255,255,255,.1);box-shadow:0 20px 50px rgba(0,0,0,.5);display:flex;flex-direction:column;transform-origin:top right;animation:saleModal .2s cubic-bezier(.2,.8,.2,1) backwards}
+.menu-yo b{padding:6px 10px 0;color:#FFFFFF}.menu-yo small{padding:0 10px 8px;color:#8C96B5}
+.barra .yo .menu-yo a,.barra .yo .menu-yo button{display:block;width:100%;text-align:left;border:0;background:none;padding:10px;border-radius:10px;cursor:pointer;font:inherit;font-weight:700;font-size:14px;color:#F5F7FF;text-decoration:none}
+.barra .yo .menu-yo a:hover,.barra .yo .menu-yo button:hover{background:rgba(255,255,255,.06)}
+.foto-grande{display:flex;align-items:center;gap:18px}
+.foto-grande img{width:96px;height:96px;border-radius:50%;object-fit:cover;flex-shrink:0;border:3px solid #6FE3D0;box-shadow:0 0 0 6px rgba(111,227,208,.14),0 0 40px rgba(111,227,208,.3);background:#0B1020}
+.foto-grande img.pop{animation:saleModal .35s cubic-bezier(.2,.8,.2,1)}
+.foto-grande b{display:block;font-family:var(--display);font-size:17px;color:#FFFFFF}
+.miniaturas{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:12px}
+.miniaturas .av-mini{position:relative;aspect-ratio:1;border-radius:50%;padding:3px;border:2px solid transparent;background:none;cursor:pointer;color:#F5F7FF;transition:transform .2s,border-color .2s,box-shadow .2s}
+.miniaturas .av-mini img{width:100%;height:100%;border-radius:50%;display:block}
+.miniaturas .av-mini:hover{transform:scale(1.08)}
+.miniaturas .av-mini.on{border-color:#6FE3D0;box-shadow:0 0 0 4px rgba(111,227,208,.15)}
+.miniaturas .av-mini:focus-visible{outline:3px solid #6FE3D0;outline-offset:2px}
+.subir-foto{position:relative;width:max-content}
+.ajustes-dos{grid-template-columns:1fr 1fr}
+@media (max-width:900px){.ajustes-dos{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.orbita,.app.entra *,.app.entra>main>*,.velo,.modal,.toast,.toast.sale,.menu-yo,.foto-grande img.pop{animation:none!important}.ucard,.pcard-img,.lcard,.fcard,.btn,.barra nav a::after,.barra .yo .foto-yo,.miniaturas .av-mini,.carga-general{transition:none!important}.ucard:hover,.pcard .pcard-img,.lcard:hover,.fcard:hover,.btn:hover,.btn:active,.miniaturas .av-mini:hover,.barra .yo .foto-yo:hover{transform:none!important}}
 </style>
 </head>
 <body>
@@ -872,23 +949,135 @@ const LOGO = '<span class="logo" style="background:#070F1F"><svg aria-hidden="tr
 
 let datos = null;
 
+// ---------------------------------------------------------------- la órbita de luz (la ruedita de carga de la tele)
+
+/** La misma de la tele: un aro tenue y una lucecita con estela que da la vuelta en 1.3 s.
+ *  Sin [color]: aqua → lila como en la tele; con [color]: del color del texto del botón (para que se vea sobre él). */
+function orbita(lado, color) {
+  const c = lado / 2, r = lado * 0.36, punto = Math.max(1.6, lado * 0.07), n = 24;
+  const mezcla = (q) => { const a = [111, 227, 208], b = [142, 156, 255]; return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * q)).join(",")})`; };
+  let h = `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color || "rgb(185,200,255)"}" stroke-opacity="${color ? 0.18 : 0.13}" stroke-width="${Math.max(1, lado * 0.014)}"/>`;
+  for (let i = n - 1; i >= 0; i--) {
+    const ang = (-90 - i * 5.5) * Math.PI / 180, q = Math.min(1, (i / (n - 1)) * 1.4);
+    h += `<circle cx="${(c + r * Math.cos(ang)).toFixed(2)}" cy="${(c + r * Math.sin(ang)).toFixed(2)}" r="${(punto * (1 - (i / n) * 0.7)).toFixed(2)}" fill="${color || mezcla(q)}" opacity="${Math.pow(1 - i / n, 1.3).toFixed(3)}"/>`;
+  }
+  return `<svg class="orbita" aria-hidden="true" width="${lado}" height="${lado}" viewBox="0 0 ${lado} ${lado}">${h}</svg>`;
+}
+
+/** La órbita grande mientras llega una pantalla (sale si tarda más de un instante, para que no parpadee). */
+let cargaVisible = 0, cargaTimer = 0;
+function mostrarCarga() {
+  clearTimeout(cargaTimer);
+  cargaTimer = setTimeout(() => {
+    let el = document.querySelector(".carga-general");
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "carga-general";
+      el.setAttribute("role", "status");
+      el.innerHTML = `${orbita(64)}<span>Cargando…</span>`;
+      document.body.append(el);
+    }
+    const b = document.querySelector(".barra");
+    el.style.top = b ? Math.max(0, Math.round(b.getBoundingClientRect().bottom)) + "px" : "0";
+    void el.offsetWidth;
+    el.classList.add("si");
+    cargaVisible = 1;
+  }, 120);
+}
+function ocultarCarga() {
+  clearTimeout(cargaTimer);
+  const el = document.querySelector(".carga-general");
+  if (el && cargaVisible) { el.classList.remove("si"); setTimeout(() => { if (!el.classList.contains("si")) el.remove(); }, 200); }
+  cargaVisible = 0;
+}
+
+/** La ruedita chiquita dentro del botón que tocaste, mientras el portal hace lo que le pediste. */
+let pulsado = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("button, .subir-foto");
+  pulsado = b && !b.closest(".barra") ? { el: b, t: performance.now() } : null;
+}, true);
+document.addEventListener("submit", (e) => {
+  const b = e.submitter || e.target.querySelector?.('button[type="submit"], button:not([type])');
+  if (b) pulsado = { el: b, t: performance.now() };
+}, true);
+function ocupar(el) {
+  if (!el || !el.isConnected) return () => {};
+  const timer = setTimeout(() => {
+    if (!el.isConnected) return;
+    el._ocupado = (el._ocupado || 0) + 1;
+    if (el._ocupado > 1) return;
+    const cs = getComputedStyle(el);
+    if (cs.position === "static") { el.style.position = "relative"; el._volverPos = true; }
+    const lado = Math.round(Math.max(14, Math.min(20, el.getBoundingClientRect().height * 0.5)));
+    const sp = document.createElement("span");
+    sp.className = "orbita-boton";
+    sp.innerHTML = orbita(lado, cs.color);
+    el.append(sp);
+    el.classList.add("ocupado");
+  }, 150);
+  let suelto = false;
+  return () => {
+    if (suelto) return;
+    suelto = true;
+    clearTimeout(timer);
+    if (!el._ocupado) return;
+    el._ocupado--;
+    if (el._ocupado) return;
+    el.classList.remove("ocupado");
+    el.querySelectorAll(":scope > .orbita-boton").forEach((x) => x.remove());
+    if (el._volverPos) { el.style.position = ""; el._volverPos = false; }
+  };
+}
+const botonTocado = () => (pulsado && performance.now() - pulsado.t < 600 && pulsado.el.isConnected ? pulsado.el : null);
+
+// ---------------------------------------------------------------- memoria de datos (para que cambiar de sección sea al instante)
+
+/** Lo que el portal ya trajo hace menos de 30 s no se vuelve a pedir. Cualquier cambio que hagas (guardar, borrar,
+ *  sumar tiempo…) borra esta memoria, así que lo que ves después de un cambio siempre viene fresco del portal. */
+const memoria = new Map();
+const MEMORIA_MS = 30_000;
+const SE_RECUERDA = /^\/admin\/api\/(inicio|canales|peliculas|series(\/[\w-]+)?|vod|eventos|fuentes|guias|avisos|hoja)$/;
+/** Lecturas que también cambian algo (abrir una conversación la marca como leída): cuentan como cambio. */
+const CAMBIA_AL_LEER = /^\/admin\/api\/(mensajes\/\d+|whatsapp\?revisar=1)/;
+let generacion = 0, escribiendo = 0;
+function olvidarDatos() { memoria.clear(); generacion++; }
+
 async function pedir(ruta, metodo = "GET", cuerpo) {
-  const res = await fetch(ruta, {
-    method: metodo,
-    headers: { "content-type": "application/json", "x-fitotv": "1" },
-    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
-    credentials: "same-origin",
-  });
-  const out = await res.json().catch(() => ({}));
-  if (res.status === 401 && ruta !== "/admin/api/entrar") { pantallaEntrar(); throw new Error("sesión"); }
-  if (!res.ok) throw new Error(out.error || "Algo falló. Vuelve a intentar.");
-  return out;
+  const lee = metodo === "GET" && !CAMBIA_AL_LEER.test(ruta);
+  const recordable = lee && SE_RECUERDA.test(ruta);
+  if (recordable) {
+    const m = memoria.get(ruta);
+    if (m && Date.now() - m.t < MEMORIA_MS) return JSON.parse(m.txt);
+  }
+  if (!lee) { olvidarDatos(); escribiendo++; }
+  const gen = generacion;
+  const soltar = ocupar(botonTocado());
+  try {
+    const res = await fetch(ruta, {
+      method: metodo,
+      headers: { "content-type": "application/json", "x-fitotv": "1" },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+      credentials: "same-origin",
+    });
+    const txt = await res.text().catch(() => "");
+    let out = {};
+    try { out = JSON.parse(txt); } catch {}
+    if (res.status === 401 && ruta !== "/admin/api/entrar") { olvidarDatos(); pantallaEntrar(); throw new Error("sesión"); }
+    if (!res.ok) throw new Error(out.error || "Algo falló. Vuelve a intentar.");
+    if (recordable && gen === generacion && !escribiendo && txt) memoria.set(ruta, { t: Date.now(), txt });
+    return out;
+  } finally {
+    soltar();
+    if (!lee) { escribiendo--; olvidarDatos(); }
+  }
 }
 
 function toast(t) {
   const el = document.createElement("div");
   el.className = "toast"; el.setAttribute("role", "status"); el.textContent = t;
   document.body.append(el);
+  setTimeout(() => el.classList.add("sale"), 2350);
   setTimeout(() => el.remove(), 2600);
 }
 
@@ -945,18 +1134,30 @@ const listasParaUsuario = () => [...datos.listas.filter((l) => l.propia), ...lis
 const nombreLista = (l) => (l.propia ? "Canales" : l.nombre);
 const detalleLista = (l) => (l.propia ? `${l.canales ? l.canales + " canales · " : ""}los de tu pestaña Canales` : l.canales ? l.canales + " canales" : "sin revisar");
 
+/** Los perfiles de la tele (los mismos de Mi cuenta) para tu foto del portal. */
+const AVATARES_TELE = ["perrito", "gatito", "ajolote", "xolo", "jaguar", "nina", "nino", "chava", "chavo", "mama", "papa", "abuela", "abuelo"];
+const urlAvatar = (k) => `/cuenta/avatar/${encodeURIComponent(k)}.webp`;
+/** Tu foto: la que subiste, el perfil de la tele que elegiste o, si no has elegido, el perrito. */
+const urlFoto = () => (datos?.foto?.subida ? `/admin/api/foto?v=${encodeURIComponent(datos.foto.subida)}` : urlAvatar(datos?.foto?.avatar || "perrito"));
+
+/** Al cambiar de pantalla, la nueva entra suave (no al refrescar la misma después de guardar). */
+let animarEntrada = false;
+
 function armazon(activa, contenido) {
   // (Canales vive como pestaña de «Listas y Canales»: sus pantallas marcan esa sección)
   if (activa === "canales") activa = "listas";
   const secciones = SECCIONES.filter(([r]) => menuPropio !== false || !PROPIAS.includes(r) || r === activa);
-  $("#raiz").innerHTML = `<div class="app" data-secc="${activa}"><div class="brillo" aria-hidden="true"></div>
+  const entra = animarEntrada;
+  animarEntrada = false;
+  $("#raiz").innerHTML = `<div class="app${entra ? " entra" : ""}" data-secc="${activa}"><div class="brillo" aria-hidden="true"></div>
     <header class="barra">
       <a class="marca" href="#/usuarios" aria-label="SAGA+ · Administración">${LOGO}<b>SAGA+</b></a>
       <nav aria-label="Secciones">${secciones.filter(([r]) => r !== "ajustes").map(([r, i, t]) => `<a href="#/${r}" class="${r === activa ? "on" : ""}" ${r === activa ? 'aria-current="page"' : ""}>${t}${r === "mensajes" && nuevosMsgs ? `<span class="cuenta" aria-label="${nuevosMsgs} sin leer">${nuevosMsgs}</span>` : ""}</a>`).join("")}</nav>
       <div class="barra-der">
         <button type="button" class="campana" id="campana" aria-label="Notificaciones recientes">${ico("campana", 19)}<span class="cuenta" hidden></span></button>
         <a href="#/ajustes" class="ir-ajustes ${activa === "ajustes" ? "on" : ""}" aria-label="Ajustes" ${activa === "ajustes" ? 'aria-current="page"' : ""}>${ico("ajustes", 19)}</a>
-        <div class="yo"><i aria-hidden="true">F</i><button id="salir" type="button">Salir</button></div>
+        <div class="yo"><button type="button" class="foto-yo" id="fotoYo" aria-label="Tu perfil" aria-haspopup="menu" aria-expanded="false" aria-controls="menuYo"><img src="${esc(urlFoto())}" alt=""></button>
+          <div class="menu-yo" id="menuYo" role="menu" hidden><b>Fito</b><small>Administrador</small><a href="#/ajustes" role="menuitem">Cambiar mi foto</a><button id="salir" type="button" role="menuitem">Salir</button></div></div>
       </div>
     </header>
     <main>${contenido}</main></div>`;
@@ -964,8 +1165,21 @@ function armazon(activa, contenido) {
   armarCompu();
   $("#campana").onclick = abrirNotas;
   contarNotas();
-  $("#salir").onclick = async () => { await pedir("/admin/api/salir", "POST").catch(() => {}); pantallaEntrar(); };
+  $("#salir").onclick = async () => { await pedir("/admin/api/salir", "POST").catch(() => {}); olvidarDatos(); pantallaEntrar(); };
+  $("#fotoYo").onclick = () => menuYo(!!$("#menuYo").hidden);
+  if (entra) setTimeout(() => document.querySelector(".app.entra")?.classList.remove("entra"), 1600);
 }
+
+/** Abre o cierra el menú de tu foto (Cambiar mi foto · Salir). */
+function menuYo(abrir) {
+  const m = $("#menuYo"), b = $("#fotoYo");
+  if (!m || !b) return;
+  m.hidden = !abrir;
+  b.setAttribute("aria-expanded", String(abrir));
+  if (abrir) m.querySelector("a,button")?.focus();
+}
+document.addEventListener("click", (e) => { if (!e.target.closest?.(".yo") && $("#menuYo") && !$("#menuYo").hidden) menuYo(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("#menuYo") && !$("#menuYo").hidden) { menuYo(false); $("#fotoYo")?.focus(); } });
 
 // ---------------------------------------------------------------- instalar y notificaciones
 
@@ -1336,7 +1550,15 @@ async function vistaAjustes() {
   const prov = datos.proveedor || {};
   armazon("ajustes", `
     <div class="top"><div><h1>Ajustes</h1><div class="sub">Tu proveedor y lo de esta compu</div></div></div>
-    <div class="dos" style="grid-template-columns:1fr 1fr">
+    <div class="dos ajustes-dos">
+      <div class="card" style="gap:14px">
+        <span class="t">Tu foto</span>
+        <div class="foto-grande"><img id="fotoGrande" src="${esc(urlFoto())}" alt=""><span><b>Fito</b><span class="ayuda">Sale arriba a la derecha, junto a la campanita.</span></span></div>
+        <span class="ayuda">Elige uno de los perfiles de la tele…</span>
+        <div class="miniaturas" role="group" aria-label="Perfiles de la tele">${AVATARES_TELE.map((k) => `<button type="button" class="av-mini${!datos.foto?.subida && (datos.foto?.avatar || "perrito") === k ? " on" : ""}" data-av="${k}" aria-label="Usar ${k}" aria-pressed="${!datos.foto?.subida && (datos.foto?.avatar || "perrito") === k}"><img src="${urlAvatar(k)}" alt="" loading="lazy"></button>`).join("")}</div>
+        <span class="ayuda">…o sube una foto tuya.</span>
+        <label class="btn sec subir-foto" tabindex="0">Subir una foto<input type="file" accept="image/png,image/jpeg,image/webp" id="subirFoto" hidden></label>
+      </div>
       <div class="card" style="gap:16px">
         <span class="t">Tu proveedor</span>
         <label class="campo">Nombre<input id="aProv" maxlength="24" autocomplete="off" placeholder="Como le dices tú" value="${esc(prov.nombre || "")}"></label>
@@ -1356,6 +1578,7 @@ async function vistaAjustes() {
   await armarCompu();
   $("#sinNotis").hidden = !$("#notis").hidden;
   $("#filaInstalar").hidden = $("#instalar").hidden;
+  armarFoto();
   $("#aGuardar").onclick = async (e) => {
     const panel = $("#aPanel").value.trim();
     e.target.disabled = true;
@@ -1369,6 +1592,68 @@ async function vistaAjustes() {
       e.target.disabled = false;
     }
   };
+}
+
+/** Tu foto: se pone arriba y en grande, con su efecto, y queda marcada la elegida. */
+function ponerFoto(foto) {
+  datos.foto = foto;
+  const u = urlFoto();
+  document.querySelectorAll("#fotoYo img").forEach((i) => { i.src = u; });
+  const g = $("#fotoGrande");
+  if (g) { g.src = u; g.classList.remove("pop"); void g.offsetWidth; g.classList.add("pop"); }
+  document.querySelectorAll(".miniaturas .av-mini").forEach((b) => {
+    const on = !foto?.subida && (foto?.avatar || "perrito") === b.dataset.av;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  toast("Tu foto quedó");
+}
+
+/** Tu foto subida: cuadrada y a 256 px (se achica aquí, en tu compu, antes de mandarla). */
+async function prepararFoto(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error("Usa una foto PNG, JPG o WebP.");
+  if (file.size > 15e6) throw new Error("La foto es demasiado grande (máximo 15 MB).");
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error("No pude abrir esa foto."); }
+  const lado = Math.min(img.width, img.height), L = Math.min(256, lado);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = L;
+  cv.getContext("2d").drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, L, L);
+  let blob = await new Promise((r) => cv.toBlob(r, "image/webp", 0.86));
+  if (!blob || blob.type !== "image/webp") blob = await new Promise((r) => cv.toBlob(r, "image/jpeg", 0.88));
+  if (!blob || blob.size > 300e3) throw new Error("La foto sigue muy pesada; prueba con otra.");
+  return blob;
+}
+
+function armarFoto() {
+  document.querySelectorAll(".miniaturas .av-mini").forEach((b) => b.addEventListener("click", async () => {
+    if (b.classList.contains("on")) return;
+    try { ponerFoto((await pedir("/admin/api/foto", "POST", { avatar: b.dataset.av })).foto); }
+    catch (er) { if (er.message !== "sesión") toast(er.message); }
+  }));
+  const etiqueta = $(".subir-foto");
+  etiqueta.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#subirFoto").click(); } });
+  $("#subirFoto").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    pulsado = null;
+    const soltar = ocupar(etiqueta);
+    olvidarDatos();
+    try {
+      const blob = await prepararFoto(f);
+      const res = await fetch("/admin/api/foto", { method: "POST", body: blob, credentials: "same-origin", headers: { "content-type": blob.type, "x-fitotv": "1" } });
+      const out = await res.json().catch(() => ({}));
+      if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
+      if (!res.ok) throw new Error(out.error || "No se pudo subir la foto.");
+      ponerFoto(out.foto);
+    } catch (er) {
+      if (er.message !== "sesión") toast(er.message);
+    } finally {
+      olvidarDatos();
+      soltar();
+    }
+  });
 }
 
 /** El color de cada estado (para las tarjetitas y la ficha). */
@@ -3212,12 +3497,14 @@ async function prepararLogo(file) {
 }
 
 async function subirLogo(id, a) {
+  olvidarDatos();
   const res = await fetch(`/admin/api/canales/${id}/logo`, {
     method: "POST", body: a.blob, credentials: "same-origin",
     headers: { "content-type": a.blob.type, "x-fitotv": "1", "x-nombre": encodeURIComponent(a.nombre), "x-ancho": String(a.ancho), "x-alto": String(a.alto) },
   });
   const out = await res.json().catch(() => ({}));
   if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
+  olvidarDatos();
   if (!res.ok) throw new Error(out.error || "No se pudo subir el logo.");
   return out;
 }
@@ -3439,12 +3726,14 @@ async function prepararImagen(file, forma) {
 }
 
 async function subirImagen(ruta, a) {
+  olvidarDatos();
   const res = await fetch(ruta, {
     method: "POST", body: a.blob, credentials: "same-origin",
     headers: { "content-type": a.blob.type, "x-fitotv": "1", "x-nombre": encodeURIComponent(a.nombre), "x-ancho": String(a.ancho), "x-alto": String(a.alto) },
   });
   const out = await res.json().catch(() => ({}));
   if (res.status === 401) { pantallaEntrar(); throw new Error("sesión"); }
+  olvidarDatos();
   if (!res.ok) throw new Error(out.error || "No se pudo subir la imagen.");
   return out;
 }
@@ -4610,10 +4899,19 @@ async function vistaImportarSeries() {
   };
 }
 
+let rutaPintada = null, turnoRuta = 0;
 async function ruta() {
   clearInterval(relojMensajes);
   const h = location.hash.replace(/^#\/?/, "") || "usuarios";
   const [s, id, sub] = h.split("/");
+  const turno = ++turnoRuta;
+  // La rayita del menú se pasa a la sección nueva en cuanto das clic, y si tarda sale la órbita.
+  const secc = s === "canales" ? "listas" : s;
+  document.querySelectorAll(".barra nav a").forEach((a) => a.classList.toggle("on", a.getAttribute("href") === `#/${secc}`));
+  mostrarCarga();
+  const antes = (rutaPintada || "").split("/")[0];
+  animarEntrada = h !== rutaPintada && !(s === "mensajes" && antes === "mensajes");
+  rutaPintada = h;
   try {
     if (s === "usuarios" && id === "nuevo") await vistaNuevo();
     else if (s === "usuarios" && id === "hoja") await vistaHoja();
@@ -4641,12 +4939,17 @@ async function ruta() {
     window.scrollTo(0, 0);
   } catch (e) {
     if (e.message !== "sesión") toast(e.message);
+  } finally {
+    if (turno === turnoRuta) { ocultarCarga(); animarEntrada = false; }
   }
 }
 /** Antes de pintar la primera pantalla se sabe si Películas y Series van en el menú (y si hay mensajes nuevos):
  *  así no aparecen un momento aunque los tengas ocultos, entres por la sección que entres. */
 async function arrancar() {
-  try { await recargar(); } catch (e) { if (e.message === "sesión") return; }
+  olvidarDatos();
+  rutaPintada = null;
+  mostrarCarga();
+  try { await recargar(); } catch (e) { if (e.message === "sesión") { ocultarCarga(); return; } }
   ruta();
 }
 window.addEventListener("hashchange", ruta);

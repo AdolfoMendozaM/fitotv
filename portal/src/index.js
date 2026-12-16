@@ -17,6 +17,7 @@ import { archivosPush, pushApi, pushEnTareas, notificar } from "./push.js";
 import { guiasTele, guiasAdmin } from "./correcciones.js";
 import PRIVACIDAD from "./privacidad.html";
 import { cuentaPortal } from "./cuenta.js";
+import { AVATARES } from "./avatares.js";
 import { topVisto, top10Tele, top10EnTareas, top10Admin } from "./top10.js";
 import { canalesDeFuente, fuentesParaGuias } from "./fuente_guia.js";
 import { hojaAdmin, hojaDatos, actividadEnTareas, anotarRenovacion, proveedor, estadoHoja } from "./hoja.js";
@@ -112,6 +113,8 @@ const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-"
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 const randomToken = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
 const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+/** Huella del HTML del portal (para que el navegador no lo vuelva a bajar si no cambió). */
+let etagPortal = null;
 
 async function hashClave(clave, sal) {
   const key = await crypto.subtle.importKey("raw", enc.encode(clave), "PBKDF2", false, ["deriveBits"]);
@@ -747,13 +750,50 @@ async function admin(req, env, url, ip) {
     return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
   }
 
+  // Tu foto del portal (arriba a la derecha): uno de los perfiles de la tele o una foto tuya, achicada en el navegador.
+  if (p === "/admin/api/foto" && m === "GET") {
+    const img = (await env.DB.prepare("SELECT valor FROM ajustes WHERE clave = 'admin_foto_img'").first())?.valor;
+    const f = String(img || "").match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
+    if (!f) return err("Todavía no subes una foto.", 404);
+    return new Response(Uint8Array.from(atob(f[2]), (c) => c.charCodeAt(0)), { headers: { "content-type": f[1], "cache-control": "private, max-age=31536000, immutable" } });
+  }
+  if (p === "/admin/api/foto" && m === "POST") {
+    const tipo = (req.headers.get("content-type") || "").split(";")[0].trim();
+    const poner = (k, v) => env.DB.prepare("INSERT INTO ajustes (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor").bind(k, v);
+    if (/^image\/(webp|jpeg|png)$/.test(tipo)) {
+      const b = new Uint8Array(await req.arrayBuffer());
+      if (!b.length) return err("No llegó la foto. Vuelve a intentar.");
+      if (b.length > 300e3) return err("La foto sigue muy pesada; prueba con otra.");
+      let bin = "";
+      for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
+      const v = String(now);
+      await env.DB.batch([poner("admin_foto_img", `data:${tipo};base64,${btoa(bin)}`), poner("admin_foto_v", v), env.DB.prepare("DELETE FROM ajustes WHERE clave = 'admin_foto_avatar'")]);
+      return json({ foto: { subida: v } });
+    }
+    const b = await body(req);
+    if (!AVATARES.includes(b.avatar)) return err("Elige uno de los perfiles de la tele.");
+    await env.DB.batch([poner("admin_foto_avatar", b.avatar), env.DB.prepare("DELETE FROM ajustes WHERE clave IN ('admin_foto_img', 'admin_foto_v')")]);
+    return json({ foto: { avatar: b.avatar } });
+  }
+
   if (p === "/admin/api/inicio" && m === "GET") {
-    await asegurarListaCanales(env, url, now);
-    const usuarios = (await env.DB.prepare("SELECT * FROM usuarios ORDER BY creado DESC").all()).results;
-    const teles = (await env.DB.prepare("SELECT usuario_id, nombre, viendo, vista FROM teles").all()).results;
-    const sel = (await env.DB.prepare("SELECT usuario_id, lista_id FROM usuario_listas").all()).results;
-    const listas = (await env.DB.prepare("SELECT * FROM listas ORDER BY orden, creada").all()).results;
-    const externas = await resumenesContenido(env, now);
+    // Todo se pregunta al mismo tiempo (antes era una pregunta tras otra): mismas respuestas, más rápido.
+    // La lista «Canales» se asegura antes de leer las listas, como siempre.
+    const todas = (q) => env.DB.prepare(q).all().then((r) => r.results);
+    const [usuarios, teles, sel, listas, externas, bienvenida, mensajes, menu, fuentes, prov, hoja, foto] = await Promise.all([
+      todas("SELECT * FROM usuarios ORDER BY creado DESC"),
+      todas("SELECT usuario_id, nombre, viendo, vista FROM teles"),
+      todas("SELECT usuario_id, lista_id FROM usuario_listas"),
+      asegurarListaCanales(env, url, now).then(() => todas("SELECT * FROM listas ORDER BY orden, creada")),
+      resumenesContenido(env, now),
+      formasBienvenida(env),
+      nuevosMensajes(env),
+      menuPropio(env),
+      fuentesActivas(env),
+      proveedor(env),
+      estadoHoja(env),
+      todas("SELECT clave, valor FROM ajustes WHERE clave IN ('admin_foto_avatar', 'admin_foto_v')"),
+    ]);
     const out = usuarios.map((u) => {
       const ts = teles.filter((t) => t.usuario_id === u.id);
       const viendo = ts.filter((t) => t.viendo && t.vista > now - 3 * 60_000);
@@ -764,7 +804,8 @@ async function admin(req, env, url, ip) {
         contenido: externas[u.id] || null,
       });
     });
-    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenida: await formasBienvenida(env), mensajes: await nuevosMensajes(env), ahora: now, menu: await menuPropio(env), fuentes: await fuentesActivas(env), proveedor: await proveedor(env), hoja: await estadoHoja(env) });
+    const fa = Object.fromEntries(foto.map((x) => [x.clave, x.valor]));
+    return json({ usuarios: out, listas, whatsapp: waListo(env), bienvenida, mensajes, ahora: now, menu, fuentes, proveedor: prov, hoja, foto: fa.admin_foto_avatar ? { avatar: fa.admin_foto_avatar } : fa.admin_foto_v ? { subida: fa.admin_foto_v } : null });
   }
 
   if (p === "/admin/api/usuarios" && m === "POST") {
@@ -1215,7 +1256,15 @@ export default {
         const a = archivosPush(url);
         if (a) return a;
       }
-      if (url.pathname === "/" || url.pathname === "/index.html") return html(PORTAL);
+      if (url.pathname === "/" || url.pathname === "/index.html") {
+        // El navegador guarda el portal y solo pregunta si cambió: si no cambió, ya no lo vuelve a bajar.
+        etagPortal ||= `"${(await sha256(PORTAL)).slice(0, 32)}"`;
+        if ((req.headers.get("if-none-match") || "").replace(/^W\//, "") === etagPortal) return new Response(null, { status: 304, headers: { etag: etagPortal, "cache-control": "no-cache" } });
+        const r = html(PORTAL);
+        r.headers.set("cache-control", "no-cache");
+        r.headers.set("etag", etagPortal);
+        return r;
+      }
       return new Response("No encontrado", { status: 404 });
     } catch (e) {
       console.error(e);
