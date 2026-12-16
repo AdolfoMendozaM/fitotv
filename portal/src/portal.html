@@ -612,6 +612,13 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .ucard-pie>span:last-child{color:#C3CAE0}
 .ucard-pie .viendo{display:flex;align-items:center;gap:6px;font-weight:800;color:var(--ok)}
 .ucard-pie .viendo i{width:7px;height:7px;border-radius:4px;background:var(--ok)}
+/* Que siempre quepa: lo de la izquierda se corta con «…» y «n de N teles» no se sale de la tarjeta. */
+.ucard-pie>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ucard-pie>span:last-child{flex-shrink:0}
+.ucard-pie .viendo i{flex-shrink:0}
+.ucard-pie .viendo b{flex:0 1 auto;min-width:0;max-width:68%;overflow:hidden;text-overflow:ellipsis}
+.ucard-pie .viendo-mas{flex-shrink:0;font-size:11px;font-weight:800;color:#070F1F;background:var(--ok);border-radius:8px;padding:1px 6px}
+.ucard-pie .viendo small{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;font-weight:400;color:#8C96B5}
 .ucards .vacio{grid-column:1/-1;color:var(--gris)}
 @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.kpi{padding:14px 16px;gap:10px}.kpi .num{font-size:28px}}
 .volver{font-weight:600;color:var(--gris)}
@@ -1718,7 +1725,9 @@ async function vistaUsuarios() {
     $("#tabla").innerHTML = lista.length ? lista.map((u) => {
       const k = tonoDe(u), c = TONO[k], co = u.contenido, lv = co?.vence;
       const prov = datos.proveedor?.nombre || "Su línea";
-      const abajo = u.viendo.length ? `<span class="viendo"><i></i>Viendo en ${esc(u.viendo[0])}</span>`
+      // Qué ve la primera tele y en cuál; si hay más viendo, «+1», «+2»… (con el mouse encima sale todo).
+      const vq = u.viendoQue?.length ? u.viendoQue : u.viendo.map((t) => ({ tele: t, que: "" }));
+      const abajo = vq.length ? `<span class="viendo" title="${esc(vq.map((x) => `${x.que || "Viendo"} · ${x.tele}`).join("\n"))}"><i></i><b>${esc(vq[0].que || "Viendo")}</b>${vq.length > 1 ? `<span class="viendo-mas">+${vq.length - 1}</span>` : ""}<small>· ${esc(vq[0].tele)}</small></span>`
         : co ? `<span>${esc(prov)} ${lv ? (lv < Date.now() ? "venció " : "") + esc(diaTarjeta(lv)) : ""}</span>` : `<span>Solo listas</span>`;
       return `<a class="card ucard" href="#/usuarios/${u.id}" style="--tono:${c}">
         <span class="ucard-cab"><i class="ucard-ava">${esc(u.nombre[0] || "?")}</i><span class="ucard-n"><b>${esc(u.nombre)}</b><small>${esc(lineaEstado(u))}</small></span></span>

@@ -800,6 +800,8 @@ async function admin(req, env, url, ip) {
       return resumenUsuario(u, {
         conectadas: ts.length,
         viendo: viendo.map((t) => t.nombre),
+        // Qué está viendo cada tele (para la tarjetita de Usuarios).
+        viendoQue: viendo.map((t) => ({ tele: t.nombre, que: t.viendo })),
         listas: u.todas_listas ? null : sel.filter((s) => s.usuario_id === u.id).map((s) => s.lista_id),
         contenido: externas[u.id] || null,
       });
