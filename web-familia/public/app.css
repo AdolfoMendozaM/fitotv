@@ -1146,3 +1146,20 @@ img.sin { visibility: hidden; }
 @media (orientation: landscape) and (max-height: 500px) {
   .tv .pantalla { margin: 0; outline: none; box-shadow: none; top: auto; border: 0; border-image: none; border-radius: 14px; }
 }
+
+/* iPad y cel: al llegar al final de una lista la página ya no rebota completa (mientras terminaba ese rebote no
+   dejaba volver a subir unos segundos). Cada lista se queda con su propio desplazamiento. */
+html, body { overscroll-behavior-y: none; }
+.centro, .lista, .cg-ops, .v-main, .v-panel-lista, .f-main, .a-main { overscroll-behavior-y: contain; }
+
+/* Novedades: cambia con un fundido suave (la foto nueva ya cargada aparece despacito y su texto sube). */
+.i-nov-capa { position: absolute; inset: 0; overflow: hidden; background: var(--s1); }
+.i-nov-capa.entra { animation: i-nov-aparece .7s ease both; }
+.i-nov-capa.entra .i-nov-info { animation: i-nov-sube .55s .3s cubic-bezier(.2, .8, .2, 1) both; }
+.i-nov-capa.sale .i-nov-info { animation: i-nov-seva .22s ease forwards; }
+@keyframes i-nov-aparece { from { opacity: 0; } }
+@keyframes i-nov-sube { from { opacity: 0; transform: translateY(14px); } }
+@keyframes i-nov-seva { to { opacity: 0; transform: translateY(-6px); } }
+.i-nov-flechas { z-index: 2; }
+@media (max-width: 860px) { .i-nov-capa { display: flex; flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .i-nov-capa.entra, .i-nov-capa.entra .i-nov-info, .i-nov-capa.sale .i-nov-info { animation: none; } }

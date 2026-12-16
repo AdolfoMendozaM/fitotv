@@ -1739,11 +1739,75 @@ const SyncFavs = {
   },
 };
 function recordarReciente(c) {
+  const ahora = Date.now();
   const r = deLista("recientes").filter((x) => x.sid !== c.sid);
-  r.unshift(mini(c));
+  r.unshift({ ...mini(c), at: ahora });
   guardar(claveO("recientes"), r.slice(0, 30));
   guardar(claveO("ultimo"), mini(c));
+  RecientesCuenta.anotar(c, origenActual, ahora);
 }
+
+// ---------------------------------------------------------------- canales recientes con la cuenta (como la onn)
+// Los canales que ves también se anotan en tu perfil de la cuenta, con el mismo formato que la onn («recents» de tipo
+// LIVE): así «Viste hace poco» y «Recientes» salen iguales en la compu, el iPad, el cel y la tele.
+/** El id que usa la onn para cada lista: la Fuente es «a» + su id; las listas de Fito, «s» + su id. */
+const listaOnnDe = (origen) => (origen === "fuente" ? (Sesion.cuenta?.fuente ? "a" + Sesion.cuenta.fuente.id : null) : /^l./.test(origen) ? "s" + origen.slice(1) : null);
+const RecientesCuenta = {
+  anotar(c, origen, at) {
+    const listId = listaOnnDe(origen);
+    if (!listId || typeof DatosPerfil === "undefined") return;
+    const channelId = oidDe(c), k = `${listId}|${channelId}`;
+    DatosPerfil.cambiar((d) => {
+      const resto = (Array.isArray(d.recents) ? d.recents : []).filter((x) => `${x?.listId}|${x?.channelId}` !== k);
+      d.recents = [{ channelId, listId, kind: "LIVE", at, positionMs: 0, durationMs: 0, nombre: String(c.nombre || "").slice(0, 120), imagen: "" }, ...resto].slice(0, 60);
+    }).catch(() => {});
+  },
+  /** Trae a este aparato los canales que viste en los demás (se mezclan por hora: gana lo más nuevo).
+   *  Regresa true si cambió algo de lo que se ve aquí. */
+  async traer(forzar = false) {
+    if (typeof DatosPerfil === "undefined" || !Sesion.perfil?.id) return false;
+    const d = await DatosPerfil.leer(forzar).catch(() => null);
+    if (!d || !Array.isArray(d.recents)) return false;
+    const quit = d.quitados || {};
+    const origenes = [...(Sesion.cuenta?.fuente ? ["fuente"] : []), ...[...Listas.values()].filter((L) => L.listo).map((L) => "l" + L.id)];
+    const deCadaUno = new Map();
+    for (const o of origenes) {
+      const listId = listaOnnDe(o);
+      const r = d.recents.filter((x) => x && x.kind === "LIVE" && x.listId === listId && x.channelId && (quit[`r:${listId}|${x.channelId}`] ?? -Infinity) < x.at);
+      if (r.length) deCadaUno.set(o, r);
+    }
+    if (!deCadaUno.size) return false;
+    // Los canales de la Fuente se buscan en su lista completa (si todavía no está, se pide una vez).
+    if (deCadaUno.has("fuente") && !Fuente.todos && Fuente.listo) await Fuente.completa().catch(() => null);
+    const antes = origenActual;
+    let cambio = false;
+    try {
+      for (const [o, remotos] of deCadaUno) {
+        origenActual = o;
+        const L = o === "fuente" ? null : Listas.get(o.slice(1));
+        if (L) L._oids ||= new Map(L.todos.map((c) => [oidDe(c), c]));
+        const local = deLista("recientes");
+        const porSid = new Map(local.map((x) => [x.sid, x]));
+        for (const x of remotos) {
+          let c = null;
+          if (!L && x.channelId.startsWith("xl")) {
+            const sid = x.channelId.slice(2);
+            c = Fuente.porId.get(sid) || { sid, num: "", nombre: x.nombre || "Canal", logo: "", cat: "" };
+          } else if (L) c = L._oids.get(x.channelId) || null;
+          if (!c) continue;
+          const y = porSid.get(c.sid);
+          if (!y || (y.at || 0) < x.at) porSid.set(c.sid, { ...mini(c), at: x.at });
+        }
+        const nuevo = [...porSid.values()].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 30);
+        const firma = (a) => a.map((x) => `${x.sid}:${x.at || 0}`).join(",");
+        if (firma(nuevo) !== firma(local)) { guardar(claveO("recientes"), nuevo); cambio = true; }
+      }
+    } finally {
+      origenActual = antes;
+    }
+    return cambio;
+  },
+};
 
 // ------------------------------------------------------------------ TV en vivo
 const ADULTO = /adult|xxx|\+ ?18|18 ?\+|para adultos/i;
@@ -2278,6 +2342,8 @@ function pantallaTV() {
 
   // --- favoritos con la cuenta: al entrar y cada minuto
   async function traerFavoritos() {
+    // (y los canales que viste en tus otros aparatos)
+    RecientesCuenta.traer().then((r) => { if (r && app.contains(yo) && filtro === "recientes") pintarLista(true); }).catch(() => {});
     if (!(await SyncFavs.sincronizar().catch(() => false))) return;
     if (!app.contains(yo)) return;
     if (filtro === "favoritos") pintarLista(true); else marcarFilas();

@@ -221,11 +221,22 @@ async function pantallaInicio() {
 
   // --- Viste hace poco: tus últimos canales con lo que pasan ahora (de la lista elegida arriba)
   const tira = (c) => tiraCanal(c, () => verCanalDesdeInicio(c, origen.id));
-  let recientesGen = 0;
+  let recientesGen = 0, yaTrajo = false;
   const pintarRecientes = async () => {
     const gen = ++recientesGen;
     if (!origen) { secRecientes.hidden = true; return; }
     origenActual = origen.id;
+    // Una vez al entrar: los canales que viste en tus otros aparatos (con la lista ya cargada para reconocerlos).
+    if (!yaTrajo) {
+      yaTrajo = true;
+      (async () => {
+        try {
+          const O = origen.src;
+          if (!O.listo) await (O.esLista ? O.cargar() : Fuente.cargando || Fuente.cargar(cuenta.fuente));
+          if ((await RecientesCuenta.traer()) && sigueAqui()) pintarRecientes();
+        } catch (e) { console.warn(e); }
+      })();
+    }
     const rec = deLista("recientes").slice(0, 10);
     const titulo = el("h3", {}, "Viste hace poco");
     if (!rec.length) {
@@ -267,7 +278,9 @@ async function pantallaInicio() {
     const f = Extras.fondos.get(it.id) || it.fondoProv;
     return f && !malas.has(f) ? f : "";
   };
+  let novTurno = 0;
   const pintarNov = () => {
+    const turno = ++novTurno;
     if (!novs.length) { banner.classList.add("cargando"); banner.replaceChildren(); puntosCaja.replaceChildren(); asoma.hidden = true; return; }
     banner.classList.remove("cargando");
     novI = ((novI % novs.length) + novs.length) % novs.length;
@@ -316,7 +329,24 @@ async function pantallaInicio() {
     const flechas = novs.length > 1 ? [el("div", { class: "i-nov-flechas" },
       el("button", { type: "button", class: "v-flecha", "aria-label": "Novedad anterior", onclick: () => irNov(novI - 1) }, svgVod(ICO_VOD.izq)),
       el("button", { type: "button", class: "v-flecha", "aria-label": "Siguiente novedad", onclick: () => irNov(novI + 1) }, svgVod(ICO_VOD.der)))] : [];
-    banner.replaceChildren(...capas, el("div", { class: "i-nov-sombra", "aria-hidden": "true" }), info, ...flechas);
+    // Fundido suave: la foto nueva se carga primero; luego se va el texto de la anterior, la nueva aparece
+    // despacito encima y su texto sube. (La primera vez, o sin animaciones, se pone directo.)
+    const capa = el("div", { class: "i-nov-capa" }, ...capas, el("div", { class: "i-nov-sombra", "aria-hidden": "true" }), info);
+    const vieja = banner.querySelector(".i-nov-capa:not(.sale)");
+    if (!vieja || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      banner.replaceChildren(capa, ...flechas);
+    } else {
+      const fotos = [...capa.querySelectorAll("img")];
+      Promise.race([Promise.all(fotos.map((i) => i.decode().catch(() => {}))), new Promise((ok) => setTimeout(ok, 2500))]).then(() => {
+        if (turno !== novTurno || !banner.contains(vieja)) return;
+        banner.querySelectorAll(".i-nov-capa.sale").forEach((x) => x.remove());
+        vieja.classList.add("sale");
+        capa.classList.add("entra");
+        banner.querySelector(".i-nov-flechas")?.remove();
+        banner.append(capa, ...flechas);
+        setTimeout(() => { vieja.remove(); capa.classList.remove("entra"); }, 900);
+      });
+    }
     // La que sigue, asomándose.
     const sig = novs[(novI + 1) % novs.length];
     const sigFoto = novs.length > 1 ? (sig.evento ? sig.evento.imagenNovedades || sig.evento.imagenFila : tmdbTam(fotoNov(sig.it), 300)) : "";
@@ -346,11 +376,7 @@ async function pantallaInicio() {
     const t = e.changedTouches[0], dx = t.clientX - dedoX, dy = t.clientY - dedoY;
     dedoX = null;
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    banner.classList.remove("entra-izq", "entra-der");
-    void banner.offsetWidth;
-    banner.classList.add(dx < 0 ? "entra-der" : "entra-izq");
     irNov(novI + (dx < 0 ? 1 : -1));
-    setTimeout(() => banner.classList.remove("entra-izq", "entra-der"), 400);
   }, { passive: true });
   banner.addEventListener("touchcancel", () => { dedoX = null; novPausa = false; }, { passive: true });
 
