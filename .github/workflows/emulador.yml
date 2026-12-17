@@ -84,7 +84,17 @@ jobs:
         run: |
           # El video para el portafolio: todo en su propia rama (no pisa «recorrido»).
           if [ "${GITHUB_REF_NAME#prueba-lanzamiento-video}" != "$GITHUB_REF_NAME" ]; then
-            cd recorrido && git init -q && git checkout -q -b recorrido-video && git add -A
+            cd recorrido
+            # Las tomas de la compu salen en .webm muy pesado: a .mp4 (GitHub no acepta archivos de más de 100 MB).
+            for f in toma*.webm; do
+              [ -e "$f" ] || continue
+              ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets,r_frame_rate,width,height -of csv=p=0 "$f" | sed "s/^/$f: /"
+              ffmpeg -hide_banner -loglevel error -y -i "$f" -an -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "${f%.webm}.mp4"
+              [ "$(stat -c %s "${f%.webm}.mp4")" -gt 95000000 ] && ffmpeg -hide_banner -loglevel error -y -i "$f" -an -c:v libx264 -preset veryfast -crf 24 -pix_fmt yuv420p "${f%.webm}.mp4"
+              rm -f "$f"
+            done
+            ls -la
+            git init -q && git checkout -q -b recorrido-video && git add -A
             git -c user.name="FitoTV" -c user.email="fitotv@users.noreply.github.com" commit -q -m "Video ${{ github.run_number }}"
             git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" recorrido-video
             exit 0
