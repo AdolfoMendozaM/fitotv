@@ -184,21 +184,19 @@ note "Perfiles: $(texts)"
 key KEYCODE_DPAD_CENTER; sleep 20
 shot P01-peliculas-primera
 note "Películas (primera vez): $(texts)"
-camino() {  # $1 = cuánto más lento (1 = normal)
+camino() {  # $1 = cuánto más lento (1 = normal). Siempre termina en Big Buck Bunny (la primera de «Lo más nuevo»).
   local e=$1
   k KEYCODE_DPAD_RIGHT "$(x 1.6 $e)"; k KEYCODE_DPAD_RIGHT "$(x 1.6 $e)"; k KEYCODE_DPAD_RIGHT "$(x 2 $e)"
-  k KEYCODE_DPAD_DOWN "$(x 2.4 $e)"; k KEYCODE_DPAD_DOWN "$(x 2.4 $e)"
-  k KEYCODE_DPAD_RIGHT "$(x 1.6 $e)"; k KEYCODE_DPAD_RIGHT "$(x 2 $e)"
-  k KEYCODE_DPAD_UP "$(x 2.4 $e)"
+  k KEYCODE_DPAD_LEFT "$(x 1.1 $e)"; k KEYCODE_DPAD_LEFT "$(x 1.1 $e)"; k KEYCODE_DPAD_LEFT "$(x 1.8 $e)"
+  k KEYCODE_DPAD_DOWN "$(x 2.4 $e)"; k KEYCODE_DPAD_DOWN "$(x 2.6 $e)"
+  k KEYCODE_DPAD_UP "$(x 2.2 $e)"; k KEYCODE_DPAD_UP "$(x 2.4 $e)"
 }
 camino 1
 shot P02-antes-de-abrir
 note "Antes de abrir: $(texts)"
 k KEYCODE_DPAD_CENTER 5; shot P03-ficha-primera
 note "Ficha (primera vez): $(texts)"
-k KEYCODE_DPAD_CENTER 8; shot P04-pelicula-primera
-note "Película (primera vez): $(texts)"
-k KEYCODE_BACK 3; k KEYCODE_BACK 3
+k KEYCODE_BACK 3
 note "Regreso: $(texts)"
 
 # ---------------------------------------------------------------- las tomas (grabadas)
@@ -233,22 +231,13 @@ toma() {
   note "Toma $n al final: $(texts)"
   k KEYCODE_BACK 2; k KEYCODE_BACK 2
 }
-toma 1 1 compu
-toma 2 3 compu
-toma 3 1 tele
+toma 1 3 compu
+toma 2 1 compu
 adb shell settings put global animator_duration_scale 1
 
-# Capturas fijas del mismo camino (en grande, para elegir), sin grabar.
+# Una captura de Películas al final (con «Sigue viendo»).
 adb shell am force-stop "$PKG"; sleep 3
 launch; sleep 11; shot C01-perfiles
 k KEYCODE_DPAD_CENTER 7; shot C02-peliculas
-k KEYCODE_DPAD_RIGHT 2; shot C03-peliculas-2
-k KEYCODE_DPAD_RIGHT 2; k KEYCODE_DPAD_RIGHT 2.2; shot C04-peliculas-3
-k KEYCODE_DPAD_DOWN 2.6; k KEYCODE_DPAD_DOWN 2.6; shot C05-categorias
-k KEYCODE_DPAD_RIGHT 1.6; k KEYCODE_DPAD_RIGHT 2; k KEYCODE_DPAD_UP 2.6; shot C06-antes-de-abrir
-k KEYCODE_DPAD_CENTER 5; shot C07-ficha
-note "Ficha: $(texts)"
-k KEYCODE_DPAD_CENTER 10; shot C08-pelicula
-note "Película: $(texts)"
 adb logcat -d -t 400 > "$OUT/logcat.txt" 2>/dev/null || true
 ls -la "$OUT" | tee -a "$F"
