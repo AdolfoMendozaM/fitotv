@@ -14,6 +14,8 @@ shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captura $1"; }
 key() { adb shell input keyevent "$@"; sleep 0.9; }
 # Tecla con su pausa (para que en el video se vea con calma).
 k() { adb shell input keyevent "$1"; sleep "${2:-1.3}"; }
+# Multiplica (para la toma en cámara lenta).
+x() { awk -v a="$1" -v b="$2" 'BEGIN{print a*b}'; }
 texts() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'text="[^"]*"' | sed 's/text="//;s/"$//' | grep -v '^$' | tr '\n' '|'; echo; }
 screen_has() { adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml 2>/dev/null | grep -q "$1"; }
 wait_text() {
@@ -39,10 +41,8 @@ Caminandes 3: Llamigos|2016|3|comedia|comedia||HD|Koro, la llama de la Patagonia
 Cosmos Laundromat|2015|12|drama|drama||HD|Una oveja desanimada recibe una oferta que la lleva a vivir otras vidas.
 Tears of Steel|2012|12|accion|accion||HD|En Ámsterdam, científicos y guerreros reviven un momento del pasado para salvar al mundo de los robots.
 Agent 327: Operation Barbershop|2017|4|accion|accion||HD|El agente secreto 327 sigue una pista hasta una peluquería que esconde más de lo que parece.
-Charge|2022|4|accion|accion|nuevo|4K|En un futuro sin energía, un anciano hace lo que sea por recargar su batería.
 Wing It!|2023|4|comedia|comedia|nuevo|4K|Un gato y un perro arman un cohete con lo que encuentran en la granja.
 Coffee Run|2020|3|comedia|comedia||HD|Una mañana a toda velocidad, impulsada por el café.
-Spring|2019|8|drama|animacion||4K|Una pastora y su perro enfrentan a los espíritus antiguos para que llegue la primavera.
 Sintel|2010|15|accion|accion||HD|Una joven cruza tierras peligrosas para encontrar al pequeño dragón que le quitaron.
 Sprite Fright|2021|29|comedia|comedia|nuevo|4K|Unos adolescentes acampan en el bosque y descubren que sus pequeños habitantes no son tan tiernos.
 Big Buck Bunny|2008|10|estrenos|animacion|nuevo|4K|Un conejo enorme y bonachón decide darles una lección a tres roedores que no lo dejan en paz.
@@ -67,7 +67,9 @@ for i, linea in enumerate(open("/tmp/pelis.txt", encoding="utf-8")):
             res = r.get("results") or []
             if not res:
                 res = get("https://api.themoviedb.org/3/search/movie?" + urllib.parse.urlencode({"query": t})).get("results") or []
-            m = res[0] if res else None
+            import re
+            norm = lambda x: re.sub(r"[^a-z0-9]", "", x.lower().replace("caminandes 3", "caminandes"))
+            m = next((x for x in res if norm(x.get("title", "")) == norm(t) or norm(x.get("original_title", "")) == norm(t)), None)
             if m and m.get("poster_path"):
                 bajar("https://image.tmdb.org/t/p/w500" + m["poster_path"], f"{media}/portada{i}.jpg")
                 if m.get("backdrop_path"):
@@ -77,7 +79,8 @@ for i, linea in enumerate(open("/tmp/pelis.txt", encoding="utf-8")):
         except Exception as e:
             print(f"TMDB {t}: {e}")
     if not ok:
-        print(f"TMDB {t}: sin portada (degradado)")
+        print(f"TMDB {t}: sin portada correcta (no se agrega)")
+        open(f"{media}/sin{i}", "w").close()
 PY
 colores=("0x3de0be:0x0d2d5e" "0xff9a3d:0x5b1e6e" "0xff4a4a:0x1a0a14" "0x9db2ff:0x1b2a6b" "0xffc53d:0x3d2a0a" "0xf48fb1:0x2b0d1e")
 for i in $(seq 0 11); do
@@ -139,7 +142,8 @@ e=os.environ; n=int(e["N"])
 v=e["V"]
 print(json.dumps({"titulo":e["TIT"],"anio":int(e["ANIO"]),"duracion":int(e["DUR"]),"categoria_id":e["CAT"],"generos":[e["GEN"]],"sinopsis":e["SIN"],
   "portada":v+"/img/portada%d.jpg" % n,"fondo":v+"/img/fondo%d.jpg" % n,"video":v+"/movie/u/p/%d.mkv" % (100000+n),"etiqueta":e["ETQ"],"calidad":e["CAL"],"plataformas":["android","roku"]}))')
-  note "Película $tit: $(admin POST /admin/api/peliculas "$body" | head -c 90)"
+  if [ -e "$MEDIA/sin$n" ]; then note "Película $tit: no se agrega (sin portada correcta)"; else
+  note "Película $tit: $(admin POST /admin/api/peliculas "$body" | head -c 90)"; fi
   n=$((n + 1))
   sleep 1.1
 done < /tmp/pelis.txt
@@ -147,6 +151,7 @@ done < /tmp/pelis.txt
 # La familia: 4 perfiles.
 TOK=$(curl -s -X POST -H "content-type: application/json" "$B/api/entrar" -d "{\"usuario\":\"$USUARIO\",\"clave\":\"mora-tigre-421\",\"tele\":{\"nombre\":\"Sala\"}}" | jsonv token)
 perfil() { curl -s -X PUT -H "content-type: application/json" -H "authorization: Bearer $TOK" "$B/api/perfiles/$1" -d "{\"nombre\":\"$2\",\"avatar\":\"$3\",\"infantil\":$4,\"creado\":$5,\"cambiado\":$(date +%s000)}"; echo; }
+note "Contraseña nueva: $(curl -s -X POST -H "content-type: application/json" -H "authorization: Bearer $TOK" "$B/api/clave" -d '{"nueva":"luna-sala-2026"}')"
 note "Perfil Ana: $(perfil perfilana1 Ana mama false 1)"
 note "Perfil Beto: $(perfil perfilbeto1 Beto papa false 2)"
 note "Perfil Abue: $(perfil perfilabue1 Abue abuela false 3)"
@@ -165,66 +170,85 @@ launch
 wait_text "Inicia sesión" 50; sleep 3
 type_in "$USUARIO"
 key KEYCODE_DPAD_DOWN
-type_in "mora-tigre-421"
+type_in "luna-sala-2026"
 key KEYCODE_DPAD_DOWN
 key KEYCODE_DPAD_CENTER
-wait_text "Pon una contraseña tuya" 30; sleep 1.5
-key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1
-key KEYCODE_DPAD_CENTER
+sleep 6
+if screen_has "Pon una contraseña tuya"; then note "Pidió contraseña nueva: Ahora no"; key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1; key KEYCODE_DPAD_CENTER; fi
 if wait_text "Un perfil para cada quien" 25; then
   for i in 1 2 3; do sleep 1.2; screen_has "va a ver" && break; key KEYCODE_DPAD_CENTER; done
 fi
 wait_text "va a ver" 30; sleep 2; shot P00-perfiles-primera
 note "Perfiles: $(texts)"
-# Primera pasada (sin grabar): que bajen las portadas y las fotos.
+# Primera pasada (sin grabar): el mismo camino, para que bajen las portadas y las fotos.
 key KEYCODE_DPAD_CENTER; sleep 20
 shot P01-peliculas-primera
 note "Películas (primera vez): $(texts)"
-for i in 1 2 3 4 5; do k KEYCODE_DPAD_RIGHT 1.5; done
-k KEYCODE_DPAD_DOWN 2.5; for i in 1 2 3 4; do k KEYCODE_DPAD_RIGHT 1.5; done
-k KEYCODE_DPAD_DOWN 2.5; for i in 1 2 3 4; do k KEYCODE_DPAD_RIGHT 1.5; done
-for i in 1 2 3 4 5 6; do k KEYCODE_DPAD_UP 1; done
-for i in 1 2 3 4 5 6 7 8; do k KEYCODE_DPAD_LEFT 0.8; done
-sleep 2; shot P02-peliculas-arriba
+camino() {  # $1 = cuánto más lento (1 = normal)
+  local e=$1
+  k KEYCODE_DPAD_RIGHT "$(x 1.6 $e)"; k KEYCODE_DPAD_RIGHT "$(x 1.6 $e)"; k KEYCODE_DPAD_RIGHT "$(x 2 $e)"
+  k KEYCODE_DPAD_DOWN "$(x 2.4 $e)"; k KEYCODE_DPAD_DOWN "$(x 2.4 $e)"
+  k KEYCODE_DPAD_RIGHT "$(x 1.6 $e)"; k KEYCODE_DPAD_RIGHT "$(x 2 $e)"
+  k KEYCODE_DPAD_UP "$(x 2.4 $e)"
+}
+camino 1
+shot P02-antes-de-abrir
+note "Antes de abrir: $(texts)"
 k KEYCODE_DPAD_CENTER 5; shot P03-ficha-primera
 note "Ficha (primera vez): $(texts)"
-k KEYCODE_BACK 3
+k KEYCODE_DPAD_CENTER 8; shot P04-pelicula-primera
+note "Película (primera vez): $(texts)"
+k KEYCODE_BACK 3; k KEYCODE_BACK 3
 note "Regreso: $(texts)"
 
 # ---------------------------------------------------------------- las tomas (grabadas)
+T0=0
+marca() { note "marca $1 $(awk -v a="$(date +%s.%N)" -v b="$T0" 'BEGIN{printf "%.2f", a-b}')"; }
+# $1 número, $2 cuánto más lento se mueve la app (las animaciones), $3 «compu» o «tele» (quién graba)
 toma() {
-  local n=$1
+  local n=$1 e=$2 quien=$3
   adb shell am force-stop "$PKG"; sleep 3
-  rec "toma$n" 120
+  adb shell settings put global animator_duration_scale "$e"
+  local archivo
+  if [ "$quien" = compu ]; then
+    archivo="$PWD/$OUT/toma$n.webm"
+    note "emu: $(adb emu screenrecord start --time-limit 180 --fps 30 "$archivo" 2>&1 | tr '\n' ' ')"
+  else
+    rec "toma$n" 170
+  fi
+  T0=$(date +%s.%N)
   sleep 1.5
-  launch
-  sleep 11                          # el logo se enciende y llega «¿Quién va a ver?»
-  k KEYCODE_DPAD_RIGHT 1.4; k KEYCODE_DPAD_RIGHT 1.4; k KEYCODE_DPAD_LEFT 1.2; k KEYCODE_DPAD_LEFT 1.6
-  k KEYCODE_DPAD_CENTER 6           # el avatar vuela y abre Películas
-  k KEYCODE_DPAD_RIGHT 1.6; k KEYCODE_DPAD_RIGHT 1.6; k KEYCODE_DPAD_RIGHT 1.8
-  k KEYCODE_DPAD_DOWN 2.4; k KEYCODE_DPAD_RIGHT 1.6; k KEYCODE_DPAD_RIGHT 1.8
-  k KEYCODE_DPAD_UP 2.4
-  k KEYCODE_DPAD_LEFT 1.1; k KEYCODE_DPAD_LEFT 1.1; k KEYCODE_DPAD_LEFT 2
-  k KEYCODE_DPAD_CENTER 4.5         # la ficha
-  k KEYCODE_DPAD_CENTER 11          # Reproducir
-  fin_rec "toma$n"
+  marca abrir; launch
+  sleep "$(x 5 $e)"; sleep 5
+  marca perfiles
+  k KEYCODE_DPAD_RIGHT "$(x 1.4 $e)"; k KEYCODE_DPAD_RIGHT "$(x 1.4 $e)"; k KEYCODE_DPAD_LEFT "$(x 1.2 $e)"; k KEYCODE_DPAD_LEFT "$(x 1.6 $e)"
+  marca elegir; k KEYCODE_DPAD_CENTER "$(x 6 $e)"
+  marca peliculas; camino "$e"
+  marca ficha; k KEYCODE_DPAD_CENTER "$(x 4.5 $e)"
+  adb shell settings put global animator_duration_scale 1
+  marca reproducir; k KEYCODE_DPAD_CENTER 11
+  marca fin
+  if [ "$quien" = compu ]; then adb emu screenrecord stop >/dev/null 2>&1; sleep 4; note "toma$n: $(du -h "$archivo" 2>/dev/null | cut -f1)"; else fin_rec "toma$n"; fi
   shot "toma$n-final"
   note "Toma $n al final: $(texts)"
   k KEYCODE_BACK 2; k KEYCODE_BACK 2
 }
-toma 1
-toma 2
+toma 1 1 compu
+toma 2 3 compu
+toma 3 1 tele
+adb shell settings put global animator_duration_scale 1
 
 # Capturas fijas del mismo camino (en grande, para elegir), sin grabar.
 adb shell am force-stop "$PKG"; sleep 3
 launch; sleep 11; shot C01-perfiles
 k KEYCODE_DPAD_CENTER 7; shot C02-peliculas
-k KEYCODE_DPAD_RIGHT 1.6; k KEYCODE_DPAD_RIGHT 2; shot C03-peliculas-moviendo
-k KEYCODE_DPAD_DOWN 2.6; shot C04-peliculas-fila
-k KEYCODE_DPAD_UP 2.4; k KEYCODE_DPAD_LEFT 1.1; k KEYCODE_DPAD_LEFT 2
-k KEYCODE_DPAD_CENTER 5; shot C05-ficha
+k KEYCODE_DPAD_RIGHT 2; shot C03-peliculas-2
+k KEYCODE_DPAD_RIGHT 2; k KEYCODE_DPAD_RIGHT 2.2; shot C04-peliculas-3
+k KEYCODE_DPAD_DOWN 2.6; k KEYCODE_DPAD_DOWN 2.6; shot C05-categorias
+k KEYCODE_DPAD_RIGHT 1.6; k KEYCODE_DPAD_RIGHT 2; k KEYCODE_DPAD_UP 2.6; shot C06-antes-de-abrir
+k KEYCODE_DPAD_CENTER 5; shot C07-ficha
 note "Ficha: $(texts)"
-k KEYCODE_DPAD_CENTER 9; shot C06-pelicula
+k KEYCODE_DPAD_CENTER 10; shot C08-pelicula
 note "Película: $(texts)"
 adb logcat -d -t 400 > "$OUT/logcat.txt" 2>/dev/null || true
 ls -la "$OUT" | tee -a "$F"
