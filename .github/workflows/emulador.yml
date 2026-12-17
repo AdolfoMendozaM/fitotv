@@ -82,7 +82,13 @@ jobs:
       - name: Guardar las capturas en la rama "recorrido"
         if: always()
         run: |
-          if [ "${GITHUB_REF_NAME#prueba-lanzamiento-video}" != "$GITHUB_REF_NAME" ]; then exit 0; fi
+          # El video para el portafolio: todo en su propia rama (no pisa «recorrido»).
+          if [ "${GITHUB_REF_NAME#prueba-lanzamiento-video}" != "$GITHUB_REF_NAME" ]; then
+            cd recorrido && git init -q && git checkout -q -b recorrido-video && git add -A
+            git -c user.name="FitoTV" -c user.email="fitotv@users.noreply.github.com" commit -q -m "Video ${{ github.run_number }}"
+            git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" recorrido-video
+            exit 0
+          fi
           mkdir -p recorrido
           mkdir -p recorrido/pruebas && cp app/build/test-results/*/*/*.xml recorrido/pruebas/ 2>/dev/null || true
           cd recorrido
