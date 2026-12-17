@@ -1,0 +1,404 @@
+--------- beginning of main
+12-17 16:52:43.009 11098 11098 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.disable_lock_profiling"
+12-17 16:52:43.009 11098 11098 I AndroidRuntime: Leaving lock profiling enabled
+12-17 16:52:43.009 11098 11098 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_generational_cc"
+12-17 16:52:43.008 11098 11098 W app_process: type=1400 audit(0.0:359): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:52:43.008 11098 11098 I chatty  : uid=2000(shell) app_process identical 2 lines
+12-17 16:52:43.008 11098 11098 W app_process: type=1400 audit(0.0:362): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:52:43.057 11098 11098 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-17 16:52:43.057 11098 11098 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-17 16:52:43.059 11098 11098 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-17 16:52:43.060 11098 11098 I app_process: The ClassLoaderContext is a special shared library.
+12-17 16:52:43.066 11098 11098 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-17 16:52:43.068 11098 11098 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-17 16:52:43.083   341   341 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-17 16:52:43.083   341   341 D AF::TrackHandle: OpPlayAudio: track:80 usage:13 not muted
+12-17 16:52:43.084  9193  9193 D AudioTrack: createTrack_l(1634887030): AUDIO_OUTPUT_FLAG_FAST denied by server; frameCount 0 -> 18871
+12-17 16:52:43.085 11098 11098 D AndroidRuntime: Shutting down VM
+12-17 16:52:43.090  9193  9193 E libc    : Access denied finding property "vendor.display-size"
+12-17 16:52:43.090  9193  9193 I ExoPlayerImpl: Init f89b1af [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 30]
+12-17 16:52:43.091  9193  9193 I DefaultRenderersFactory: Loaded FfmpegVideoRenderer.
+12-17 16:52:43.093  9193  9193 I FitoAudio: el Dolby se convierte a sonido normal (sin mandarlo tal cual a la tele)
+12-17 16:52:43.097   503  3696 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.283   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.393   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.563   503  3696 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.588  9193  9743 D SurfaceUtils: connecting to surface 0xedfd2e58, reason connectToSurface
+12-17 16:52:43.588  9193  9743 I MediaCodec: [OMX.google.h264.decoder] setting surface generation to 9413638
+12-17 16:52:43.588  9193  9743 D SurfaceUtils: disconnecting from surface 0xedfd2e58, reason connectToSurface(reconnect)
+12-17 16:52:43.588  9193  9743 D SurfaceUtils: connecting to surface 0xedfd2e58, reason connectToSurface(reconnect)
+12-17 16:52:43.588  9193  9743 D SurfaceUtils: disconnecting from surface 0xedfcfbf8, reason disconnectFromSurface
+12-17 16:52:43.593  9193  9193 I ExoPlayerImpl: Release cedc0c4 [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource.okhttp, media3.datasource, media3.extractor, media3.decoder.ffmpeg, media3.ui]
+12-17 16:52:43.602  9193  9743 D SurfaceUtils: disconnecting from surface 0xedfd2e58, reason disconnectFromSurface
+12-17 16:52:43.660   341   426 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+12-17 16:52:43.660   341   426 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+12-17 16:52:43.660   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.783   291   439 E android.hardware.audio.service.ranchu: device/generic/goldfish/audio/primary_device.cpp:getParameters:234 failure: Result::NOT_SUPPORTED
+12-17 16:52:43.789  9193 11156 I OMXClient: IOmx service obtained
+12-17 16:52:43.789   414   460 I OMXMaster: makeComponentInstance(OMX.google.h264.decoder) in android.hardwar process
+12-17 16:52:43.791  9193 11155 D SurfaceUtils: connecting to surface 0xedfc9738, reason connectToSurface
+12-17 16:52:43.791  9193 11155 I MediaCodec: [OMX.google.h264.decoder] setting surface generation to 9413639
+12-17 16:52:43.791  9193 11155 D SurfaceUtils: disconnecting from surface 0xedfc9738, reason connectToSurface(reconnect)
+12-17 16:52:43.791  9193 11155 D SurfaceUtils: connecting to surface 0xedfc9738, reason connectToSurface(reconnect)
+12-17 16:52:43.796   414   460 E OMXNodeInstance: getExtensionIndex(0xf11400f0:google.h264.decoder, OMX.google.android.index.enableAndroidNativeBuffers) ERROR: UnsupportedIndex(0x8000101a)
+12-17 16:52:43.796  9193 11156 E ACodec  : [OMX.google.h264.decoder] setPortMode on output to DynamicANWBuffer failed w/ err -1010
+12-17 16:52:43.796   414   460 E OMXNodeInstance: getParameter(0xf11400f0:google.h264.decoder, ??(0x6f600011)) ERROR: UnsupportedIndex(0x8000101a)
+12-17 16:52:43.796   414   460 W OMXNodeInstance: [0xf11400f0:google.h264.decoder] component does not support metadata mode; using fallback
+12-17 16:52:43.797   414   460 D SoftVideoDecoderOMXComponent: Color Aspects preference: 1 
+12-17 16:52:43.798   414   460 E OMXNodeInstance: setConfig(0xf11400f0:google.h264.decoder, ConfigPriority(0x6f800002)) ERROR: UnsupportedIndex(0x8000101a)
+12-17 16:52:43.798  9193 11156 I ACodec  : codec does not support config priority (err -1010)
+12-17 16:52:43.798   414   460 E OMXNodeInstance: getConfig(0xf11400f0:google.h264.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: UnsupportedIndex(0x8000101a)
+12-17 16:52:43.799   414   460 E OMXNodeInstance: getConfig(0xf11400f0:google.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+12-17 16:52:43.802   409   409 W ResourceManagerService: Ignoring request to add new resource entry with value <= 0
+12-17 16:52:43.803  9193  9193 I FitoVideo: decodificador de video OMX.google.h264.decoder
+12-17 16:52:43.803  9193  9193 I FitoVideo: video video/avc avc1.64001F · 1280×720
+12-17 16:52:43.803   414 11157 D SoftVideoDecoderOMXComponent: Color Aspects preference: 1 
+12-17 16:52:43.807  9193 11159 I OMXClient: IOmx service obtained
+12-17 16:52:43.807   414   414 I OMXMaster: makeComponentInstance(OMX.google.aac.decoder) in android.hardwar process
+12-17 16:52:43.808   414   414 E OMXNodeInstance: setConfig(0xf1141580:google.aac.decoder, ConfigPriority(0x6f800002)) ERROR: Undefined(0x80001001)
+12-17 16:52:43.809  9193 11159 I ACodec  : codec does not support config priority (err -2147483648)
+12-17 16:52:43.809   414   414 E OMXNodeInstance: setConfig(0xf1141580:google.aac.decoder, ConfigOperatingRate(0x6f800003)) ERROR: Undefined(0x80001001)
+12-17 16:52:43.809  9193 11159 I ACodec  : codec does not support config operating rate (err -2147483648)
+12-17 16:52:43.809   414   414 E OMXNodeInstance: getConfig(0xf1141580:google.aac.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:43.809   414   414 D SoftAAC2: get OMX_IndexParamAudioAndroidAacDrcPresentation
+12-17 16:52:43.811  9193  9193 I FitoAudio: canal=Big Buck Bunny: decodificador OMX.google.aac.decoder
+12-17 16:52:43.811  9193  9193 I FitoAudio: canal=Big Buck Bunny: sonido audio/mp4a-latm 2 canales 48000 Hz
+12-17 16:52:43.811   414 11160 I SoftAAC2: Reconfiguring decoder: 0->48000 Hz, 0->2 channels
+12-17 16:52:43.811   414   414 D SoftAAC2: get OMX_IndexParamAudioAndroidAacDrcPresentation
+12-17 16:52:43.818   414   460 E OMXNodeInstance: getConfig(0xf11400f0:google.h264.decoder, ??(0x7f000003)) ERROR: UnsupportedSetting(0x80001019)
+12-17 16:52:43.824   341   341 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000008) and output flags (00000002)
+12-17 16:52:43.824   341   341 D AudioFlinger: Client defaulted notificationFrames to 6000 for frameCount 12000
+12-17 16:52:43.824   341   341 D AF::TrackHandle: OpPlayAudio: track:81 usage:1 not muted
+12-17 16:52:43.826   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.826   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.830  9193 11155 D MediaCodec: [OMX.google.h264.decoder] setting dataspace on output surface to #104
+12-17 16:52:43.835   305   305 D goldfish-address-space: claimShared: Ask to claim region [0x3fb649000 0x3fb79b000]
+12-17 16:52:43.887  9193 11155 D SoftwareRenderer: setting dataspace on output surface to #104
+12-17 16:52:43.889   341   432 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+12-17 16:52:43.890   341   432 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+12-17 16:52:43.894   503  3696 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:43.900  9193 11121 D AudioTrack: getTimestamp_l(41): device stall time corrected using current time 446258642518
+12-17 16:52:43.901   305   305 D goldfish-address-space: claimShared: Ask to claim region [0x3fb79b000 0x3fb8ed000]
+12-17 16:52:43.906  9193  9193 I FitoAudio: canal=Big Buck Bunny: ya suena
+12-17 16:52:43.973   305   305 D goldfish-address-space: claimShared: Ask to claim region [0x3fb8ed000 0x3fba3f000]
+12-17 16:52:44.034   303   322 I WVCdm   : [cdm_engine.cpp(114):OpenSession] Opening session
+12-17 16:52:44.034   303   322 D WVCdm   : [crypto_session.cpp(714):Open] Opening crypto session: requested_security_level = Default
+12-17 16:52:44.035   303   322 I WVCdm   : [cdm_engine.cpp(148):OpenSession] New session ID: sid9
+12-17 16:52:44.035   303   322 I WVCdm   : [cdm_engine.cpp(871):QueryOemCryptoSessionId] Querying OEMCrypto Session ID: session_id = sid9
+12-17 16:52:44.037   303   322 I WVCdm   : [cdm_engine.cpp(194):CloseSession] Closing session: session_id = sid9
+12-17 16:52:44.037  2631  2773 I cr_ClientAuthCredsWidevine: ensureProvisioned: already provisioned, nothing more to do.
+12-17 16:52:44.037   303   322 I WVCdm   : [cdm_engine.cpp(911):GetProvisioningRequest] Getting provisioning request
+12-17 16:52:44.037   303   322 D WVCdm   : [crypto_session.cpp(714):Open] Opening crypto session: requested_security_level = Default
+12-17 16:52:44.075   305   305 D goldfish-address-space: claimShared: Ask to claim region [0x3fba3f000 0x3fbb91000]
+12-17 16:52:44.079  2631  2773 D cr_ClientAuthCredsWidevine: [ClientAuthCredsWidevine.java:276] PostRequest:https://www.googleapis.com/certificateprovisioning/v1/devicecertificates/create?key=AIzaSyB-5OLKTx2iU5mko18DfdwK5611JIjbUhE&signedRequest=CugYEgRPY_tGGhMIARIPY2FzdC5nb29nbGUuY29tKqgYCgx3aWRldmluZS5jb20SEFFDT-KkTHY7zCyCai1u-aca8BW26hhJVQ7FQT26RH4dCKhWR09qppTTk_HWSgt8HOCc1UcG057QD0C_2SfxhCD4biOUrpJeXhiKt4atDuLjuk2dLcvFIjCo5M0F8w3TYKHpy7S6KULOeX8XyUS0Op5Fdvm-2jV7A-xb5jbgU9CSv1pa0nQduvwkdiyRFJBxfGWcaW6iN6iRIPYYDWD4vbTSeorAIqukN__02Dco2A98SMc5UD5RtoTHjgnk04qGiDmxH54dFcWwmnvKbi2QPY3RtGmR4QmOr8CP0TnDWagRMdWInrOQy640zpVWLB8ut-FFUZE-bRwOPf-EvvBXQ8OC1Omw6x4kqyeYhNkjbCicPS6CRRcJeCpiCppPWnQxrcRiySFIXbWfeUS19QTzGxCA7092cAUW4rBFK1rV2pmWyWQy9utJcm94dKZ5CSVkUfpdYLdEjF4qiSwgZ_pNrY6u5mZx2b6zWpjCpwc3xJWm6AN_hHe3Xf8EIw6wJHyrnMMv30Cw_UacNdtRilzKevNkhi9Mbsm-MNYbYNdgO504_ll7HZyJSgRTLnsQfOKKW5NHC-hawCxqYUoCjQr10a4sLBuvdLljj2kCNc3YAXDYIdC9U99Z5_JDmPEogfowojBJh-Bmk6_eYgKWm59NumMQRGTqS9-9O0HFovhmPijV3NcpsD-dC_jZ3B5fqks_X6WmaDzBCRafNkSRYIu2Jy1inxlC6YH32P-f5L8pcsg5rtECN4dMBXw3SbS43PN_k9GAo3-CnUiHu95blwmdkEdTG7WOtjZR0SAieb102F0Rfq96Wx9DCkZsxVrqgcnSJ0tVcpMBtxuqKm9-sVHUOrLeNigNIQXqW1yM4tyXk4P13N1ICmbgLFC0m7QH7wM4cxPqk0dc4e2IdvWmk2WY4pzqsFHlS9HiZ0dzPQwX03iw-zXSAqhQkZ-9NGZauNOI6mjwBviBIwN2gLzK3q3BLFs5ioEj0Y_s9_-qSQIpr8kZT4Qw41AR0wmNLeCVxFjyhXkk003rgM4uwNkqX4dQr8o_-HmrI-k2UJRCUQp0-nUgR3sfjA15K_SOHVe8AHDFxcmLxn4jHmIk9rcA0lgm4WTzTlTM6i0J6y6I66WXo2sU08-bdDJzKGD7lOtPCsEIBrHkzQ_bvWgIDr2lHRAd8FWbLGSUnSYSvHo4FI0Ovl1dJzJXbcNXFjeWlw8fn91aiHTmGIDpjA6y_DUD1ENw09BoqXHo6HQ2OCD6FTXIoOQOrBZ5N5ydLcX_MzmC_e9aMNTDFgI9k0w654-phLpsdqXxlL-A7j5n5haC5w7bI7EAya6p1PfpqQ_FNBfogbGm3YoEL6G-13PDGUXyvQGcJS6YlTXR13hAiwrS-TYVPpv0_sWib4nO1Pp8rV9L3hsFGtoYye-8uH_ZIPm586HQJYVYyMiC8mYB8dXodSmpgEk_Yc0wqNs42VNPz5OHMWubbuSwTrIBXJyh4ZDyRRJDrcSVdS4xlLdLp4aoXaL64JTihLpwGtZS6MnYU7N7ud0-7aV8qmhIjzwf1mAYrjJwCIt2liHfQry603AbOTbbk0nehqOn-RHvxkGAWiZC9QffdbOWc2wW3dlSDM7A8cEcgTYF8iLKOw_Bmy8fy7FpebZoF6MKi2Vmrt_fPPw4huBS19BkLbrdn2FXe8vWb7eHtmALNw3uL3VVgSvQ2GCIiWG5j7bTDKoME8sy16V9lE54Bu8zjNczPG7ibcPFtVxER7QNfNt-TQatJ_tbHnHnfR22qJXR4Sdg_2mvTAfTKrcUPTuUUvePVgaUzmbeK5qcnXW6BU8Zt7cLlGpy1AmLn-QXoNxyN9DPUIx1WuDKqU66OZTQzNjB67bThSZkqH-HsqEm-3snxn4zh_HWn1GOilCiFFPdApchzr0vRzEry8-gtfDySg09esdBBD7xh_fHD7lMzXVm9AdasksobSBtYZb8QhHTPfOsrsPC6jIsvyEMKH8DfHWKVf92JeKtRMSVJ5V4xYTgPCE2l_zR2ZwiH_p_YAG5nNLPXVkKwoMreXYLRSy1wjb7NVRaxKLs_4fniTUp6Z2sCYYb3BNbiynrm9C47ZGjz8j2C3jOnGoqomhL8K44xsrP1wmRiN-5H7Acr0Y1wnO1d0fkwKDXetgGA9oj136MKfWQtlxLMkh2P9U7AXOL3YkcAbkJrC4XHP12rUKHJUhuXqLu3eJgKMR8j7Wt8RxeFJEckxxjnU8Abzp-bxXTlKquOCPk_--NwmJ4l4QsoTgxApds0Rd8-24xBOTxEetK56Zw2iG6MAfEJyRFvD3wfsNDOk4ccRZcpQMZLpC784I9H2W6r8NtCj0xDSxCOyqDd1MCKrIURnEWGOg3VFwMhfE3o2Sm19i6Rjchcm-XomBazXdKR9ayxxy7P-_mgCrT4RBgXo4KfKDKOCURnozhmv1bm3jBIKhL1oAAQMg0Rv8aQDc9BQOCIicYXneDSDR1SCR8eJsMkDHFO8gXMGqPQ1lv5__2ZYj-R1aTyiYQqOEKO5SWrWhNkfSee01S6Xrojqg6L1cgqJP55g5TYmzFhiwt4xInyJ70q2udCHNrTsVJdPVBS9Hq-2t_MUeVv747_f369mMwPdZghq13UnIa9H-_e88uaOa2fx2J2WCFl53ixneWmVP4K6MI4s0aFSDndqiOir6_b1MVi2lLGUcNIQjUiwymzPjwYZ3nMVkENHbDR2-1TmNbMkQpDdNT5lWftV89kZ8bBJtowClg5o8lj4V8z0zDJoTtedmfi9jHNCE2hiAMEzFpQhPMs18QMADY0Ou5JphrFOgeJc0RIk0wq1kI9plHTOxyRlNdS_ZSOFIKlo0-QFmxqgoeZViDTSvtUZgZfR1Q0aJ7gRgwjgvEsnwr8ddCNFccq08ULu-lo-Y_9UWT94C-W8MtSHFnR1gkGWKG-fXwMFk850ebNSZu7eB8i9sZIWgZJHiF4CiQQe712bZt2A6qHGlBm0MXYwva1xK0SfzD53VONfbhe_cKD9wHLgxLCv_ZDJ1Jpv0N5z-ugjQDahJaWlq51v6q-m4_pAoYAKeKdL4HNa3GPfkj6rOI8vjvXv9AV6qTe_XxYf8dmRHOONSZ49aHAHTk7BohkUE7DN3DFdaLS-ECOeNUriWUYUJxkyhJ2-8v-Ry24N7pE6Ywum7LhM_Ogsj2xIL2v3NPyiKi-OIbqZQAyoHmRAnstax3hc5JpCtLLSG6mKUpWTRqmK7bAs5AkHmTUuvL0ugiDxcOzjQWpElkrA3BHqpc7wWdDVWd93C8Ej8C5NGka-BP8jDgjHeGVqepx0mI9A3oI2eVAxVnPyGqetGChr4MPgFt2b5rRcdnEI9FSCKj6sXy-KhdiT4mapLIg2rfISSw9wcc7MbCdTjnMSW0XQ_vxB2KKuri7LQ2GKhtmLApaSBRMj59BvPCIi05AS4G2tcty7Q-pN_SeuwnJYpzJ8d0Es_toWpQZo19Q8cNHm-kRtaARlHAkc3VL6YpgI5v2dDfb7A8WpAuejePojaLqljcOntJ7U7OeWpByKXG6Aob3GpIERVJCQyyxePTSbNfXfDlWH9lZqTlyX9bXdWlyHv-vJYIT8XOX7K6ASNKnfFPryIF531c9FWGzroSEkfcJddj8i_rngntC2OoYe3cY8LMWTrPBXnm0xqegDbMqF0DZGSIsSg1WEjKBTDjAxvh1MOqQyhqF6RKWRpBHMzcKBTRUGgsSUA-tc59uopJ9h8NI3tR1sCfzHbuPqK6q7mjIhCC4_QYORKY9229JwCsG3rkKoACWq
+12-17 16:52:44.211  2631  2773 E cr_ClientAuthCredsWidevine: Server returned HTTP error code 401
+12-17 16:52:44.211  2631  2773 E cr_ClientAuthCredsWidevine: attemptCredsProvisioning. Received null response.
+12-17 16:52:44.211  2631  2773 I cr_ClientAuthCredsProvisioning: ClientAuthCredsProvisioning. Next attempt(secs): 60
+12-17 16:52:44.269   341   436 D AudioFlinger: mixer(0xec8d4030) throttle end: throttle time(3)
+12-17 16:52:45.573 11288 11288 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-17 16:52:45.574 11288 11288 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.profilebootclasspath"
+12-17 16:52:45.574 11288 11288 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_apex_image"
+12-17 16:52:45.574 11288 11288 I AndroidRuntime: Using default boot image
+12-17 16:52:45.574 11288 11288 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.disable_lock_profiling"
+12-17 16:52:45.574 11288 11288 I AndroidRuntime: Leaving lock profiling enabled
+12-17 16:52:45.574 11288 11288 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_generational_cc"
+12-17 16:52:45.572 11288 11288 W app_process: type=1400 audit(0.0:363): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:52:45.572 11288 11288 W app_process: type=1400 audit(0.0:364): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:52:45.607 11288 11288 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-17 16:52:45.607 11288 11288 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-17 16:52:45.572 11288 11288 W app_process: type=1400 audit(0.0:365): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:52:45.609 11288 11288 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-17 16:52:45.609 11288 11288 I app_process: The ClassLoaderContext is a special shared library.
+12-17 16:52:45.572 11288 11288 W app_process: type=1400 audit(0.0:366): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:52:45.629 11288 11288 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-17 16:52:45.631 11288 11288 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-17 16:52:45.637 11288 11288 D AndroidRuntime: Shutting down VM
+12-17 16:52:45.641   503  3696 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:45.822   503  3696 I chatty  : uid=1000(system) Binder:503_1D identical 1 line
+12-17 16:52:45.933   503  3696 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:45.983  9193 11329 D HostConnection: HostConnection::get() New Host Connection established 0xf3710310, tid 11329
+12-17 16:52:45.990  9193 11329 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:52:45.991  9193 11329 D EGL_emulation: eglCreateContext: 0xf372c7e0: maj 3 min 0 rcv 3
+12-17 16:52:45.992  9193 11329 D EGL_emulation: eglMakeCurrent: 0xf372c7e0: ver 3 0 (tinfo 0xc3175310) (first time)
+12-17 16:52:46.009  9193 11329 E EGL_emulation: eglQueryContext 32c0  EGL_BAD_ATTRIBUTE
+12-17 16:52:46.009  9193 11329 E EGL_emulation: tid 11329: eglQueryContext(2019): error 0x3004 (EGL_BAD_ATTRIBUTE)
+12-17 16:52:46.011  9193 11155 D SurfaceUtils: connecting to surface 0xedfd2e58, reason connectToSurface
+12-17 16:52:46.011  9193 11155 I MediaCodec: [OMX.google.h264.decoder] setting surface generation to 9413640
+12-17 16:52:46.011  9193 11155 D SurfaceUtils: disconnecting from surface 0xedfd2e58, reason connectToSurface(reconnect)
+12-17 16:52:46.011  9193 11155 D SurfaceUtils: connecting to surface 0xedfd2e58, reason connectToSurface(reconnect)
+12-17 16:52:46.012  9193 11155 D SurfaceUtils: disconnecting from surface 0xedfc9738, reason disconnectFromSurface
+12-17 16:52:46.017  9193  9193 I ExoPlayerImpl: Release f89b1af [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource.okhttp, media3.datasource, media3.extractor, media3.decoder.ffmpeg, media3.ui]
+12-17 16:52:46.029  9193 11155 D SurfaceUtils: disconnecting from surface 0xedfd2e58, reason disconnectFromSurface
+12-17 16:52:46.086   341   426 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+12-17 16:52:46.086   341   426 W APM::AudioPolicyEngine: getDevicesForStrategy() unknown strategy: -1
+12-17 16:52:46.086   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+--------- beginning of system
+12-17 16:52:48.092   503  1242 I ActivityManager: Force stopping com.fitotv.familia.dev appid=10076 user=0: from pid 11340
+12-17 16:52:48.092   503  1242 I ActivityManager: Killing 9193:com.fitotv.familia.dev/u0a76 (adj 0): stop com.fitotv.familia.dev due to from pid 11340
+12-17 16:52:48.093   503  1242 W ActivityTaskManager: Force removing ActivityRecord{b52eb3e u0 com.fitotv.familia.dev/com.fitotv.MainActivity t7 f}}: app died, no saved state
+12-17 16:52:46.108   503  1242 I chatty  : uid=1000(system) Binder:503_9 identical 1 line
+12-17 16:52:46.829   503  1242 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:48.093  3465  3465 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.safetynet.service.START pkg=com.google.android.gms }
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:48.095   503  1242 I ActivityManager: Killing 9507:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a76i2 (adj 0): isolated not needed
+12-17 16:52:48.096 11340 11342 I cmd     : oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:48.104   306   306 W EmuHWC2 : No layers, exit, buffer 0x0
+12-17 16:52:48.106  1455  3324 E ActivityThread: Failed to find provider info for tvlauncher.mic
+12-17 16:52:48.121   306   306 W EmuHWC2 : No layers, exit, buffer 0x0
+12-17 16:52:48.125   900   900 I Zygote  : Process 9507 exited due to signal 9 (Killed)
+12-17 16:52:48.126   207   210 E android.system.suspend@1.0-service: Error opening kernel wakelock stats for: wakeup32: Permission denied
+12-17 16:52:48.138   207   210 E android.system.suspend@1.0-service: Error opening kernel wakelock stats for: wakeup33: Permission denied
+12-17 16:52:48.141  1455  1455 W HomeController: onResume: List view global layout completed.
+12-17 16:52:48.124   207   207 W Binder:207_2: type=1400 audit(0.0:367): avc: denied { read } for name="wakeup32" dev="sysfs" ino=19194 scontext=u:r:system_suspend:s0 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0
+12-17 16:52:48.143   305   305 D goldfish-address-space: claimShared: Ask to claim region [0x3fbb91000 0x3fbf15000]
+12-17 16:52:48.143   306   306 W EmuHWC2 : No layers, exit, buffer 0x0
+12-17 16:52:48.136   207   207 W Binder:207_2: type=1400 audit(0.0:368): avc: denied { read } for name="wakeup33" dev="sysfs" ino=19257 scontext=u:r:system_suspend:s0 tcontext=u:object_r:sysfs:s0 tclass=dir permissive=0
+12-17 16:52:48.153   305   305 D goldfish-address-space: claimShared: Ask to claim region [0x3fb101000 0x3fb485000]
+12-17 16:52:48.156   306   346 W EmuHWC2 : No layers, exit, buffer 0x0
+12-17 16:52:48.156   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb485000 0x3fb809000]
+12-17 16:52:48.159   503  1011 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ LISTEN id=40, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&FOREGROUND Uid: 10076 AdministratorUids: [] RequestorUid: 10076 RequestorPackageName: com.fitotv.familia.dev] ], android.os.BinderProxy@283a71d)
+12-17 16:52:48.159   503  1011 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ TRACK_DEFAULT id=41, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10076 AdministratorUids: [] RequestorUid: 10076 RequestorPackageName: com.fitotv.familia.dev] ], android.os.BinderProxy@c672d92)
+12-17 16:52:48.159   503  1011 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(NetworkRequest [ LISTEN id=42, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&FOREGROUND Uid: 10076 AdministratorUids: [] RequestorUid: 10076 RequestorPackageName: com.fitotv.familia.dev] ], android.os.BinderProxy@8bd1363)
+12-17 16:52:48.159   503   689 D ConnectivityService: releasing NetworkRequest [ TRACK_DEFAULT id=41, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED Uid: 10076 AdministratorUids: [] RequestorUid: 10076 RequestorPackageName: com.fitotv.familia.dev] ] (release request)
+12-17 16:52:48.163   503   540 W ActivityManager: setHasOverlayUi called on unknown pid: 9193
+12-17 16:52:48.164   286   286 I Zygote  : Process 9193 exited due to signal 9 (Killed)
+12-17 16:52:48.172   306   346 W EmuHWC2 : No layers, exit, buffer 0x0
+12-17 16:52:48.186   306   346 W EmuHWC2 : No layers, exit, buffer 0x0
+12-17 16:52:48.188  1119  1119 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3466 
+12-17 16:52:48.188  1119  1119 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2045 
+12-17 16:52:48.188  1119  1119 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():38 Notify device unlocked.
+12-17 16:52:48.193   503   548 I libprocessgroup: Successfully killed process cgroup uid 10076 pid 9193 in 100ms
+12-17 16:52:48.193   503   548 I libprocessgroup: Successfully killed process cgroup uid 99002 pid 9507 in 0ms
+12-17 16:52:48.586  2631  2631 I chromium: [2631:2631:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+12-17 16:52:49.076   503   826 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:51.104   503  1205 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-17 16:52:51.160   503   826 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.fitotv.familia.dev/com.fitotv.MainActivity (has extras)} from uid 2000
+12-17 16:52:51.169   503   540 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10076; state: DISABLED
+12-17 16:52:51.170   503   547 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10076; state: ENABLED
+12-17 16:52:51.179   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb809000 0x3fbb8d000]
+12-17 16:52:51.202   286   286 D Zygote  : Forked child process 11353
+12-17 16:52:51.204   503   547 I ActivityManager: Start proc 11353:com.fitotv.familia.dev/u0a76 for pre-top-activity {com.fitotv.familia.dev/com.fitotv.MainActivity}
+12-17 16:52:51.211 11353 11353 I otv.familia.de: Late-enabling -Xcheck:jni
+12-17 16:52:51.218 11353 11353 I otv.familia.de: Unquickening 12 vdex files!
+12-17 16:52:51.219 11353 11353 W otv.familia.de: Unexpected CPU variant for X86 using defaults: x86
+12-17 16:52:51.225  1622  1647 I adbd    : jdwp connection from 11353
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_10 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_7 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_4 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_11 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_5 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_2 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_8 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_3 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_9 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.233   503   826 W InputReader: Device virtio_input_multi_touch_6 is associated with display ADISPLAY_ID_NONE.
+12-17 16:52:51.259   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3f8000000 0x3f8384000]
+12-17 16:52:51.437  1455  1455 E Clearcut-EventLogger: Unexpected log parameter tray_notification_count
+12-17 16:52:51.585 11353 11353 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: true
+12-17 16:52:51.585 11353 11353 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: true
+12-17 16:52:51.637 11353 11376 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.637 11353 11377 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.643 11353 11378 I OMXClient: IOmx service obtained
+12-17 16:52:51.643 11353 11379 I OMXClient: IOmx service obtained
+12-17 16:52:51.643   414  7190 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.643   414   460 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.648   414   460 E OMXNodeInstance: getConfig(0xf11405c0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.648   414  7190 E OMXNodeInstance: getConfig(0xf1140d30:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.691   405  1021 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.693   405  1021 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.695 11353 11376 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.696 11353 11388 I OMXClient: IOmx service obtained
+12-17 16:52:51.696   414  7190 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.697   414  7190 E OMXNodeInstance: getConfig(0xf1140cc0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.699 11353 11377 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.699   405  1021 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.700 11353 11392 I OMXClient: IOmx service obtained
+12-17 16:52:51.700   414  7190 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.701   414  7190 E OMXNodeInstance: getConfig(0xf1140860:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.702   405  1021 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.704 11353 11376 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.705 11353 11395 I OMXClient: IOmx service obtained
+12-17 16:52:51.705   414   460 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.706   414   460 E OMXNodeInstance: getConfig(0xf1140cc0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.709   405  1021 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.710 11353 11353 I FitoLogos: logos en blanco: 928 nombres
+12-17 16:52:51.711 11353 11377 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.712 11353 11398 I OMXClient: IOmx service obtained
+12-17 16:52:51.712   414   460 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.713   414   460 E OMXNodeInstance: getConfig(0xf1140cc0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.714   405  1021 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.715 11353 11403 D libEGL  : loaded /vendor/lib/egl/libEGL_emulation.so
+12-17 16:52:51.717 11353 11403 D libEGL  : loaded /vendor/lib/egl/libGLESv1_CM_emulation.so
+12-17 16:52:51.719 11353 11403 D libEGL  : loaded /vendor/lib/egl/libGLESv2_emulation.so
+12-17 16:52:51.720 11353 11376 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.721 11353 11404 I OMXClient: IOmx service obtained
+12-17 16:52:51.721   414   460 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.722   414   460 E OMXNodeInstance: getConfig(0xf1140cc0:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.722 11353 11377 D MediaCodecList: codecHandlesFormat: no format, so no extra checks
+12-17 16:52:51.723 11353 11407 I OMXClient: IOmx service obtained
+12-17 16:52:51.723   414   460 I OMXMaster: makeComponentInstance(OMX.google.raw.decoder) in android.hardwar process
+12-17 16:52:51.724   405   781 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.725   414   460 E OMXNodeInstance: getConfig(0xf1140860:google.raw.decoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-17 16:52:51.727   405   781 D MediaBufferGroup: creating MemoryDealer
+12-17 16:52:51.750 11353 11353 W otv.familia.de: Class androidx.compose.runtime.snapshots.SnapshotStateList failed lock verification and will run slower.
+12-17 16:52:51.750 11353 11353 W otv.familia.de: Common causes for lock verification issues are non-optimized dex code
+12-17 16:52:51.750 11353 11353 W otv.familia.de: and incorrect proguard optimizations.
+12-17 16:52:51.764 11353 11353 W otv.familia.de: Class androidx.compose.runtime.snapshots.SnapshotStateMap failed lock verification and will run slower.
+12-17 16:52:51.900 11353 11399 D HostConnection: HostConnection::get() New Host Connection established 0xf3716c80, tid 11399
+12-17 16:52:51.902 11353 11399 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:52:51.903   179   179 I hwservicemanager: getTransport: Cannot find entry android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default in either framework or device manifest.
+12-17 16:52:51.906 11353 11399 D EGL_emulation: eglCreateContext: 0xf37162e0: maj 3 min 0 rcv 3
+12-17 16:52:51.910 11353 11399 D EGL_emulation: eglMakeCurrent: 0xf37162e0: ver 3 0 (tinfo 0xf3a717d0) (first time)
+12-17 16:52:51.915   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb485000 0x3fb809000]
+12-17 16:52:51.915   179   179 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device manifest.
+12-17 16:52:51.916 11353 11399 I Gralloc4: mapper 4.x is not supported
+12-17 16:52:51.916 11353 11399 D HostConnection: createUnique: call
+12-17 16:52:51.916 11353 11399 D HostConnection: HostConnection::get() New Host Connection established 0xf37169e0, tid 11399
+12-17 16:52:51.916 11353 11399 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-17 16:52:51.916 11353 11399 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f7ffe000 size 0x2000
+12-17 16:52:51.929 11353 11399 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:52:51.930   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbb8d000 0x3fbf11000]
+12-17 16:52:51.930   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3f8384000 0x3f8708000]
+12-17 16:52:51.978   503   545 D ArtManagerInternalImpl: /data/misc/iorapd/com.fitotv.familia.dev/1/com.fitotv.MainActivity/compiled_traces/compiled_trace.pb doesn't exist
+12-17 16:52:51.979   503   545 I ActivityTaskManager: Displayed com.fitotv.familia.dev/com.fitotv.MainActivity: +817ms
+12-17 16:52:52.012  1119  1119 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3466 
+12-17 16:52:52.013  1119  1119 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2045 
+12-17 16:52:52.013  1119  1119 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():38 Notify device unlocked.
+12-17 16:52:52.321  1080  1686 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-17 16:52:52.321  1080  1686 I FontLog : Query [emojicompat-emoji-font] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-17 16:52:52.322  1080  1686 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-17 16:52:52.329  1080  1686 I FontLog : Pulling font file for id = 7, cache size = 6 [CONTEXT service_id=132 ]
+12-17 16:52:52.351  1080  1227 I FontLog : Pulling font file for id = 7, cache size = 6 [CONTEXT service_id=132 ]
+12-17 16:52:52.484   503  1529 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:52.485   503  1529 I chatty  : uid=1000(system) Binder:503_E identical 2 lines
+12-17 16:52:52.485   503  1529 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:52.485   341 11346 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-17 16:52:52.487   341 11346 D AF::TrackHandle: OpPlayAudio: track:82 usage:13 not muted
+12-17 16:52:52.489 11353 11353 D AudioTrack: createTrack_l(0): AUDIO_OUTPUT_FLAG_FAST denied by server; frameCount 0 -> 128436
+12-17 16:52:52.494   503   826 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:52.793   341   436 D AudioFlinger: mixer(0xec8d4030) throttle end: throttle time(55)
+12-17 16:52:54.177   341  3410 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-17 16:52:54.177   341  3410 D AF::TrackHandle: OpPlayAudio: track:83 usage:13 not muted
+12-17 16:52:54.179 11353 11353 D AudioTrack: createTrack_l(540876848): AUDIO_OUTPUT_FLAG_FAST denied by server; frameCount 0 -> 3172
+12-17 16:52:54.195   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:54.203  1119  1119 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3466 
+12-17 16:52:54.204  1119  1119 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2045 
+12-17 16:52:54.207  1119  1119 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():38 Notify device unlocked.
+12-17 16:52:54.301   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:54.475   341   436 D AudioFlinger: mixer(0xec8d4030) throttle end: throttle time(6)
+12-17 16:52:55.239   503  1205 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-17 16:52:55.432   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:55.492   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:56.591 11353 11367 I otv.familia.de: WaitForGcToComplete blocked RunEmptyCheckpoint on ProfileSaver for 5.036ms
+12-17 16:52:57.660 11353 11424 D ProfileInstaller: Installing profile for com.fitotv.familia.dev
+12-17 16:52:58.386   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:52:59.419  1080  1080 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.phenotype.service.START pkg=com.google.android.gms }
+12-17 16:52:59.420  1080  1080 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.clearcut.service.START pkg=com.google.android.gms }
+12-17 16:53:02.235   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3f8000000 0x3f8384000]
+12-17 16:53:02.247   179   179 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device manifest.
+12-17 16:53:02.247 11428 11428 I Gralloc4: mapper 4.x is not supported
+12-17 16:53:02.250 11428 11428 D HostConnection: createUnique: call
+12-17 16:53:02.250 11428 11428 D HostConnection: HostConnection::get() New Host Connection established 0xe95c0940, tid 11428
+12-17 16:53:02.251 11428 11428 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-17 16:53:02.251 11428 11428 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f7ffe000 size 0x2000
+12-17 16:53:02.265 11428 11428 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.534 11430 11430 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-17 16:53:02.535 11430 11430 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.profilebootclasspath"
+12-17 16:53:02.535 11430 11430 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_apex_image"
+12-17 16:53:02.535 11430 11430 I AndroidRuntime: Using default boot image
+12-17 16:53:02.535 11430 11430 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.disable_lock_profiling"
+12-17 16:53:02.535 11430 11430 I AndroidRuntime: Leaving lock profiling enabled
+12-17 16:53:02.535 11430 11430 E libc    : Access denied finding property "persist.device_config.runtime_native_boot.enable_generational_cc"
+12-17 16:53:02.532 11430 11430 W app_process: type=1400 audit(0.0:369): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:53:02.574 11430 11430 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-17 16:53:02.574 11430 11430 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt66l.dat
+12-17 16:53:02.576 11430 11430 W app_process: Unexpected CPU variant for X86 using defaults: x86
+12-17 16:53:02.577 11430 11430 I app_process: The ClassLoaderContext is a special shared library.
+12-17 16:53:02.532 11430 11430 W app_process: type=1400 audit(0.0:370): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:53:02.589 11430 11430 W app_process: JNI RegisterNativeMethods: attempt to register 0 native methods for android.media.AudioAttributes
+12-17 16:53:02.592 11430 11430 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-17 16:53:02.532 11430 11430 W app_process: type=1400 audit(0.0:371): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:53:02.532 11430 11430 W app_process: type=1400 audit(0.0:372): avc: denied { read } for name="u:object_r:device_config_runtime_native_boot_prop:s0" dev="tmpfs" ino=7358 scontext=u:r:shell:s0 tcontext=u:object_r:device_config_runtime_native_boot_prop:s0 tclass=file permissive=0
+12-17 16:53:02.640   341  3410 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000004) and output flags (00000002)
+12-17 16:53:02.641   341  3410 D AF::TrackHandle: OpPlayAudio: track:84 usage:13 not muted
+12-17 16:53:02.641 11353 11353 D AudioTrack: createTrack_l(538976288): AUDIO_OUTPUT_FLAG_FAST denied by server; frameCount 0 -> 20916
+12-17 16:53:02.643   503   826 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:53:02.643   503   826 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:53:02.650 11430 11430 D AndroidRuntime: Shutting down VM
+12-17 16:53:02.690 11353 11366 I otv.familia.de: Compiler allocated 4910KB to compile void com.fitotv.ui.components.RailKt.MainScaffold(com.fitotv.ui.AppViewModel, com.fitotv.ui.components.Tab, kotlin.jvm.functions.Function3, androidx.compose.runtime.Composer, int)
+12-17 16:53:02.722 11353 11366 I otv.familia.de: Compiler allocated 5001KB to compile void com.fitotv.ui.components.RailKt.MainScaffold(com.fitotv.ui.AppViewModel, com.fitotv.ui.components.Tab, kotlin.jvm.functions.Function3, androidx.compose.runtime.Composer, int)
+12-17 16:53:02.874 11353 11412 I TetheringManager: registerTetheringEventCallback:com.fitotv.familia.dev
+12-17 16:53:02.877   503   689 D ConnectivityService: NetReassign [no changes]
+12-17 16:53:02.943   179   179 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.allocator@4.0::IAllocator/default in either framework or device manifest.
+12-17 16:53:02.943 11353 11411 W Gralloc4: allocator 3.x is not supported
+12-17 16:53:02.943   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb809000 0x3fb978000]
+12-17 16:53:02.945   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbf11000 0x3fbf47000]
+12-17 16:53:02.949 11353 11464 D HostConnection: HostConnection::get() New Host Connection established 0xf3708ba0, tid 11464
+12-17 16:53:02.952   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbf47000 0x3fbf7d000]
+12-17 16:53:02.954   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbf7d000 0x3fbfb3000]
+12-17 16:53:02.958 11353 11464 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.959 11353 11464 D EGL_emulation: eglCreateContext: 0xf37086d0: maj 3 min 0 rcv 3
+12-17 16:53:02.959 11353 11464 D EGL_emulation: eglMakeCurrent: 0xf37086d0: ver 3 0 (tinfo 0xc1d07930) (first time)
+12-17 16:53:02.962 11353 11411 D HostConnection: HostConnection::get() New Host Connection established 0xf3709930, tid 11411
+12-17 16:53:02.965 11353 11411 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.965 11353 11412 D HostConnection: HostConnection::get() New Host Connection established 0xf3709000, tid 11412
+12-17 16:53:02.966 11353 11450 D HostConnection: HostConnection::get() New Host Connection established 0xf3707b70, tid 11450
+12-17 16:53:02.968 11353 11452 D HostConnection: HostConnection::get() New Host Connection established 0xf37092a0, tid 11452
+12-17 16:53:02.971 11353 11412 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.973 11353 11450 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.974 11353 11452 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.990   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbfb3000 0x3fbfe9000]
+12-17 16:53:02.992   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb978000 0x3fb9ab000]
+12-17 16:53:02.993   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb9ab000 0x3fb9e1000]
+12-17 16:53:02.994 11353 11410 D HostConnection: HostConnection::get() New Host Connection established 0xf370b610, tid 11410
+12-17 16:53:02.997 11353 11410 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-17 16:53:02.997   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fb9e1000 0x3fba36000]
+12-17 16:53:03.004   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fba36000 0x3fba8a000]
+12-17 16:53:03.158   503  1529 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:53:03.310   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:53:03.342   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbfe9000 0x3fbffe000]
+12-17 16:53:03.349   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fba8a000 0x3fba9f000]
+12-17 16:53:03.352   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3f8708000 0x3f88de000]
+12-17 16:53:03.367   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fba9f000 0x3fbabf000]
+12-17 16:53:03.372   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbabf000 0x3fbadf000]
+12-17 16:53:03.406 11353 11366 I otv.familia.de: Compiler allocated 7716KB to compile void com.fitotv.ui.screens.FilaNetflixKt.FilaNetflix-ggtiIfU(com.fitotv.ui.AppViewModel, java.lang.String, java.util.List, float, float, androidx.compose.ui.focus.FocusRequester, androidx.compose.ui.Modifier, float, float, float, float, kotlin.jvm.functions.Function1, kotlin.jvm.functions.Function1, int, kotlin.jvm.functions.Function0, kotlin.jvm.functions.Function1, androidx.compose.runtime.Composer, int, int, int)
+12-17 16:53:03.419   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:53:03.432   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3fbadf000 0x3fbb44000]
+12-17 16:53:06.384   503  3455 I system_server: oneway function results will be dropped but finished with status OK and parcel size 4
+12-17 16:53:10.101   305   351 D goldfish-address-space: claimShared: Ask to claim region [0x3f8000000 0x3f8384000]
+12-17 16:53:10.106   179   179 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device manifest.
+12-17 16:53:10.106 11467 11467 I Gralloc4: mapper 4.x is not supported
+12-17 16:53:10.108 11467 11467 D HostConnection: createUnique: call
+12-17 16:53:10.109 11467 11467 D HostConnection: HostConnection::get() New Host Connection established 0xf50002b0, tid 11467
+12-17 16:53:10.109 11467 11467 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-17 16:53:10.109 11467 11467 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f7ffe000 size 0x2000
+12-17 16:53:10.116 11467 11467 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 

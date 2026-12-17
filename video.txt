@@ -1,0 +1,117 @@
+TMDB Elephants Dream: Elephants Dream (2006)
+TMDB Caminandes 3: Llamigos: Caminandes: Llamigos (2016)
+TMDB Cosmos Laundromat: Cosmos Laundromat (2015)
+TMDB Tears of Steel: Tears of Steel (2012)
+TMDB Agent 327: Operation Barbershop: Agent 327: Operation Barbershop (2017)
+TMDB Wing It!: Wing It! (2023)
+TMDB Coffee Run: Coffee Run (2020)
+TMDB Sintel: Sintel (2010)
+TMDB Sprite Fright: Sprite Fright (2024)
+TMDB Big Buck Bunny: Big Buck Bunny (2008)
+Película: pedazo de Big Buck Bunny de http://distribution.bbb3d.renderfarming.net/video/mp4/bbb_sunflower_1080p_30fps_normal.mp4
+total 36400
+drwxr-xr-x  2 runner runner     4096 Dec 17 22:45 .
+drwxrwxrwt 16 root   root      12288 Dec 17 22:45 ..
+-rw-r--r--  1 runner runner 23223640 Dec 17 22:45 aac.ts
+-rw-r--r--  1 runner runner   128895 Dec 17 22:45 fondo0.jpg
+-rw-r--r--  1 runner runner   251633 Dec 17 22:45 fondo1.jpg
+-rw-r--r--  1 runner runner    19598 Dec 17 22:45 fondo10.jpg
+-rw-r--r--  1 runner runner    18251 Dec 17 22:45 fondo11.jpg
+-rw-r--r--  1 runner runner   178981 Dec 17 22:45 fondo2.jpg
+-rw-r--r--  1 runner runner   153283 Dec 17 22:45 fondo3.jpg
+-rw-r--r--  1 runner runner   207431 Dec 17 22:45 fondo4.jpg
+-rw-r--r--  1 runner runner   155033 Dec 17 22:45 fondo5.jpg
+-rw-r--r--  1 runner runner   163224 Dec 17 22:45 fondo6.jpg
+-rw-r--r--  1 runner runner   193442 Dec 17 22:45 fondo7.jpg
+-rw-r--r--  1 runner runner   229042 Dec 17 22:45 fondo8.jpg
+-rw-r--r--  1 runner runner   102827 Dec 17 22:45 fondo9.jpg
+-rw-r--r--  1 runner runner 11309122 Dec 17 22:45 pista.mkv
+-rw-r--r--  1 runner runner    63813 Dec 17 22:45 portada0.jpg
+-rw-r--r--  1 runner runner    90908 Dec 17 22:45 portada1.jpg
+-rw-r--r--  1 runner runner     7900 Dec 17 22:45 portada10.jpg
+-rw-r--r--  1 runner runner     6915 Dec 17 22:45 portada11.jpg
+-rw-r--r--  1 runner runner    69914 Dec 17 22:45 portada2.jpg
+-rw-r--r--  1 runner runner   106071 Dec 17 22:45 portada3.jpg
+-rw-r--r--  1 runner runner   116722 Dec 17 22:45 portada4.jpg
+-rw-r--r--  1 runner runner    91840 Dec 17 22:45 portada5.jpg
+-rw-r--r--  1 runner runner    67294 Dec 17 22:45 portada6.jpg
+-rw-r--r--  1 runner runner   104889 Dec 17 22:45 portada7.jpg
+-rw-r--r--  1 runner runner    82386 Dec 17 22:45 portada8.jpg
+-rw-r--r--  1 runner runner    65133 Dec 17 22:45 portada9.jpg
+Portal: 200
+Usuario: {"id":"6f7a2724-d0d5-4f13-b58a-0fadb90f736f","usuario":"ana.robles","clave":"mora-tigre-421"}
+Teles: {"ok":true}
+Películas del portal: {"ok":true,"peliculas":true}
+Película Elephants Dream: {"id":"09ff0b98-e285-4511-a784-48b9ad5b5154"}
+Película Caminandes 3: Llamigos: {"id":"4fec3fed-338a-447f-b6b2-7e87fed35bc5"}
+Película Cosmos Laundromat: {"id":"6fa5878f-9e5e-4b06-bf3f-ca6eb5e2e8d8"}
+Película Tears of Steel: {"id":"3ccf57f5-70ef-4acb-ad62-1778790af1eb"}
+Película Agent 327: Operation Barbershop: {"id":"013c5aca-356b-4327-8ab0-7eb1d100ff24"}
+Película Wing It!: {"id":"82a442e4-0da1-4706-8b40-dd2166c8c353"}
+Película Coffee Run: {"id":"33b1d79e-aed4-4949-93fb-bacac2f6c94d"}
+Película Sintel: {"id":"6ed8d62f-48d9-4187-bee7-78792c649dcf"}
+Película Sprite Fright: {"id":"8a1aeaa5-a0a0-4897-986d-4dbe433d82ab"}
+Película Big Buck Bunny: {"id":"e6af2a8f-ed8c-4800-a473-dbd1c21dad9a"}
+Contraseña nueva: {"ok":true}
+Perfil Ana: {"ok":true}
+Perfil Beto: {"ok":true}
+Perfil Abue: {"ok":true}
+Perfil Peques: {"ok":true}
+Catálogo: {"version":1797547590270,"categorias":[{"id":"estrenos","nombre":"Estrenos","orden":1,"infantil":false},{"id":"accion","nombre":"Acción","orden":2,"infantil":false},{"id":"comedia","nombre":"Comedia","orden":3,"infantil":false},{"id":"drama","nombre":"Drama","orden":4,"infantil":false},{"id":"suspe
+En pantalla: 'Inicia sesión' (2 s)
+En pantalla: 'Un perfil para cada quien' (1 s)
+En pantalla: 'va a ver' (1 s)
+Perfiles: ¿Quién va a ver?|Ana|Beto|Abue|Peques|Solo infantil|Administrar perfiles|
+Películas (primera vez): Películas|Todo|· categorías|Lo más nuevo|Recién agregada|4K|Big Buck Bunny|HD|Tears of Steel|HD|Agent 327: Operation Barbershop|HD|Sintel|HD|Caminandes 3: Llamigos|Recién agregada|Wing It!|Estrenos|1 título|Recién agregada|Big Buck Bunny|2008|||10 min|||Animación|Un conejo enorme y bonachón decide darles una lección a tres roedores que no lo dejan en paz.|BB|Recién agregada|4K|
+Antes de abrir: Películas|Todo|· categorías|Lo más nuevo|Recién agregada|4K|Big Buck Bunny|HD|Tears of Steel|HD|Agent 327: Operation Barbershop|HD|Sintel|HD|Caminandes 3: Llamigos|Recién agregada|Wing It!|Estrenos|1 título|Recién agregada|Big Buck Bunny|2008|||10 min|||Animación|Un conejo enorme y bonachón decide darles una lección a tres roedores que no lo dejan en paz.|BB|Recién agregada|4K|
+Ficha (primera vez): Películas · Acción|Tears of Steel|2012|||12 min|||Acción|En Ámsterdam, científicos y guerreros reviven un momento del pasado para salvar al mundo de los robots.|Reproducir|Mi lista|Más de Acción|327|HD|S|HD|
+Regreso: Películas|Todo|· categorías|Lo más nuevo|Recién agregada|4K|Big Buck Bunny|HD|Tears of Steel|HD|Agent 327: Operation Barbershop|HD|Sintel|HD|Caminandes 3: Llamigos|Recién agregada|Wing It!|Estrenos|1 título|Recién agregada|Big Buck Bunny|2008|||10 min|||Animación|Un conejo enorme y bonachón decide darles una lección a tres roedores que no lo dejan en paz.|BB|Recién agregada|4K|
+emu: OK 
+marca abrir 1.51
+marca perfiles 21.55
+marca elegir 41.10
+marca peliculas 59.99
+marca ficha 121.66
+marca reproducir 135.73
+marca fin 147.38
+toma1: 188M
+Toma 1 al final: 
+emu: OK 
+marca abrir 1.51
+marca perfiles 11.56
+marca elegir 20.28
+marca peliculas 27.09
+marca ficha 51.54
+marca reproducir 56.60
+marca fin 68.21
+toma2: 87M
+Toma 2 al final: 
+total 297512
+drwxr-xr-x  2 runner runner      4096 Dec 17 22:53 .
+drwxr-xr-x 13 runner runner      4096 Dec 17 22:42 ..
+-rw-r--r--  1 runner runner    329400 Dec 17 22:53 C01-perfiles.png
+-rw-r--r--  1 runner runner    618245 Dec 17 22:53 C02-peliculas.png
+-rw-r--r--  1 runner runner    326964 Dec 17 22:47 P00-perfiles-primera.png
+-rw-r--r--  1 runner runner    539225 Dec 17 22:48 P01-peliculas-primera.png
+-rw-r--r--  1 runner runner    731642 Dec 17 22:48 P02-antes-de-abrir.png
+-rw-r--r--  1 runner runner    714211 Dec 17 22:48 P03-ficha-primera.png
+-rw-r--r--  1 runner runner      4884 Dec 17 22:44 armado.txt
+-rw-r--r--  1 runner runner     63266 Dec 17 22:53 logcat.txt
+-rw-r--r--  1 runner runner  11309122 Dec 17 22:45 pelicula-original.mkv
+-rw-r--r--  1 runner runner     63813 Dec 17 22:45 portada0.jpg
+-rw-r--r--  1 runner runner     90908 Dec 17 22:45 portada1.jpg
+-rw-r--r--  1 runner runner      7900 Dec 17 22:45 portada10.jpg
+-rw-r--r--  1 runner runner      6915 Dec 17 22:45 portada11.jpg
+-rw-r--r--  1 runner runner     69914 Dec 17 22:45 portada2.jpg
+-rw-r--r--  1 runner runner    106071 Dec 17 22:45 portada3.jpg
+-rw-r--r--  1 runner runner    116722 Dec 17 22:45 portada4.jpg
+-rw-r--r--  1 runner runner     91840 Dec 17 22:45 portada5.jpg
+-rw-r--r--  1 runner runner     67294 Dec 17 22:45 portada6.jpg
+-rw-r--r--  1 runner runner    104889 Dec 17 22:45 portada7.jpg
+-rw-r--r--  1 runner runner     82386 Dec 17 22:45 portada8.jpg
+-rw-r--r--  1 runner runner     65133 Dec 17 22:45 portada9.jpg
+-rw-r--r--  1 runner runner    854413 Dec 17 22:51 toma1-final.png
+-rw-r--r--  1 runner runner 196383952 Dec 17 22:51 toma1.webm
+-rw-r--r--  1 runner runner   1364216 Dec 17 22:52 toma2-final.png
+-rw-r--r--  1 runner runner  90470046 Dec 17 22:52 toma2.webm
+-rw-r--r--  1 runner runner      5684 Dec 17 22:52 video.txt
