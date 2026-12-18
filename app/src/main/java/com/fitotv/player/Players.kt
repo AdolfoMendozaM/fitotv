@@ -111,8 +111,12 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
 
     // Si el proveedor corta un canal en vivo, se vuelve a pedir por dentro y se sigue sin repetir (VivoSinCortes).
     private val dataSource = androidx.media3.datasource.DataSource.Factory {
-        VivoSinCortes(okNormal.createDataSource(), okVivo.createDataSource(), { it.toString() == urlVivo }) { datos.empalmes++ }
+        VivoSinCortes(okNormal.createDataSource(), okVivo.createDataSource(), { it.toString() == urlVivo }, { reservaMs }) { datos.anotarCorte(it) }
     }
+
+    /** Cuánto video lleva guardado (ms), para saber cuánto se puede esperar a que el proveedor deje volver a entrar. */
+    @Volatile
+    private var reservaMs = 0L
 
     val exo: ExoPlayer
     private val selector: DefaultTrackSelector
@@ -224,6 +228,15 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         exo.addAnalyticsListener(datos)
         if (preview) previews.add(this) else mains += 1
         SegundoPlano.register(this)
+        // (lo guardado se lee aquí, en el hilo del reproductor, cada medio segundo)
+        val vigia = android.os.Handler(exo.applicationLooper)
+        vigia.post(object : Runnable {
+            override fun run() {
+                if (released) return
+                reservaMs = exo.totalBufferedDuration
+                vigia.postDelayed(this, 500)
+            }
+        })
     }
 
     /** Película o episodio (al volver de segundo plano queda en pausa donde iba; un canal se vuelve a abrir). */
@@ -460,7 +473,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
         val pide = exo.videoFormat?.bitrate?.takeIf { it > 0 }?.let { " · la señal pide ${mb(it.toLong())} Mb/s" } ?: ""
         val llega = if (datos.velocidad > 0) "llega a ${mb(datos.velocidad)} Mb/s" else "velocidad sin medir"
         val colchon = "%.1f".format(java.util.Locale.US, exo.totalBufferedDuration / 1000.0)
-        return "Red: $llega$pide · colchón $colchon s · se paró a cargar ${datos.trabadas} veces (${datos.msTrabado / 1000} s) · reconexiones ${datos.reconexiones} · cortes sin repetir ${datos.empalmes}"
+        return "Red: $llega$pide · colchón $colchon s · se paró a cargar ${datos.trabadas} veces (${datos.msTrabado / 1000} s) · reconexiones ${datos.reconexiones}"
     }
 
     fun datosDelVideo(): String {
@@ -474,6 +487,7 @@ class FitoPlayer(context: Context, muted: Boolean, preview: Boolean = false, sma
             "Cuadros: $cuadros",
             "Sonido: ${datos.audio} · ${datos.audioDecoder}",
             red(),
+            datos.textoCortes(),
             datos.error?.let { "Último aviso: $it" },
         ).filterNotNull().joinToString("\n")
     }
@@ -693,7 +707,31 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
     @Volatile var msTrabado = 0L
     @Volatile var velocidad = 0L
     @Volatile var reconexiones = 0
+
+    // Los cortes del proveedor en este canal (VivoSinCortes): cuántos, cuántos se empataron sin que se note y el último.
+    @Volatile var cortesProveedor = 0
     @Volatile var empalmes = 0
+    @Volatile private var ultimoCorte: CorteVivo? = null
+    private var uriCanal = ""
+
+    fun anotarCorte(c: CorteVivo) {
+        cortesProveedor++
+        if (c.empatado) empalmes++
+        ultimoCorte = c
+    }
+
+    fun textoCortes(): String {
+        if (cortesProveedor == 0) return "Cortes del proveedor: ninguno"
+        val sin = cortesProveedor - empalmes
+        val partes = mutableListOf("Cortes del proveedor: $cortesProveedor", "$empalmes sin que se note")
+        if (sin > 0) partes += "$sin volvió a abrir el canal"
+        val ultimo = ultimoCorte?.let { c ->
+            val hora = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(c.cuando))
+            val espera = if (c.intentos > 1) "el proveedor tardó ${(c.esperaMs + 500) / 1000} s en dejar entrar · " else ""
+            "\nÚltimo corte ($hora): $espera${c.como}"
+        }.orEmpty()
+        return partes.joinToString(" · ") + ultimo
+    }
 
     /** Cómo se cortan los cuadros de la señal .ts («cuadros por AUD» o «cuadros detectados»). */
     @Volatile var cortes = ""
@@ -701,7 +739,13 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
     private var trabadoDesde = 0L
 
     override fun onMediaItemTransition(eventTime: AnalyticsListener.EventTime, mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
-        trabadas = 0; msTrabado = 0L; reconexiones = 0; empalmes = 0; yaSeVio = false; trabadoDesde = 0L
+        yaSeVio = false; trabadoDesde = 0L
+        // Lo de la red se cuenta por canal: si es el mismo canal que se volvió a abrir, se sigue sumando.
+        val uri = mediaItem?.localConfiguration?.uri?.toString().orEmpty()
+        if (uri != uriCanal) {
+            uriCanal = uri
+            trabadas = 0; msTrabado = 0L; reconexiones = 0; cortesProveedor = 0; empalmes = 0; ultimoCorte = null
+        }
     }
 
     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {

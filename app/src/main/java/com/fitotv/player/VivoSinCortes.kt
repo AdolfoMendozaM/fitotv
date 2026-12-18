@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import java.io.IOException
 import java.io.InterruptedIOException
@@ -33,13 +34,19 @@ import java.util.concurrent.ConcurrentHashMap
  * al final de esa ráfaga; antes se buscaba solo en los primeros 24 MB o 3 segundos y casi nunca se encontraba. Ahora
  * se busca en toda la ráfaga. Y si los bytes no coinciden (servidores que rearman los paquetes en cada conexión), se
  * sigue por el reloj del video desde el siguiente cuadro clave (RelojTs) en vez de volver a abrir el canal.
+ *
+ * 18 dic 2026 (en la onn de Fito el proveedor cortó y tardó 3 y 21 s en dejar volver a entrar): si al volver a pedir
+ * el canal el proveedor no deja entrar, se reintenta con pausas (1, 2, 3, 4, 5 s…) mientras alcance lo guardado, en
+ * vez de rendirse al primer intento. Siempre una sola conexión a la vez. Y cada corte queda en «Datos del video».
  */
 @OptIn(UnstableApi::class)
 internal class VivoSinCortes(
     private val normal: DataSource,
     private val paraVivo: DataSource,
     private val esVivo: (Uri) -> Boolean,
-    private val alEmpalmar: () -> Unit,
+    /** Cuánto video tiene guardado el reproductor ahora (ms): hasta ahí se puede esperar a que deje volver a entrar. */
+    private val reserva: () -> Long,
+    private val alCortar: (CorteVivo) -> Unit,
 ) : DataSource {
 
     private var upstream: DataSource = normal
@@ -134,7 +141,9 @@ internal class VivoSinCortes(
         // Si corta a cada rato (5 veces en un minuto), mejor que el reproductor lo maneje y avise.
         val ultimoCuadro = reloj.ultimo
         if (cortes.size >= 5 || (colaLlena < MUESTRA && ultimoCuadro < 0)) {
-            Log.i(TAG, "empalme: $motivo; se vuelve a abrir como antes (${if (cortes.size >= 5) "corta muy seguido" else "apenas empezaba"})")
+            val porque = if (cortes.size >= 5) "corta muy seguido" else "apenas empezaba"
+            Log.i(TAG, "empalme: $motivo; se vuelve a abrir como antes ($porque)")
+            anotar(ahora, 0, false, "volvió a abrir el canal ($porque)")
             return false
         }
         cortes.addLast(ahora)
@@ -145,18 +154,40 @@ internal class VivoSinCortes(
         val porBytes = colaLlena >= MUESTRA && !(relleno && ultimoCuadro >= 0)
         val porReloj = if (ultimoCuadro >= 0) BuscaClave(ultimoCuadro) else null
         runCatching { upstream.close() }
-        // La misma pausa de siempre entre cerrar y volver a pedir (hay proveedores que rechazan si es al instante).
-        try {
-            Thread.sleep(400)
-        } catch (e: InterruptedException) {
-            throw InterruptedIOException()
-        }
-        try {
-            upstream.open(s)
-        } catch (e: IOException) {
-            Log.i(TAG, "empalme: $motivo; al volver a pedir el canal falló (${e.javaClass.simpleName}); se vuelve a abrir como antes")
-            runCatching { upstream.close() }
-            return false
+        // La misma pausa de siempre entre cerrar y volver a pedir (hay proveedores que rechazan si es al instante) y, si
+        // no deja entrar, otra vez con pausas más largas mientras alcance lo guardado (el video sigue con eso).
+        val limite = (reserva() - 2_000L).coerceIn(8_000L, 45_000L)
+        var intentos = 0
+        var pausa = 400L
+        while (true) {
+            try {
+                Thread.sleep(pausa)
+            } catch (e: InterruptedException) {
+                throw InterruptedIOException()
+            }
+            intentos++
+            try {
+                upstream.open(s)
+                break
+            } catch (e: IOException) {
+                runCatching { upstream.close() }
+                if (Thread.currentThread().isInterrupted || (e is InterruptedIOException && e !is java.net.SocketTimeoutException)) throw e
+                val codigo = codigo(e)
+                val pasado = SystemClock.elapsedRealtime() - ahora
+                if (codigo == 404 || codigo == 410) {
+                    Log.i(TAG, "empalme: $motivo; el proveedor dice que el canal ya no está ($codigo); se vuelve a abrir como antes")
+                    anotar(ahora, intentos, false, "volvió a abrir el canal (el proveedor dice que ya no está)")
+                    return false
+                }
+                val sig = esperarPedido(e) ?: PAUSAS[minOf(intentos - 1, PAUSAS.size - 1)]
+                if (pasado + sig > limite) {
+                    Log.i(TAG, "empalme: $motivo; el proveedor no dejó volver a entrar en ${pasado / 1000} s ($intentos intentos); se vuelve a abrir como antes")
+                    anotar(ahora, intentos, false, "el proveedor no dejó volver a entrar; volvió a abrir el canal")
+                    return false
+                }
+                Log.i(TAG, "empalme: $motivo; el proveedor no dejó entrar (${codigo ?: e.javaClass.simpleName}); otra vez en ${sig / 1000} s")
+                pausa = sig
+            }
         }
         val falla = kmpFalla(busco)
         val buf = ByteArray(64 * 1024)
@@ -193,7 +224,7 @@ internal class VivoSinCortes(
                     }
                     val repetidos = leidos + i + 1
                     fallos.remove(host)
-                    alEmpalmar()
+                    anotar(ahora, intentos, true, "siguió justo donde iba")
                     Log.i(
                         TAG,
                         "empalme: $motivo; se volvió a pedir y sigue justo donde iba (se brincaron ${repetidos / 1024} KB repetidos, " +
@@ -215,7 +246,7 @@ internal class VivoSinCortes(
                 pendFin = junto.size
                 reloj.nuevoComienzo()
                 fallos.remove(host)
-                alEmpalmar()
+                anotar(ahora, intentos, true, "siguió por la hora del video")
                 Log.i(
                     TAG,
                     "empalme: $motivo; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave " +
@@ -230,8 +261,13 @@ internal class VivoSinCortes(
         // Después de MAX_FALLOS veces seguidas con ese servidor ya no se intenta en esta sesión.
         fallos[host] = (fallos[host] ?: 0) + 1
         Log.i(TAG, "empalme: $motivo; no se encontró dónde seguir (${leidos / 1024} KB revisados); se vuelve a abrir como antes")
+        anotar(ahora, intentos, false, "volvió a abrir el canal (no encontró dónde seguir)")
         runCatching { upstream.close() }
         return false
+    }
+
+    private fun anotar(desde: Long, intentos: Int, empatado: Boolean, como: String) {
+        alCortar(CorteVivo(System.currentTimeMillis(), SystemClock.elapsedRealtime() - desde, intentos, empatado, como))
     }
 
     override fun getUri(): Uri? = upstream.uri
@@ -246,6 +282,28 @@ internal class VivoSinCortes(
     companion object {
         /** Mismo nombre que el registro del video (para verlo junto en el registro). */
         private const val TAG = "FitoVideo"
+
+        /** Las pausas entre un intento y otro cuando el proveedor no deja volver a entrar. */
+        private val PAUSAS = longArrayOf(1_000, 2_000, 3_000, 4_000, 5_000)
+
+        private fun respuesta(e: Throwable): HttpDataSource.InvalidResponseCodeException? {
+            var c: Throwable? = e
+            repeat(6) {
+                (c as? HttpDataSource.InvalidResponseCodeException)?.let { return it }
+                c = c?.cause?.takeIf { it !== c }
+            }
+            return null
+        }
+
+        private fun codigo(e: IOException): Int? = respuesta(e)?.responseCode
+
+        /** Lo que pide esperar el proveedor con «demasiados pedidos» (429), entre 1 y 30 s. */
+        private fun esperarPedido(e: IOException): Long? {
+            val r = respuesta(e) ?: return null
+            if (r.responseCode != 429) return null
+            val v = r.headerFields.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull()?.trim()?.toLongOrNull()
+            return ((v ?: 5L) * 1000L).coerceIn(1_000L, 30_000L)
+        }
 
         /** Cuánto de lo último que llegó se busca al reconectar: 64 paquetes de TS (se repite muy difícil). */
         const val MUESTRA = 188 * 64
@@ -275,3 +333,12 @@ internal class VivoSinCortes(
         }
     }
 }
+
+/** Un corte del proveedor y qué se hizo (para «Datos del video»). */
+internal class CorteVivo(
+    val cuando: Long,
+    val esperaMs: Long,
+    val intentos: Int,
+    val empatado: Boolean,
+    val como: String,
+)

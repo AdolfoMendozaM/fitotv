@@ -4,6 +4,9 @@
 # segundos (Fito, 5 dic 2026) y, con ráfagas así de grandes, se quedaba «cargando» (14 dic 2026): debe reconectar por
 # dentro, sin pararse y siguiendo donde iba. Cada dos conexiones el servidor «rearma» los paquetes (cambia sus
 # contadores), como hacen algunos servidores: ahí los bytes no coinciden y se debe seguir por el reloj del video.
+# Y a veces no deja volver a entrar luego luego (18 dic 2026: en la onn de Fito tardó 3 y 21 s): tras el 3.er corte
+# contesta 403 dos veces y tras el 5.º no deja entrar durante 6 s; la onn debe reintentar sin pararse (le alcanza lo
+# guardado).
 set -u
 OUT=recorrido
 mkdir -p "$OUT"
@@ -28,6 +31,8 @@ T0 = time.time()
 CORTE = float(os.environ.get("CORTE", "18"))
 ATRAS = float(os.environ.get("ATRAS", "45"))
 N = [0]
+RECHAZOS = [0]      # cuántas veces más contesta 403
+NO_DEJA_HASTA = [0.0]
 
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
@@ -43,6 +48,14 @@ class H(http.server.BaseHTTPRequestHandler):
             return
         if not self.path.startswith("/vivo"):
             self.send_response(404)
+            self.end_headers()
+            return
+        if RECHAZOS[0] > 0 or time.time() < NO_DEJA_HASTA[0]:
+            if RECHAZOS[0] > 0:
+                RECHAZOS[0] -= 1
+            print("SERVIDOR no deja entrar (403)", flush=True)
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
             self.end_headers()
             return
         vivo = (time.time() - T0) * BPS
@@ -83,6 +96,10 @@ class H(http.server.BaseHTTPRequestHandler):
             print(f"SERVIDOR la tele cerró en {pos / BPS:.1f} s", flush=True)
             return
         print(f"SERVIDOR corta en {pos / BPS:.1f} s", flush=True)
+        if N[0] == 3:
+            RECHAZOS[0] = 2
+        if N[0] == 5:
+            NO_DEJA_HASTA[0] = time.time() + 6
 
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 socketserver.ThreadingTCPServer(("", 8771), H).serve_forever()
@@ -132,16 +149,18 @@ if wait_text "Ver mis canales"; then
   key KEYCODE_DPAD_CENTER
   sleep 5
   key KEYCODE_DPAD_CENTER
-  # Cuatro o cinco cortes del proveedor (cada 18 s).
+  # Cinco o seis cortes del proveedor (cada 18 s), dos de ellos sin dejar entrar luego luego.
   sleep 12; shot K01-viendo
   sleep 40; shot K02-tras-cortes
   sleep 40; shot K03-sigue
+  sleep 30; shot K03b-sigue
   # Como en el control de la onn (sin ⏩): OK presionado un rato enseña los datos del video.
   adb shell input keyevent --longpress KEYCODE_DPAD_CENTER
   sleep 3; shot K04-datos
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1
   adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'Red: [^"&]*' | head -1 | tee -a "$S"
-  check "$(adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'cortes sin repetir' && echo 1)" "OK presionado un rato enseña los datos (con los cortes sin repetir)"
+  adb shell cat /sdcard/u.xml 2>/dev/null | grep -o 'Cortes del proveedor[^"&]*' | head -1 | tee -a "$S"
+  check "$(adb shell cat /sdcard/u.xml 2>/dev/null | grep -q 'Cortes del proveedor' && echo 1)" "OK presionado un rato enseña los datos (con los cortes del proveedor)"
 fi
 adb logcat -d > "$OUT/logcat-cortes.txt"
 cortes=$(grep -c "SERVIDOR corta" "$DIR/servidor.log")
@@ -150,7 +169,11 @@ porreloj=$(grep -c "empalme: .*sigue por el reloj del video" "$OUT/logcat-cortes
 antes=$(grep -c "el proveedor cortó la transmisión; se vuelve a conectar" "$OUT/logcat-cortes.txt")
 trabas=$(grep -c "se paró a cargar" "$OUT/logcat-cortes.txt")
 echo "El proveedor cortó $cortes veces · empalmes por bytes: $empalmes · por el reloj del video: $porreloj · reconexiones como antes: $antes · se paró a cargar: $trabas" | tee -a "$S"
-check "$([ "$cortes" -ge 4 ] && echo 1)" "el proveedor cortó al menos 4 veces"
+check "$([ "$cortes" -ge 5 ] && echo 1)" "el proveedor cortó al menos 5 veces"
+rechazos=$(grep -c "SERVIDOR no deja entrar" "$DIR/servidor.log")
+reintentos=$(grep -c "empalme: .*el proveedor no dejó entrar" "$OUT/logcat-cortes.txt")
+echo "El proveedor no dejó entrar $rechazos veces · la onn reintentó $reintentos veces" | tee -a "$S"
+check "$([ "$rechazos" -ge 2 ] && [ "$reintentos" -ge 2 ] && echo 1)" "cuando el proveedor no dejaba entrar, reintentó (sin volver a abrir el canal)"
 check "$([ "$empalmes" -ge 1 ] && echo 1)" "con los mismos bytes, se empalmó justo donde iba (aunque la ráfaga sea de 33 MB)"
 check "$([ "$porreloj" -ge 1 ] && echo 1)" "con los paquetes rearmados, siguió por el reloj del video"
 check "$([ $((empalmes + porreloj)) -ge "$cortes" ] && echo 1)" "todos los cortes se empalmaron"
