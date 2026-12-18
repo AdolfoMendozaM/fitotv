@@ -1,2 +1,2 @@
-• La guía ya respeta bien «Correr la hora»: antes, en algunos canales, salía corrida el doble.
-• Si el canal se corta y la señal regresa atrasada, la tele la espera por dentro mientras tiene video guardado, sin quedarse «cargando».
+• Si el canal se corta y la señal regresa minutos atrasada, la tele vuelve a pedirla por si llega al día; si no, sigue con la atrasada sin quedarse «cargando» (se repite ese rato).
+• La guía ya respeta bien «Correr la hora».
