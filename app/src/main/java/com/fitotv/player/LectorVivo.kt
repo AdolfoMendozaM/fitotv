@@ -49,14 +49,15 @@ internal object Ts {
 
     fun pid(p: ByteArray, o: Int): Int = ((p[o + 1].toInt() and 0x1F) shl 8) or (p[o + 2].toInt() and 0xFF)
 
-    /** Dónde empieza el PES si el paquete lo inicia (o -1). */
-    private fun inicioPes(p: ByteArray, o: Int): Int {
+    /** Dónde empieza el PES si el paquete lo inicia (o -1); [fin]: hasta dónde hay bytes del paquete. */
+    private fun inicioPes(p: ByteArray, o: Int, fin: Int = o + PAQUETE): Int {
+        if (fin - o < 5) return -1
         if (p[o + 1].toInt() and 0x40 == 0) return -1
         val afc = (p[o + 3].toInt() shr 4) and 3
         if (afc and 1 == 0) return -1
         var i = o + 4
         if (afc and 2 != 0) i += 1 + (p[o + 4].toInt() and 0xFF)
-        if (i + 9 > o + PAQUETE) return -1
+        if (i + 9 > fin) return -1
         if (p[i].toInt() != 0 || p[i + 1].toInt() != 0 || p[i + 2].toInt() != 1) return -1
         return i
     }
@@ -75,13 +76,13 @@ internal object Ts {
      * La hora de decodificación del PES que inicia el paquete (DTS, o PTS si no trae), en el reloj de
      * 90 kHz; -1 si el paquete no inicia un PES con hora. La DTS siempre avanza, aunque haya cuadros B.
      */
-    fun hora(p: ByteArray, o: Int): Long {
-        val i = inicioPes(p, o)
+    fun hora(p: ByteArray, o: Int, fin: Int = o + PAQUETE): Long {
+        val i = inicioPes(p, o, fin)
         if (i < 0 || !conHora(p[i + 3].toInt() and 0xFF)) return -1
         val banderas = (p[i + 7].toInt() shr 6) and 3
         if (banderas and 2 == 0) return -1
         val donde = if (banderas == 3) i + 14 else i + 9
-        if (donde + 5 > o + PAQUETE) return -1
+        if (donde + 5 > fin) return -1
         fun b(k: Int) = (p[donde + k].toLong() and 0xFF)
         return ((b(0) and 0x0E) shl 29) or (b(1) shl 22) or ((b(2) and 0xFE) shl 14) or (b(3) shl 7) or ((b(4) and 0xFE) shr 1)
     }
@@ -105,6 +106,21 @@ internal object Ts {
             } else {
                 k++
             }
+        }
+        return false
+    }
+
+    /**
+     * Si un paquete que inicia un cuadro de video llegó a medias ([fin]), ¿alcanzó a traer el principio del
+     * cuadro (cabecera y el primer NAL)? Con eso el reproductor ya dio por terminado el cuadro anterior.
+     */
+    fun trajoInicioDeCuadro(p: ByteArray, o: Int, fin: Int): Boolean {
+        val i = inicioPes(p, o, fin)
+        if (i < 0) return false
+        var k = i + 9 + (p[i + 8].toInt() and 0xFF)
+        while (k + 3 < fin) {
+            if (p[k].toInt() == 0 && p[k + 1].toInt() == 0 && p[k + 2].toInt() == 1) return true
+            k++
         }
         return false
     }
@@ -157,6 +173,9 @@ internal class Paquetes(private val alPaquete: (ByteArray, Int) -> Unit) {
     /** Cuántos bytes lleva del paquete a medias. */
     val medio get() = n
 
+    /** El paquete a medias (sin olvidarlo). */
+    fun verMedio(): ByteArray = pk.copyOf(n)
+
     /** Lo que quedó de un paquete a medias (y se olvida). */
     fun sacarMedio(): ByteArray {
         val r = pk.copyOf(n)
@@ -169,7 +188,13 @@ internal class Paquetes(private val alPaquete: (ByteArray, Int) -> Unit) {
  * Las compuertas de cada pista después de reconectar: cada pista (PID) se abre en el primer PES con hora
  * posterior a lo último que ya se entregó de ella; antes de eso, lo que llega es repetido y se brinca.
  */
-internal class Compuertas(ultimo: Map<Int, Long>, video: Int, private val dur: Map<Int, Long> = emptyMap()) {
+internal class Compuertas(
+    ultimo: Map<Int, Long>,
+    video: Int,
+    private val dur: Map<Int, Long> = emptyMap(),
+    /** Pistas cuyo último pedazo quedó a medias: se vuelve a mandar completo. */
+    private val repetir: Set<Int> = emptySet(),
+) {
     private val conocidas = HashMap(ultimo)
     private val espera = HashMap(ultimo)
     // (si hubo hueco y el video no viene en cuadro clave, desde qué hora se está esperando uno)
@@ -199,7 +224,8 @@ internal class Compuertas(ultimo: Map<Int, Long>, video: Int, private val dur: M
         // Cada pedazo (PES) dura lo mismo que el anterior: lo que empiece antes de que termine el último que
         // se entregó ya está entregado (así, si el proveedor empaqueta distinto, el sonido no se repite).
         val dp = dur[pid] ?: 0L
-        if (d > 0 && d >= dp - minOf(dp / 8, 900L)) {
+        val abre = if (pid in repetir) d >= 0 else d > 0 && d >= dp - minOf(dp / 8, 900L)
+        if (abre) {
             if (d > MAX_ADELANTE) {
                 if (pid == principal) error = "la hora del video no coincide"
                 return false
@@ -283,7 +309,14 @@ internal class LectorVivo(
     private val ultimo = HashMap<Int, Long>()
     private val dur = HashMap<Int, Long>()
     private var video = -1
+
+    // Cuántos paquetes completos van entregados del pedazo (PES) actual de cada pista, y el último contador.
+    private val paqPes = HashMap<Int, Int>()
+    private val ccUlt = HashMap<Int, Int>()
     private val rastro = Paquetes { p, o ->
+        val pid0 = Ts.pid(p, o)
+        paqPes[pid0] = if (p[o + 1].toInt() and 0x40 != 0) 1 else (paqPes[pid0] ?: 0) + 1
+        if (p[o + 3].toInt() and 0x10 != 0) ccUlt[pid0] = p[o + 3].toInt() and 0xF
         val h = Ts.hora(p, o)
         if (h >= 0) {
             val pid = Ts.pid(p, o)
@@ -469,6 +502,14 @@ internal class LectorVivo(
         val falla = busco?.let { kmpFalla(it) }
         val foto = HashMap(ultimo)
         val fotoDur = HashMap(dur)
+        val fotoPaq = HashMap(paqPes)
+        // Si lo último que llegó a medias es el principio de un cuadro de video y alcanzó a traer su cabecera, el
+        // reproductor ya dio por bueno el cuadro anterior: se repite desde este.
+        val medio = rastro.verMedio()
+        if (medio.size >= 4 && Ts.pid(medio, 0) == video && Ts.trajoInicioDeCuadro(medio, 0, medio.size)) {
+            val h = Ts.hora(medio, 0, medio.size)
+            if (h >= 0) foto[video] = h
+        }
         val sonda = if (foto.isEmpty()) null else Compuertas(foto, video, fotoDur)
         val sondaPaquetes = sonda?.let { s -> Paquetes { p, o -> s.paquete(p, o) } }
         val llegado = Cola(1024 * 1024)
@@ -501,9 +542,16 @@ internal class LectorVivo(
                     // Por la hora: lo que llegó pasa por las compuertas (y las que falten siguen un rato).
                     // (si el último paquete que se entregó quedó a medias, se completa con relleno para que lo
                     // nuevo empiece en su lugar; ese pedazo es del cuadro que se cortó, que de todos modos se tira)
-                    val falta = rastro.medio.let { if (it > 0) Ts.PAQUETE - it else 0 }
-                    if (falta > 0) aSal(ByteArray(falta) { 0xFF.toByte() }, 0, falta)
-                    val f = Compuertas(foto, video, fotoDur)
+                    val falta = if (medio.isNotEmpty()) Ts.PAQUETE - medio.size else 0
+                    if (falta > 0) aSal(ByteArray(falta), 0, falta)
+                    // Y en cada pista un paquete de relleno con el contador brincado: así el reproductor tira
+                    // seguro el pedazo que iba a medias (si el contador nuevo de casualidad seguía, lo tomaba
+                    // como completo y se veía mal un cuadro) y arranca limpio con lo nuevo.
+                    for (pid in foto.keys) {
+                        val r = brinco(pid, ((ccUlt[pid] ?: 0) + 8) and 0xF)
+                        aSal(r, 0, r.size)
+                    }
+                    val f = Compuertas(foto, video, fotoDur, aMedias(llegado, foto, fotoDur, fotoPaq))
                     filtro = f
                     entrada = Paquetes { p, o -> if (f.paquete(p, o)) aSal(p, o, Ts.PAQUETE) }
                     filtrados = 0
@@ -516,7 +564,53 @@ internal class LectorVivo(
         }
     }
 
+    /**
+     * Las pistas cuyo último pedazo se vuelve a mandar completo: el video siempre que lo nuevo lo traiga entero, y
+     * el sonido si quedó a medias y sus pedazos son cortos (de hasta 50 ms; si son largos, se repetiría sonido).
+     */
+    private fun aMedias(llegado: Cola, foto: Map<Int, Long>, fotoDur: Map<Int, Long>, fotoPaq: Map<Int, Int>): Set<Int> {
+        val cuenta = HashMap<Int, Int>()
+        val contando = HashSet<Int>()
+        val listos = HashSet<Int>()
+        val cuenta0 = Paquetes { p, o ->
+            val pid = Ts.pid(p, o)
+            val ult = foto[pid] ?: return@Paquetes
+            if (pid in listos) return@Paquetes
+            val inicia = p[o + 1].toInt() and 0x40 != 0
+            if (inicia) {
+                if (pid in contando) {
+                    contando.remove(pid)
+                    listos.add(pid)
+                } else if (Ts.hora(p, o) == ult) {
+                    contando.add(pid)
+                    cuenta[pid] = 1
+                }
+            } else if (pid in contando) {
+                cuenta[pid] = (cuenta[pid] ?: 0) + 1
+            }
+        }
+        cuenta0.meter(llegado.datos, llegado.ini, llegado.tam)
+        val r = HashSet<Int>()
+        for ((pid, n) in cuenta) {
+            if (pid !in listos) continue
+            // (el video siempre: el reproductor lo tira al brincar el contador, aunque hubiera llegado entero)
+            if (pid == video) r.add(pid)
+            else if ((fotoDur[pid] ?: Long.MAX_VALUE) <= 4_500L && n > (fotoPaq[pid] ?: 0)) r.add(pid)
+        }
+        return r
+    }
+
     companion object {
+        /** Un paquete de relleno de esa pista con ese contador (sin inicio de pedazo: el reproductor lo ignora). */
+        private fun brinco(pid: Int, cc: Int): ByteArray {
+            val p = ByteArray(Ts.PAQUETE) { 0xFF.toByte() }
+            p[0] = Ts.SINC.toByte()
+            p[1] = ((pid shr 8) and 0x1F).toByte()
+            p[2] = (pid and 0xFF).toByte()
+            p[3] = (0x10 or cc).toByte()
+            return p
+        }
+
         /** Cuánto de lo último que llegó se busca igualito al reconectar: 64 paquetes de TS. */
         const val MUESTRA = Ts.PAQUETE * 64
         private val PAUSAS = longArrayOf(1_000, 2_000, 3_000, 4_000, 5_000)

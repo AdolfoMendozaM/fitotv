@@ -52,7 +52,9 @@ class LectorVivoTest {
 
     private fun pes(pid: Int, sid: Int, pts: Long, dts: Long?, carga: ByteArray, cc: IntArray, poner: (ByteArray) -> Unit) {
         val h = ByteArrayOutputStream()
-        h.write(byteArrayOf(0, 0, 1, sid.toByte(), 0, 0, 0x80.toByte()))
+        // (el sonido dice cuánto mide su pedazo; el video no, como en la tele de verdad)
+        val largo = if (Ts.esVideo(sid)) 0 else 3 + (if (dts != null) 10 else 5) + carga.size
+        h.write(byteArrayOf(0, 0, 1, sid.toByte(), (largo shr 8).toByte(), largo.toByte(), 0x80.toByte()))
         h.write(if (dts != null) 0xC0 else 0x80)
         h.write(if (dts != null) 10 else 5)
         h.write(hora(if (dts != null) 3 else 2, pts))
@@ -157,12 +159,39 @@ class LectorVivoTest {
         return Resultado(out.toByteArray(), cortes, null)
     }
 
-    /** Las horas de cada PES de un PID, en orden, como las vería el reproductor. */
+    /**
+     * Las horas de cada PES de un PID, en orden, como las vería el reproductor: si el contador de paquetes brinca,
+     * el pedazo que iba a medias se tira (el de video siempre está a medias hasta que empieza el siguiente).
+     */
     private fun horas(b: ByteArray, pid: Int): List<Long> {
-        val r = mutableListOf<Long>()
-        val p = Paquetes { x, o -> if (Ts.pid(x, o) == pid) Ts.hora(x, o).takeIf { it >= 0 }?.let { r += it } }
+        val r = mutableListOf<Long?>()
+        var cc = -1
+        var pendiente = -1
+        var falta = 0
+        val p = Paquetes { x, o ->
+            if (Ts.pid(x, o) != pid || x[o + 3].toInt() and 0x10 == 0) return@Paquetes
+            val c = x[o + 3].toInt() and 0xF
+            if (cc >= 0 && c != cc && c != ((cc + 1) and 0xF) && pendiente >= 0) {
+                r[pendiente] = null
+                pendiente = -1
+            }
+            cc = c
+            val afc = (x[o + 3].toInt() shr 4) and 3
+            val carga = 184 - (if (afc and 2 != 0) 1 + (x[o + 4].toInt() and 0xFF) else 0)
+            val h = Ts.hora(x, o)
+            if (h >= 0) {
+                r += h
+                pendiente = r.size - 1
+                val ini = o + 188 - carga
+                val largo = ((x[ini + 4].toInt() and 0xFF) shl 8) or (x[ini + 5].toInt() and 0xFF)
+                falta = if (largo == 0) Int.MAX_VALUE else largo + 6 - carga
+            } else if (pendiente >= 0 && falta != Int.MAX_VALUE) {
+                falta -= carga
+            }
+            if (falta <= 0) pendiente = -1
+        }
         p.meter(b, 0, b.size)
-        return r
+        return r.filterNotNull()
     }
 
     private fun sinRepetirNiFaltar(h: List<Long>, paso: Long, desde: Long, cuantos: Int) {
@@ -210,10 +239,12 @@ class LectorVivoTest {
     fun conHuecoArrancaEnCuadroClave() {
         val (a, iniA) = senal(1000, false)
         val (b, iniB) = senal(1000, true)
-        // lo nuevo empieza en el cuadro 430 (se perdieron 30): el siguiente cuadro clave es el 450
+        // se cortó a la mitad del cuadro 400 (ese se tira) y lo nuevo empieza en el 430: el siguiente cuadro
+        // clave es el 450
         val r = correr(listOf(Tramo(a, 0, iniA[400] + 1000, false), Tramo(b, iniB[430], b.size, false)))
         val h = horas(r.bytes, 0x100)
-        val i = h.indexOf(base + 400 * cuadro)
+        val i = h.indexOf(base + 399 * cuadro)
+        assertTrue(i >= 0)
         assertEquals(base + 450 * cuadro, h[i + 1])
         for (k in 1 until h.size) assertTrue(h[k] > h[k - 1])
         assertTrue(r.cortes.first().como.startsWith("siguió por la hora del video (se brincó 2 s)"))
