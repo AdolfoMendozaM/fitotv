@@ -724,12 +724,12 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
         val sin = cortesProveedor - empalmes
         val partes = mutableListOf("Cortes del proveedor: $cortesProveedor", "$empalmes sin que se note")
         if (sin > 0) partes += "$sin volvió a abrir el canal"
-        ultimoCorte?.let { c ->
+        val ultimo = ultimoCorte?.let { c ->
             val hora = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(c.cuando))
-            val espera = if (c.intentos > 1) "tardó ${(c.esperaMs + 500) / 1000} s en dejar entrar · " else ""
-            partes += "último $hora: $espera${c.como}"
-        }
-        return partes.joinToString(" · ")
+            val espera = if (c.intentos > 1) "el proveedor tardó ${(c.esperaMs + 500) / 1000} s en dejar entrar · " else ""
+            "\nÚltimo corte ($hora): $espera${c.como}"
+        }.orEmpty()
+        return partes.joinToString(" · ") + ultimo
     }
 
     /** Cómo se cortan los cuadros de la señal .ts («cuadros por AUD» o «cuadros detectados»). */
