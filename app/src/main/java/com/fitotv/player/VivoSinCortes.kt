@@ -344,7 +344,8 @@ internal class VivoSinCortes(
                     val velocidad = rango.velocidad()
                     if (atraso != null && velocidad != null && atraso > 0.0 && atraso / maxOf(velocidad, 0.8) * 1000 > hasta - ya) {
                         val que = rango.comparado(dondeIba)
-                        if (atrasadas < 2) {
+                        // (si ya casi no queda guardado, no se vuelve a pedir: se sigue con esta)
+                        if (atrasadas < 2 && hasta - ya > 10_000L) {
                             atrasadas++
                             Log.i(TAG, "empalme: $motivo; llegó atrasada ($que); se vuelve a pedir ($atrasadas)")
                             runCatching { upstream.close() }
@@ -362,7 +363,9 @@ internal class VivoSinCortes(
                         }
                     }
                 }
-                if (leidos > BUSCAR_MAX_BYTES || ya > hasta) break
+                // (ya decidido seguir con la atrasada, se espera un poco más su cuadro clave: volver a abrir el canal
+                // también tardaría y daría la misma señal atrasada)
+                if (leidos > BUSCAR_MAX_BYTES || ya > hasta + (if (cualquierClave != null) 6_000L else 0L)) break
             }
             // No apareció: el corte fue más largo de lo que guarda el servidor o el servidor no repite lo mismo.
             // Después de MAX_FALLOS veces seguidas con ese servidor ya no se intenta en esta sesión.
@@ -489,7 +492,8 @@ internal class RangoReloj {
     private var primero = -1L
     private var ultimo = -1L
 
-    // (cuándo llegó cada hora, para saber qué tan rápido va llegando: los últimos ~10 s)
+    // (cuándo llegó cada hora, para saber qué tan rápido va llegando ahora: los últimos ~3 s, para que lo que llegó de
+    // golpe al principio no cuente cuando ya va al paso)
     private val muestras = ArrayDeque<LongArray>()
     private val lector = LectorTs { b, p ->
         val r = PaquetesTs.relojDeCuadro(b, p)
@@ -504,7 +508,7 @@ internal class RangoReloj {
         lector.ver(b, off, n)
         if (ultimo >= 0) {
             muestras.addLast(longArrayOf(ahora, ultimo))
-            while (muestras.size > 2 && ahora - muestras.first()[0] > 10_000L) muestras.removeFirst()
+            while (muestras.size > 2 && ahora - muestras.first()[0] > 3_500L) muestras.removeFirst()
         }
     }
 
@@ -521,7 +525,7 @@ internal class RangoReloj {
         val a = muestras.first()
         val b = muestras.last()
         val t = (b[0] - a[0]) / 1000.0
-        if (t < 3.0) return null
+        if (t < 2.0) return null
         return Ts90.dif(b[1], a[1]) / 90_000.0 / t
     }
 
