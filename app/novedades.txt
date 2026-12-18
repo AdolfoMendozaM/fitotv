@@ -1,2 +1,2 @@
-• Cuando un canal se corta, la tele se reconecta por dentro y sigue donde ibas, sin quedarse «cargando».
-• «Corregir guía»: ahora también trae la guía de Venezuela.
+• Si el canal se corta y tarda en volver, la tele sigue intentando por dentro mientras tiene video guardado, sin quedarse «cargando».
+• En «Datos del video» se ve cuántas veces se cortó la señal y qué pasó en cada corte.
