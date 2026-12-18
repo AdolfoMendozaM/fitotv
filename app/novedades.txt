@@ -1,2 +1,2 @@
-• Si el canal se corta y tarda en volver, la tele sigue intentando por dentro mientras tiene video guardado, sin quedarse «cargando».
-• En «Datos del video» se ve cuántas veces se cortó la señal y qué pasó en cada corte.
+• La guía ya respeta bien «Correr la hora»: antes, en algunos canales, salía corrida el doble.
+• Si el canal se corta y la señal regresa atrasada, la tele la espera por dentro mientras tiene video guardado, sin quedarse «cargando».
