@@ -6,7 +6,8 @@
 # contadores), como hacen algunos servidores: ahí los bytes no coinciden y se debe seguir por el reloj del video.
 # Y a veces no deja volver a entrar luego luego (18 dic 2026: en la onn de Fito tardó 3 y 21 s): tras el 3.er corte
 # contesta 403 dos veces y tras el 5.º no deja entrar durante 6 s; la onn debe reintentar sin pararse (le alcanza lo
-# guardado).
+# guardado). Y la 7.ª conexión llega 25 s más atrasada que las demás (lo que sigue de donde iba tarda 25 s en llegar):
+# la onn debe esperarla mientras le alcance lo guardado, sin volver a abrir el canal (antes se rendía a los 20 s).
 set -u
 OUT=recorrido
 mkdir -p "$OUT"
@@ -58,23 +59,25 @@ class H(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
-        vivo = (time.time() - T0) * BPS
-        ini = max(0, int((vivo - ATRAS * BPS) // 188 * 188))
         N[0] += 1
+        atraso = 25.0 if N[0] == 7 else 0.0
+        corte = 50.0 if N[0] == 7 else CORTE
+        vivo = (time.time() - T0 - atraso) * BPS
+        ini = max(0, int((vivo - ATRAS * BPS) // 188 * 188))
         # Los contadores cambian cada dos conexiones (1: +0; 2 y 3: +5; 4 y 5: +10): del 1 al 2 y del 3 al 4 los bytes
         # no coinciden (se sigue por el reloj del video); del 2 al 3 y del 4 al 5 sí (se empalma por bytes).
         rearma = (N[0] // 2) * 5 % 16
         self.send_response(200)
         self.send_header("Content-Type", "video/mp2t")
         self.end_headers()
-        print(f"SERVIDOR abre desde {ini / BPS:.1f} s (el vivo va en {vivo / BPS:.1f} s) · conexión {N[0]} · contadores +{rearma}", flush=True)
+        print(f"SERVIDOR abre desde {ini / BPS:.1f} s (el vivo va en {vivo / BPS:.1f} s) · conexión {N[0]} · contadores +{rearma}" + (f" · {atraso:.0f} s atrasada" if atraso else ""), flush=True)
         t = time.time()
         pos = ini
         try:
             with open(F, "rb") as fh:
                 fh.seek(ini)
-                while time.time() - t < CORTE:
-                    hasta = (time.time() - T0) * BPS
+                while time.time() - t < corte:
+                    hasta = (time.time() - T0 - atraso) * BPS
                     if hasta - pos < 188:
                         time.sleep(0.02)
                         continue
@@ -154,6 +157,7 @@ if wait_text "Ver mis canales"; then
   sleep 40; shot K02-tras-cortes
   sleep 40; shot K03-sigue
   sleep 30; shot K03b-sigue
+  sleep 35; shot K03c-sigue
   # Como en el control de la onn (sin ⏩): OK presionado un rato enseña los datos del video.
   adb shell input keyevent --longpress KEYCODE_DPAD_CENTER
   sleep 3; shot K04-datos
@@ -181,6 +185,9 @@ check "$([ $((empalmes + porreloj)) -ge $((cortes - 1)) ] && echo 1)" "todos los
 saltos=$(grep -c "reinició su reloj" "$OUT/logcat-cortes.txt")
 echo "Saltos del reloj del sonido después de empalmar (la imagen sigue, no se reconecta): $saltos" | tee -a "$S"
 check "$([ "$porreloj" -ge 2 ] && echo 1)" "los cortes con paquetes rearmados (del 1 al 2 y del 3 al 4) siguieron por el reloj"
+espera=$(grep -oE "empalme: .*sigue .*\(.* ([0-9]+) ms sin datos" "$OUT/logcat-cortes.txt" | grep -oE "[0-9]+ ms sin datos" | grep -oE "^[0-9]+" | sort -n | tail -1)
+echo "Lo más que esperó a que llegara lo que seguía: ${espera:-0} ms" | tee -a "$S"
+check "$([ "${espera:-0}" -ge 20000 ] && echo 1)" "con la señal 25 s atrasada, esperó a que llegara lo que seguía y siguió"
 check "$([ "$antes" = 0 ] && echo 1)" "no hizo falta volver a abrir el canal como antes"
 check "$([ "$trabas" = 0 ] && echo 1)" "el video no se paró a cargar"
 check "$(grep -E 'vigilando Cortes: suena=true' "$OUT/logcat-cortes.txt" | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y se sigue viendo"

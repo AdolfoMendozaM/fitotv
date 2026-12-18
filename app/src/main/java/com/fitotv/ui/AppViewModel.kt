@@ -729,7 +729,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val base = if (fix.alt.isEmpty() || alts.any { it.used && it.key == fix.alt }) usada
             else alts.firstOrNull { it.key == fix.alt }?.progs ?: usada
             if (base.isNullOrEmpty()) continue
-            val ms = fix.shiftMin * 60_000L
+            var ms = fix.shiftMin * 60_000L
+            // La de GitHub ya viene con la hora corrida (GitHub también aplica «Correr la hora»): se suma solo lo que
+            // falte, para que quede igual que la señal en «Corregir guía» (antes se sumaba dos veces: +50 eran +100).
+            if (base === githubCorregidos[key]) {
+                val misma = if (fix.alt.isEmpty()) alts.firstOrNull { it.used } else alts.firstOrNull { it.key == fix.alt }
+                com.fitotv.data.GuiaCorrida.yaCorrido(base, misma?.progs, System.currentTimeMillis())?.let { ms -= it }
+            }
             out[key] = if (ms == 0L) base else base.map { it.copy(start = it.start + ms, stop = it.stop + ms) }
         }
         return out

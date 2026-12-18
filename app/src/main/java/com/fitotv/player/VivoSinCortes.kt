@@ -198,10 +198,15 @@ internal class VivoSinCortes(
         val relojNuevo = RelojTs()
         var falsos = 0
         val t0 = SystemClock.elapsedRealtime()
+        // Se busca mientras alcance lo guardado (antes, 20 s fijos): si el proveedor manda la señal más atrasada que
+        // antes, lo que sigue tarda en llegar. Y se anota de qué hora a qué hora llegó, para «Datos del video».
+        val buscarMs = (reserva() - 3_000L).coerceIn(BUSCAR_MAX_MS, 45_000L)
+        val rango = RangoReloj()
         while (true) {
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
             val r = upstream.read(buf, 0, buf.size)
             if (r == C.RESULT_END_OF_INPUT) break
+            rango.ver(buf, 0, r)
             var alimentado = 0
             if (porBytes) for (i in 0 until r) {
                 val b = buf[i]
@@ -255,13 +260,15 @@ internal class VivoSinCortes(
                 return true
             }
             leidos += r
-            if (leidos > BUSCAR_MAX_BYTES || SystemClock.elapsedRealtime() - t0 > BUSCAR_MAX_MS) break
+            if (leidos > BUSCAR_MAX_BYTES || SystemClock.elapsedRealtime() - t0 > buscarMs) break
         }
         // No apareció: el corte fue más largo de lo que guarda el servidor o el servidor no repite lo mismo.
         // Después de MAX_FALLOS veces seguidas con ese servidor ya no se intenta en esta sesión.
         fallos[host] = (fallos[host] ?: 0) + 1
-        Log.i(TAG, "empalme: $motivo; no se encontró dónde seguir (${leidos / 1024} KB revisados); se vuelve a abrir como antes")
-        anotar(ahora, intentos, false, "volvió a abrir el canal (no encontró dónde seguir)")
+        val segs = (SystemClock.elapsedRealtime() - t0 + 500) / 1000
+        val que = rango.comparado(ultimoCuadro)
+        Log.i(TAG, "empalme: $motivo; no se encontró dónde seguir (${leidos / 1024} KB revisados en $segs s; $que); se vuelve a abrir como antes")
+        anotar(ahora, intentos, false, "volvió a abrir el canal (no encontró dónde seguir: $que, en $segs s)")
         runCatching { upstream.close() }
         return false
     }
@@ -342,3 +349,44 @@ internal class CorteVivo(
     val empatado: Boolean,
     val como: String,
 )
+
+/**
+ * De qué hora a qué hora del video llegó lo que mandó el proveedor al reconectar, comparado con el último cuadro que
+ * ya se había visto (para saber por qué no se pudo seguir).
+ */
+internal class RangoReloj {
+    private var primero = -1L
+    private var ultimo = -1L
+    private val lector = LectorTs { b, p ->
+        val r = PaquetesTs.relojDeCuadro(b, p)
+        if (r >= 0) {
+            if (primero < 0) primero = r
+            ultimo = r
+        }
+        false
+    }
+
+    fun ver(b: ByteArray, off: Int, n: Int) {
+        lector.ver(b, off, n)
+    }
+
+    /** «llegó de 52 s antes a 3 s antes de donde iba» (o por qué no se sabe). */
+    fun comparado(donde: Long): String {
+        if (primero < 0) return "no llegó video que se pudiera leer"
+        if (donde < 0) return "no se sabía dónde iba"
+        fun seg(r: Long): Long {
+            var d = (r - donde) and 0x1FFFFFFFFL
+            if (d >= 0x100000000L) d -= 0x200000000L
+            return d / 90_000
+        }
+        val a = seg(primero)
+        val b = seg(ultimo)
+        if (kotlin.math.abs(a) > 3_600 || kotlin.math.abs(b) > 3_600) return "llegó con otro reloj"
+        fun txt(s: Long) = when {
+            s < 0 -> "${-s} s antes"
+            s > 0 -> "$s s después"
+            else -> "justo"
+        }
+        return "llegó de ${txt(a)} a ${txt(b)} de donde iba"
+    }
+}
