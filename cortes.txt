@@ -1,0 +1,73 @@
+Red: llega a 70.2 Mb/s · colchón 4.0 s · se paró a cargar 0 veces (0 s) · reconexiones 0
+Cortes del proveedor: 7 · 6 sin que se note · 1 siguió con la señal atrasada
+OK   OK presionado un rato enseña los datos (con los cortes del proveedor)
+El proveedor cortó 7 veces · empalmes por bytes: 0 · por el reloj del video: 6 · reconexiones como antes: 0 · se paró a cargar: 0
+OK   el proveedor cortó al menos 5 veces
+El proveedor no dejó entrar 5 veces · la onn reintentó 5 veces
+OK   cuando el proveedor no dejaba entrar, reintentó (sin volver a abrir el canal)
+FALTA con los mismos bytes, se empalmó justo donde iba (aunque la ráfaga sea de 33 MB)
+OK   con los paquetes rearmados, siguió por el reloj del video
+OK   todos los cortes se empalmaron (o siguieron con la señal atrasada)
+Saltos del reloj del sonido después de empalmar (la imagen sigue, no se reconecta): 12
+OK   los cortes con paquetes rearmados (del 1 al 2 y del 3 al 4) siguieron por el reloj
+Lo más que esperó a que llegara lo que seguía: 25136 ms
+OK   con la señal 25 s atrasada, esperó a que llegara lo que seguía y siguió
+Llegó atrasada 2 veces · siguió con la atrasada: 1
+FALTA con el servidor 90 s atrasado: volvió a pedir 2 veces y siguió con la atrasada
+OK   no hizo falta volver a abrir el canal como antes
+OK   el video no se paró a cargar
+OK   y se sigue viendo
+--- Servidor ---
+SERVIDOR abre desde 0.0 s (el vivo va en 44.7 s) · conexión 1 · contadores +0
+SERVIDOR corta en 62.7 s
+SERVIDOR abre desde 18.1 s (el vivo va en 63.1 s) · conexión 2 · contadores +5
+SERVIDOR corta en 81.1 s
+SERVIDOR abre desde 36.5 s (el vivo va en 81.5 s) · conexión 3 · contadores +5
+SERVIDOR corta en 99.5 s
+SERVIDOR no deja entrar (403)
+SERVIDOR no deja entrar (403)
+SERVIDOR abre desde 58.0 s (el vivo va en 103.0 s) · conexión 4 · contadores +10
+SERVIDOR corta en 121.0 s
+SERVIDOR abre desde 76.4 s (el vivo va en 121.4 s) · conexión 5 · contadores +10
+SERVIDOR corta en 139.4 s
+SERVIDOR no deja entrar (403)
+SERVIDOR no deja entrar (403)
+SERVIDOR no deja entrar (403)
+SERVIDOR abre desde 100.8 s (el vivo va en 145.8 s) · conexión 6 · contadores +15
+SERVIDOR corta en 163.8 s
+SERVIDOR abre desde 94.3 s (el vivo va en 139.3 s) · conexión 7 · contadores +15 · 25 s atrasada
+SERVIDOR corta en 189.2 s
+SERVIDOR abre desde 79.7 s (el vivo va en 124.7 s) · conexión 8 · contadores +4 · 90 s atrasada
+SERVIDOR la tele cerró en 129.1 s
+SERVIDOR abre desde 85.1 s (el vivo va en 130.1 s) · conexión 9 · contadores +4 · 90 s atrasada
+--- Lo que dice FitoTV del video ---
+la señal trae separadores de cuadro (AUD): se corta por ahí
+decodificador de video OMX.google.h264.decoder
+video video/avc avc1.42C01E · 640×360
+empalme: el proveedor cortó la conexión; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave (35233 KB revisados, 7166 ms sin datos)
+empalme: el proveedor cortó la conexión; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave (34903 KB revisados, 1665 ms sin datos)
+empalme: el proveedor cortó la conexión; el proveedor no dejó entrar (403); otra vez en 1 s
+empalme: el proveedor cortó la conexión; el proveedor no dejó entrar (403); otra vez en 2 s
+empalme: el proveedor cortó la conexión; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave (32261 KB revisados, 4516 ms sin datos)
+la señal reinició su reloj: Unexpected audio track timestamp discontinuity: expected 1000062592000, got 1000
+canal=Cortes: la señal reinició su reloj pero la imagen siguió (59 cuadros): no se reconecta
+empalme: el proveedor cortó la conexión; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave (35021 KB revisados, 1863 ms sin datos)
+la señal reinició su reloj: Unexpected audio track timestamp discontinuity: expected 1000080895999, got 1000
+canal=Cortes: la señal reinició su reloj pero la imagen siguió (60 cuadros): no se reconecta
+empalme: el proveedor cortó la conexión; el proveedor no dejó entrar (403); otra vez en 1 s
+empalme: el proveedor cortó la conexión; el proveedor no dejó entrar (403); otra vez en 2 s
+la señal reinició su reloj: Unexpected audio track timestamp discontinuity: expected 1000099434667, got 1000
+empalme: el proveedor cortó la conexión; el proveedor no dejó entrar (403); otra vez en 3 s
+canal=Cortes: la señal reinició su reloj pero la imagen siguió (62 cuadros): no se reconecta
+empalme: el proveedor cortó la conexión; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave (30068 KB revisados, 7605 ms sin datos)
+la señal reinició su reloj: Unexpected audio track timestamp discontinuity: expected 1000120789334, got 1000
+canal=Cortes: la señal reinició su reloj pero la imagen siguió (63 cuadros): no se reconecta
+la señal reinició su reloj: Unexpected audio track timestamp discontinuity: expected 1000139306667, got 1000
+canal=Cortes: la señal reinició su reloj pero la imagen siguió (59 cuadros): no se reconecta
+empalme: el proveedor cortó la conexión; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave (53586 KB revisados, 25136 ms sin datos)
+la señal reinició su reloj: Unexpected audio track timestamp discontinuity: expected 1000163712000, got 1000
+canal=Cortes: la señal reinició su reloj pero la imagen siguió (62 cuadros): no se reconecta
+empalme: el proveedor cortó la conexión; llegó atrasada (llegó de 109 s antes a 60 s antes de donde iba); se vuelve a pedir (1)
+empalme: el proveedor cortó la conexión; llegó atrasada otra vez (llegó de 104 s antes a 54 s antes de donde iba); se sigue con ella desde el siguiente cuadro clave
+empalme: el proveedor cortó la conexión; se volvió a pedir y siguió con la señal atrasada (se repiten 53 s), desde un cuadro clave (39091 KB revisados, 11733 ms sin datos)
+Resultado: 10 OK, 2 FALTA
