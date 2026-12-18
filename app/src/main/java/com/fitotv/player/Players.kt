@@ -711,19 +711,22 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
     // Los cortes del proveedor en este canal (VivoSinCortes): cuántos, cuántos se empataron sin que se note y el último.
     @Volatile var cortesProveedor = 0
     @Volatile var empalmes = 0
+    @Volatile var repetidos = 0
     @Volatile private var ultimoCorte: CorteVivo? = null
     private var uriCanal = ""
 
     fun anotarCorte(c: CorteVivo) {
         cortesProveedor++
         if (c.empatado) empalmes++
+        if (c.repetido) repetidos++
         ultimoCorte = c
     }
 
     fun textoCortes(): String {
         if (cortesProveedor == 0) return "Cortes del proveedor: ninguno"
-        val sin = cortesProveedor - empalmes
+        val sin = cortesProveedor - empalmes - repetidos
         val partes = mutableListOf("Cortes del proveedor: $cortesProveedor", "$empalmes sin que se note")
+        if (repetidos > 0) partes += "$repetidos siguió con la señal atrasada"
         if (sin > 0) partes += "$sin volvió a abrir el canal"
         val ultimo = ultimoCorte?.let { c ->
             val hora = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(c.cuando))
@@ -744,7 +747,7 @@ private class DatosVideo(private val alSaltoDeReloj: () -> Unit = {}) : Analytic
         val uri = mediaItem?.localConfiguration?.uri?.toString().orEmpty()
         if (uri != uriCanal) {
             uriCanal = uri
-            trabadas = 0; msTrabado = 0L; reconexiones = 0; cortesProveedor = 0; empalmes = 0; ultimoCorte = null
+            trabadas = 0; msTrabado = 0L; reconexiones = 0; cortesProveedor = 0; empalmes = 0; repetidos = 0; ultimoCorte = null
         }
     }
 

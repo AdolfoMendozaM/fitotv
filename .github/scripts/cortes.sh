@@ -8,6 +8,9 @@
 # contesta 403 dos veces y tras el 5.º no deja entrar durante 6 s; la onn debe reintentar sin pararse (le alcanza lo
 # guardado). Y la 7.ª conexión llega 25 s más atrasada que las demás (lo que sigue de donde iba tarda 25 s en llegar):
 # la onn debe esperarla mientras le alcance lo guardado, sin volver a abrir el canal (antes se rendía a los 20 s).
+# Desde la 8.ª, el servidor va 90 s atrasado (más de lo que alcanza lo guardado, como el de verdad a las 15:50 que iba
+# 4 a 5 min atrás): la onn debe volver a pedir el canal 2 veces y, como todas vienen atrasadas, seguir con la atrasada
+# sin «cargando» (se repite ese rato).
 set -u
 OUT=recorrido
 mkdir -p "$OUT"
@@ -60,8 +63,8 @@ class H(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         N[0] += 1
-        atraso = 25.0 if N[0] == 7 else 0.0
-        corte = 50.0 if N[0] == 7 else CORTE
+        atraso = 25.0 if N[0] == 7 else (90.0 if N[0] >= 8 else 0.0)
+        corte = 50.0 if N[0] == 7 else (300.0 if N[0] >= 8 else CORTE)
         vivo = (time.time() - T0 - atraso) * BPS
         ini = max(0, int((vivo - ATRAS * BPS) // 188 * 188))
         # Los contadores cambian cada dos conexiones (1: +0; 2 y 3: +5; 4 y 5: +10): del 1 al 2 y del 3 al 4 los bytes
@@ -158,6 +161,7 @@ if wait_text "Ver mis canales"; then
   sleep 40; shot K03-sigue
   sleep 30; shot K03b-sigue
   sleep 35; shot K03c-sigue
+  sleep 50; shot K03d-atrasada
   # Como en el control de la onn (sin ⏩): OK presionado un rato enseña los datos del video.
   adb shell input keyevent --longpress KEYCODE_DPAD_CENTER
   sleep 3; shot K04-datos
@@ -181,13 +185,18 @@ check "$([ "$rechazos" -ge 2 ] && [ "$reintentos" -ge 2 ] && echo 1)" "cuando el
 check "$([ "$empalmes" -ge 1 ] && echo 1)" "con los mismos bytes, se empalmó justo donde iba (aunque la ráfaga sea de 33 MB)"
 check "$([ "$porreloj" -ge 1 ] && echo 1)" "con los paquetes rearmados, siguió por el reloj del video"
 # (el último corte puede caer justo cuando la prueba ya terminó de leer el registro)
-check "$([ $((empalmes + porreloj)) -ge $((cortes - 1)) ] && echo 1)" "todos los cortes se empalmaron"
+conatraso=$(grep -c "empalme: .*siguió con la señal atrasada" "$OUT/logcat-cortes.txt")
+check "$([ $((empalmes + porreloj + conatraso)) -ge $((cortes - 1)) ] && echo 1)" "todos los cortes se empalmaron (o siguieron con la señal atrasada)"
 saltos=$(grep -c "reinició su reloj" "$OUT/logcat-cortes.txt")
 echo "Saltos del reloj del sonido después de empalmar (la imagen sigue, no se reconecta): $saltos" | tee -a "$S"
 check "$([ "$porreloj" -ge 2 ] && echo 1)" "los cortes con paquetes rearmados (del 1 al 2 y del 3 al 4) siguieron por el reloj"
 espera=$(grep -oE "empalme: .*sigue .*\(.* ([0-9]+) ms sin datos" "$OUT/logcat-cortes.txt" | grep -oE "[0-9]+ ms sin datos" | grep -oE "^[0-9]+" | sort -n | tail -1)
 echo "Lo más que esperó a que llegara lo que seguía: ${espera:-0} ms" | tee -a "$S"
 check "$([ "${espera:-0}" -ge 20000 ] && echo 1)" "con la señal 25 s atrasada, esperó a que llegara lo que seguía y siguió"
+atrasadas=$(grep -c "empalme: .*llegó atrasada" "$OUT/logcat-cortes.txt")
+siguio=$(grep -c "empalme: .*siguió con la señal atrasada" "$OUT/logcat-cortes.txt")
+echo "Llegó atrasada $atrasadas veces · siguió con la atrasada: $siguio" | tee -a "$S"
+check "$([ "$atrasadas" -ge 3 ] && [ "$siguio" -ge 1 ] && echo 1)" "con el servidor 90 s atrasado: volvió a pedir 2 veces y siguió con la atrasada"
 check "$([ "$antes" = 0 ] && echo 1)" "no hizo falta volver a abrir el canal como antes"
 check "$([ "$trabas" = 0 ] && echo 1)" "el video no se paró a cargar"
 check "$(grep -E 'vigilando Cortes: suena=true' "$OUT/logcat-cortes.txt" | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y se sigue viendo"

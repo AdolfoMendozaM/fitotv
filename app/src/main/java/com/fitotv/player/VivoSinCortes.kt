@@ -77,6 +77,10 @@ internal class VivoSinCortes(
     override fun open(dataSpec: DataSpec): Long {
         spec = dataSpec
         pendiente = null
+        rr.desfase = 0L
+        rr.olvidar()
+        corIni = 0
+        corFin = 0
         colaLlena = 0
         colaPos = 0
         reloj.reiniciar()
@@ -89,6 +93,13 @@ internal class VivoSinCortes(
         return n
     }
 
+    // Si el proveedor mandó la señal atrasada y se siguió con ella, desde ahí se le corre la hora (ReRelojTs).
+    private val rr = Reescritor()
+    private val crudo = ByteArray(64 * 1024)
+    private val corrido = ByteArray(64 * 1024 + ReRelojTs.TAM)
+    private var corIni = 0
+    private var corFin = 0
+
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
         pendiente?.let { p ->
@@ -99,17 +110,38 @@ internal class VivoSinCortes(
             guardar(buffer, offset, n)
             return n
         }
+        if (vivo && rr.desfase != 0L) {
+            // (con la hora corrida: se lee del proveedor, se corre la hora y se entregan paquetes completos)
+            while (corFin <= corIni) {
+                val r = leerUpstream(crudo, 0, crudo.size) ?: return read(buffer, offset, length)
+                if (r == C.RESULT_END_OF_INPUT) return r
+                corIni = 0
+                corFin = rr.pasar(crudo, 0, r, corrido)
+            }
+            val n = minOf(length, corFin - corIni)
+            System.arraycopy(corrido, corIni, buffer, offset, n)
+            corIni += n
+            guardar(buffer, offset, n)
+            return n
+        }
+        val r = leerUpstream(buffer, offset, length) ?: return read(buffer, offset, length)
+        if (r == C.RESULT_END_OF_INPUT) return r
+        if (vivo) guardar(buffer, offset, r)
+        return r
+    }
+
+    /** Lee de la conexión; si se cortó y se pudo volver a conectar, null (hay que volver a leer). */
+    private fun leerUpstream(b: ByteArray, o: Int, n: Int): Int? {
         val r = try {
-            upstream.read(buffer, offset, length)
+            upstream.read(b, o, n)
         } catch (e: IOException) {
             if (!vivo || e is InterruptedIOException || !reconectar("se cayó la conexión (${e.javaClass.simpleName})")) throw e
-            return read(buffer, offset, length)
+            return null
         }
         if (r == C.RESULT_END_OF_INPUT) {
             if (!vivo || !reconectar("el proveedor cortó la conexión")) return r
-            return read(buffer, offset, length)
+            return null
         }
-        if (vivo) guardar(buffer, offset, r)
         return r
     }
 
@@ -130,6 +162,32 @@ internal class VivoSinCortes(
 
     private fun muestra(): ByteArray = ByteArray(MUESTRA) { cola[(colaPos + it) % MUESTRA] }
 
+    /** Lo que sigue (desde un paquete nuevo) para el reproductor; con la hora corrida si hace falta. */
+    private fun ponerPendiente(datos: ByteArray, desde: Int, n: Int) {
+        corIni = 0
+        corFin = 0
+        if (rr.desfase == 0L) {
+            pendiente = if (desde == 0 && n == datos.size) datos else datos.copyOfRange(desde, desde + n)
+            pendIni = 0
+            pendFin = n
+            return
+        }
+        rr.olvidar()
+        val sal = ByteArray(n + ReRelojTs.TAM)
+        val w = rr.pasar(datos, desde, n, sal)
+        pendiente = if (w > 0) sal else null
+        pendIni = 0
+        pendFin = w
+    }
+
+    private fun esperar(ms: Long) {
+        try {
+            Thread.sleep(ms)
+        } catch (e: InterruptedException) {
+            throw InterruptedIOException()
+        }
+    }
+
     /**
      * Vuelve a pedir el canal y busca dónde seguir. true si ya se puede seguir leyendo (lo que sigue queda
      * en [pendiente] o se lee directo); false si hay que hacer lo de antes (la conexión nueva queda cerrada).
@@ -147,134 +205,186 @@ internal class VivoSinCortes(
             return false
         }
         cortes.addLast(ahora)
+        // Dónde iba, en la hora del proveedor (si se le estaba corriendo la hora, se le quita).
+        val dondeIba = if (ultimoCuadro >= 0) (ultimoCuadro - rr.desfase) and VUELTA else -1L
         val busco = muestra()
         // Si lo último que llegó es casi puro relleno (bytes 0xFF de los canales que mandan parejo), esos mismos bytes
-        // están en muchos lugares: no sirven para encontrar dónde iba y se sigue por el reloj del video.
+        // están en muchos lugares: no sirven para encontrar dónde iba y se sigue por el reloj del video. Y con la hora
+        // corrida, los bytes ya no son los del proveedor: también solo por el reloj.
         val relleno = busco.count { it == 0xFF.toByte() } > busco.size * 7 / 10
-        val porBytes = colaLlena >= MUESTRA && !(relleno && ultimoCuadro >= 0)
-        val porReloj = if (ultimoCuadro >= 0) BuscaClave(ultimoCuadro) else null
+        val porBytes = rr.desfase == 0L && colaLlena >= MUESTRA && !(relleno && ultimoCuadro >= 0)
+        val falla = if (porBytes) kmpFalla(busco) else null
         runCatching { upstream.close() }
-        // La misma pausa de siempre entre cerrar y volver a pedir (hay proveedores que rechazan si es al instante) y, si
-        // no deja entrar, otra vez con pausas más largas mientras alcance lo guardado (el video sigue con eso).
-        val limite = (reserva() - 2_000L).coerceIn(8_000L, 45_000L)
-        var intentos = 0
-        var pausa = 400L
-        while (true) {
-            try {
-                Thread.sleep(pausa)
-            } catch (e: InterruptedException) {
-                throw InterruptedIOException()
-            }
-            intentos++
-            try {
-                upstream.open(s)
-                break
-            } catch (e: IOException) {
-                runCatching { upstream.close() }
-                if (Thread.currentThread().isInterrupted || (e is InterruptedIOException && e !is java.net.SocketTimeoutException)) throw e
-                val codigo = codigo(e)
-                val pasado = SystemClock.elapsedRealtime() - ahora
-                if (codigo == 404 || codigo == 410) {
-                    Log.i(TAG, "empalme: $motivo; el proveedor dice que el canal ya no está ($codigo); se vuelve a abrir como antes")
-                    anotar(ahora, intentos, false, "volvió a abrir el canal (el proveedor dice que ya no está)")
-                    return false
-                }
-                val sig = esperarPedido(e) ?: PAUSAS[minOf(intentos - 1, PAUSAS.size - 1)]
-                if (pasado + sig > limite) {
-                    Log.i(TAG, "empalme: $motivo; el proveedor no dejó volver a entrar en ${pasado / 1000} s ($intentos intentos); se vuelve a abrir como antes")
-                    anotar(ahora, intentos, false, "el proveedor no dejó volver a entrar; volvió a abrir el canal")
-                    return false
-                }
-                Log.i(TAG, "empalme: $motivo; el proveedor no dejó entrar (${codigo ?: e.javaClass.simpleName}); otra vez en ${sig / 1000} s")
-                pausa = sig
-            }
-        }
-        val falla = kmpFalla(busco)
+        // Hasta cuándo se puede esperar: lo que alcance lo guardado (el video sigue con eso), al menos 20 s.
+        val hasta = ahora + (reserva() - 3_000L).coerceIn(BUSCAR_MAX_MS, 45_000L)
         val buf = ByteArray(64 * 1024)
-        var estado = 0
-        var leidos = 0L
-        // El reloj de lo que va llegando por la conexión nueva: los mismos bytes en otro lugar (relleno, paquetes vacíos)
-        // no cuentan; en el lugar bueno, el último cuadro que pasó es el mismo último cuadro que ya se vio.
-        val relojNuevo = RelojTs()
-        var falsos = 0
-        val t0 = SystemClock.elapsedRealtime()
-        // Se busca mientras alcance lo guardado (antes, 20 s fijos): si el proveedor manda la señal más atrasada que
-        // antes, lo que sigue tarda en llegar. Y se anota de qué hora a qué hora llegó, para «Datos del video».
-        val buscarMs = (reserva() - 3_000L).coerceIn(BUSCAR_MAX_MS, 45_000L)
-        val rango = RangoReloj()
-        while (true) {
-            if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
-            val r = upstream.read(buf, 0, buf.size)
-            if (r == C.RESULT_END_OF_INPUT) break
-            rango.ver(buf, 0, r)
-            var alimentado = 0
-            if (porBytes) for (i in 0 until r) {
-                val b = buf[i]
-                while (estado > 0 && busco[estado] != b) estado = falla[estado - 1]
-                if (busco[estado] == b) estado++
-                if (estado == busco.size) {
-                    relojNuevo.ver(buf, alimentado, i + 1 - alimentado)
-                    alimentado = i + 1
-                    if (ultimoCuadro >= 0 && relojNuevo.ultimo != ultimoCuadro) {
-                        // Mismos bytes pero en otro momento del video: se sigue buscando.
-                        falsos++
-                        estado = falla[estado - 1]
-                        continue
+        var intentos = 0
+        var atrasadas = 0
+        pedir@ while (true) {
+            // La misma pausa de siempre entre cerrar y volver a pedir (hay proveedores que rechazan si es al instante) y,
+            // si no deja entrar, otra vez con pausas más largas mientras alcance lo guardado.
+            var pausa = if (atrasadas == 0) 400L else 1_000L
+            var rechazos = 0
+            while (true) {
+                esperar(pausa)
+                intentos++
+                try {
+                    upstream.open(s)
+                    break
+                } catch (e: IOException) {
+                    runCatching { upstream.close() }
+                    if (Thread.currentThread().isInterrupted || (e is InterruptedIOException && e !is java.net.SocketTimeoutException)) throw e
+                    rechazos++
+                    val codigo = codigo(e)
+                    val pasado = SystemClock.elapsedRealtime() - ahora
+                    if (codigo == 404 || codigo == 410) {
+                        Log.i(TAG, "empalme: $motivo; el proveedor dice que el canal ya no está ($codigo); se vuelve a abrir como antes")
+                        anotar(ahora, intentos, false, "volvió a abrir el canal (el proveedor dice que ya no está)")
+                        return false
                     }
-                    val resto = r - (i + 1)
-                    if (resto > 0) {
-                        pendiente = buf.copyOfRange(i + 1, r)
-                        pendIni = 0
-                        pendFin = resto
+                    val sig = esperarPedido(e) ?: PAUSAS[minOf(rechazos - 1, PAUSAS.size - 1)]
+                    if (SystemClock.elapsedRealtime() + sig > hasta) {
+                        Log.i(TAG, "empalme: $motivo; el proveedor no dejó volver a entrar en ${pasado / 1000} s ($intentos intentos); se vuelve a abrir como antes")
+                        anotar(ahora, intentos, false, "el proveedor no dejó volver a entrar; volvió a abrir el canal")
+                        return false
                     }
-                    val repetidos = leidos + i + 1
+                    Log.i(TAG, "empalme: $motivo; el proveedor no dejó entrar (${codigo ?: e.javaClass.simpleName}); otra vez en ${sig / 1000} s")
+                    pausa = sig
+                }
+            }
+            var estado = 0
+            var leidos = 0L
+            // El reloj de lo que va llegando por la conexión nueva: los mismos bytes en otro lugar (relleno, paquetes vacíos)
+            // no cuentan; en el lugar bueno, el último cuadro que pasó es el mismo último cuadro que ya se vio.
+            val relojNuevo = RelojTs()
+            var falsos = 0
+            val t0 = SystemClock.elapsedRealtime()
+            // De qué hora a qué hora va llegando (para saber si viene atrasada, y para «Datos del video»).
+            val rango = RangoReloj()
+            val porReloj = if (dondeIba >= 0) BuscaClave(dondeIba) else null
+            // (ya se decidió seguir con la señal atrasada: desde el siguiente cuadro clave que llegue)
+            var cualquierClave: LectorTs? = null
+            var horaClave = -1L
+            while (true) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+                val r = upstream.read(buf, 0, buf.size)
+                if (r == C.RESULT_END_OF_INPUT) break
+                rango.ver(buf, 0, r, SystemClock.elapsedRealtime())
+                var alimentado = 0
+                if (porBytes && falla != null) for (i in 0 until r) {
+                    val b = buf[i]
+                    while (estado > 0 && busco[estado] != b) estado = falla[estado - 1]
+                    if (busco[estado] == b) estado++
+                    if (estado == busco.size) {
+                        relojNuevo.ver(buf, alimentado, i + 1 - alimentado)
+                        alimentado = i + 1
+                        if (ultimoCuadro >= 0 && relojNuevo.ultimo != ultimoCuadro) {
+                            // Mismos bytes pero en otro momento del video: se sigue buscando.
+                            falsos++
+                            estado = falla[estado - 1]
+                            continue
+                        }
+                        val resto = r - (i + 1)
+                        corIni = 0
+                        corFin = 0
+                        if (resto > 0) {
+                            pendiente = buf.copyOfRange(i + 1, r)
+                            pendIni = 0
+                            pendFin = resto
+                        }
+                        val repetidos = leidos + i + 1
+                        fallos.remove(host)
+                        anotar(ahora, intentos, true, "siguió justo donde iba")
+                        Log.i(
+                            TAG,
+                            "empalme: $motivo; se volvió a pedir y sigue justo donde iba (se brincaron ${repetidos / 1024} KB repetidos, " +
+                                "${SystemClock.elapsedRealtime() - ahora} ms sin datos${if (falsos > 0) ", $falsos parecidos descartados" else ""})",
+                        )
+                        return true
+                    }
+                }
+                if (porBytes) relojNuevo.ver(buf, alimentado, r - alimentado)
+                // Los bytes no aparecieron en este pedazo: ¿ya viene un cuadro clave después del último cuadro que se vio?
+                // (si el servidor repite los mismos bytes, lo de arriba los encuentra antes de llegar a ese cuadro)
+                val cc = cualquierClave
+                val hallado = if (cc != null) cc.ver(buf, 0, r) else porReloj?.ver(buf, 0, r)
+                hallado?.let { h ->
+                    val previo = h.previo ?: ByteArray(0)
+                    val junto = ByteArray(previo.size + (r - h.desde))
+                    System.arraycopy(previo, 0, junto, 0, previo.size)
+                    System.arraycopy(buf, h.desde, junto, previo.size, r - h.desde)
+                    val como: String
+                    if (cualquierClave != null) {
+                        // Todas atrasadas: se sigue con esta. Para el reproductor la hora sigue derecha (se corre), y en la
+                        // imagen se repite lo que le faltaba para llegar a donde iba.
+                        val repite = Ts90.dif(dondeIba, horaClave) / 90_000
+                        rr.desfase = (ultimoCuadro + CUADRO - horaClave) and VUELTA
+                        como = "siguió con la señal atrasada (se repiten ${duracion(repite)})"
+                    } else {
+                        como = "siguió por la hora del video"
+                    }
+                    ponerPendiente(junto, 0, junto.size)
+                    reloj.nuevoComienzo()
                     fallos.remove(host)
-                    anotar(ahora, intentos, true, "siguió justo donde iba")
+                    anotar(ahora, intentos, true, como, repetido = cualquierClave != null)
                     Log.i(
                         TAG,
-                        "empalme: $motivo; se volvió a pedir y sigue justo donde iba (se brincaron ${repetidos / 1024} KB repetidos, " +
-                            "${SystemClock.elapsedRealtime() - ahora} ms sin datos${if (falsos > 0) ", $falsos parecidos descartados" else ""})",
+                        "empalme: $motivo; se volvió a pedir y ${if (cualquierClave != null) "$como, desde un cuadro clave" else "sigue por el reloj del video desde el siguiente cuadro clave"} " +
+                            "(${(leidos + h.desde) / 1024} KB revisados, ${SystemClock.elapsedRealtime() - ahora} ms sin datos)",
                     )
                     return true
                 }
+                leidos += r
+                // ¿Viene tan atrasada que lo que sigue de donde iba no alcanza a llegar mientras dure lo guardado? Entonces
+                // se vuelve a pedir el canal (hasta 2 veces, por si toca un servidor que vaya al día) y, si todas vienen
+                // atrasadas, se sigue con la última desde el siguiente cuadro clave.
+                val ya = SystemClock.elapsedRealtime()
+                if (cualquierClave == null && dondeIba >= 0 && ya - t0 >= 4_000L) {
+                    val atraso = rango.atraso(dondeIba)
+                    val velocidad = rango.velocidad()
+                    if (atraso != null && velocidad != null && atraso > 0.0 && atraso / maxOf(velocidad, 0.8) * 1000 > hasta - ya) {
+                        val que = rango.comparado(dondeIba)
+                        if (atrasadas < 2) {
+                            atrasadas++
+                            Log.i(TAG, "empalme: $motivo; llegó atrasada ($que); se vuelve a pedir ($atrasadas)")
+                            runCatching { upstream.close() }
+                            continue@pedir
+                        }
+                        Log.i(TAG, "empalme: $motivo; llegó atrasada otra vez ($que); se sigue con ella desde el siguiente cuadro clave")
+                        cualquierClave = LectorTs { b, p ->
+                            val c = PaquetesTs.relojDeCuadro(b, p)
+                            if (c >= 0 && (PaquetesTs.esClave(b, p) || PaquetesTs.traeClave(b, p))) {
+                                horaClave = c
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    }
+                }
+                if (leidos > BUSCAR_MAX_BYTES || ya > hasta) break
             }
-            if (porBytes) relojNuevo.ver(buf, alimentado, r - alimentado)
-            // Los bytes no aparecieron en este pedazo: ¿ya viene un cuadro clave después del último cuadro que se vio?
-            // (si el servidor repite los mismos bytes, lo de arriba los encuentra antes de llegar a ese cuadro)
-            porReloj?.ver(buf, 0, r)?.let { h ->
-                val previo = h.previo ?: ByteArray(0)
-                val junto = ByteArray(previo.size + (r - h.desde))
-                System.arraycopy(previo, 0, junto, 0, previo.size)
-                System.arraycopy(buf, h.desde, junto, previo.size, r - h.desde)
-                pendiente = junto
-                pendIni = 0
-                pendFin = junto.size
-                reloj.nuevoComienzo()
-                fallos.remove(host)
-                anotar(ahora, intentos, true, "siguió por la hora del video")
-                Log.i(
-                    TAG,
-                    "empalme: $motivo; se volvió a pedir y sigue por el reloj del video desde el siguiente cuadro clave " +
-                        "(${(leidos + h.desde) / 1024} KB revisados, ${SystemClock.elapsedRealtime() - ahora} ms sin datos)",
-                )
-                return true
-            }
-            leidos += r
-            if (leidos > BUSCAR_MAX_BYTES || SystemClock.elapsedRealtime() - t0 > buscarMs) break
+            // No apareció: el corte fue más largo de lo que guarda el servidor o el servidor no repite lo mismo.
+            // Después de MAX_FALLOS veces seguidas con ese servidor ya no se intenta en esta sesión.
+            fallos[host] = (fallos[host] ?: 0) + 1
+            val segs = (SystemClock.elapsedRealtime() - t0 + 500) / 1000
+            val que = rango.comparado(dondeIba)
+            Log.i(TAG, "empalme: $motivo; no se encontró dónde seguir (${leidos / 1024} KB revisados en $segs s; $que); se vuelve a abrir como antes")
+            anotar(ahora, intentos, false, "volvió a abrir el canal (no encontró dónde seguir: $que, en $segs s)")
+            runCatching { upstream.close() }
+            return false
         }
-        // No apareció: el corte fue más largo de lo que guarda el servidor o el servidor no repite lo mismo.
-        // Después de MAX_FALLOS veces seguidas con ese servidor ya no se intenta en esta sesión.
-        fallos[host] = (fallos[host] ?: 0) + 1
-        val segs = (SystemClock.elapsedRealtime() - t0 + 500) / 1000
-        val que = rango.comparado(ultimoCuadro)
-        Log.i(TAG, "empalme: $motivo; no se encontró dónde seguir (${leidos / 1024} KB revisados en $segs s; $que); se vuelve a abrir como antes")
-        anotar(ahora, intentos, false, "volvió a abrir el canal (no encontró dónde seguir: $que, en $segs s)")
-        runCatching { upstream.close() }
-        return false
     }
 
-    private fun anotar(desde: Long, intentos: Int, empatado: Boolean, como: String) {
-        alCortar(CorteVivo(System.currentTimeMillis(), SystemClock.elapsedRealtime() - desde, intentos, empatado, como))
+    private fun duracion(segundos: Long): String {
+        val s = kotlin.math.abs(segundos)
+        if (s < 90) return "$s s"
+        val m = (s + 30) / 60
+        return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+    }
+
+    private fun anotar(desde: Long, intentos: Int, empatado: Boolean, como: String, repetido: Boolean = false) {
+        alCortar(CorteVivo(System.currentTimeMillis(), SystemClock.elapsedRealtime() - desde, intentos, empatado && !repetido, como, repetido))
     }
 
     override fun getUri(): Uri? = upstream.uri
@@ -283,12 +393,20 @@ internal class VivoSinCortes(
 
     override fun close() {
         pendiente = null
+        corIni = 0
+        corFin = 0
         upstream.close()
     }
 
     companion object {
         /** Mismo nombre que el registro del video (para verlo junto en el registro). */
         private const val TAG = "FitoVideo"
+
+        /** El reloj de 33 bits (90 kHz) da la vuelta cada ~26 horas. */
+        private const val VUELTA = 0x1FFFFFFFFL
+
+        /** Un cuadro (a 29.97 por segundo), para que lo nuevo empiece justo después del último que se vio. */
+        private const val CUADRO = 3_003L
 
         /** Las pausas entre un intento y otro cuando el proveedor no deja volver a entrar. */
         private val PAUSAS = longArrayOf(1_000, 2_000, 3_000, 4_000, 5_000)
@@ -346,9 +464,22 @@ internal class CorteVivo(
     val cuando: Long,
     val esperaMs: Long,
     val intentos: Int,
+    /** Siguió sin «cargando» y sin repetir. */
     val empatado: Boolean,
     val como: String,
+    /** Siguió sin «cargando» con la señal atrasada (se repitió un rato). */
+    val repetido: Boolean = false,
 )
+
+/** Horas del reloj de 90 kHz. */
+internal object Ts90 {
+    /** b − a en el reloj de 33 bits, con signo. */
+    fun dif(b: Long, a: Long): Long {
+        var d = (b - a) and 0x1FFFFFFFFL
+        if (d >= 0x100000000L) d -= 0x200000000L
+        return d
+    }
+}
 
 /**
  * De qué hora a qué hora del video llegó lo que mandó el proveedor al reconectar, comparado con el último cuadro que
@@ -357,6 +488,9 @@ internal class CorteVivo(
 internal class RangoReloj {
     private var primero = -1L
     private var ultimo = -1L
+
+    // (cuándo llegó cada hora, para saber qué tan rápido va llegando: los últimos ~10 s)
+    private val muestras = ArrayDeque<LongArray>()
     private val lector = LectorTs { b, p ->
         val r = PaquetesTs.relojDeCuadro(b, p)
         if (r >= 0) {
@@ -366,19 +500,36 @@ internal class RangoReloj {
         false
     }
 
-    fun ver(b: ByteArray, off: Int, n: Int) {
+    fun ver(b: ByteArray, off: Int, n: Int, ahora: Long) {
         lector.ver(b, off, n)
+        if (ultimo >= 0) {
+            muestras.addLast(longArrayOf(ahora, ultimo))
+            while (muestras.size > 2 && ahora - muestras.first()[0] > 10_000L) muestras.removeFirst()
+        }
+    }
+
+    /** Cuántos segundos detrás de [donde] va lo último que llegó (negativo si ya pasó); null si no se sabe. */
+    fun atraso(donde: Long): Double? {
+        if (ultimo < 0 || donde < 0) return null
+        val d = Ts90.dif(donde, ultimo) / 90_000.0
+        return if (kotlin.math.abs(d) > 3_600) null else d
+    }
+
+    /** Segundos de video que llegan por segundo (en los últimos segundos); null si todavía no se sabe. */
+    fun velocidad(): Double? {
+        if (muestras.size < 2) return null
+        val a = muestras.first()
+        val b = muestras.last()
+        val t = (b[0] - a[0]) / 1000.0
+        if (t < 3.0) return null
+        return Ts90.dif(b[1], a[1]) / 90_000.0 / t
     }
 
     /** «llegó de 52 s antes a 3 s antes de donde iba» (o por qué no se sabe). */
     fun comparado(donde: Long): String {
         if (primero < 0) return "no llegó video que se pudiera leer"
         if (donde < 0) return "no se sabía dónde iba"
-        fun seg(r: Long): Long {
-            var d = (r - donde) and 0x1FFFFFFFFL
-            if (d >= 0x100000000L) d -= 0x200000000L
-            return d / 90_000
-        }
+        fun seg(r: Long): Long = Ts90.dif(r, donde) / 90_000
         val a = seg(primero)
         val b = seg(ultimo)
         if (kotlin.math.abs(a) > 3_600 || kotlin.math.abs(b) > 3_600) return "llegó con otro reloj"
