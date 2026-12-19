@@ -442,7 +442,7 @@ private fun TiraReciente(vm: AppViewModel, ch: Channel, r: RecentItem, now: Long
                 T(cur?.title ?: evento?.titulo ?: "En vivo", size = 16.sp, weight = FontWeight.Bold)
                 if (cur != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ProgressBar(progressOf(cur, now), 110.dp, 4.dp, track = if (f) Color(0xFF8CEBDC) else Fc.Track)
+                        ProgressBar(progressOf(cur, now), 110.dp, 4.dp, track = if (f) Color(0x38FFFFFF) else Fc.Track)
                         T(minutesLeft(cur, now), size = 12.sp, color = tenue)
                     }
                 }

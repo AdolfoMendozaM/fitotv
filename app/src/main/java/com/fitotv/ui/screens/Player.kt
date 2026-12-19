@@ -2293,7 +2293,7 @@ private fun FilaLateral(
                 if (cur != null) {
                     // Ahora, cuánto le queda y lo que sigue (con su hora).
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        ProgressBar(progressOf(cur, now), 36.dp, 4.dp, track = if (f) Color(0xFF8CEBDC) else Fc.Track)
+                        ProgressBar(progressOf(cur, now), 36.dp, 4.dp, track = if (f) Color(0x38FFFFFF) else Fc.Track)
                         T("Ahora: ${cur.title}", size = 13.sp, weight = FontWeight.SemiBold, color = if (f) Color.White else Fc.Text, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         T("· ${minutesLeft(cur, now)}", size = 13.sp, color = suave, maxLines = 1)
                     }

@@ -1,2 +1,5 @@
-• Si el canal se corta y la señal regresa minutos atrasada, la tele vuelve a pedirla por si llega al día; si no, sigue con la atrasada sin quedarse «cargando» (se repite ese rato).
-• La guía ya respeta bien «Correr la hora».
+• La hora de la guía se acomoda sola: en los canales que corregiste, se compara con la guía de tu proveedor y se mueve sola cada día.
+• En «Corregir guía» ya está «Del proveedor», como en la web y en Roku.
+• Si la señal regresa atrasada, la tele sigue con unos 30 s guardados para no quedarse «cargando».
+• La barrita de avance ya se ve bien en el canal donde estás parado.
+• En TV, con ◀ desde cualquier canal subes a «Grupos».

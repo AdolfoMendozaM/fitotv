@@ -148,6 +148,7 @@ fun ListaGuia(
                     fr = focoDe(ch, i == 0),
                     propio = propio(ch),
                     arriba = if (i == 0) gruposFr else null,
+                    grupos = gruposFr,
                     onFoco = { ultimo = ch.id; onFoco(ch) },
                     onVer = { onVer(ch) },
                 )
@@ -173,6 +174,8 @@ private fun FilaLista(
     fr: FocusRequester?,
     propio: FocusRequester,
     arriba: FocusRequester?,
+    /** ◀ desde cualquier canal sube a «Grupos» (antes solo se llegaba desde el primero). */
+    grupos: FocusRequester,
     onFoco: () -> Unit,
     onVer: () -> Unit,
 ) {
@@ -221,7 +224,7 @@ private fun FilaLista(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .focusProperties { if (arriba != null) up = arriba }
+                .focusProperties { if (arriba != null) up = arriba; left = grupos }
                 .focusRequester(propio),
             radius = 14.dp,
             shape = RoundedCornerShape(14.dp),

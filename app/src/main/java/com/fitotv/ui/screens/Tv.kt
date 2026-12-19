@@ -578,7 +578,7 @@ fun LiveRow(
                     T(cur.title, size = 16.sp, weight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         T("${hhmm(cur.start)} a ${hhmm(cur.stop)}", size = 12.5.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted)
-                        ProgressBar(progressOf(cur, now), 100.dp, 4.dp, track = if (f) Color(0xFF8CEBDC) else Fc.Track)
+                        ProgressBar(progressOf(cur, now), 100.dp, 4.dp, track = if (f) Color(0x38FFFFFF) else Fc.Track)
                         T(minutesLeft(cur, now), size = 12.5.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted)
                     }
                 }
@@ -784,12 +784,24 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
         val fix = remember(datos, c.id) { vm.guideFixOf(c) }
         val fixActual by androidx.compose.runtime.rememberUpdatedState(fix)
         // Lo que corrigió la familia en otras teles se revisa al abrir (antes tardaba hasta 30 minutos).
-        LaunchedEffect(c.id) { vm.bajarGuias() }
+        LaunchedEffect(c.id) { vm.bajarGuias(); vm.pedirGuiaProveedor(c) }
+        // (se vuelve a armar cuando cambia la guía: llega la del proveedor o se acomoda la hora)
+        @Suppress("UNUSED_VARIABLE") val guiaVer = vm.epg
         val alts = vm.guideAltsOf(c)
         val labels = remember(alts) { altLabels(alts) }
-        val shift = fix.shiftMin * 60_000L
+        // La hora como se ve: lo que se corrió más lo que se acomodó sola con la guía del proveedor.
+        val efectivo = vm.corrimientoEfectivo(c)
+        val shift = efectivo * 60_000L
         val first = remember { FocusRequester() }
-        val selectedIdx = if (fix.alt.isEmpty()) 0 else (alts.indexOfFirst { it.key == fix.alt } + 1).coerceAtLeast(0)
+        // «Del proveedor» (como en la web y en Roku): la guía que trae el proveedor para SU señal.
+        val provKey = vm.altProveedor(c)
+        val provProgs = vm.guiaProveedorDe(c)
+        val conProv = provKey != null && alts.none { it.key == provKey } && (provProgs.isNotEmpty() || fix.alt == provKey)
+        val selectedIdx = when {
+            fix.alt.isEmpty() -> 0
+            conProv && fix.alt == provKey -> -1
+            else -> (alts.indexOfFirst { it.key == fix.alt } + 1).coerceAtLeast(0)
+        }
         LaunchedEffect(Unit) {
             delay(60)
             runCatching { first.requestFocus() }
@@ -840,6 +852,23 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                         fr = if (selectedIdx == 0) first else null,
                     ) { vm.setGuideFix(c, fix.copy(alt = "")) }
                 }
+                if (conProv && provKey != null) item(key = "proveedor") {
+                    // (su hora es la del proveedor: al elegirla se quita lo que se haya corrido)
+                    val usa = fix.alt == provKey
+                    val progs = if (usa && fix.shiftMin != 0) com.fitotv.data.AjusteHora.mover(provProgs, fix.shiftMin * 60_000L) else provProgs
+                    val (cur, _) = com.fitotv.data.EpgRepository.nowNext(progs, now)
+                    val esRecomendada = deOtro && usa
+                    val ahoraTxt = if (cur != null) "Ahora: ${cur.title} · ${hhmm(cur.start)} a ${hhmm(cur.stop)}" else "Ahora: sin información"
+                    FixOption(
+                        title = "Del proveedor",
+                        tag = if (esRecomendada) "Recomendada" else if (usa) "La que usas" else null,
+                        recomendada = esRecomendada,
+                        line = if (esRecomendada) "$ahoraTxt · $nota" else ahoraTxt,
+                        progress = cur?.let { progressOf(it, now) },
+                        selected = usa,
+                        fr = if (selectedIdx == -1) first else null,
+                    ) { vm.setGuideFix(c, fix.copy(alt = provKey, shiftMin = 0)) }
+                }
                 itemsIndexed(alts, key = { _, a -> a.key }) { i, a ->
                     val progs = if (shift == 0L) a.progs else a.progs.map { it.copy(start = it.start + shift, stop = it.stop + shift) }
                     val (cur, _) = com.fitotv.data.EpgRepository.nowNext(progs, now)
@@ -862,7 +891,7 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                 T("Correr la hora", size = 17.sp, weight = FontWeight.SemiBold)
                 // ◀ ▶ de 5 en 5 minutos (hasta 3 h para cada lado); OK la regresa a «Igual».
                 FocusBox(
-                    onClick = { if (fix.shiftMin != 0) vm.setGuideFix(c, fix.copy(shiftMin = 0)) },
+                    onClick = { if (fix.shiftMin != 0 || efectivo != 0) vm.setGuideFix(c, fix.copy(shiftMin = 0)) },
                     modifier = Modifier
                         .height(46.dp)
                         .onPreviewKeyEvent { e ->
@@ -870,8 +899,10 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                             if (k != android.view.KeyEvent.KEYCODE_DPAD_LEFT && k != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
                             if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
                                 val f = fixActual
-                                val nuevo = (f.shiftMin + if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) 5 else -5).coerceIn(-180, 180)
-                                if (nuevo != f.shiftMin) {
+                                // (desde la hora como se ve, de 5 en 5; moverla a mano manda sobre la que se acomoda sola)
+                                val desde = Math.round(vm.corrimientoEfectivo(c) / 5.0).toInt() * 5
+                                val nuevo = (desde + if (k == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) 5 else -5).coerceIn(-180, 180)
+                                if (nuevo != f.shiftMin || com.fitotv.data.AjusteHora.seAcomodaSola(f)) {
                                     vm.setGuideFix(c, f.copy(shiftMin = nuevo))
                                     vm.sounds.play(com.fitotv.sound.Sfx.TICK)
                                 }
@@ -885,7 +916,7 @@ internal fun BoxScope.GuideFixPanel(vm: AppViewModel, ch: Channel?, now: Long, o
                 ) { f ->
                     Row(Modifier.height(46.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) { Ico("M14.5 6l-6 6 6 6", 16.dp, Color.White, stroke = 2.4f) }
-                        Box(Modifier.width(110.dp), contentAlignment = Alignment.Center) { T(corrimiento(fix.shiftMin), size = 16.sp, weight = FontWeight.ExtraBold) }
+                        Box(Modifier.width(110.dp), contentAlignment = Alignment.Center) { T(corrimiento(efectivo), size = 16.sp, weight = FontWeight.ExtraBold) }
                         Box(Modifier.size(34.dp).clip(CircleShape).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) { Ico("M9.5 6l6 6-6 6", 16.dp, Color.White, stroke = 2.4f) }
                     }
                 }
@@ -944,7 +975,7 @@ private fun FixOption(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (progress != null) ProgressBar(progress, 40.dp, 4.dp, track = if (f) Color(0xFF8CEBDC) else Fc.Track)
+                if (progress != null) ProgressBar(progress, 40.dp, 4.dp, track = if (f) Color(0x38FFFFFF) else Fc.Track)
                 T(line, size = 14.sp, color = if (f) Color(0xFFEAF0FA) else Fc.Muted2)
             }
         }

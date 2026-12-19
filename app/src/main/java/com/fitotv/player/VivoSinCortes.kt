@@ -265,11 +265,15 @@ internal class VivoSinCortes(
             // (ya se decidió seguir con la señal atrasada: desde el siguiente cuadro clave que llegue)
             var cualquierClave: LectorTs? = null
             var horaClave = -1L
+            // Lo que va llegando por esta conexión (la ráfaga del servidor): si hay que seguir con la señal atrasada,
+            // se sigue desde un cuadro clave de unos 30 s antes de lo más nuevo, para quedarse con esa reserva.
+            val captura = Captura(CAPTURA_MAX)
             while (true) {
                 if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
                 val r = upstream.read(buf, 0, buf.size)
                 if (r == C.RESULT_END_OF_INPUT) break
                 rango.ver(buf, 0, r, SystemClock.elapsedRealtime())
+                if (dondeIba >= 0) captura.poner(buf, 0, r)
                 var alimentado = 0
                 if (porBytes && falla != null) for (i in 0 until r) {
                     val b = buf[i]
@@ -350,6 +354,26 @@ internal class VivoSinCortes(
                             Log.i(TAG, "empalme: $motivo; llegó atrasada ($que); se vuelve a pedir ($atrasadas)")
                             runCatching { upstream.close() }
                             continue@pedir
+                        }
+                        // Desde un cuadro clave de ~30 s antes de lo más nuevo que llegó: así queda reserva y no se
+                        // para a cargar en cuanto la red tiembla (Fito, 19 dic: 7 paradas después de seguir con la atrasada).
+                        val atras = ClaveAtras.buscar(captura.datos, captura.n, RESERVA_ATRASADA_S)
+                        if (atras != null) {
+                            horaClave = atras.hora
+                            val repite = Ts90.dif(dondeIba, horaClave) / 90_000
+                            rr.desfase = (ultimoCuadro + CUADRO - horaClave) and VUELTA
+                            val como = "siguió con la señal atrasada (se repiten ${duracion(repite)})"
+                            ponerPendiente(captura.datos, atras.donde, captura.n - atras.donde)
+                            reloj.nuevoComienzo()
+                            fallos.remove(host)
+                            anotar(ahora, intentos, true, como, repetido = true)
+                            Log.i(
+                                TAG,
+                                "empalme: $motivo; llegó atrasada otra vez ($que); $como, desde un cuadro clave " +
+                                    "${atras.reserva} s antes de lo más nuevo (${(captura.n - atras.donde) / 1024} KB de reserva, " +
+                                    "${SystemClock.elapsedRealtime() - ahora} ms sin datos)",
+                            )
+                            return true
                         }
                         Log.i(TAG, "empalme: $motivo; llegó atrasada otra vez ($que); se sigue con ella desde el siguiente cuadro clave")
                         cualquierClave = LectorTs { b, p ->
@@ -447,6 +471,10 @@ internal class VivoSinCortes(
          * (a 8 Mb/s, unos 55 MB) y lo que ya se tenía queda casi al final. Mientras se busca, el video sigue con lo guardado.
          */
         private const val BUSCAR_MAX_BYTES = 96L * 1024 * 1024
+        /** Hasta cuánto se guarda de lo que llega al volver a pedir el canal (para seguir ~30 s atrás). */
+        private const val CAPTURA_MAX = 24 * 1024 * 1024
+        /** Con la señal atrasada se sigue desde ~30 s antes de lo más nuevo: esa reserva queda guardada. */
+        private const val RESERVA_ATRASADA_S = 30
         private const val BUSCAR_MAX_MS = 20_000L
 
         private fun kmpFalla(p: ByteArray): IntArray {
@@ -475,6 +503,67 @@ internal class CorteVivo(
 )
 
 /** Horas del reloj de 90 kHz. */
+/** Lo que llegó por una conexión, hasta [max] bytes (si se llena se tiran los más viejos, por paquetes enteros). */
+internal class Captura(private val max: Int) {
+    var datos = ByteArray(0)
+        private set
+    var n = 0
+        private set
+
+    fun poner(b: ByteArray, off: Int, cuantos: Int) {
+        if (cuantos <= 0) return
+        if (n + cuantos > datos.size && datos.size < max) {
+            var t = maxOf(1 shl 20, datos.size)
+            while (t < n + cuantos && t < max) t *= 2
+            datos = datos.copyOf(minOf(t, max))
+        }
+        if (n + cuantos > datos.size) {
+            // (se tira la mitad más vieja, en múltiplos de un paquete, para no perder dónde empieza cada uno)
+            val tirar = minOf(n, maxOf(n / 2, n + cuantos - datos.size)) / PaquetesTs.TAM * PaquetesTs.TAM
+            System.arraycopy(datos, tirar, datos, 0, n - tirar)
+            n -= tirar
+            if (n + cuantos > datos.size) {
+                n = 0
+                if (cuantos > datos.size) return
+            }
+        }
+        System.arraycopy(b, off, datos, n, cuantos)
+        n += cuantos
+    }
+}
+
+/**
+ * El cuadro clave desde el que seguir para quedarse con unos [segs] de reserva: el primero que no sea de más de
+ * [segs] antes del último cuadro que llegó (o el más viejo que haya, si llegó menos). null: no llegó ninguno.
+ */
+internal object ClaveAtras {
+    class Punto(val donde: Int, val hora: Long, val reserva: Long)
+
+    fun buscar(datos: ByteArray, n: Int, segs: Int): Punto? {
+        val donde = ArrayList<Int>()
+        val horas = ArrayList<Long>()
+        var ultimo = -1L
+        LectorTs { b, p ->
+            if (b === datos) {
+                val c = PaquetesTs.relojDeCuadro(b, p)
+                if (c >= 0) {
+                    if (ultimo < 0 || Ts90.dif(c, ultimo) > 0) ultimo = c
+                    if (PaquetesTs.esClave(b, p) || PaquetesTs.traeClave(b, p)) {
+                        donde += p
+                        horas += c
+                    }
+                }
+            }
+            false
+        }.ver(datos, 0, n)
+        if (donde.isEmpty() || ultimo < 0) return null
+        val meta = (ultimo - segs * 90_000L) and 0x1FFFFFFFFL
+        var i = horas.indexOfFirst { Ts90.dif(it, meta) >= 0 }
+        if (i < 0) i = horas.size - 1
+        return Punto(donde[i], horas[i], Ts90.dif(ultimo, horas[i]) / 90_000)
+    }
+}
+
 internal object Ts90 {
     /** b − a en el reloj de 33 bits, con signo. */
     fun dif(b: Long, a: Long): Long {

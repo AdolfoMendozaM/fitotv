@@ -483,7 +483,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // memoria; se pide canal por canal lo que está en pantalla.
         val list = activeList()
         val creds = when (list?.kind) {
-            ListKind.XTREAM -> com.fitotv.data.XtreamApi.Creds(list.server, list.user, list.pass)
+            // (la de la cuenta con su contraseña de verdad: la guardada en la lista no es la que vale)
+            ListKind.XTREAM -> com.fitotv.data.XtreamApi.Creds(list.server, list.user, com.fitotv.data.FuenteCuenta.claveDe(list))
             ListKind.URL -> com.fitotv.data.XtreamApi.credsFromUrl(list.url)
             else -> null
         }
@@ -685,6 +686,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     rawEpg = fromShort + epgRepo.cached(list.id)
                     guideAlts = epgRepo.cachedAlts(list.id)
                     publishEpg()
+                    pedirGuiasProveedor()
                 }
             }
         } finally {
@@ -720,9 +722,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Aplica la señal que elegiste y el corrimiento de hora de cada canal que corregiste. */
     private fun withFixes(raw: Map<String, List<Programme>>): Map<String, List<Programme>> {
         val fixes = activeList()?.guideFixes.orEmpty()
+        autoMs.keys.retainAll(fixes.keys)
         if (fixes.isEmpty()) return raw
         val out = HashMap(raw)
+        val ahora = System.currentTimeMillis()
         for ((key, fix) in fixes) {
+            // «Del proveedor»: su guía corta (la de SU señal), con la hora que se haya corrido.
+            if (esAltProveedor(fix.alt) && guideAlts[key].orEmpty().none { it.key == fix.alt && it.progs.isNotEmpty() }) {
+                autoMs.remove(key)
+                val pr = guiaProv[key]?.second
+                if (!pr.isNullOrEmpty()) {
+                    out[key] = com.fitotv.data.AjusteHora.mover(pr, fix.shiftMin * 60_000L)
+                    continue
+                }
+            }
             val alts = guideAlts[key].orEmpty()
             // (la que se usa: la de GitHub si la hay, si no la que armó esta tele)
             val usada = githubCorregidos[key] ?: raw[key]
@@ -736,9 +749,108 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val misma = if (fix.alt.isEmpty()) alts.firstOrNull { it.used } else alts.firstOrNull { it.key == fix.alt }
                 com.fitotv.data.GuiaCorrida.yaCorrido(base, misma?.progs, System.currentTimeMillis())?.let { ms -= it }
             }
-            out[key] = if (ms == 0L) base else base.map { it.copy(start = it.start + ms, stop = it.stop + ms) }
+            var final = if (ms == 0L) base else base.map { it.copy(start = it.start + ms, stop = it.stop + ms) }
+            // La hora que se acomoda sola: comparada con la guía del proveedor (si nadie la movió a mano después).
+            val pr = guiaProv[key]?.second
+            val r = if (!esAltProveedor(fix.alt) && !pr.isNullOrEmpty() && com.fitotv.data.AjusteHora.seAcomodaSola(fix))
+                com.fitotv.data.AjusteHora.alinear(final, pr, ahora) else null
+            if (r != null && r != 0L) {
+                final = com.fitotv.data.AjusteHora.mover(final, r)
+                autoMs[key] = r
+            } else if (r == null) {
+                autoMs.remove(key)
+            } else {
+                autoMs[key] = 0L
+            }
+            out[key] = final
         }
         return out
+    }
+
+    // ----- La guía del proveedor de los canales corregidos («Del proveedor» y la hora que se acomoda sola) -----
+
+    /** Por clave de guía: cuándo se pidió y la guía corta del proveedor (la de SU señal). */
+    private val guiaProv = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Programme>>>()
+    private val guiaProvPidiendo = java.util.Collections.synchronizedSet(HashSet<String>())
+    /** Cuánto movió sola la hora de cada canal corregido (ms), para «Corregir guía». */
+    private val autoMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Lo que trae el proveedor para ese canal (vacío si todavía no llega o no trae). */
+    fun guiaProveedorDe(ch: Channel): List<Programme> = guiaProv[guideKey(ch)]?.second.orEmpty()
+
+    /** La hora como se ve ahora en ese canal: lo que se corrió más lo que se acomodó sola (minutos). */
+    fun corrimientoEfectivo(ch: Channel): Int {
+        val fix = guideFixOf(ch)
+        return fix.shiftMin + ((autoMs[guideKey(ch)] ?: 0L) / 60_000L).toInt()
+    }
+
+    /** «Del proveedor» como lo guarda esta lista (dirección de su guía | id del canal); null si no se puede. */
+    fun altProveedor(ch: Channel): String? {
+        val list = activeList() ?: return null
+        val prov = epgRepo.guideUrl(list)
+        if (prov.isEmpty() || ch.tvgId.isBlank()) return null
+        return "$prov|${ch.tvgId}"
+    }
+
+    private fun esAltProveedor(alt: String): Boolean {
+        if (alt.isEmpty()) return false
+        val list = activeList() ?: return false
+        val prov = epgRepo.guideUrl(list)
+        return prov.isNotEmpty() && alt.startsWith("$prov|")
+    }
+
+    /**
+     * Pide la guía corta del proveedor de [ch] si no se pidió hace poco (2 h, o antes si ya se le acaba). Con la misma
+     * calma que la de las listas enormes: una a la vez, con pausa, y si el proveedor contesta con error se espera.
+     */
+    fun pedirGuiaProveedor(ch: Channel) {
+        val creds = shortEpgCreds ?: return
+        if (ch.kind != ContentKind.LIVE) return
+        val key = guideKey(ch)
+        if (key.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val previa = guiaProv[key]
+        if (previa != null && now - previa.first < 2 * 3600_000L &&
+            (previa.second.isEmpty() || previa.second.maxOf { it.stop } > now + 3600_000L)) return
+        if (now < epgPausedUntil) return
+        val sid = ch.url.substringBefore('?').substringAfterLast('/').substringBefore('.')
+        if (sid.isEmpty() || !sid.all { it.isDigit() }) return
+        if (!guiaProvPidiendo.add(key)) return
+        viewModelScope.launch {
+            try {
+                val progs = epgMutex.withLock {
+                    val t = System.currentTimeMillis()
+                    while (epgTimes.isNotEmpty() && t - epgTimes.first() > 10 * 60_000L) epgTimes.removeFirst()
+                    if (t < epgPausedUntil || epgTimes.size >= 120) return@withLock null
+                    epgTimes.addLast(t)
+                    val r = try {
+                        withContext(Dispatchers.IO) { com.fitotv.data.XtreamApi.shortEpg(creds, sid) }
+                    } catch (e: Exception) {
+                        epgPausedUntil = System.currentTimeMillis() + 10 * 60_000L
+                        null
+                    }
+                    kotlinx.coroutines.delay(350)
+                    r
+                } ?: return@launch
+                if (shortEpgCreds != creds) return@launch
+                guiaProv[key] = System.currentTimeMillis() to progs
+                publishEpg()
+            } finally {
+                guiaProvPidiendo.remove(key)
+            }
+        }
+    }
+
+    /** La de todos los canales corregidos de la lista que ves (cada 20 min se revisa si toca volver a pedirla). */
+    private fun pedirGuiasProveedor() {
+        val fixes = activeList()?.guideFixes.orEmpty()
+        if (fixes.isEmpty() || shortEpgCreds == null) return
+        val vistos = HashSet<String>()
+        for (ch in lib.live) {
+            if (vistos.size >= fixes.size) break
+            val key = guideKey(ch)
+            if (key in fixes && vistos.add(key)) pedirGuiaProveedor(ch)
+        }
     }
 
     fun guideKey(ch: Channel): String = com.fitotv.data.EpgRepository.storeKey(ch)
@@ -854,6 +966,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (cambio) {
                 android.util.Log.i("FitoGuia", "llegaron ${r.guias.size} correcciones de la familia")
                 ponerGuiaFuenteGithub()
+                pedirGuiasProveedor()
                 activeList()?.let { list -> updateEpg(list, lib.live) }
             }
         }
@@ -955,6 +1068,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } else {
             avisarme.add(e.clave)
             toast = Toast("Te aviso cuando empiece", "${e.titulo} · ${e.canal.name}")
+        }
+    }
+
+    init {
+        // La guía del proveedor de los canales corregidos: cada 20 min se ve si toca volver a pedirla.
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(20 * 60_000L)
+                runCatching { pedirGuiasProveedor() }
+            }
         }
     }
 
