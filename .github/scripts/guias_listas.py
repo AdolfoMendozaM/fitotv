@@ -987,7 +987,8 @@ def fuentes_del_portal():
     corr = {}
     for c in d.get("correcciones") or []:
         if c.get("clave"):
-            corr[str(c["clave"])] = {"alt": str(c.get("alt") or ""), "correr": int(c.get("correr") or 0)}
+            corr[str(c["clave"])] = {"alt": str(c.get("alt") or ""), "correr": int(c.get("correr") or 0),
+                                     "cambiada": int(c.get("cambiada") or 0)}
     fuentes = [f for f in (d.get("fuentes") or []) if re.fullmatch(r"[0-9a-f]{16}", str(f.get("codigo", "")))]
     return fuentes, corr
 
@@ -1078,6 +1079,9 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
     por_grupo = defaultdict(dict)
     alts_grupo = defaultdict(dict)
     con, sin, corregidos = 0, 0, 0
+    # Los canales corregidos con guía de aquí: el Roku los compara con la del proveedor y les acomoda la hora solo
+    # (fuente-<código>/corregidos.json: {stream: {"m": minutos corridos, "c": cuándo se cambió, en segundos}}).
+    auto = {}
     for (k, wk), c, clean in zip(keys, chans, clean_names(chans)):
         w = wants[wk]
         # la misma clave que «Corregir guía» en la tele (Epg.storeKey: id de guía o "n:" + nombre normalizado)
@@ -1130,8 +1134,12 @@ def guia_para_roku(codigo, keys, chans, wants, corr):
         if ent:
             por_grupo[c["cat"]][c["sid"]] = ent
             con += 1
+            if fx:
+                auto[c["sid"]] = {"m": fx["correr"], "c": fx.get("cambiada", 0) // 1000}
         else:
             sin += 1
+    with open(os.path.join(carpeta, "corregidos.json"), "w", encoding="utf-8") as f:
+        json.dump({"v": 1, "at": int(NOW * 1000), "c": auto}, f, separators=(",", ":"))
     total = 0
     for cat, canales in por_grupo.items():
         data = json.dumps({"v": 1, "at": int(NOW * 1000), "c": canales}, ensure_ascii=False, separators=(",", ":")).encode()

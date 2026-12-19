@@ -81,6 +81,6 @@ export async function fuentesParaGuias(req, env, { json, err, igual }) {
   const rows = (await env.DB.prepare("SELECT fuente_id, texto, subida FROM fuente_canales").all()).results;
   const fuentes = [];
   for (const r of rows) fuentes.push({ codigo: await codigoFuente(r.fuente_id), subida: r.subida, texto: await descomprimir(r.texto) });
-  const correcciones = (await env.DB.prepare("SELECT clave, alt, correr FROM guias_corregidas WHERE alt != '' OR correr != 0").all()).results;
+  const correcciones = (await env.DB.prepare("SELECT clave, alt, correr, cambiada FROM guias_corregidas WHERE alt != '' OR correr != 0").all()).results;
   return json({ fuentes, correcciones });
 }
