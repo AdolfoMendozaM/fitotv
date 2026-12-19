@@ -266,7 +266,7 @@ internal class VivoSinCortes(
             var cualquierClave: LectorTs? = null
             var horaClave = -1L
             // Lo que va llegando por esta conexión (la ráfaga del servidor): si hay que seguir con la señal atrasada,
-            // se sigue desde un cuadro clave de unos 30 s antes de lo más nuevo, para quedarse con esa reserva.
+            // se sigue desde un cuadro clave de unos 45 s antes de lo más nuevo, para quedarse con esa reserva.
             val captura = Captura(CAPTURA_MAX)
             while (true) {
                 if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
@@ -355,7 +355,7 @@ internal class VivoSinCortes(
                             runCatching { upstream.close() }
                             continue@pedir
                         }
-                        // Desde un cuadro clave de ~30 s antes de lo más nuevo que llegó: así queda reserva y no se
+                        // Desde un cuadro clave de ~45 s antes de lo más nuevo que llegó: así queda reserva y no se
                         // para a cargar en cuanto la red tiembla (Fito, 19 dic: 7 paradas después de seguir con la atrasada).
                         val atras = ClaveAtras.buscar(captura.datos, captura.n, RESERVA_ATRASADA_S)
                         if (atras != null) {
@@ -471,10 +471,13 @@ internal class VivoSinCortes(
          * (a 8 Mb/s, unos 55 MB) y lo que ya se tenía queda casi al final. Mientras se busca, el video sigue con lo guardado.
          */
         private const val BUSCAR_MAX_BYTES = 96L * 1024 * 1024
-        /** Hasta cuánto se guarda de lo que llega al volver a pedir el canal (para seguir ~30 s atrás). */
+        /** Hasta cuánto se guarda de lo que llega al volver a pedir el canal (para seguir ~45 s atrás). */
         private const val CAPTURA_MAX = 24 * 1024 * 1024
-        /** Con la señal atrasada se sigue desde ~30 s antes de lo más nuevo: esa reserva queda guardada. */
-        private const val RESERVA_ATRASADA_S = 30
+        /**
+         * Con la señal atrasada se sigue desde ~45 s antes de lo más nuevo (casi toda la ráfaga, como al abrir el canal):
+         * esa reserva queda guardada para los siguientes cortes. Sin ella se trababa en cada corte (Fito, 19 dic).
+         */
+        private const val RESERVA_ATRASADA_S = 45
         private const val BUSCAR_MAX_MS = 20_000L
 
         private fun kmpFalla(p: ByteArray): IntArray {

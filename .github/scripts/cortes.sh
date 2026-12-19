@@ -199,7 +199,7 @@ siguio=$(grep -c "empalme: .*siguió con la señal atrasada" "$OUT/logcat-cortes
 echo "Llegó atrasada $atrasadas veces · siguió con la atrasada: $siguio" | tee -a "$S"
 check "$([ "$atrasadas" -ge 2 ] && [ "$siguio" -ge 1 ] && echo 1)" "con el servidor 90 s atrasado: volvió a pedir el canal (2 veces si alcanza lo guardado) y siguió con la atrasada"
 conreserva=$(grep -c "empalme: .*s antes de lo más nuevo" "$OUT/logcat-cortes.txt")
-check "$([ "$conreserva" -ge 1 ] && echo 1)" "al seguir con la atrasada se quedó con reserva (desde ~30 s antes de lo más nuevo)"
+check "$([ "$conreserva" -ge 1 ] && echo 1)" "al seguir con la atrasada se quedó con reserva (desde un cuadro clave antes de lo más nuevo)"
 check "$([ "$antes" = 0 ] && echo 1)" "no hizo falta volver a abrir el canal como antes"
 check "$([ "$trabas" = 0 ] && echo 1)" "el video no se paró a cargar"
 check "$(grep -E 'vigilando Cortes: suena=true' "$OUT/logcat-cortes.txt" | tail -1 | grep -qv 'mostrados=0 ' && echo 1)" "y se sigue viendo"
