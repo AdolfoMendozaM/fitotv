@@ -701,6 +701,9 @@ const Orden = {
   },
 };
 
+/** 19 dic 2026, 18:00 (Ciudad de México): lo que se corrió a mano desde aquí ya no se acomoda solo. */
+const AUTO_INICIO = 1797724800;
+
 // Guía: la misma que arma GitHub para las teles (por grupo); si un canal no trae, la corta del proveedor.
 const Guia = {
   grupos: new Map(), // cat -> {c, t} | {falta, t} | {pidiendo}
@@ -709,6 +712,8 @@ const Guia = {
   ver: 0, // sube cada vez que llega guía nueva (el orden de los grupos se rehace con ella)
   alts: new Map(), // sid -> {d, t}: las señales del canal para «Corregir guía» (fuente-<código>/a/<sid>.json)
   familia: { lista: [], t: 0 }, // lo que corrigieron en las teles de la familia (/api/guias)
+  corregidos: { c: null, t: 0 }, // fuente-<código>/corregidos.json: los canales corregidos (su hora se acomoda sola)
+  ajustes: new Map(), // sid -> {progs, t}: la guía corta del proveedor, para acomodar la hora de los corregidos
   /** Carga lo que hace falta para la guía de ese canal (su grupo de la Fuente o su lista). */
   de(canal) { return canal.url ? this.lista(canal.lc) : this.grupo(canal.cat); },
   async lista(codigo) {
@@ -811,7 +816,90 @@ const Guia = {
     const g = this.grupos.get(canal.cat)?.c;
     return g ? g[canal.sid] : undefined;
   },
+  // --- La hora que se acomoda sola (como en la onn y en Roku): en los canales corregidos, la guía se compara con la
+  // del proveedor (la de SU señal) y se mueve sola. Si alguien movió «Correr la hora» después de que existe esto
+  // (19 dic 2026, 18:00), manda lo que eligió.
+  async bajarCorregidos() {
+    if (!Fuente.codigo || (this.corregidos.pidiendo || Date.now() - this.corregidos.t < 30 * 60_000)) return this.corregidos.c;
+    this.corregidos.pidiendo = true;
+    try {
+      for (const origen of GUIAS) {
+        try {
+          const r = await fetch(`${origen}fuente-${Fuente.codigo}/corregidos.json`, { cache: "no-store" });
+          if (r.status === 404) { this.corregidos = { c: {}, t: Date.now() }; break; }
+          if (!r.ok) continue;
+          const d = await r.json();
+          if (d && typeof d.c === "object") { this.corregidos = { c: d.c, t: Date.now() }; break; }
+        } catch {}
+      }
+    } finally { this.corregidos.pidiendo = false; }
+    return this.corregidos.c;
+  },
+  seAcomodaSola(canal) {
+    if (canal.url) return false;
+    const l = this.fixLocal()[canal.sid];
+    if (l && Date.now() - (l.t || 0) < 86_400_000) {
+      if (String(l.alt || "").startsWith("proveedor|")) return false;
+      return !((l.t || 0) > AUTO_INICIO * 1000 && Number(l.m));
+    }
+    const e = this.corregidos.c?.[canal.sid];
+    if (!e) return false;
+    return !(Number(e.c) > AUTO_INICIO && Number(e.m));
+  },
+  /** La guía corta del proveedor de un canal corregido (se guarda 2 h). */
+  async ajuste(canal) {
+    if (!this.seAcomodaSola(canal)) return;
+    const ya = this.ajustes.get(canal.sid);
+    if (ya && (ya.pidiendo || Date.now() - ya.t < 2 * 3600_000)) return;
+    this.ajustes.set(canal.sid, { progs: ya?.progs || null, t: Date.now(), pidiendo: true });
+    let progs = ya?.progs || null;
+    try {
+      const d = await Fuente.pedir(Fuente.url("get_short_epg", `&stream_id=${encodeURIComponent(canal.sid)}&limit=12`), 12000);
+      const b64 = (s) => { try { return new TextDecoder().decode(Uint8Array.from(atob(String(s || "")), (c) => c.charCodeAt(0))); } catch { return String(s || ""); } };
+      progs = (d?.epg_listings || []).map((x) => [Number(x.start_timestamp), Number(x.stop_timestamp), b64(x.title).trim()])
+        .filter((x) => x[0] && x[1] && x[2]);
+      this.ver++;
+    } catch {}
+    this.ajustes.set(canal.sid, { progs, t: Date.now() });
+  },
+  /** Cuántos segundos mover [progs] para que quede como [prov]; null si no se puede saber. Solo cuentan los títulos
+   *  que salen una vez en cada una (una serie con capítulos seguidos confundiría la cuenta) y al menos 2 programas. */
+  alinear(progs, prov) {
+    const clave = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const t0 = ahoraSeg();
+    const cuenta = new Map(), inicio = new Map(), vistos = new Map();
+    for (const x of progs) {
+      if (!Array.isArray(x) || x[1] <= t0 - 8 * 3600 || x[0] >= t0 + 14 * 3600) continue;
+      const t = clave(x[2]);
+      if (t.length < 3) continue;
+      cuenta.set(t, (cuenta.get(t) || 0) + 1);
+      inicio.set(t, x[0]);
+    }
+    for (const p of prov) { const t = clave(p[2]); if (t.length >= 3) vistos.set(t, (vistos.get(t) || 0) + 1); }
+    const difs = [];
+    for (const p of prov) {
+      const t = clave(p[2]);
+      if (t.length < 3 || vistos.get(t) !== 1 || cuenta.get(t) !== 1) continue;
+      const d = inicio.get(t) - p[0];
+      if (Math.abs(d) <= 4 * 3600) difs.push(d);
+    }
+    if (difs.length < 2) return null;
+    difs.sort((a, b) => a - b);
+    const med = difs[Math.floor(difs.length / 2)];
+    if (difs.filter((d) => Math.abs(d - med) <= 180).length < 2) return null;
+    const r = Math.round(-med / 60) * 60;
+    return Math.abs(r) < 60 ? 0 : r;
+  },
   progs(canal) {
+    const r = this.progsSinAjuste(canal);
+    if (!Array.isArray(r) || !this.seAcomodaSola(canal)) return r;
+    if (this.fixDe(canal)?.alt.startsWith("proveedor|")) return r;
+    const prov = this.ajustes.get(canal.sid)?.progs;
+    if (!prov || !prov.length) return r;
+    const s = this.alinear(r, prov);
+    return s ? r.map((x) => [x[0] + s, x[1] + s, x[2], x[3]]) : r;
+  },
+  progsSinAjuste(canal) {
     const fx = this.fixDe(canal);
     if (fx) {
       const r = this.progsDeFix(canal, fx);
@@ -2622,6 +2710,17 @@ function pantallaTV() {
     }
     // Los que en «Corregir guía» quedaron con la del proveedor: se le pide a él (de 3 en 3, los primeros 24).
     const delProveedor = canales.filter((c) => Guia.entrada(c)?.p).slice(0, 24);
+    // Los corregidos: su hora se acomoda sola con la guía del proveedor (de 3 en 3, los primeros 24).
+    (async () => {
+      await Guia.bajarCorregidos();
+      const corregidos = canales.filter((c) => Guia.seAcomodaSola(c)).slice(0, 24);
+      for (let i = 0; i < corregidos.length; i += 3) {
+        await Promise.all(corregidos.slice(i, i + 3).map((c) => Guia.ajuste(c)));
+        for (const fila of lista.children) if (fila._canal && corregidos.includes(fila._canal)) pintarFila(fila);
+        if (Player.canal && corregidos.some((c) => c.sid === Player.canal.sid)) pintarFicha(Player.canal);
+        if (guiaVisible()) for (const t of gTira.children) if (t._canal && corregidos.includes(t._canal)) pintarTarjeta(t);
+      }
+    })();
     (async () => {
       for (let i = 0; i < delProveedor.length; i += 3) {
         await Promise.all(delProveedor.slice(i, i + 3).map((c) => Guia.corta(c)));
@@ -2642,6 +2741,7 @@ function pantallaTV() {
     Guia.de(c).then(() => {
       pintarFicha(c);
       if (!Guia.progs(c)) Guia.corta(c).then(() => { if (Player.canal?.sid === c.sid) pintarFicha(c); });
+      Guia.bajarCorregidos().then(() => Guia.ajuste(c)).then(() => { if (Player.canal?.sid === c.sid) pintarFicha(c); });
     });
     // «Corregir guía»: sus señales y lo que corrigió la familia (para que salga como en la tele).
     revisarCorregir(c);
