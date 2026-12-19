@@ -1,0 +1,143 @@
+{
+ "at": 1797690166404,
+ "listas": [
+  {
+   "codigo": "e10cb5964ba63132f94d0e66",
+   "canales": 138,
+   "en_vivo": 178,
+   "con_guia_ahora": 91,
+   "sin_guia": 25,
+   "kb": 120
+  }
+ ],
+ "fuentes": [
+  {
+   "guia": "guía FitoTV",
+   "canales": 3047,
+   "coincidencias": 5112,
+   "segundos": 2
+  },
+  {
+   "guia": "guía pública",
+   "canales": 595,
+   "coincidencias": 853,
+   "segundos": 2
+  },
+  {
+   "guia": "guía mx",
+   "canales": 175,
+   "coincidencias": 297,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ar",
+   "canales": 82,
+   "coincidencias": 172,
+   "segundos": 0
+  },
+  {
+   "guia": "guía cl",
+   "canales": 90,
+   "coincidencias": 204,
+   "segundos": 0
+  },
+  {
+   "guia": "guía co",
+   "canales": 138,
+   "coincidencias": 234,
+   "segundos": 0
+  },
+  {
+   "guia": "guía pe",
+   "canales": 164,
+   "coincidencias": 93,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ec",
+   "canales": 90,
+   "coincidencias": 190,
+   "segundos": 0
+  },
+  {
+   "guia": "guía es",
+   "canales": 256,
+   "coincidencias": 214,
+   "segundos": 0
+  },
+  {
+   "guia": "guía uy",
+   "canales": 521,
+   "coincidencias": 521,
+   "segundos": 1
+  },
+  {
+   "guia": "guía cr",
+   "canales": 117,
+   "coincidencias": 262,
+   "segundos": 0
+  },
+  {
+   "guia": "guía pa",
+   "canales": 106,
+   "coincidencias": 239,
+   "segundos": 0
+  },
+  {
+   "guia": "guía do",
+   "canales": 56,
+   "coincidencias": 169,
+   "segundos": 0
+  },
+  {
+   "guia": "guía sv",
+   "canales": 476,
+   "coincidencias": 900,
+   "segundos": 0
+  },
+  {
+   "guia": "guía ve",
+   "error": "HTTP Error 404: Not Found"
+  },
+  {
+   "guia": "guía br",
+   "canales": 266,
+   "coincidencias": 182,
+   "segundos": 0
+  },
+  {
+   "guia": "guía nl",
+   "canales": 159,
+   "coincidencias": 142,
+   "segundos": 0
+  },
+  {
+   "guia": "guía us",
+   "canales": 737,
+   "coincidencias": 904,
+   "segundos": 3
+  }
+ ],
+ "ajenas": {
+  "cambiadas": 5,
+  "quitadas": 8
+ },
+ "eventos": {
+  "canales": 128,
+  "con_hora": 79
+ },
+ "fuentes_roku": [
+  {
+   "codigo": "6a8aa84bf10e58a9",
+   "canales": 3858,
+   "con_guia": 1219,
+   "grupos": 19,
+   "kb": 2473
+  }
+ ],
+ "logos": {
+  "con_logo": 1099,
+  "sin_logo": 2938,
+  "archivos": 469
+ }
+}
