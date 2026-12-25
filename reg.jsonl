@@ -1,0 +1,7 @@
+{"t": 1798236870.34, "evento": "abre", "tipo": "vivo-ts", "stream": "1", "activas": 1, "id": 1}
+{"t": 1798236902.89, "evento": "abre", "tipo": "vivo-ts", "stream": "2", "activas": 2, "id": 2}
+{"t": 1798236905.44, "evento": "cierra", "tipo": "vivo-ts", "stream": "1", "activas": 1, "id": 1, "dur": 35.1}
+{"t": 1798236917.11, "evento": "abre", "tipo": "vivo-ts", "stream": "5", "activas": 2, "id": 3}
+{"t": 1798236920.21, "evento": "cierra", "tipo": "vivo-ts", "stream": "2", "activas": 1, "id": 2, "dur": 17.3}
+{"t": 1798236932.08, "evento": "abre", "tipo": "vivo-ts", "stream": "4", "activas": 2, "id": 4}
+{"t": 1798236934.43, "evento": "cierra", "tipo": "vivo-ts", "stream": "5", "activas": 1, "id": 3, "dur": 17.3}

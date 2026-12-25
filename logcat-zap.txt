@@ -1,0 +1,80 @@
+12-25 22:14:58.925  3358  3358 D FitoVideo: vigilando HBO Family SD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:14:59.950  3358  3358 D FitoVideo: vigilando HBO Family SD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:00.317  6482  6482 D AndroidRuntime: Shutting down VM
+12-25 22:15:00.959  3358  3358 D FitoVideo: vigilando HBO Family SD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:00.998  6500  6500 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 22:15:01.013  6500  6500 I AndroidRuntime: Using default boot image
+12-25 22:15:01.013  6500  6500 I AndroidRuntime: Leaving lock profiling enabled
+12-25 22:15:01.199  6500  6500 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-25 22:15:01.375  6500  6500 D AndroidRuntime: Shutting down VM
+12-25 22:15:01.941  3358  6516 I FitoVideo: la señal trae separadores de cuadro (AUD): se corta por ahí
+12-25 22:15:02.216  3358  3358 I FitoVideo: decodificador de video OMX.google.h264.decoder
+12-25 22:15:02.216  3358  3358 I FitoVideo: video video/avc avc1.42C01E · 640×360
+12-25 22:15:02.443  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=1 quietos=0
+12-25 22:15:03.447  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=1 quietos=0
+12-25 22:15:04.448  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=true estado=3 video=true mostrados=5 quietos=0
+12-25 22:15:04.676  6548  6548 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 22:15:04.678  6548  6548 I AndroidRuntime: Using default boot image
+12-25 22:15:04.678  6548  6548 I AndroidRuntime: Leaving lock profiling enabled
+12-25 22:15:04.768  3358  3358 I FitoVideo: se paró a cargar (1) · llega a 225 kb/s
+12-25 22:15:04.771  6548  6548 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-25 22:15:05.493  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:06.335  6548  6548 D AndroidRuntime: Shutting down VM
+12-25 22:15:06.529  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:07.554  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:08.578  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:12.682  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:13.720  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:14.751  3358  3358 D FitoVideo: vigilando HBO 2 HD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:15.201  6580  6580 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 22:15:15.238  6580  6580 I AndroidRuntime: Using default boot image
+12-25 22:15:15.238  6580  6580 I AndroidRuntime: Leaving lock profiling enabled
+12-25 22:15:15.429  6580  6580 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-25 22:15:15.649  6580  6580 D AndroidRuntime: Shutting down VM
+12-25 22:15:16.156  3358  6596 I FitoVideo: la señal trae separadores de cuadro (AUD): se corta por ahí
+12-25 22:15:16.381  3358  3358 I FitoVideo: decodificador de video OMX.google.h264.decoder
+12-25 22:15:16.381  3358  3358 I FitoVideo: video video/avc avc1.42C01E · 640×360
+12-25 22:15:16.668  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=1 quietos=0
+12-25 22:15:17.724  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=1 quietos=0
+12-25 22:15:18.725  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=true estado=3 video=true mostrados=4 quietos=0
+12-25 22:15:19.030  3358  3358 I FitoVideo: se paró a cargar (1) · llega a 225 kb/s
+12-25 22:15:19.740  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:20.753  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:21.765  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:22.768  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:23.781  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:24.825  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:25.339  6638  6638 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 22:15:25.371  6638  6638 I AndroidRuntime: Using default boot image
+12-25 22:15:25.371  6638  6638 I AndroidRuntime: Leaving lock profiling enabled
+12-25 22:15:25.548  6638  6638 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-25 22:15:25.621  6638  6638 D AndroidRuntime: Shutting down VM
+12-25 22:15:25.858  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:26.881  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:27.247  6651  6651 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 22:15:27.286  6651  6651 I AndroidRuntime: Using default boot image
+12-25 22:15:27.286  6651  6651 I AndroidRuntime: Leaving lock profiling enabled
+12-25 22:15:27.568  6651  6651 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-25 22:15:27.895  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:28.911  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:29.052  6651  6651 D AndroidRuntime: Shutting down VM
+12-25 22:15:29.917  3358  3358 D FitoVideo: vigilando Star Channel HD: suena=false estado=2 video=true mostrados=10 quietos=0
+12-25 22:15:30.122  6677  6677 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-25 22:15:30.162  6677  6677 I AndroidRuntime: Using default boot image
+12-25 22:15:30.162  6677  6677 I AndroidRuntime: Leaving lock profiling enabled
+12-25 22:15:30.399  6677  6677 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-25 22:15:30.536  6677  6677 D AndroidRuntime: Shutting down VM
+12-25 22:15:31.122  3358  6693 I FitoVideo: la señal trae separadores de cuadro (AUD): se corta por ahí
+12-25 22:15:31.318  3358  3358 I FitoVideo: decodificador de video OMX.google.h264.decoder
+12-25 22:15:31.318  3358  3358 I FitoVideo: video video/avc avc1.42C01E · 640×360
+12-25 22:15:31.551  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=1 quietos=0
+12-25 22:15:32.584  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=1 quietos=0
+12-25 22:15:33.604  3358  3358 D FitoVideo: vigilando A&E FHD: suena=true estado=3 video=true mostrados=4 quietos=0
+12-25 22:15:33.950  3358  3358 I FitoVideo: se paró a cargar (1) · llega a 225 kb/s
+12-25 22:15:34.611  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:35.646  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:36.686  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:37.710  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:38.716  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:39.743  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0
+12-25 22:15:40.760  3358  3358 D FitoVideo: vigilando A&E FHD: suena=false estado=2 video=true mostrados=12 quietos=0

@@ -1,0 +1,17 @@
+Servidor: 200
+Semilla: {"id":"1bdc0e0f-3e68-4655-8a3b-5a71f22494d6","usuario":"ana.robles","clave":"mora-tigre-421","lista":"44d28725-8c60-4e93-b414-421af86fa4ec",}
+En pantalla: 'Inicia sesión' (2 s)
+Inicio de sesión: Inicia sesión|Con el usuario y la contraseña que te dio Fito.|Usuario|Tu usuario|Contraseña|Tu contraseña|Entrar|o|Entra con tu celular|Escanéalo, pon tu usuario y contraseña en el celular y la tele se abre sola.|GAV-HWH|¿No tienes cuenta? Pídesela a Fito.|
+OK: la contraseña sale con puntos
+OK: con el ojito se ve
+OK: otro OK la esconde
+En pantalla: 'Pon una contraseña tuya' (1 s)
+Contraseña propia: Pon una contraseña tuya|La que te dio Fito es temporal. Escribe una que recuerdes, de al menos 6 letras o números.|Tu contraseña nueva|Guardar|Ahora no|
+La nueva contraseña entra: {"token":"1y
+Canal abierto: EN VIVO|TV de prueba · Cine Premium|22:14|1|Harry Potter|HBO Family SD · Quedan 42 min|21:51|22:57|Después · 22:57 Harry Potter|8|HBO HD|2|HBO 2 HD|Guía|Favorito|Corregir guía|
+Abajo: EN VIVO|TV de prueba · Cine Premium|22:14|2|Super Mario Galaxy: la película|HBO 2 HD · Quedan 48 min|21:17|23:03|Después · 23:03 Spider-Man: Un nuevo día|1|HBO Family SD|3|Cinemax HD|Guía|Favorito|Corregir guía|
+OK: una vez abajo abrió el siguiente canal sin OK
+Tres abajo: 
+OK: pasar rápido por tres abrió 1
+OK: arriba regresó un canal
+Señales: ['1', '2', '5', '4'] máximo a la vez 2
