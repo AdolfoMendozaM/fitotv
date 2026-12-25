@@ -65,14 +65,20 @@ key KEYCODE_DPAD_CENTER
 wait_text "Pon una contraseña tuya" 30; sleep 1; shot L03-contrasena-propia
 note "Contraseña propia: $(texts)"
 type_in "girasol24"; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 1; shot Z03-nueva-se-ve
-key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1; shot L03b-ahora-no
+key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_LEFT; sleep 1; shot L03b-guardar
 key KEYCODE_DPAD_CENTER
-sleep 8; for i in 1 2 3 4 5; do screen_has "Paso " && { key KEYCODE_DPAD_CENTER; sleep 2; }; done; sleep 14; shot Z03b-inicio
+for v in $(seq 1 25); do
+  if screen_has "Paso [0-9] de"; then key KEYCODE_DPAD_CENTER; sleep 2
+  elif screen_has "Hola, Ana"; then break; else sleep 1; fi
+done
+sleep 14; shot Z03b-inicio
+note "La nueva contraseña entra: $(curl -s -X POST -H 'content-type: application/json' -d '{"usuario":"ana.robles","clave":"girasol24"}' http://127.0.0.1:8787/api/entrar | head -c 12)"
 menu() { for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done; for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done; for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER; sleep 3; }
 abre() { grep -c '"evento": "abre"' /tmp/reg.jsonl 2>/dev/null || true; }
 menu 2; sleep 5; shot Z04-tv
 key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 8; shot Z04b-cuadro
-key KEYCODE_DPAD_CENTER; sleep 9; key KEYCODE_DPAD_CENTER; sleep 1; shot Z05-canal
+for v in 1 2 3 4; do screen_has "LO QUE SIGUE" || break; key KEYCODE_DPAD_CENTER; sleep 8; done
+key KEYCODE_DPAD_CENTER; sleep 1; shot Z05-canal
 note "Canal abierto: $(texts)"
 A=$(abre); key KEYCODE_DPAD_DOWN; sleep 1; shot Z06-abajo; note "Abajo: $(texts)"; sleep 7; shot Z07-ya-se-ve
 B=$(abre); [ $((B-A)) = 1 ] && note "OK: una vez abajo abrió el siguiente canal sin OK" || note "MAL: abajo abrió $((B-A))"
