@@ -264,6 +264,26 @@ r = await req(ana, "/cuenta/api/salir", "POST");
 ok(r.status === 200 && /Max-Age=0/.test(r.setCookie), "sale");
 r = await req(ana, "/cuenta/api/yo");
 ok(r.status === 401, "ya no entra con esa sesión");
+// ---- «Demasiados intentos»: al poner contraseña nueva se quita el bloqueo (dic 2026: la nueva también salía bloqueada)
+r = await req(fito, "/admin/api/usuarios", "POST", { nombre: `Papá ${sufijo}`, telefono: "55 7777 4321", acceso: "1m", clave: "sol-luna-11", listas: "todas" });
+const papa = r.data.usuario, papaId = r.data.id;
+for (let i = 0; i < 11; i++) r = await req(null, "/cuenta/api/entrar", "POST", { usuario: papa, clave: `mala-${i}` });
+ok(r.status === 401 && /^Demasiados intentos\. Espera \d+ minutos \(hasta las \d+:\d\d\)/.test(r.data.error), `bloqueado y dice hasta qué hora: ${r.data.error}`);
+const antes4 = (await mandados()).length;
+r = await req(null, "/cuenta/api/olvide", "POST", { usuario: papa });
+const cod4 = (await mandados()).slice(antes4).find((x) => x.type === "template" && x.to === "525577774321")?.template.components[0].parameters[0].text;
+r = await req(jarra(), "/cuenta/api/olvide/cambiar", "POST", { usuario: papa, codigo: cod4, nueva: "girasol24" });
+ok(r.status === 200, "restablece con su código aunque estaba bloqueado");
+r = await req(null, "/api/entrar", "POST", { usuario: papa, clave: "girasol24", tele: { nombre: "Roku", modelo: "Roku" } });
+ok(r.status === 200, "y la nueva entra en la tele de inmediato");
+for (let i = 0; i < 11; i++) r = await req(null, "/cuenta/api/entrar", "POST", { usuario: papa, clave: `mala-${i}` });
+r = await req(fito, `/admin/api/usuarios/${papaId}/clave`, "POST", {});
+r = await req(jarra(), "/cuenta/api/entrar", "POST", { usuario: papa, clave: r.data.clave });
+ok(r.status === 200, "si Fito la restablece desde el portal, también se quita el bloqueo");
+let sinCodigo = 0;
+for (let i = 0; i < 7; i++) if ((await req(null, "/cuenta/api/olvide", "POST", { usuario: luisUsuario })).data.sinWhatsApp) sinCodigo++;
+ok(sinCodigo === 7, "pedir código sin que salga ninguno no cuenta como intento");
+
 // Si le das de baja, su sesión se cierra.
 await req(fito, `/admin/api/usuarios/${anaId}/estado`, "POST", { estado: "baja" });
 r = await req(ana2, "/cuenta/api/yo");

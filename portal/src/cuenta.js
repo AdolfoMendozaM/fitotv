@@ -303,19 +303,24 @@ export async function cuentaPortal(req, env, url, ip, h) {
     const u = await env.DB.prepare("SELECT * FROM usuarios WHERE usuario = ?").bind(usuario).first();
 
     if (p === "/cuenta/api/olvide") {
-      if (await h.demasiados(env, "olvide:" + usuario, 5) || await h.demasiados(env, "olvide-ip:" + ip, 20)) return h.err("Demasiados intentos. Espera unos minutos.", 429);
+      if (await h.demasiados(env, "olvide:" + usuario, 5)) return h.err(await h.avisoIntentos(env, "olvide:" + usuario), 429);
+      if (await h.demasiados(env, "olvide-ip:" + ip, 20)) return h.err(await h.avisoIntentos(env, "olvide-ip:" + ip), 429);
+      // (solo cuentan los códigos que sí se mandaron: si no salió ninguno, ese intento se perdona)
+      const perdonar = () => env.DB.prepare("UPDATE intentos SET cuantos = cuantos - 1 WHERE clave = ? AND cuantos > 0").bind("olvide:" + usuario).run();
       if (!u || u.estado === "baja") return h.err("No encontramos ese usuario. Revisa cómo lo escribiste.", 404);
-      if (!u.telefono) return h.json({ sinWhatsApp: true, fitotv: await numeroFitoTV(env) });
+      if (!u.telefono) return await perdonar(), h.json({ sinWhatsApp: true, fitotv: await numeroFitoTV(env) });
       const antes = await env.DB.prepare("SELECT creado FROM codigos_clave WHERE usuario_id = ?").bind(u.id).first();
-      if (antes && antes.creado > now - MIN) return h.err("Ya te mandamos un código. Espera un minuto para pedir otro.", 429);
+      if (antes && antes.creado > now - MIN) return await perdonar(), h.err("Ya te mandamos un código. Espera un minuto para pedir otro.", 429);
       const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
       let r;
       try {
         r = await mandarCodigoClave(env, h.AVISOS, u.telefono, codigo, now);
       } catch (e) {
         console.error("código:", e.message);
+        await perdonar();
         return h.err("No se pudo mandar el código por WhatsApp. Escríbele a Fito y te la restablece.", 502);
       }
+      if (r.ventana || !r.ok) await perdonar();
       if (r.ventana) return h.json({ ventana: true, fitotv: await numeroFitoTV(env) });
       if (!r.ok) return h.err("Por ahora no se pueden mandar códigos. Escríbele a Fito y te la restablece.", 503);
       await env.DB.prepare("INSERT OR REPLACE INTO codigos_clave (usuario_id, codigo_hash, creado, intentos) VALUES (?, ?, ?, 0)")
@@ -339,6 +344,7 @@ export async function cuentaPortal(req, env, url, ip, h) {
       const sal = h.randomToken();
       await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 0 WHERE id = ?").bind(await h.hashClave(nueva, sal), sal, u.id).run();
       await env.DB.prepare("DELETE FROM codigos_clave WHERE usuario_id = ?").bind(u.id).run();
+      await h.olvidarIntentos(env, "u:" + u.usuario, "olvide:" + u.usuario, "cuenta-clave:" + u.id);
       for (const a of (await env.DB.prepare("SELECT id FROM avisos WHERE usuario_id = ? AND tipo IN ('bienvenida', 'clave')").bind(u.id).all()).results) await h.olvidarClave(env, a.id);
       return h.json({ ok: true }, 200, { "set-cookie": await abrirSesion(env, u, h, now) });
     }
@@ -360,12 +366,13 @@ export async function cuentaPortal(req, env, url, ip, h) {
   if (p === "/cuenta/api/clave" && m === "POST") {
     const b = await h.body(req);
     const nueva = String(b.nueva || "");
-    if (await h.demasiados(env, "cuenta-clave:" + u.id, 8)) return h.err("Demasiados intentos. Espera unos minutos.", 429);
+    if (await h.demasiados(env, "cuenta-clave:" + u.id, 8)) return h.err(await h.avisoIntentos(env, "cuenta-clave:" + u.id), 429);
     if (!u.cambiar_clave && !h.igual(await h.hashClave(String(b.actual || ""), u.clave_sal), u.clave_hash)) return h.err("La contraseña de ahora no coincide.", 401);
     if (nueva.length < 6) return h.err("La contraseña nueva necesita al menos 6 letras o números.");
     const sal = h.randomToken();
     await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 0 WHERE id = ?").bind(await h.hashClave(nueva, sal), sal, u.id).run();
     for (const a of (await env.DB.prepare("SELECT id FROM avisos WHERE usuario_id = ? AND tipo IN ('bienvenida', 'clave')").bind(u.id).all()).results) await h.olvidarClave(env, a.id);
+    await h.olvidarIntentos(env, "u:" + u.usuario, "cuenta-clave:" + u.id);
     return h.json({ ok: true });
   }
 

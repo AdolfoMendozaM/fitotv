@@ -585,6 +585,11 @@ html[data-tema="oscuro"] .modal-fondo,html[data-tema="oscuro"] .velo{background:
 .entrar h1{margin-top:6px;font-size:50px;line-height:1.1}
 .entrar-sub{margin:12px 0 0;font-size:16px;color:#AEB8D6}
 .entrar label.campo{margin-top:30px;color:#C9D1E8}
+.con-ojo{position:relative;display:block}
+.con-ojo input{padding-right:58px!important}
+.ojo{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:#C9D3E6;display:grid;place-items:center;cursor:pointer}
+.ojo .raya{display:none}
+.ojo[aria-pressed=true] .raya{display:inline}
 .entrar label.campo input{height:56px;font-size:16px}
 .entrar .error{margin-top:12px}
 .entrar .btn{margin-top:24px;height:54px;border-radius:27px;font-size:16px}
@@ -1106,13 +1111,25 @@ function copiar(t) {
 
 // ---------------------------------------------------------------- entrar
 
+// El ojito de las contraseñas: enseña u oculta lo que se está escribiendo.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".ojo");
+  if (!b) return;
+  e.preventDefault();
+  const i = b.parentElement.querySelector("input");
+  const ver = i.type === "password";
+  i.type = ver ? "text" : "password";
+  b.setAttribute("aria-pressed", ver);
+  b.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
+});
+
 function pantallaEntrar(error = "") {
   $("#raiz").innerHTML = `<div class="entrar"><form>
     <div class="marca">${LOGO}<b>SAGA+</b></div>
     <span class="entrar-ceja">ADMINISTRACIÓN</span>
     <h1>Hola, Fito</h1>
     <p class="entrar-sub">Entra para ver a tus usuarios y lo que están viendo.</p>
-    <label class="campo">Contraseña del portal<input type="password" name="clave" autocomplete="current-password" required></label>
+    <label class="campo">Contraseña del portal<span class="con-ojo"><input type="password" name="clave" autocomplete="current-password" required><button type="button" class="ojo" aria-label="Mostrar contraseña" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="raya" d="M4 4l16 16"/></svg></button></span></label>
     ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ""}
     <button class="btn" type="submit">Entrar</button>
     <small class="entrar-nota">Solo tú tienes esta contraseña. Después de 8 intentos se bloquea unos minutos.</small></form></div>`;

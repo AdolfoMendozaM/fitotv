@@ -203,6 +203,19 @@ async function demasiados(env, clave, n = 10) {
   return false;
 }
 
+/** «Demasiados intentos» con cuánto falta y a qué hora se puede otra vez (el bloqueo dura 15 minutos desde el primer intento). */
+async function avisoIntentos(env, clave) {
+  const row = await env.DB.prepare("SELECT desde FROM intentos WHERE clave = ?").bind(clave).first();
+  const libre = (row?.desde || Date.now()) + 15 * 60_000;
+  const min = Math.max(1, Math.ceil((libre - Date.now()) / 60_000));
+  return `Demasiados intentos. Espera ${min} ${min === 1 ? "minuto" : "minutos"} (hasta las ${horaMx(Date.now() + min * 60_000)}) y vuelve a probar.`;
+}
+
+/** Quita la cuenta de intentos: ya entró bien o ya tiene contraseña nueva (si no, la nueva también saldría bloqueada). */
+async function olvidarIntentos(env, ...claves) {
+  for (const c of claves) await env.DB.prepare("DELETE FROM intentos WHERE clave = ?").bind(c).run();
+}
+
 // ---------------------------------------------------------------- avisos
 
 async function avisosActivos(env) {
@@ -427,12 +440,12 @@ async function abrirTele(env, u, tele) {
 async function revisarClave(env, usuario, clave, ip) {
   const nombre = String(usuario || "").trim().toLowerCase();
   if (!nombre || !clave) return { error: "Escribe tu usuario y tu contraseña." };
-  if (await demasiados(env, "u:" + nombre) || await demasiados(env, "ip:" + ip, 30)) {
-    return { error: "Demasiados intentos. Espera unos minutos y vuelve a probar." };
-  }
+  if (await demasiados(env, "u:" + nombre)) return { error: await avisoIntentos(env, "u:" + nombre) };
+  if (await demasiados(env, "ip:" + ip, 30)) return { error: await avisoIntentos(env, "ip:" + ip) };
   const u = await env.DB.prepare("SELECT * FROM usuarios WHERE usuario = ?").bind(nombre).first();
   if (!u || !igual(await hashClave(String(clave), u.clave_sal), u.clave_hash)) return { error: "El usuario o la contraseña no coinciden." };
   if (u.estado === "baja") return { error: "Esta cuenta se dio de baja. Habla con Fito." };
+  await olvidarIntentos(env, "u:" + nombre);
   return { u };
 }
 
@@ -1006,6 +1019,7 @@ async function admin(req, env, url, ip) {
       const clave = claveNueva();
       const sal = randomToken();
       await env.DB.prepare("UPDATE usuarios SET clave_hash = ?, clave_sal = ?, cambiar_clave = 1 WHERE id = ?").bind(await hashClave(clave, sal), sal, u.id).run();
+      await olvidarIntentos(env, "u:" + u.usuario, "olvide:" + u.usuario, "cuenta-clave:" + u.id);
       await env.DB.prepare("DELETE FROM teles WHERE usuario_id = ?").bind(u.id).run();
       // Se guarda como «contraseña por mandar»: le llega sola si escribe a FitoTV, o se la mandas tú (no sale como aviso).
       await env.DB.prepare("INSERT INTO avisos (id, usuario_id, tipo, clave, datos, programado, estado) VALUES (?, ?, 'clave', ?, ?, ?, 'nota')")
@@ -1249,7 +1263,7 @@ export default {
       if (url.pathname === "/whatsapp") return await webhookWhatsApp(req, env, url, { json, igual, AVISOS });
       // Mi cuenta: el portal de tus amigos (su vigencia, contraseña, perfiles y teles).
       if (url.pathname === "/cuenta" || url.pathname.startsWith("/cuenta/")) {
-        return await cuentaPortal(req, env, url, ip, { json, err, html, body, sha256, randomToken, hashClave, igual, demasiados, acceso, revisarClave, abrirTele, olvidarClave, fecha, sumar, AVISOS, MAX_PERFILES });
+        return await cuentaPortal(req, env, url, ip, { json, err, html, body, sha256, randomToken, hashClave, igual, demasiados, avisoIntentos, olvidarIntentos, acceso, revisarClave, abrirTele, olvidarClave, fecha, sumar, AVISOS, MAX_PERFILES });
       }
       if (url.pathname === "/tele") return html(TELE);
       if (url.pathname === "/privacidad") return html(PRIVACIDAD);

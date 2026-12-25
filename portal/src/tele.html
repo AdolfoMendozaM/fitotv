@@ -23,6 +23,11 @@ input:focus{outline:3px solid #9DB2FF}
 button{height:56px;border-radius:28px;border:0;background:#F5F7FF;color:#0A1747;font:800 17px 'Plus Jakarta Sans',sans-serif;cursor:pointer;margin-top:6px}
 button:disabled{opacity:.6}
 button:focus-visible{outline:3px solid #9DB2FF;outline-offset:3px}
+.con-ojo{position:relative;display:block}
+.con-ojo input{padding-right:58px!important}
+.ojo{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:#C9D3E6;display:grid;place-items:center;cursor:pointer}
+.ojo .raya{display:none}
+.ojo[aria-pressed=true] .raya{display:inline}
 .error{color:#FFB4A8;font-weight:700;min-height:1.5em}
 .listo{background:rgba(61,224,190,.14);color:#3DE0BE;border-radius:18px;padding:18px 20px;font-weight:700}
 small{color:#8D9AD0}
@@ -37,7 +42,7 @@ small{color:#8D9AD0}
     <div style="display:flex;flex-direction:column;gap:16px">
       <label id="lc">Código de la tele<input class="codigo" name="codigo" maxlength="7" autocomplete="off" autocapitalize="characters"></label>
       <label>Usuario<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
-      <label>Contraseña<input name="clave" type="password" autocomplete="current-password"></label>
+      <label>Contraseña<span class="con-ojo"><input name="clave" type="password" autocomplete="current-password"><button type="button" class="ojo" aria-label="Mostrar contraseña" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="raya" d="M4 4l16 16"/></svg></button></span></label>
       <div class="error" id="error" role="alert"></div>
       <button type="submit">Entrar en la tele</button>
     </div>
@@ -46,6 +51,17 @@ small{color:#8D9AD0}
   <small>¿No tienes cuenta? Pídesela a Fito.</small>
 </main>
 <script>
+// El ojito de las contraseñas: enseña u oculta lo que se está escribiendo.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".ojo");
+  if (!b) return;
+  e.preventDefault();
+  const i = b.parentElement.querySelector("input");
+  const ver = i.type === "password";
+  i.type = ver ? "text" : "password";
+  b.setAttribute("aria-pressed", ver);
+  b.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
+});
 const f = document.getElementById("f");
 const c = new URLSearchParams(location.search).get("c") || "";
 f.codigo.value = c.length === 6 ? c.slice(0, 3) + "-" + c.slice(3) : c;
@@ -58,7 +74,7 @@ f.addEventListener("submit", async (e) => {
   const codigo = f.codigo.value.replace(/[^a-z0-9]/gi, "").toUpperCase();
   if (codigo.length !== 6) { err.textContent = "Escribe el código que aparece en la tele."; return; }
   if (!f.usuario.value.trim() || !f.clave.value) { err.textContent = "Escribe tu usuario y tu contraseña."; return; }
-  const b = f.querySelector("button");
+  const b = f.querySelector("button[type=submit]");
   b.disabled = true;
   try {
     const res = await fetch(`/api/codigo/${codigo}/aprobar`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ usuario: f.usuario.value.trim(), clave: f.clave.value }) });

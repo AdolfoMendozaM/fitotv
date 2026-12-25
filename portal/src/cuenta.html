@@ -93,6 +93,11 @@ h2.grande{font-size:19px;font-weight:800;color:var(--texto)}
 .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .campo{display:flex;flex-direction:column;gap:8px;font-size:14px;font-weight:700;color:var(--suave2)}
 .campo input{height:54px;width:100%;border-radius:16px;border:0;background:var(--s2);box-shadow:inset 0 0 0 1.5px var(--linea2);color:var(--texto);padding:0 16px;font-size:17px;font-weight:600}
+.con-ojo{position:relative;display:block}
+.con-ojo input{padding-right:58px!important}
+.ojo{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;margin:0;padding:0;border:0;border-radius:10px;background:none;box-shadow:none;color:#C9D3E6;display:grid;place-items:center;cursor:pointer}
+.ojo .raya{display:none}
+.ojo[aria-pressed=true] .raya{display:inline}
 .campo input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--morado)}
 .campo input::placeholder{color:#8F8CC9;font-weight:500}
 .campo input.grande{height:64px;font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:10px;text-align:center}
@@ -350,6 +355,19 @@ const ICO = {
 const ico = (n, t = 20, g = 2) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="${g}" stroke-linecap="round" stroke-linejoin="round">${ICO[n]}</svg>`;
 const LOGO = (t = 28) => `<svg width="${Math.round(t * 4.43)}" height="${t}" viewBox="0 0 3340 754" role="img" aria-label="SAGA+" style="display:block;overflow:visible"><defs><linearGradient id="sagaMas" gradientUnits="userSpaceOnUse" x1="3040" y1="700" x2="3340" y2="400"><stop offset="0" stop-color="#A8F5E8"/><stop offset=".45" stop-color="#6FE3D0"/><stop offset="1" stop-color="#8E9CFF"/></linearGradient></defs><g transform="matrix(1 0 0 -1 0 739)" fill="#EAF0FA"><path transform="translate(-36 0)" d="M124 226 36 164Q59 116 98.5 75.0Q138 34 190.5 9.5Q243 -15 304 -15Q349 -15 390.5 -0.5Q432 14 465.0 40.5Q498 67 517.5 106.0Q537 145 537 194Q537 240 521.0 274.5Q505 309 479.5 334.0Q454 359 422.5 376.0Q391 393 359 404Q303 424 268.0 443.0Q233 462 216.5 483.5Q200 505 200 532Q200 562 223.0 584.5Q246 607 295 607Q330 607 356.5 593.5Q383 580 403.0 557.5Q423 535 437 509L532 563Q515 600 483.0 634.0Q451 668 405.0 690.5Q359 713 297 713Q234 713 184.5 689.0Q135 665 106.0 622.5Q77 580 77 524Q77 475 96.0 440.5Q115 406 144.0 382.5Q173 359 205.0 343.5Q237 328 263 319Q307 303 341.0 286.5Q375 270 393.5 246.5Q412 223 412 185Q412 143 382.0 117.0Q352 91 304 91Q265 91 232.5 108.0Q200 125 173.5 155.0Q147 185 124 226Z"/><path transform="translate(683 0)" d="M3 0L345 739L688 0L554 0L345 470L136 0Z"/><path transform="translate(1518 0)" d="M411 266H626Q617 231 599.0 200.0Q581 169 554.0 145.0Q527 121 490.0 108.0Q453 95 406 95Q337 95 282.0 127.0Q227 159 195.0 216.5Q163 274 163 350Q163 427 195.5 483.5Q228 540 283.5 571.5Q339 603 406 603Q479 603 530.5 573.0Q582 543 611 493L707 557Q676 606 632.0 640.5Q588 675 531.5 694.0Q475 713 406 713Q327 713 260.0 686.5Q193 660 143.0 611.5Q93 563 65.5 496.5Q38 430 38 350Q38 270 65.0 203.0Q92 136 141.5 87.0Q191 38 258.0 11.5Q325 -15 404 -15Q488 -15 553.0 15.5Q618 46 662.0 99.0Q706 152 728.0 220.5Q750 289 748 366H411Z"/><path transform="translate(2448 0)" d="M3 0L345 739L688 0L554 0L345 470L136 0Z"/><path d="M3040 510.0H3150.0V400H3230.0V510.0H3340V590.0H3230.0V700H3150.0V590.0H3040Z" fill="url(#sagaMas)" style="filter:drop-shadow(0 0 30px rgba(111,227,208,.55))"/></g></svg>`;
 
+const OJO = `<button type="button" class="ojo" aria-label="Mostrar contraseña" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="raya" d="M4 4l16 16"/></svg></button>`;
+// El ojito de las contraseñas: enseña u oculta lo que se está escribiendo.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".ojo");
+  if (!b) return;
+  e.preventDefault();
+  const i = b.parentElement.querySelector("input");
+  const ver = i.type === "password";
+  i.type = ver ? "text" : "password";
+  b.setAttribute("aria-pressed", ver);
+  b.setAttribute("aria-label", ver ? "Ocultar contraseña" : "Mostrar contraseña");
+});
+
 async function api(ruta, metodo = "GET", datos) {
   let r;
   try {
@@ -436,7 +454,7 @@ function vistaEntrar() {
     <div class="titulo"><h1>Mi cuenta</h1><p>Entra con el mismo usuario y contraseña de tu tele.</p></div>
     <form class="formulario" id="fEntrar" novalidate>
       <label class="campo">Usuario<input name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="tu.usuario" required></label>
-      <label class="campo">Contraseña<input name="clave" type="password" autocomplete="current-password" placeholder="••••••••" required></label>
+      <label class="campo">Contraseña<span class="con-ojo"><input name="clave" type="password" autocomplete="current-password" placeholder="••••••••" required>${OJO}</span></label>
       <p class="msg" id="mEntrar" role="alert"></p>
       <button class="btn ancho" type="submit">Entrar</button>
       <a class="enlace" href="#/olvide" style="align-self:center">¿Olvidaste tu contraseña?</a>
@@ -491,8 +509,8 @@ function vistaOlvide() {
   } else if (o.paso === 3) {
     cuerpo = `<div class="titulo"><h1>Pon tu nueva contraseña</h1><p>Es la misma para tu tele y para Mi cuenta. Mínimo 6 letras o números.</p></div>
     <form class="formulario" id="fNueva" novalidate>
-      <label class="campo">Nueva contraseña<input name="nueva" type="password" autocomplete="new-password" placeholder="••••••••"></label>
-      <label class="campo">Repítela<input name="repite" type="password" autocomplete="new-password" placeholder="••••••••"></label>
+      <label class="campo">Nueva contraseña<span class="con-ojo"><input name="nueva" type="password" autocomplete="new-password" placeholder="••••••••">${OJO}</span></label>
+      <label class="campo">Repítela<span class="con-ojo"><input name="repite" type="password" autocomplete="new-password" placeholder="••••••••">${OJO}</span></label>
       <p class="msg" id="mNueva" role="alert"></p>
       <button class="btn ancho" type="submit">Guardar contraseña</button>
     </form>`;
@@ -948,9 +966,9 @@ function vistaCuenta() {
       <div style="display:flex;flex-direction:column;gap:4px"><h2 class="grande" id="tClave">Contraseña</h2><p class="suave" style="font-size:14px">Es la misma para tu tele y para Mi cuenta.</p></div>
       ${temporal ? `<p class="caja ambar">Estás usando la contraseña que te mandaron. Pon una tuya.</p>` : ""}
       ${abierta ? `<form class="formulario" id="fClave" novalidate style="gap:14px">
-        ${temporal ? "" : `<label class="campo">Contraseña de ahora<input name="actual" type="password" autocomplete="current-password" placeholder="••••••••"></label>`}
-        <label class="campo">Nueva contraseña<input name="nueva" type="password" autocomplete="new-password" placeholder="Mínimo 6 letras o números"></label>
-        <label class="campo">Repítela<input name="repite" type="password" autocomplete="new-password" placeholder="••••••••"></label>
+        ${temporal ? "" : `<label class="campo">Contraseña de ahora<span class="con-ojo"><input name="actual" type="password" autocomplete="current-password" placeholder="••••••••">${OJO}</span></label>`}
+        <label class="campo">Nueva contraseña<span class="con-ojo"><input name="nueva" type="password" autocomplete="new-password" placeholder="Mínimo 6 letras o números">${OJO}</span></label>
+        <label class="campo">Repítela<span class="con-ojo"><input name="repite" type="password" autocomplete="new-password" placeholder="••••••••">${OJO}</span></label>
         <p class="msg" id="mClave" role="alert"></p>
         <button type="submit" class="btn">Guardar contraseña</button>
       </form>
