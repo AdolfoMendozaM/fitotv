@@ -67,14 +67,12 @@ note "Contraseña propia: $(texts)"
 type_in "girasol24"; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 1; shot Z03-nueva-se-ve
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1; shot L03b-ahora-no
 key KEYCODE_DPAD_CENTER
-pasar_tutorial
-wait_text "Hola, Ana" 20; sleep 14
+sleep 8; for i in 1 2 3 4 5; do screen_has "Paso " && { key KEYCODE_DPAD_CENTER; sleep 2; }; done; sleep 14; shot Z03b-inicio
 menu() { for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done; for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done; for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER; sleep 3; }
 abre() { grep -c '"evento": "abre"' /tmp/reg.jsonl 2>/dev/null || true; }
 menu 2; sleep 5; shot Z04-tv
-key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 12
-[ "$(abre)" = 0 ] && { key KEYCODE_DPAD_CENTER; sleep 10; }
-key KEYCODE_DPAD_CENTER; sleep 1; shot Z05-canal
+key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 8; shot Z04b-cuadro
+key KEYCODE_DPAD_CENTER; sleep 9; key KEYCODE_DPAD_CENTER; sleep 1; shot Z05-canal
 note "Canal abierto: $(texts)"
 A=$(abre); key KEYCODE_DPAD_DOWN; sleep 1; shot Z06-abajo; note "Abajo: $(texts)"; sleep 7; shot Z07-ya-se-ve
 B=$(abre); [ $((B-A)) = 1 ] && note "OK: una vez abajo abrió el siguiente canal sin OK" || note "MAL: abajo abrió $((B-A))"
