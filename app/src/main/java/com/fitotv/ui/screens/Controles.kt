@@ -141,8 +141,7 @@ private fun Barra(fraccion: Float, modifier: Modifier = Modifier, elegida: Boole
 /**
  * Controles de un canal (E2): arriba «EN VIVO», la lista y la hora; abajo una tarjeta de dos pisos.
  * Arriba lo que ves (logo, número, programa, su avance y lo que sigue); abajo a dónde llevan ▲ ▼ y los
- * botones (◀ ▶ mueven la pastilla blanca, OK usa). Al consultar con ▲ ▼ el programa gira como rueda, el
- * borde se pinta de menta y los botones cambian por «OK · Cambiar a …».
+ * botones (◀ ▶ mueven la pastilla blanca, OK usa). Al cambiar con ▲ ▼ el programa gira como rueda.
  */
 @OptIn(androidx.compose.animation.ExperimentalAnimationApi::class)
 @Composable
@@ -154,15 +153,12 @@ fun OsdVivo(
     sel: Int,
     favorito: Boolean,
     ahora: Long,
-    /** Con ▲ ▼: el canal que se consulta (la señal sigue en [ch] hasta OK). */
-    consulta: Channel? = null,
     /** Hacia dónde fue la última ▲ ▼: la tarjeta gira para ese lado (no según el número del canal). */
     haciaAbajo: Boolean = true,
     /** Los canales a los que llevan ▲ y ▼ desde el que se ve en la tarjeta. */
     arriba: Channel? = null,
     abajo: Channel? = null,
 ) {
-    val visto = consulta ?: ch
     Box(Modifier.fillMaxSize()) {
         Sombras()
         Row(Modifier.fillMaxWidth().padding(start = 56.dp, end = 56.dp, top = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -174,11 +170,10 @@ fun OsdVivo(
                 Box(Modifier.size(7.dp).clip(CircleShape).background(Color.White))
                 T("EN VIVO", size = 13.sp, weight = FontWeight.Bold)
             }
-            T(listOf(lista, visto.group).filter { it.isNotBlank() }.joinToString(" · "), size = 15.sp, color = Fc.Muted2)
+            T(listOf(lista, ch.group).filter { it.isNotBlank() }.joinToString(" · "), size = 15.sp, color = Fc.Muted2)
             Box(Modifier.weight(1f))
             T(hhmm(ahora), size = 18.sp, weight = FontWeight.Bold)
         }
-        val bordeColor by androidx.compose.animation.animateColorAsState(if (consulta != null) Fc.Menta else Color(0x40B9C8FF), tween(260), label = "borde")
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -186,12 +181,12 @@ fun OsdVivo(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
                 .background(Color(0xF20A1426))
-                .border(2.dp, bordeColor, RoundedCornerShape(28.dp))
+                .border(2.dp, Color(0x40B9C8FF), RoundedCornerShape(28.dp))
                 .padding(start = 26.dp, end = 26.dp, top = 18.dp),
         ) {
-            // Piso de arriba: gira como rueda al consultar otro canal.
+            // Piso de arriba: gira como rueda al cambiar de canal.
             androidx.compose.animation.AnimatedContent(
-                targetState = visto,
+                targetState = ch,
                 transitionSpec = {
                     val baja = haciaAbajo
                     (androidx.compose.animation.slideInVertically(tween(300)) { if (baja) it else -it } + androidx.compose.animation.fadeIn(tween(240)))
@@ -199,35 +194,21 @@ fun OsdVivo(
                 },
                 contentKey = { it.id },
                 label = "rueda",
-            ) { c -> PisoArriba(vm, c, ahora, consultando = consulta != null && c.id == consulta.id) }
+            ) { c -> PisoArriba(vm, c, ahora) }
             Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(Color(0x2EB9C8FF)))
             Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                if (arriba != null) Vecino(true, arriba, arriba.id == ch.id && consulta != null)
-                if (abajo != null) Vecino(false, abajo, abajo.id == ch.id && consulta != null)
+                if (arriba != null) Vecino(true, arriba)
+                if (abajo != null) Vecino(false, abajo)
                 Box(Modifier.weight(1f))
-                if (consulta != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Row(
-                            Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(Claro).padding(start = 8.dp, end = 18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Box(Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(Fc.Noche).padding(horizontal = 9.dp), contentAlignment = Alignment.Center) {
-                                T("OK", size = 12.sp, weight = FontWeight.ExtraBold, color = Claro)
-                            }
-                            T("Cambiar a ${consulta.nombreVisible}", size = 15.sp, weight = FontWeight.ExtraBold, color = Fc.Noche, maxLines = 1)
-                        }
-                        T("Atrás: seguir en ${ch.nombreVisible}", size = 13.sp, color = Fc.Muted, maxLines = 1)
-                    }
-                } else BotonesE2(botones, sel, favorito)
+                BotonesE2(botones, sel, favorito)
             }
         }
     }
 }
 
-/** Logo, número, programa (con «Consultando») y su horario con lo que sigue. */
+/** Logo, número, programa y su horario con lo que sigue. */
 @Composable
-private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: Boolean) {
+private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long) {
     val (now, next) = vm.epgFor(c)
     Row(Modifier.fillMaxWidth().height(62.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         ChannelLogo(c.nombreVisible, c.logo, width = 92.dp, height = 60.dp, corner = 12.dp, fontSize = 15f)
@@ -238,15 +219,6 @@ private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: B
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 T(now?.title ?: c.nombreVisible, size = 26.sp, display = true, letterSpacing = (-0.3).sp, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = consultando,
-                    enter = androidx.compose.animation.scaleIn(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.6f) + androidx.compose.animation.fadeIn(tween(200)),
-                    exit = androidx.compose.animation.fadeOut(tween(150)),
-                ) {
-                    Box(Modifier.height(24.dp).clip(RoundedCornerShape(12.dp)).background(Fc.MentaSoft).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                        T("Consultando", size = 12.5.sp, weight = FontWeight.ExtraBold, color = Fc.Menta)
-                    }
-                }
             }
             T(
                 when {
@@ -277,17 +249,13 @@ private fun PisoArriba(vm: AppViewModel, c: Channel, ahora: Long, consultando: B
     }
 }
 
-/** «▲ 38 Ola 7»: a dónde lleva la flecha (y si es el que está en pantalla). */
+/** «▲ 38 Ola 7»: a dónde lleva la flecha. */
 @Composable
-private fun Vecino(arriba: Boolean, c: Channel, enPantalla: Boolean) {
+private fun Vecino(arriba: Boolean, c: Channel) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FlechaCanal(arriba)
         if (c.num > 0) T(c.num.toString(), size = 14.sp, weight = FontWeight.ExtraBold)
         T(c.nombreVisible, size = 14.sp, color = Fc.Muted2, maxLines = 1, modifier = Modifier.widthIn(max = 180.dp))
-        if (enPantalla) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(Rojo))
-            T("en pantalla", size = 13.sp, color = Fc.Muted)
-        }
     }
 }
 
@@ -334,7 +302,7 @@ private fun BotonesE2(botones: List<BotonOsd>, sel: Int, favorito: Boolean) {
     }
 }
 
-/** ▲ o ▼ en un círculo: dice que con esas flechas se consultan otros canales. */
+/** ▲ o ▼ en un círculo: dice que con esas flechas se cambia de canal. */
 @Composable
 private fun FlechaCanal(arriba: Boolean) {
     Box(Modifier.size(28.dp).clip(CircleShape).background(Vidrio), contentAlignment = Alignment.Center) {

@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +43,7 @@ import com.fitotv.data.CuentaAcceso
 import com.fitotv.pairing.PairingServer
 import com.fitotv.sound.Sfx
 import com.fitotv.ui.AppViewModel
+import com.fitotv.ui.components.CampoClave
 import com.fitotv.ui.components.FocusBox
 import com.fitotv.ui.components.Gap
 import com.fitotv.ui.components.Ico
@@ -163,7 +163,7 @@ fun LoginScreen(vm: AppViewModel) {
             contentScale = ContentScale.Crop,
         )
         LogoFull(40.dp, Modifier.offset(80.dp, 44.dp))
-        Column(Modifier.padding(start = 80.dp, top = 128.dp).width(560.dp)) {
+        Column(Modifier.padding(start = 80.dp, top = 128.dp).width(640.dp)) {
             T("Inicia sesión", size = 54.sp, display = true, letterSpacing = (-1).sp)
             Gap(h = 12.dp)
             T("Con el usuario y la contraseña que te dio Fito.", size = 20.sp, color = Fc.Muted)
@@ -174,7 +174,7 @@ fun LoginScreen(vm: AppViewModel) {
             Gap(h = 18.dp)
             T("Contraseña", size = 16.sp, weight = FontWeight.SemiBold, color = Fc.Muted2)
             Gap(h = 8.dp)
-            TvTextField(clave, { clave = it.take(60) }, "Tu contraseña", width = 520.dp, password = true, keyboard = KeyboardType.Password)
+            CampoClave(clave, { clave = it.take(60) }, "Tu contraseña")
             Gap(h = 24.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 PrimaryButton(if (busy) "Entrando…" else "Entrar", onClick = { entrar() }, icon = Icons.CHECK)
@@ -350,7 +350,7 @@ fun NewPasswordScreen(vm: AppViewModel) {
             Gap(h = 12.dp)
             T("La que te dio Fito es temporal. Escribe una que recuerdes, de al menos 6 letras o números.", size = 20.sp, color = Fc.Muted, maxLines = 2, lineHeight = 28.sp)
             Gap(h = 30.dp)
-            TvTextField(clave, { clave = it.take(60) }, "Tu contraseña nueva", width = 520.dp, password = true, keyboard = KeyboardType.Password, focusRequester = firstFr)
+            CampoClave(clave, { clave = it.take(60) }, "Tu contraseña nueva", focusRequester = firstFr)
             Gap(h = 24.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton(if (busy) "Guardando…" else "Guardar", icon = Icons.CHECK, onClick = {

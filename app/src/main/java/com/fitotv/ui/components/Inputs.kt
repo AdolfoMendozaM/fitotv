@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -80,6 +82,8 @@ fun TvTextField(
     password: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Text,
     focusRequester: FocusRequester? = null,
+    /** A dónde pasa al terminar de escribir («Listo» en el teclado). */
+    alTerminar: FocusDirection = FocusDirection.Next,
 ) {
     var editing by remember { mutableStateOf(false) }
     var hadFocus by remember { mutableStateOf(false) }
@@ -138,8 +142,8 @@ fun TvTextField(
                 visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
                 keyboardActions = KeyboardActions(
-                    onNext = { finish(FocusDirection.Next) },
-                    onDone = { finish(FocusDirection.Next) },
+                    onNext = { finish(alTerminar) },
+                    onDone = { finish(alTerminar) },
                 ),
                 modifier = Modifier
                     .matchParentSize()
@@ -177,6 +181,42 @@ fun TvTextField(
                 kb?.show()
             }
         }
+    }
+}
+
+/**
+ * Campo de contraseña con su ojito: ▶ desde el campo llega a él y OK enseña u oculta lo escrito. Al terminar de
+ * escribir el foco baja al botón (Entrar o Guardar), no al ojito.
+ */
+@Composable
+fun CampoClave(value: String, onChange: (String) -> Unit, placeholder: String, width: Dp = 520.dp, focusRequester: FocusRequester? = null) {
+    var ver by remember { mutableStateOf(false) }
+    var enOjo by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TvTextField(
+            value, onChange, placeholder,
+            width = width - 72.dp, password = !ver, keyboard = KeyboardType.Password,
+            focusRequester = focusRequester, alTerminar = FocusDirection.Down,
+        )
+        FocusBox(
+            onClick = { ver = !ver },
+            modifier = Modifier
+                .padding(start = 12.dp)
+                .size(60.dp)
+                .semantics { contentDescription = if (ver) "Ocultar contraseña" else "Mostrar contraseña" },
+            shape = shape,
+            radius = 14.dp,
+            bg = Fc.S1,
+            focusedBg = Fc.S2,
+            onFocusChange = { enOjo = it },
+            contentAlignment = Alignment.Center,
+        ) { f ->
+            Box(Modifier.fillMaxSize().border(2.dp, if (f) Fc.Menta else Fc.Line2, shape), contentAlignment = Alignment.Center) {
+                Ico(if (ver) Icons.EYE_OFF else Icons.EYE, 28.dp, Fc.Muted2, stroke = 1.8f)
+            }
+        }
+        if (enOjo) T(if (ver) "Ocultar" else "Mostrar", size = 18.sp, modifier = Modifier.padding(start = 20.dp))
     }
 }
 

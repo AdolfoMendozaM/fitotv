@@ -324,31 +324,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         return if (grupo.any { it.id == desde.id || it.name == desde.name }) grupo else zap.ifEmpty { grupo }
     }
 
-    /**
-     * ▲ ▼ en un canal: consulta el canal de arriba o de abajo SIN cambiar la señal (no se abre nada, no ocupa
-     * otra pantalla de la cuenta). La info muestra el consultado; OK cambia a él y Atrás (o esperar) regresa.
-     */
-    var consulta by remember { mutableStateOf<Channel?>(null) }
     // Hacia dónde se movió la última vez con ▲ ▼ / CH: la tarjeta gira siempre para ese lado (antes dependía del
     // número del canal, y como la lista va en su orden y no por número, a veces giraba al revés).
     var haciaAbajo by remember { mutableStateOf(true) }
-    fun consultar(delta: Int) {
-        haciaAbajo = delta > 0
-        val ch = current ?: return
-        // El mismo orden que dicen las flechitas de abajo (y que la guía de TV): antes la consulta usaba la lista
-        // con la que se abrió el canal y las flechitas el orden del grupo, y saltaba a uno distinto del anunciado.
-        val pool = ordenDeLista(ch).ifEmpty { vm.channelsOf(vm.selectedGroup) }
-        if (pool.size < 2) return
-        val base = consulta ?: ch
-        val idx = pool.indexOfFirst { it.id == base.id }.takeIf { it >= 0 }
-            ?: pool.indexOfFirst { it.name == base.name }.coerceAtLeast(0)
-        val otro = pool[(idx + delta + pool.size) % pool.size]
-        consulta = otro.takeIf { it.id != ch.id }
-        consulta?.let { vm.wantEpg(it) }
-        vm.sounds.play(Sfx.TICK)
-    }
 
-    /** El canal al que lleva ▲ (-1) o ▼ (+1) desde [desde], en el mismo orden que la consulta. */
+    /** El canal al que lleva ▲ (-1) o ▼ (+1) desde [desde], en el mismo orden con el que cambian. */
     fun vecinoDe(desde: Channel?, delta: Int): Channel? {
         val pool = ordenDeLista(desde).ifEmpty { vm.channelsOf(vm.selectedGroup) }
         if (desde == null || pool.size < 2) return null
@@ -357,6 +337,11 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         return pool[(idx + delta + pool.size) % pool.size]
     }
 
+    /**
+     * ▲ (-1) o ▼ (+1) en un canal: cambia al de arriba o al de abajo en el orden de la guía de TV. La señal del
+     * anterior se suelta al momento y la nueva se abre en cuanto te quedas en un canal (ZAP_WAIT_MS): al pasar
+     * rápido por varios, la cuenta nunca tiene más de uno abierto.
+     */
     fun zapBy(delta: Int) {
         haciaAbajo = delta > 0
         val ch = current ?: return
@@ -803,10 +788,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
             delay(6_000)
             showInfo = false
         }
-        if (!showInfo) { fila = 1; sel = if (isVod) 1 else 0; consulta = null }
+        if (!showInfo) { fila = 1; sel = if (isVod) 1 else 0 }
     }
-    // Cambiaste de canal (con OK, CH± o un número): ya no hay nada consultado.
-    LaunchedEffect(current?.id) { consulta = null }
     LaunchedEffect(salto) {
         if (salto != 0) {
             delay(1_300)
@@ -885,7 +868,6 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
     }
     fun abrirLateral(pestana: Int = 0) {
         snapshot()
-        consulta = null
         pestanaLateral = pestana
         prevPanel = true
         showInfo = false
@@ -894,7 +876,6 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
         when (b) {
             BotonOsd.GUIA -> abrirLateral(0)
             BotonOsd.CORREGIR -> current?.let { c ->
-                consulta = null
                 showInfo = false
                 corrigiendo = c
             }
@@ -991,7 +972,6 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                 // Lo quitaste sin que se vieran los créditos: todavía no empezaban. La próxima vez, más tarde.
                 if (creditosVistos != current?.id && restante in 1..600_000) vm.aprenderCreditos(serieClave, (restante - 10_000).coerceAtLeast(15_000))
             }
-            consulta != null -> consulta = null
             showInfo && !isVod -> showInfo = false
             showInfo && isVod && playing -> showInfo = false
             else -> exit()
@@ -1095,16 +1075,9 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                         }
                         true
                     }
-                    // Consultando otro canal: OK cambia a él; ◀ ▶ regresan a la info de tu canal; ▲ ▼ siguen consultando.
-                    !isVod && consulta != null && (ok || code == AndroidKey.KEYCODE_DPAD_LEFT || code == AndroidKey.KEYCODE_DPAD_RIGHT) -> {
-                        if (ok) consulta?.let { snapshot(); current = it }
-                        consulta = null
-                        if (!ok) infoKey += 1
-                        true
-                    }
-                    // ▲ el canal de arriba, ▼ el de abajo: solo se consulta (la info lo muestra); OK cambia.
-                    !isVod && error == null && (code == AndroidKey.KEYCODE_DPAD_UP || code == AndroidKey.KEYCODE_DPAD_DOWN) -> {
-                        consultar(if (code == AndroidKey.KEYCODE_DPAD_UP) -1 else 1)
+                    // ▲ cambia al canal de arriba, ▼ al de abajo (también si el de ahora no abrió).
+                    !isVod && (code == AndroidKey.KEYCODE_DPAD_UP || code == AndroidKey.KEYCODE_DPAD_DOWN) -> {
+                        zapBy(if (code == AndroidKey.KEYCODE_DPAD_UP) -1 else 1)
                         showInfo = true
                         infoKey += 1
                         true
@@ -1321,9 +1294,8 @@ fun PlayerScreen(vm: AppViewModel, s: Screen.Player) {
                     subtitulos = subtitulosDe(textOpts.firstOrNull { it.selected }?.format, ch),
                 )
                 else {
-                    val visto = consulta ?: ch
-                    OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, consulta = consulta, haciaAbajo = haciaAbajo,
-                        arriba = vecinoDe(visto, -1), abajo = vecinoDe(visto, 1))
+                    OsdVivo(vm, ch, vm.activeList(d)?.name ?: "", botonesVivo, sel, vm.isFavorite(ch.id), ahora, haciaAbajo = haciaAbajo,
+                        arriba = vecinoDe(ch, -1), abajo = vecinoDe(ch, 1))
                 }
             }
         }

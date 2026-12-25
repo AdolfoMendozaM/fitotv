@@ -1,5 +1,2 @@
-• La hora de la guía se acomoda sola: en los canales que corregiste, se compara con la guía de tu proveedor y se mueve sola cada día.
-• En «Corregir guía» ya está «Del proveedor», como en la web y en Roku.
-• Ya no se traba en cada corte: si la señal regresa atrasada, la tele sigue con casi un minuto guardado, como cuando abres el canal.
-• La barrita de avance ya se ve bien en el canal donde estás parado.
-• En TV, con ◀ desde cualquier canal subes a «Grupos».
+• Viendo un canal, ▲ y ▼ ya cambian de canal en ese momento, sin darle OK.
+• Junto a tu contraseña hay un ojito para verla mientras la escribes: con OK se ve y con otro OK se esconde.
