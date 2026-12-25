@@ -23,7 +23,7 @@ pasar_tutorial() { if wait_text "Tus canales ya están aquí" 20; then for i in 
 type_in() { key KEYCODE_DPAD_CENTER; sleep 1; adb shell input text "$1"; sleep 0.6; key KEYCODE_BACK; sleep 0.6; }
 
 # ---------------------------------------------------------------- servidor y lista de prueba
-FALSO_MODO=realista nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
+rm -f /tmp/reg.jsonl; FALSO_MODO=realista FALSO_CONTAR=1 FALSO_PANTALLAS=3 FALSO_FORMATOS=ts FALSO_REGISTRO=/tmp/reg.jsonl nohup python3 .github/scripts/xtream_falso.py 8769 >/dev/null 2>&1 &
 (
   cd portal
   npm install --no-audit --no-fund --loglevel=error >/dev/null 2>&1
@@ -53,54 +53,35 @@ note "Inicio de sesión: $(texts)"
 type_in "ana.robles"
 key KEYCODE_DPAD_DOWN
 type_in "mora-tigre-421"
+screen_has "mora-tigre-421" && note "MAL: la contraseña se ve sin pedirlo" || note "OK: la contraseña sale con puntos"
+key KEYCODE_DPAD_RIGHT; sleep 1; shot Z01-ojito
+key KEYCODE_DPAD_CENTER; sleep 1; shot Z02-se-ve
+screen_has "mora-tigre-421" && note "OK: con el ojito se ve" || note "MAL: con el ojito no se ve"
+key KEYCODE_DPAD_CENTER; sleep 1
+screen_has "mora-tigre-421" && note "MAL: no se escondió" || note "OK: otro OK la esconde"
 key KEYCODE_DPAD_DOWN
 sleep 1; shot L02-datos-escritos
 key KEYCODE_DPAD_CENTER
 wait_text "Pon una contraseña tuya" 30; sleep 1; shot L03-contrasena-propia
 note "Contraseña propia: $(texts)"
+type_in "girasol24"; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 1; shot Z03-nueva-se-ve
 key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_RIGHT; sleep 1; shot L03b-ahora-no
 key KEYCODE_DPAD_CENTER
-# La primera vez en esta tele sale el tutorial (4 pasos): se pasa con OK.
 pasar_tutorial
-# Ya tenía un perfil (creado en "otra tele"): va directo a su inicio.
-wait_text "Hola, Ana" 20 && shot L04-hola
-sleep 12; shot L05-inicio
-note "Inicio: $(texts)"
-note "Portal (perfil y teles): $(admin GET /admin/api/usuarios/$UID_ | head -c 900)"
-
-# ---------------------------------------------------------------- tus listas y tu cuenta (Ajustes)
-# Ajustes es lo último del menú lateral; ahí la tercera fila es "Tu cuenta y tus listas".
-for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done
-for i in $(seq 1 12); do key KEYCODE_DPAD_DOWN; done
-key KEYCODE_DPAD_CENTER; sleep 3; shot L06-ajustes
-note "Ajustes: $(texts)"
-key KEYCODE_DPAD_DOWN; key KEYCODE_DPAD_DOWN
-key KEYCODE_DPAD_CENTER; sleep 3; shot L07-tus-listas
-note "Tus listas: $(texts)"
-key KEYCODE_BACK; sleep 1; key KEYCODE_BACK; sleep 2
-
-# ---------------------------------------------------------------- se queda sin acceso (pausa) y vuelve
-note "Pausa: $(admin POST /admin/api/usuarios/$UID_/estado '{"estado":"pausado"}')"
-key KEYCODE_HOME; sleep 3; launch
-wait_text "pausa" 30; sleep 1; shot L08-en-pausa
-note "En pausa: $(texts)"
-note "Quitar la pausa: $(admin POST /admin/api/usuarios/$UID_/estado '{"estado":"activo"}')"
-key KEYCODE_DPAD_CENTER
-wait_text "Hola, Ana" 20; sleep 8; shot L09-de-vuelta
-
-# ---------------------------------------------------------------- entrar con el celular (código)
-adb shell pm clear "$PKG" >/dev/null
-launch
-wait_text "Entra con tu celular" 40; sleep 3
-CODE=$(texts | grep -oE '[A-Z0-9]{3}-[A-Z0-9]{3}' | head -1)
-shot L10-codigo
-note "Código en la tele: $CODE"
-note "El celular aprueba: $(curl -s -X POST -H 'content-type: application/json' -d '{"usuario":"ana.robles","clave":"mora-tigre-421"}' http://127.0.0.1:8787/api/codigo/$CODE/aprobar)"
-pasar_tutorial
-wait_text "Hola, Ana" 25 || wait_text "contraseña tuya" 5
-sleep 2; shot L11-entro-con-celular
-note "Después del código: $(texts)"
-
-note "Portal al final: $(admin GET /admin/api/usuarios/$UID_ | head -c 1200)"
-adb logcat -d | grep -E "FitoTV|AndroidRuntime|FATAL" | tail -60 > "$OUT/logcat-lanzamiento.txt"
-tail -40 /tmp/wrangler.log > "$OUT/wrangler.txt"
+wait_text "Hola, Ana" 20; sleep 14
+menu() { for i in 1 2 3 4 5 6 7; do key KEYCODE_DPAD_LEFT; done; for i in 1 2 3 4 5 6; do key KEYCODE_DPAD_UP; done; for i in $(seq 1 "$1"); do key KEYCODE_DPAD_DOWN; done; key KEYCODE_DPAD_CENTER; sleep 3; }
+abre() { grep -c '"evento": "abre"' /tmp/reg.jsonl 2>/dev/null || true; }
+menu 2; sleep 5; shot Z04-tv
+key KEYCODE_DPAD_RIGHT; sleep 2; key KEYCODE_DPAD_CENTER; sleep 12
+[ "$(abre)" = 0 ] && { key KEYCODE_DPAD_CENTER; sleep 10; }
+key KEYCODE_DPAD_CENTER; sleep 1; shot Z05-canal
+note "Canal abierto: $(texts)"
+A=$(abre); key KEYCODE_DPAD_DOWN; sleep 1; shot Z06-abajo; note "Abajo: $(texts)"; sleep 7; shot Z07-ya-se-ve
+B=$(abre); [ $((B-A)) = 1 ] && note "OK: una vez abajo abrió el siguiente canal sin OK" || note "MAL: abajo abrió $((B-A))"
+adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 8; shot Z08-tres-abajo; key KEYCODE_DPAD_RIGHT; note "Tres abajo: $(texts)"
+C=$(abre); [ $((C-B)) -le 2 ] && [ $((C-B)) -ge 1 ] && note "OK: pasar rápido por tres abrió $((C-B))" || note "MAL: tres rápidos abrió $((C-B))"
+key KEYCODE_DPAD_UP; sleep 8; D=$(abre); [ $((D-C)) = 1 ] && note "OK: arriba regresó un canal" || note "MAL: arriba abrió $((D-C))"
+shot Z09-arriba
+note "Señales: $(python3 -c "import json;e=[json.loads(l) for l in open('/tmp/reg.jsonl')];v=[x for x in e if x['evento']=='abre'];print([x['stream'] for x in v],'máximo a la vez',max(x['activas'] for x in e))")"
+cp /tmp/reg.jsonl "$OUT/reg.jsonl"
+adb logcat -d | grep -E "FitoTV|FitoDetalle|FitoVideo|AndroidRuntime|FATAL" | tail -80 > "$OUT/logcat-zap.txt"
